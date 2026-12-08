@@ -47,6 +47,7 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -199,7 +200,8 @@ void main() {
         testWidgets('InviteSheet (S21), with the invite made', (tester) async {
           await pumpAt(tester, location: '/household/members');
           final strings = lookupAppLocalizations(locale);
-          await tester.tap(find.text(lengthened(strings.inviteCreateAction)));
+          // The "Tạo Lời mời" button is on the top bar (Story 4.18).
+          await tester.tap(find.byKey(const ValueKey('members-invite')));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           await tester.tap(
@@ -368,17 +370,8 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          // Back to the top, where the owner's buttons are.
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, 5000),
-          );
-          await tester.pumpAndSettle();
-          // The chart sits above the buttons: centre them, clear of the bars.
-          await Scrollable.ensureVisible(
-            tester.element(find.text(lengthened(strings.moneyAccountsReorder))),
-            alignment: 0.5,
-          );
+          // The owner's "+" and ⋮ are on the top bar, never scrolled away.
+          await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
           await tester.pumpAndSettle();
           await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
           await tester.pumpAndSettle();
@@ -1341,6 +1334,74 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('S24 with the net worth chart open and the top bar menu '
+            '(Story 4.18)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedGroup(server, accountGroup('G', name: 'Ngân hàng Việt Nam'));
+          seedAccount(
+            server,
+            account(
+              'T',
+              name: 'Techcombank chi nhánh Hà Nội',
+              groupId: 'G',
+              initialBalance: vnd(-1234567890),
+            ),
+          );
+          seedTransaction(
+            server,
+            income(
+              'old',
+              amount: vnd(1000),
+              account: owned('T'),
+              occurredOn: CalendarDay(2026, 9, 10),
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/household/accounts',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(tester.takeException(), isNull);
+          // "+" and ⋮ stay on the bar.
+          final screen = tester.getRect(find.byType(Scaffold).first);
+          for (final key in ['money-accounts-create', 'money-accounts-menu']) {
+            final button = find.byKey(ValueKey(key));
+            expect(screen.contains(tester.getCenter(button)), isTrue);
+          }
+          await tester.tap(find.byKey(const ValueKey('net-worth-row')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('net-worth-toggle')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S34 choice sheets: language, theme and text size '
+            '(Story 4.18)', (tester) async {
+          await pumpAt(tester, location: '/household/settings');
+          for (final key in [
+            'settings-language',
+            'settings-theme',
+            'settings-text-size',
+          ]) {
+            final row = find.byKey(ValueKey(key));
+            // Centred, clear of the translucent bars.
+            await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(find.byType(SettingsChoiceRow), findsWidgets);
+            await tester.tap(find.byType(SettingsChoiceRow).first);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+        });
+
         testWidgets('S26 by day, by period and by year, and the balance '
             'adjustment with a difference (Story 3.13)', (tester) async {
           final server = MemoryLedgerServer();
@@ -1380,6 +1441,19 @@ void main() {
             ledger: MemoryLedgerBackend(server),
           );
           expect(find.byType(AccountDetailBody), findsOneWidget);
+          // "Sửa" and ⋮ stay on the bar, and the menu opens.
+          final screen = tester.getRect(find.byType(Scaffold).first);
+          for (final key in ['account-detail-edit', 'account-detail-menu']) {
+            expect(
+              screen.contains(tester.getCenter(find.byKey(ValueKey(key)))),
+              isTrue,
+            );
+          }
+          await tester.tap(find.byKey(const ValueKey('account-detail-menu')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tapAt(const Offset(5, 400));
+          await tester.pumpAndSettle();
           final list = find.descendant(
             of: find.byKey(const ValueKey('account-detail-list')),
             matching: find.byType(Scrollable),

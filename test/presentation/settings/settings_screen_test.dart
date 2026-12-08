@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:our_money/app/app.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
@@ -17,6 +16,7 @@ import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
+import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -35,7 +35,6 @@ import '../../support/fake_members_repository.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
 import '../../support/shell_harness.dart';
-import '../../support/theme_harness.dart';
 
 /// Reads through [watcher] and saves through the real Firestore adapter on
 /// a fake document that refuses every write, as the server would.
@@ -105,12 +104,39 @@ Finder _row(String label) => find.ancestor(
 Finder _rowNode(String label) =>
     find.descendant(of: _row(label), matching: find.byType(MergeSemantics));
 
-Future<void> _tapRow(WidgetTester tester, String label) async {
+const ValueKey<String> _languageKey = ValueKey('settings-language');
+const ValueKey<String> _themeKey = ValueKey('settings-theme');
+const ValueKey<String> _textSizeKey = ValueKey('settings-text-size');
+
+/// Opens the choices of the row [key] (a sheet, or a dialog on expanded
+/// windows).
+Future<void> _open(WidgetTester tester, Key key) async {
   // Centred, so the row is never under the translucent top bar.
-  await Scrollable.ensureVisible(tester.element(_row(label)), alignment: 0.5);
+  await Scrollable.ensureVisible(
+    tester.element(find.byKey(key)),
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the choices of the row [key] and picks [label].
+Future<void> _choose(WidgetTester tester, Key key, String label) async {
+  await _open(tester, key);
+  await tester.ensureVisible(_row(label));
   await tester.pumpAndSettle();
   await tester.tap(_row(label));
   await tester.pumpAndSettle();
+}
+
+/// The text of the value line of the row [key].
+String _valueOf(WidgetTester tester, Key key) {
+  final texts = find.descendant(
+    of: find.byKey(key),
+    matching: find.byType(Text),
+  );
+  return tester.widget<Text>(texts.at(1)).data!;
 }
 
 Brightness _brightness(WidgetTester tester) =>
@@ -231,8 +257,12 @@ void main() {
       await _pumpSettings(tester, settings: settings);
       expect(find.text(vi.settingsDisplayHeading), findsOneWidget);
 
-      await _tapRow(tester, vi.languageEnglish);
+      expect(_valueOf(tester, _languageKey), vi.languageVietnamese);
+      await _choose(tester, _languageKey, vi.languageEnglish);
 
+      // The sheet is closed and the row shows the new value, in English.
+      expect(find.byType(SettingsChoiceRow), findsNothing);
+      expect(_valueOf(tester, _languageKey), en.languageEnglish);
       expect(find.text(en.settingsDisplayHeading), findsOneWidget);
       expect(find.text(en.navHousehold), findsOneWidget);
       expect(find.text(vi.settingsDisplayHeading), findsNothing);
@@ -281,6 +311,53 @@ void main() {
       expect(_brightness(tester), Brightness.dark);
     });
 
+    testWidgets('the row is read as one sentence: name, value, button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+      final node = tester.getSemantics(find.byKey(_languageKey));
+      expect(
+        node,
+        isSemantics(
+          label: '${vi.settingsLanguageHeading}\n${vi.languageVietnamese}',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('after a choice the sheet closes and the focus is back on '
+        'the row', (tester) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+      await _choose(tester, _languageKey, vi.languageEnglish);
+
+      final focus = FocusManager.instance.primaryFocus;
+      expect(focus, isNotNull);
+      expect(
+        find.descendant(
+          of: find.byKey(_languageKey),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Focus && widget.focusNode == focus,
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('choosing the language already set closes the sheet and '
+        'saves nothing', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+      await _choose(tester, _languageKey, vi.languageVietnamese);
+      expect(find.byType(SettingsChoiceRow), findsNothing);
+      expect(settings.calls, isEmpty);
+    });
+
     testWidgets('each row is a checked or unchecked item of one group, read '
         'in its own language', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -290,6 +367,7 @@ void main() {
           const UserSettings(language: AppLanguage.vi),
         ),
       );
+      await _open(tester, _languageKey);
 
       final vietnamese = tester.getSemantics(_rowNode(vi.languageVietnamese));
       expect(
@@ -340,13 +418,14 @@ void main() {
       await _pumpSettings(tester, settings: settings);
       expect(_brightness(tester), Brightness.light);
 
-      await _tapRow(tester, vi.settingsThemeDark);
+      await _choose(tester, _themeKey, vi.settingsThemeDark);
       expect(_brightness(tester), Brightness.dark);
+      expect(_valueOf(tester, _themeKey), vi.settingsThemeDark);
 
-      await _tapRow(tester, vi.settingsThemeLight);
+      await _choose(tester, _themeKey, vi.settingsThemeLight);
       expect(_brightness(tester), Brightness.light);
 
-      await _tapRow(tester, vi.settingsThemeSystem);
+      await _choose(tester, _themeKey, vi.settingsThemeSystem);
       expect(_brightness(tester), Brightness.light);
       expect(settings.calls.map((c) => c.value), [
         ThemePreference.dark,
@@ -363,44 +442,27 @@ void main() {
       );
       expect(_brightness(tester), Brightness.dark);
 
-      await _tapRow(tester, vi.settingsThemeLight);
+      await _choose(tester, _themeKey, vi.settingsThemeLight);
 
       expect(_brightness(tester), Brightness.light);
     });
   });
 
   group('text size', () {
-    testWidgets('the switch and the slider set the text size of every '
-        'screen; the switch goes back to the system size', (tester) async {
+    testWidgets('a percentage chosen sets the text size of every screen; '
+        '"Theo hệ thống" goes back to the system size', (tester) async {
       final settings = FakeUserSettingsRepository();
       await _pumpSettings(tester, settings: settings, textScale: 1.3);
-      final slider = find.byType(Slider);
-      expect(tester.widget<Slider>(slider).onChanged, isNull);
+      expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeSystem);
       expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
 
-      // In the middle of the view, never under the bottom bar.
-      await Scrollable.ensureVisible(
-        tester.element(find.text(vi.settingsTextSizeSystem)),
-        alignment: 0.5,
-      );
-      await tester.tap(find.text(vi.settingsTextSizeSystem));
-      await tester.pumpAndSettle();
-      // Off: the system size, on the slider's steps, becomes the user's.
-      expect(settings.calls.last.value, 130);
-      expect(tester.widget<Slider>(slider).onChanged, isNotNull);
-      expect(tester.widget<Slider>(slider).value, 130);
-
-      // Centred, never under the bottom bar.
-      await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
-      await tester.pumpAndSettle();
-      await tester.drag(slider, const Offset(1000, 0));
-      await tester.pumpAndSettle();
-
+      await _choose(tester, _textSizeKey, vi.settingsTextSizeValue(200));
       expect(settings.calls.last, (
         method: FakeSettingsMethod.textScale,
         uid: testUser.uid,
         value: 200,
       ));
+      expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeValue(200));
       expect(_textScale(tester, find.byType(SettingsScreen)), 2);
       expect(tester.takeException(), isNull);
 
@@ -411,78 +473,48 @@ void main() {
 
       routerOf(tester).go('/household/settings');
       await tester.pumpAndSettle();
-      // In the middle of the view, never under the bottom bar.
-      await Scrollable.ensureVisible(
-        tester.element(find.text(vi.settingsTextSizeSystem)),
-        alignment: 0.5,
-      );
-      await tester.tap(find.text(vi.settingsTextSizeSystem));
-      await tester.pumpAndSettle();
+      await _choose(tester, _textSizeKey, vi.settingsTextSizeSystem);
 
       expect(settings.calls.last.value, isNull);
       expect(settings.settings?.textScalePercent, isNull);
       expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
     });
 
-    testWidgets('a nonlinear system text size is measured at the body size', (
-      tester,
-    ) async {
-      final settings = FakeUserSettingsRepository();
-      setUpTestView(tester, size: const Size(360, 800));
-      tester.platformDispatcher.defaultRouteNameTestValue =
-          '/household/settings';
-      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
-      await tester.pumpWidget(
-        appWithAuth(
-          FakeAuthService.signedIn(),
-          settings: settings,
-          // The system scaler, as Android 14+ gives it at 200%.
-          child: Builder(
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: const _NonlinearScaler()),
-              child: const OurMoneyApp(),
-            ),
-          ),
+    testWidgets('the choices are the system size, then 100% to 200% in '
+        'steps of 10, the current one checked', (tester) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(
+          const UserSettings(textScalePercent: 150),
         ),
       );
-      await tester.pumpAndSettle();
-
-      expect(find.text(vi.settingsTextSizeValue(200)), findsOneWidget);
-
-      // In the middle of the view, never under the bottom bar.
-      await Scrollable.ensureVisible(
-        tester.element(find.text(vi.settingsTextSizeSystem)),
-        alignment: 0.5,
+      expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeValue(150));
+      await _open(tester, _textSizeKey);
+      expect(find.byType(SettingsChoiceRow), findsNWidgets(12));
+      expect(
+        find.descendant(
+          of: _row(vi.settingsTextSizeValue(150)),
+          matching: find.byIcon(Symbols.check_rounded),
+        ),
+        findsOneWidget,
       );
-      await tester.tap(find.text(vi.settingsTextSizeSystem));
-      await tester.pumpAndSettle();
-
-      expect(settings.calls.last.value, 200);
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
     });
 
-    testWidgets('a refused slider save goes back to the saved size', (
-      tester,
-    ) async {
+    testWidgets('a refused save goes back to the saved size', (tester) async {
       final settings = FakeUserSettingsRepository(
         const UserSettings(textScalePercent: 150),
       )..resultFor = (_) => const Err(SyncRejectedFailure());
       await _pumpSettings(tester, settings: settings);
-      final slider = find.byType(Slider);
 
-      // Centred, never under the bottom bar.
-      await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
-      await tester.pumpAndSettle();
-      await tester.drag(slider, const Offset(1000, 0));
-      await tester.pumpAndSettle();
+      await _choose(tester, _textSizeKey, vi.settingsTextSizeValue(200));
 
       expect(settings.calls.last.value, 200);
       expect(find.text(vi.settingsSaveFailed), findsOneWidget);
-      expect(tester.widget<Slider>(slider).value, 150);
-      expect(find.text(vi.settingsTextSizeValue(150)), findsOneWidget);
+      expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeValue(150));
     });
 
-    testWidgets('a size changed on another device moves the slider', (
+    testWidgets('a size changed on another device changes the value', (
       tester,
     ) async {
       final settings = FakeUserSettingsRepository(
@@ -493,23 +525,7 @@ void main() {
       settings.emit(const UserSettings(textScalePercent: 120));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 120);
-      expect(find.text(vi.settingsTextSizeValue(120)), findsOneWidget);
-    });
-
-    testWidgets('the slider reads its value as a percentage', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await _pumpSettings(
-        tester,
-        settings: FakeUserSettingsRepository(
-          const UserSettings(textScalePercent: 150),
-        ),
-      );
-
-      final node = find.semantics.byValue('150%').evaluate().single;
-      expect(node.getSemanticsData().increasedValue, '160%');
-      expect(node.getSemanticsData().decreasedValue, '140%');
-      semantics.dispose();
+      expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeValue(120));
     });
   });
 
@@ -532,7 +548,7 @@ void main() {
       ),
     );
 
-    await _tapRow(tester, vi.settingsThemeDark);
+    await _choose(tester, _themeKey, vi.settingsThemeDark);
 
     expect(find.text(vi.settingsSaveFailed), findsOneWidget);
     expect(doc.writes.single.$1, {'theme_mode': 'dark'});
@@ -549,7 +565,7 @@ void main() {
       ..resultFor = (_) => const Err(SyncRejectedFailure());
     await _pumpSettings(tester, settings: settings);
 
-    await _tapRow(tester, vi.settingsThemeDark);
+    await _choose(tester, _themeKey, vi.settingsThemeDark);
 
     expect(find.text(vi.settingsSaveFailed), findsOneWidget);
     expect(_brightness(tester), Brightness.light);
@@ -561,9 +577,18 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    for (final key in [_languageKey, _themeKey, _textSizeKey]) {
+      expect(
+        tester.getSize(find.byKey(key)).height,
+        greaterThanOrEqualTo(settingsRowMinHeight),
+      );
+    }
+    await _open(tester, _themeKey);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     for (final label in [
-      vi.languageVietnamese,
       vi.settingsThemeSystem,
+      vi.settingsThemeLight,
       vi.settingsThemeDark,
     ]) {
       expect(
@@ -582,8 +607,11 @@ void main() {
       ),
     );
 
+    await _open(tester, _themeKey);
     FontWeight? weightOf(String label) => tester
-        .renderObject<RenderParagraph>(find.text(label))
+        .renderObject<RenderParagraph>(
+          find.descendant(of: _row(label), matching: find.text(label)),
+        )
         .text
         .style
         ?.fontWeight;
@@ -954,17 +982,4 @@ void main() {
       );
     });
   });
-}
-
-/// A system text scaler that, like Android 14+, grows small text more than
-/// large text: body text (16) doubles, 100 grows only to 110.
-class _NonlinearScaler extends TextScaler {
-  const new();
-
-  @override
-  double scale(double fontSize) =>
-      fontSize <= 16 ? fontSize * 2 : fontSize + 10;
-
-  @override
-  double get textScaleFactor => 2;
 }

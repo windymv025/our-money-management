@@ -925,7 +925,7 @@ void main() {
         expect(currentPath(router), '/home/account/T');
         expect(find.byType(AccountDetailScreen), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('account-detail-adjust')),
+          find.byKey(const ValueKey('account-detail-menu')),
           role == HouseholdRole.owner ? findsOneWidget : findsNothing,
         );
 

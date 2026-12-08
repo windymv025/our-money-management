@@ -88,6 +88,26 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.netWorthSummary(trend, today, change));
 
   @override
+  String netWorthRowSummary(String trend, String today, String change) =>
+      lengthened(_base.netWorthRowSummary(trend, today, change));
+
+  @override
+  String netWorthPeriodRange(String start, String end) =>
+      lengthened(_base.netWorthPeriodRange(start, end));
+
+  @override
+  String netWorthRowSpoken(
+    String period,
+    String net,
+    String assets,
+    String debt,
+  ) => lengthened(_base.netWorthRowSpoken(period, net, assets, debt));
+
+  @override
+  String netWorthNeedsPeriods(int count) =>
+      lengthened(_base.netWorthNeedsPeriods(count));
+
+  @override
   String trashDaysLeft(int days) => lengthened(_base.trashDaysLeft(days));
 
   @override

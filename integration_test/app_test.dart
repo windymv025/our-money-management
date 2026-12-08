@@ -147,6 +147,7 @@ import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -844,7 +845,7 @@ void main() {
     expect(you, findsOneWidget);
     expect(find.text(l10n.roleOwner), findsWidgets);
     expect(find.text(l10n.pendingInvitesEmpty), findsOneWidget);
-    await _tap(tester, find.text(l10n.inviteCreateAction));
+    await _tap(tester, find.byKey(const ValueKey('members-invite')));
     await _tap(
       tester,
       find.descendant(
@@ -1224,14 +1225,22 @@ void main() {
 
     // English: the whole app changes at once, without signing in again,
     // and the choice reaches users/{uid} on the Emulator.
-    await _tap(tester, find.text(l10n.languageEnglish));
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-language'),
+      l10n.languageEnglish,
+    );
     await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text(l10nEn.navHousehold), findsOneWidget);
     await _expectServerSetting(uid, localeField, 'en');
 
     // Dark.
-    await _tap(tester, find.text(l10nEn.settingsThemeDark));
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-theme'),
+      l10nEn.settingsThemeDark,
+    );
     await _pumpUntil(
       tester,
       () =>
@@ -1269,13 +1278,12 @@ void main() {
     await _tap(tester, find.byType(BackButton));
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
-    // Own text size, slider to the end: 200% on every screen.
-    await _tap(tester, find.text(l10nEn.settingsTextSizeSystem));
-    final slider = find.byType(Slider);
-    await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
-    await tester.pumpAndSettle();
-    await tester.drag(slider, const Offset(2000, 0));
-    await tester.pumpAndSettle();
+    // Own text size, 200% from the choices: on every screen.
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-text-size'),
+      l10nEn.settingsTextSizeValue(200),
+    );
     await _pumpUntil(
       tester,
       () =>
@@ -1828,6 +1836,34 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the choices of the settings row [rowKey] (S34, Story 4.18) and
+/// taps [label]: the choice applies at once and the sheet closes.
+Future<void> _chooseSetting(
+  WidgetTester tester,
+  Key rowKey,
+  String label,
+) async {
+  await _tap(tester, find.byKey(rowKey));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(SettingsChoiceRow),
+      matching: find.text(label),
+    ),
+  );
+}
+
+/// Whether the switch of the settings row [row] (S23) is on.
+bool _rowSwitchOn(WidgetTester tester, Finder row) => tester
+    .widget<Switch>(find.descendant(of: row, matching: find.byType(Switch)))
+    .value;
+
+/// Opens the ⋮ menu of S26 or S27 and taps "Điều chỉnh số dư".
+Future<void> _tapAdjustBalance(WidgetTester tester) async {
+  await _tap(tester, find.byKey(const ValueKey('account-detail-menu')));
+  await _tapAdjustBalance(tester);
+}
+
 /// Types [text] into the field [finder] finds, as [WidgetTester.enterText]
 /// does, once the focus has settled. On web the browser's own input reports
 /// its value, still empty, back to the app a moment after it takes the
@@ -2058,7 +2094,7 @@ Future<void> _joinWithInviteLink(
   required String password,
 }) async {
   // The owner makes a new editor invite.
-  await _tap(tester, find.text(l10n.inviteCreateAction));
+  await _tap(tester, find.byKey(const ValueKey('members-invite')));
   await _tap(
     tester,
     find.descendant(
@@ -2780,7 +2816,7 @@ Future<void> _liveSyncAndOffline(
 
   // A new invite needs a connection: said at once, nothing written.
   final invitesBefore = (await _readInvites(householdId)).length;
-  await _tap(tester, find.text(l10n.inviteCreateAction));
+  await _tap(tester, find.byKey(const ValueKey('members-invite')));
   final asked = Stopwatch()..start();
   await tester.tap(
     find.descendant(
@@ -2962,7 +2998,7 @@ Future<void> _moneyAccounts(
   expect(find.text(l10n.accountSectionUngrouped), findsOneWidget);
 
   // 2. A bank account through S25.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
@@ -2993,16 +3029,18 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  // The net worth chart (Story 7.6) shows it as net worth and as assets too.
+  // The net worth chart (Stories 7.6 and 4.18) is one summary row; with
+  // less than three Periods of data it has no chevron and cannot open.
   expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
-  expect(find.text(money(1250000)), findsNWidgets(3));
-  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
-  expect(find.byKey(const ValueKey('net-worth-table')), findsOneWidget);
-  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
+  expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
+  expect(find.text(money(1250000)), findsOneWidget);
+  expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('net-worth-row')));
+  expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
   await takeScreenshot(binding, tester, '17b-money-accounts');
 
   // 3. A debit card on Techcombank.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeDebitCard).last);
@@ -3235,7 +3273,7 @@ Future<void> _funds(
   await takeScreenshot(binding, tester, '18a-funds-empty');
 
   // 2. A fund through S25.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   expect(find.text(l10n.fundCreate), findsOneWidget);
@@ -3310,7 +3348,7 @@ Future<void> _funds(
   expect(fund['server_updated_at']!['timestampValue'], isA<String>());
 
   // 5. A private fund of the owner (Story 6.1), then deleted again.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
   await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
@@ -3460,7 +3498,7 @@ Future<void> _funds(
       matching: find.text(money(150000)),
     ),
   );
-  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _tapAdjustBalance(tester);
   await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
   // The "Đã ghi" snackbar of the expense covers the keypad until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
@@ -3976,7 +4014,7 @@ Future<void> _funds(
 
   // Story 6.1: a second private fund, not the default: its "Quỹ nhận mặc
   // định" switch is off and can be turned on.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   // The "Đã xoá" snackbar of the step before covers "Lưu" until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
@@ -4230,12 +4268,9 @@ Future<void> _categories(
   final subcategories = find.byKey(
     const ValueKey('household-settings-subcategories'),
   );
-  expect(tester.widget<SwitchListTile>(subcategories).value, isTrue);
+  expect(_rowSwitchOn(tester, subcategories), isTrue);
   await _tap(tester, subcategories);
-  await _pumpUntil(
-    tester,
-    () => !tester.widget<SwitchListTile>(subcategories).value,
-  );
+  await _pumpUntil(tester, () => !_rowSwitchOn(tester, subcategories));
   await takeScreenshot(binding, tester, '19d-household-settings');
 
   // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
@@ -8417,7 +8452,7 @@ Future<void> _creditCard(
     ),
   );
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeCreditCard).last);
@@ -9335,7 +9370,7 @@ Future<void> _carryOver(
   );
   await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
   final carry = find.byKey(const ValueKey('household-settings-carry-over'));
-  expect(tester.widget<SwitchListTile>(carry).value, isFalse);
+  expect(_rowSwitchOn(tester, carry), isFalse);
 
   Future<void> change({required bool enabled}) async {
     await _tap(tester, carry);
@@ -9347,10 +9382,7 @@ Future<void> _carryOver(
       await takeScreenshot(binding, tester, '29a-carry-over-confirm');
     }
     await _tap(tester, find.text(l10n.householdSettingsChange));
-    await _pumpUntil(
-      tester,
-      () => tester.widget<SwitchListTile>(carry).value == enabled,
-    );
+    await _pumpUntil(tester, () => _rowSwitchOn(tester, carry) == enabled);
     final deadline = DateTime.now().add(const Duration(seconds: 20));
     while (true) {
       final docs = await _readLedgerDocs(householdId, 'settings', 1);
@@ -9463,7 +9495,7 @@ Future<void> _accountDetailAndAdjust(
   const target = 5000000;
   final difference = target - before.minor;
   expect(difference, isNot(0));
-  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _tapAdjustBalance(tester);
   await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   for (final name in [
@@ -10104,7 +10136,7 @@ Future<void> _accountKinds(
       ),
     );
     await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-    await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+    await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
     await _pumpUntilFound(tester, find.byType(AccountFormScreen));
     await _tap(tester, find.byKey(const ValueKey('account-form-type')));
     await tester.tap(find.text(typeLabel).last);
@@ -10156,7 +10188,7 @@ Future<void> _accountKinds(
   await _pumpUntilFound(tester, find.text('Vay E2E'));
 
   // 2. Savings: "Huỷ" keeps the switch off, "Áp dụng" turns it on.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeSavings).last);

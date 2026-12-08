@@ -79,6 +79,27 @@ String inviteShareMessage(
   return l10n.inviteShareMessage(householdName, role, link, code, days);
 }
 
+/// The buttons of S21 for the top bar (`DestinationPage.actions`, Story
+/// 4.18): for the owner (`manage_members`) `person_add`, "Tạo Lời mời" (the
+/// [InviteSheet]); nothing for anyone else.
+class MembersActions extends ConsumerWidget {
+  /// Creates the buttons.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(managedHouseholdIdProvider) == null) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      key: const ValueKey('members-invite'),
+      tooltip: AppLocalizations.of(context).inviteCreateAction,
+      icon: const Icon(Symbols.person_add_alt_rounded),
+      onPressed: () => unawaited(showInviteSheet(context)),
+    );
+  }
+}
+
 /// S21 (FR-4, FR-5): the household's active members, and for the owner
 /// (`manage_members`) the invites.
 ///
@@ -86,9 +107,10 @@ String inviteShareMessage(
 ///   first, the user's own row with "(Bạn)". For the owner, the row of
 ///   every other member is a button with a chevron that opens S22
 ///   ([AppRoutes.memberDetail]), where roles change and ownership moves.
-/// - The owner also gets "Tạo Lời mời" (the [InviteSheet]) and "Lời mời
-///   đang chờ": each pending invite with its role, the time left and
-///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
+/// - The owner also gets "Tạo Lời mời" (the [InviteSheet], on the top bar
+///   as [MembersActions] and in the empty list) and "Lời mời đang chờ": each
+///   pending invite with its role, the time left and "Thu hồi", which asks
+///   first ([ConfirmDialog]). For anyone else both
 ///   are hidden, not greyed out, and the invites are not read
 ///   ([pendingInvitesProvider]); they go as soon as the role changes.
 /// - On expanded windows (no household hub), a row at the top opens
@@ -124,21 +146,6 @@ class MembersScreenBody extends ConsumerWidget {
               // open from here (UX-DR127, "Household & members").
               if (windowClassOf(context) == WindowClass.expanded)
                 const HubLinkRow(destination: AppDestination.householdSettings),
-              if (canManage)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceSm,
-                    vertical: AppSpacing.spaceSm,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      onPressed: () => unawaited(showInviteSheet(context)),
-                      icon: const Icon(Symbols.person_add_alt_rounded),
-                      label: Text(l10n.inviteCreateAction),
-                    ),
-                  ),
-                ),
               MembersSectionHeading(l10n.membersHeading),
               ...switch (members) {
                 AsyncValue(hasError: true) => [
@@ -710,8 +717,26 @@ class _PendingInvites extends ConsumerWidget {
       AsyncValue(hasError: true) => MembersSentence(
         l10n.pendingInvitesLoadFailed,
       ),
-      AsyncValue(value: final list?) when list.isEmpty => MembersSentence(
-        l10n.pendingInvitesEmpty,
+      AsyncValue(value: final list?) when list.isEmpty => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MembersSentence(l10n.pendingInvitesEmpty),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.spaceSm,
+              vertical: AppSpacing.spaceSm,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                key: const ValueKey('invites-empty-create'),
+                onPressed: () => unawaited(showInviteSheet(context)),
+                icon: const Icon(Symbols.person_add_alt_rounded),
+                label: Text(l10n.inviteCreateAction),
+              ),
+            ),
+          ),
+        ],
       ),
       AsyncValue(value: final list?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1898,5 +1898,12 @@
   "trendViewCategorySpoken": "View the trend of {category}",
   "@trendViewCategorySpoken": {"placeholders": {"category": {"type": "String"}}},
   "trendWindowRange": "{start} – {end}",
-  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "netWorthRowSummary": "{trend, select, up{Net worth {today} · up {change} from the previous period} down{Net worth {today} · down {change} from the previous period} same{Net worth {today} · unchanged from the previous period} other{Net worth {today}}}",
+  "@netWorthRowSummary": {"placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}},
+  "netWorthChartOpened": "opened",
+  "netWorthChartCollapsed": "collapsed",
+  "netWorthNeedsPeriods": "needs at least {count} periods for a chart",
+  "@netWorthNeedsPeriods": {"placeholders": {"count": {"type": "int"}}},
+  "moneyAccountsMenu": "Options"
 }

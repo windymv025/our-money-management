@@ -667,14 +667,17 @@ List<RouteBase> appRoutes() => [
                         AppDestination.householdMembers => DestinationPage(
                           destination: child,
                           body: membersBody,
+                          actions: const [MembersActions()],
                         ),
                         AppDestination.moneyAccounts => DestinationPage(
                           destination: child,
                           body: moneyAccountsBody,
+                          actions: const [MoneyAccountsActions()],
                         ),
                         AppDestination.funds => DestinationPage(
                           destination: child,
                           body: fundsBody,
+                          actions: const [FundsActions()],
                         ),
                         AppDestination.categories => DestinationPage(
                           destination: child,

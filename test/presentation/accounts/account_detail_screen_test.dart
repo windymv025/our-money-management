@@ -24,8 +24,10 @@ import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 
+import '../../support/account_detail_actions.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
@@ -464,8 +466,20 @@ void main() {
   testWidgets('the owner has "Điều chỉnh số dư" and "Sửa"', (tester) async {
     await _pump(tester);
 
+    // On the top bar, not in the content.
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(AppTopBar),
+        matching: _key('account-detail-edit'),
+      ),
+      findsOneWidget,
+    );
+    expect(_key('account-detail-adjust'), findsNothing);
+    await openAccountDetailMenu(tester);
     expect(_key('account-detail-adjust'), findsOneWidget);
-    expect(_key('account-detail-edit'), findsOneWidget);
+    expect(find.text(vi.balanceAdjustmentTitle), findsOneWidget);
   });
 
   for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
@@ -475,7 +489,7 @@ void main() {
 
       expect(_row('ck'), findsOneWidget);
       expect(_key('account-detail-totals'), findsOneWidget);
-      expect(_key('account-detail-adjust'), findsNothing);
+      expect(accountDetailMenu, findsNothing);
       expect(_key('account-detail-edit'), findsNothing);
     });
   }
@@ -500,14 +514,17 @@ void main() {
       location: '/household/accounts/P',
     );
 
-    expect(_key('account-detail-adjust'), findsOneWidget);
+    expect(accountDetailMenu, findsOneWidget);
     expect(_key('account-detail-edit'), findsOneWidget);
+    await openAccountDetailMenu(tester);
     expect(find.text(vi.balanceAdjustmentTitle), findsOneWidget);
+    await tester.tapAt(const Offset(5, 400));
+    await tester.pumpAndSettle();
 
     router.go('/household/accounts/$bookWalletId');
     await tester.pumpAndSettle();
     expect(_row('ck'), findsOneWidget);
-    expect(_key('account-detail-adjust'), findsNothing);
+    expect(accountDetailMenu, findsNothing);
     expect(_key('account-detail-edit'), findsNothing);
   });
 
@@ -519,7 +536,7 @@ void main() {
     expect(find.text(vi.accountDebitCardLine('Techcombank')), findsOneWidget);
     expect(_key('account-detail-balance'), findsNothing);
     expect(_key('account-detail-closing'), findsNothing);
-    expect(_key('account-detail-adjust'), findsNothing);
+    expect(accountDetailMenu, findsNothing);
     expect(_key('account-detail-edit'), findsOneWidget);
     expect(_row('card-chi'), findsOneWidget);
     expect(
@@ -617,7 +634,7 @@ void main() {
       );
       await _scrollTo(tester, _row('v1'));
       expect(_row('v1'), findsOneWidget);
-      expect(_key('account-detail-adjust'), findsOneWidget);
+      expect(accountDetailMenu, findsOneWidget);
     });
 
     testWidgets('a card in credit owes nothing: Dư nợ 0 and the no-debt '
@@ -1095,9 +1112,35 @@ void main() {
           await _tapShown(tester, _key('account-detail-mode-${mode.name}'));
         }
         expect(tester.takeException(), isNull);
+        // "Sửa" and ⋮ stay inside the window.
+        final screen = tester.getRect(find.byType(Scaffold).first);
+        for (final button in [_key('account-detail-edit'), accountDetailMenu]) {
+          expect(screen.contains(tester.getCenter(button)), isTrue);
+          expect(tester.getRect(button).right, lessThanOrEqualTo(screen.right));
+        }
       });
     }
   }
+
+  testWidgets('at 360 x 800 the balance, the mode switch, the period, the '
+      'totals and then the first day come in that order, the day not below '
+      'y = 330', (tester) async {
+    await _pump(tester);
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final balance = top(_key('account-detail-balance'));
+    final mode = top(_key('account-detail-mode'));
+    final range = top(_key('account-detail-range-label'));
+    final totals = top(_key('account-detail-totals'));
+    final firstDay = top(_day(bookToday));
+    expect(balance, lessThan(mode));
+    expect(mode, lessThan(range));
+    expect(range, lessThan(totals));
+    expect(totals, lessThan(firstDay));
+    expect(firstDay, lessThanOrEqualTo(330));
+    // No big buttons any more.
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+  });
 
   testWidgets('golden: S26 compact, light', (tester) async {
     await _pump(tester);

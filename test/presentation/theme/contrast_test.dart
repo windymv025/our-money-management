@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -230,4 +231,21 @@ void main() {
       });
     }
   }
+
+  // The group headings of the settings lists (`settings-row`
+  // `groupHeaderColor`) are `primary` on the screen background.
+  group('settings group heading, primary on the screen', () {
+    for (final theme in colorThemes.where((theme) => !theme.paid)) {
+      for (final brightness in Brightness.values) {
+        test('${theme.name}, ${brightness.name}', () {
+          final built = buildAppTheme(brightness, colorTheme: theme.scheme);
+          final colors = built.extension<AppColors>()!;
+          expect(
+            contrastRatio(colors.primary, built.scaffoldBackgroundColor),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
+      }
+    }
+  });
 }

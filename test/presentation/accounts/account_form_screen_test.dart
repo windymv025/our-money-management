@@ -108,7 +108,7 @@ void main() {
     tester,
   ) async {
     await _pumpAccounts(tester, MemoryLedgerServer());
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountFormScreen), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
       'account; back to S24, which shows both', (tester) async {
     final server = MemoryLedgerServer();
     final router = await _pumpAccounts(tester, server);
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await _chooseType(tester, vi, vi.accountTypeBank);
     expect(
@@ -184,7 +184,7 @@ void main() {
       server,
       rates: FakeCurrencyRatesRepository({'USD': '25000'}),
     );
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     expect(find.byType(DropdownButtonFormField<String>), findsWidgets);
     await tester.tap(find.byKey(_currency));
@@ -214,7 +214,7 @@ void main() {
     tester,
   ) async {
     await _pumpAccounts(tester, MemoryLedgerServer());
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     expect(find.byType(InputDecorator), findsWidgets);
     expect(
@@ -233,7 +233,7 @@ void main() {
     );
     seedAccount(server, account('T', name: 'Techcombank', groupId: 'G'));
     await _pumpAccounts(tester, server);
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await _chooseType(tester, vi, vi.accountTypeBank);
     expect(
@@ -259,7 +259,7 @@ void main() {
     tester,
   ) async {
     await _pumpAccounts(tester, MemoryLedgerServer());
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await _chooseType(tester, vi, vi.accountTypeDebitCard);
     expect(find.text(vi.accountFormNoBankAccount), findsOneWidget);
@@ -290,7 +290,7 @@ void main() {
       account('H', name: 'Sacombank cũ', groupId: 'G', hidden: true),
     );
     await _pumpAccounts(tester, server);
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await _chooseType(tester, vi, vi.accountTypeDebitCard);
     expect(find.byKey(_balance), findsNothing);
@@ -348,7 +348,7 @@ void main() {
     testWidgets('with no paying account yet, the form explains why "Lưu" is '
         'off', (tester) async {
       await _pumpAccounts(tester, MemoryLedgerServer());
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       await _chooseType(tester, vi, vi.accountTypeCreditCard);
       expect(find.text(vi.accountFormNoPayingAccount), findsOneWidget);
@@ -371,7 +371,7 @@ void main() {
         account('H', name: 'Ngân hàng ẩn', groupId: 'G', hidden: true),
       );
       await _pumpAccounts(tester, server);
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       await _chooseType(tester, vi, vi.accountTypeCreditCard);
       expect(find.byKey(paying), findsOneWidget);
@@ -469,7 +469,7 @@ void main() {
       'is fine', (tester) async {
     final server = MemoryLedgerServer();
     await _pumpAccounts(tester, server);
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(_save));
     await tester.pumpAndSettle();
@@ -501,7 +501,7 @@ void main() {
   testWidgets('an empty opening balance is 0', (tester) async {
     final server = MemoryLedgerServer();
     await _pumpAccounts(tester, server);
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_name), 'Ví');
     await tester.tap(find.byKey(_save));
@@ -512,7 +512,7 @@ void main() {
   group('closing', () {
     testWidgets('with no change, ✕ goes back at once', (tester) async {
       final router = await _pumpAccounts(tester, MemoryLedgerServer());
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
@@ -523,7 +523,7 @@ void main() {
     testWidgets('with a change, ✕ asks "Bỏ thay đổi?"', (tester) async {
       final server = MemoryLedgerServer();
       final router = await _pumpAccounts(tester, server);
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(_name), 'Ví');
       await tester.tap(find.byType(CloseButton));
@@ -545,7 +545,7 @@ void main() {
 
     testWidgets('the system back asks too', (tester) async {
       await _pumpAccounts(tester, MemoryLedgerServer());
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(_name), 'Ví');
       await tester.pumpAndSettle();
@@ -759,7 +759,7 @@ void main() {
     final server = MemoryLedgerServer();
     await _pumpAccounts(tester, server);
     server.reachable = false;
-    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_name), 'Ví');
     await tester.tap(find.byKey(_save));
@@ -892,7 +892,7 @@ void main() {
         'saving goes back to S24', (tester) async {
       final server = MemoryLedgerServer();
       final router = await _pumpAccounts(tester, server);
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       expect(find.byKey(_scope), findsNothing);
       expect(find.text(vi.accountFormHidden), findsOneWidget);

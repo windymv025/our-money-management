@@ -20,8 +20,8 @@ import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
-import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
+import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/settings/withdraw_consent_sheet.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -31,7 +31,6 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
-import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// The sample amount of the preview line: 20.000 ₫.
 const Money settingsPreviewAmount = Money(20000, 'VND');
@@ -43,18 +42,11 @@ const ({int year, int month, int day}) settingsPreviewDay = (
   day: 24,
 );
 
-/// The text size in percent nearest to [scale] (the system text scale) on
-/// the slider's steps, from [minTextScalePercent] to [maxTextScalePercent].
-int snapTextScalePercent(double scale) {
-  final steps = (scale * 100 / textScalePercentStep).round();
-  return (steps * textScalePercentStep).clamp(
-    minTextScalePercent,
-    maxTextScalePercent,
-  );
-}
-
-/// S34, settings (FR-1, FR-43, FR-44, NFR-11): the app language; under
-/// "Hiển thị" light or dark and the text size, with a preview line; on
+/// S34, settings (FR-1, FR-43, FR-44, NFR-11, Story 4.18): a list of
+/// [SettingsRow]s "name, value". Under "Hiển thị": the app language, light
+/// or dark, the color theme (its own screen) and the text size, then a
+/// preview line. Tapping a pick-one row opens its choices in a sheet (a dialog
+/// on expanded windows) and the choice applies at once. On
 /// expanded windows the link to the trash (S33); while a household is
 /// open, under "Dữ liệu", "Xuất Excel, CSV, JSON" (the export sheet S19,
 /// Stories 5.1 and 5.2); under "Giới thiệu & pháp lý", "Chính sách bảo
@@ -88,6 +80,9 @@ class _SettingsContent extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final email = ref.watch(authStateProvider.select((a) => a.value?.email));
+    final textScalePercent = ref.watch(
+      currentUserSettingsProvider.select((s) => s.textScalePercent),
+    );
     final colorThemeInUse = ref.watch(appColorThemeProvider);
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
@@ -104,41 +99,103 @@ class _SettingsContent extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _SectionHeading(l10n.settingsLanguageHeading),
-              for (final (option, name) in [
-                (AppLanguage.vi, l10n.languageVietnamese),
-                (AppLanguage.en, l10n.languageEnglish),
-              ])
-                SettingsChoiceRow(
-                  label: name,
-                  labelLocale: Locale(option.code),
-                  selected: option == language,
-                  onSelected: () => unawaited(
-                    showSaveFailure(context, controller.setLanguage(option)),
+              SettingsGroupHeading(l10n.settingsDisplayHeading),
+              SettingsRow(
+                key: const ValueKey('settings-language'),
+                label: l10n.settingsLanguageHeading,
+                value: language == AppLanguage.vi
+                    ? l10n.languageVietnamese
+                    : l10n.languageEnglish,
+                onTap: () => unawaited(
+                  _pick<AppLanguage>(
+                    context,
+                    title: l10n.settingsLanguageHeading,
+                    choices: [
+                      SettingsChoice(
+                        value: AppLanguage.vi,
+                        label: l10n.languageVietnamese,
+                        labelLocale: Locale(AppLanguage.vi.code),
+                      ),
+                      SettingsChoice(
+                        value: AppLanguage.en,
+                        label: l10n.languageEnglish,
+                        labelLocale: Locale(AppLanguage.en.code),
+                      ),
+                    ],
+                    selected: language,
+                    apply: controller.setLanguage,
                   ),
                 ),
-              _SectionHeading(l10n.settingsDisplayHeading),
-              _GroupLabel(l10n.settingsThemeLabel),
-              for (final (option, name) in [
-                (ThemePreference.system, l10n.settingsThemeSystem),
-                (ThemePreference.light, l10n.settingsThemeLight),
-                (ThemePreference.dark, l10n.settingsThemeDark),
-              ])
-                SettingsChoiceRow(
-                  label: name,
-                  selected: option == theme,
-                  onSelected: () => unawaited(
-                    showSaveFailure(context, controller.setTheme(option)),
+              ),
+              SettingsRow(
+                key: const ValueKey('settings-theme'),
+                label: l10n.settingsThemeLabel,
+                value: switch (theme) {
+                  ThemePreference.system => l10n.settingsThemeSystem,
+                  ThemePreference.light => l10n.settingsThemeLight,
+                  ThemePreference.dark => l10n.settingsThemeDark,
+                },
+                onTap: () => unawaited(
+                  _pick<ThemePreference>(
+                    context,
+                    title: l10n.settingsThemeLabel,
+                    choices: [
+                      SettingsChoice(
+                        value: ThemePreference.system,
+                        label: l10n.settingsThemeSystem,
+                      ),
+                      SettingsChoice(
+                        value: ThemePreference.light,
+                        label: l10n.settingsThemeLight,
+                      ),
+                      SettingsChoice(
+                        value: ThemePreference.dark,
+                        label: l10n.settingsThemeDark,
+                      ),
+                    ],
+                    selected: theme,
+                    apply: controller.setTheme,
                   ),
                 ),
-              _GroupLabel(l10n.settingsColorThemeRow),
+              ),
               _ColorThemeRow(
                 name: colorThemeNameOf(
                   l10n,
                   colorThemeNamed(colorThemeInUse.name) ?? colorThemes.first,
                 ),
               ),
-              const _TextSizeSection(),
+              SettingsRow(
+                key: const ValueKey('settings-text-size'),
+                label: l10n.settingsTextSizeLabel,
+                value: textScalePercent == null
+                    ? l10n.settingsTextSizeSystem
+                    : l10n.settingsTextSizeValue(textScalePercent),
+                onTap: () => unawaited(
+                  _pick<int>(
+                    context,
+                    title: l10n.settingsTextSizeLabel,
+                    choices: [
+                      SettingsChoice(
+                        value: _followSystem,
+                        label: l10n.settingsTextSizeSystem,
+                      ),
+                      for (
+                        var percent = minTextScalePercent;
+                        percent <= maxTextScalePercent;
+                        percent += textScalePercentStep
+                      )
+                        SettingsChoice(
+                          value: percent,
+                          label: l10n.settingsTextSizeValue(percent),
+                        ),
+                    ],
+                    selected: textScalePercent ?? _followSystem,
+                    apply: (percent) => controller.setTextScale(
+                      percent == _followSystem ? null : percent,
+                    ),
+                  ),
+                ),
+              ),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
               // On expanded windows the templates, the recurring transactions
@@ -153,23 +210,23 @@ class _SettingsContent extends ConsumerWidget {
                 const HubLinkRow(destination: AppDestination.trash),
               ],
               const _DataSection(),
-              _SectionHeading(l10n.settingsAboutHeading),
-              _LinkRow(
+              SettingsGroupHeading(l10n.settingsAboutHeading),
+              SettingsRow(
                 key: const ValueKey('settings-privacy-policy'),
                 icon: Symbols.privacy_tip_rounded,
                 label: l10n.settingsAboutPrivacyPolicy,
-                trailing: Symbols.open_in_new_rounded,
+                trailingIcon: Symbols.open_in_new_rounded,
                 link: true,
                 onTap: () => unawaited(openPrivacyPolicy(context, ref)),
               ),
-              _LinkRow(
+              SettingsRow(
                 key: const ValueKey('settings-withdraw-consent'),
                 icon: Symbols.verified_user_rounded,
                 label: l10n.settingsAboutWithdrawConsent,
-                trailing: Symbols.chevron_right_rounded,
+                trailingIcon: Symbols.chevron_right_rounded,
                 onTap: () => unawaited(showWithdrawConsentSheet(context)),
               ),
-              _SectionHeading(l10n.settingsAccountHeading),
+              SettingsGroupHeading(l10n.settingsAccountHeading),
               if (email != null && email.isNotEmpty) ...[
                 _GroupLabel(l10n.settingsSignedInEmail),
                 Padding(
@@ -186,12 +243,18 @@ class _SettingsContent extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.spaceSm),
               ],
-              const _SignOutRow(),
-              _LinkRow(
+              SettingsRow(
+                key: const ValueKey('settings-sign-out'),
+                icon: Symbols.logout_rounded,
+                label: l10n.signOutAction,
+                onTap: () => unawaited(showSignOutDialog(context)),
+              ),
+              SettingsRow(
                 key: const ValueKey('settings-delete-account'),
                 icon: Symbols.person_remove_rounded,
                 label: l10n.deleteUserAccountAction,
-                destructive: true,
+                iconColor: context.appColors.error,
+                labelColor: context.appColors.error,
                 onTap: () => unawaited(showDeleteAccountFlow(context)),
               ),
             ],
@@ -200,6 +263,29 @@ class _SettingsContent extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The value of the text size choice that follows the system's size.
+const int _followSystem = 0;
+
+/// Opens the choices of a pick-one setting; when another value than
+/// [selected] is chosen, runs [apply] at once (the sheet is closed by then)
+/// and shows a snackbar when the server refuses it.
+Future<void> _pick<T>(
+  BuildContext context, {
+  required String title,
+  required List<SettingsChoice<T>> choices,
+  required T selected,
+  required Future<Failure?> Function(T value) apply,
+}) async {
+  final chosen = await showSettingsChoice<T>(
+    context,
+    title: title,
+    choices: choices,
+    selected: selected,
+  );
+  if (chosen == null || chosen == selected || !context.mounted) return;
+  await showSaveFailure(context, apply(chosen));
 }
 
 /// Waits for [save] and, when the server refused the change, shows
@@ -233,69 +319,25 @@ class _DataSection extends ConsumerWidget {
     if (range == null) return const SizedBox.shrink();
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionHeading(l10n.settingsDataHeading),
-        MergeSemantics(
-          child: Semantics(
-            button: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: FocusRing(
-                borderRadius: radius,
-                child: InkWell(
-                  key: const ValueKey('settings-export'),
-                  borderRadius: radius,
-                  onTap: () => unawaited(
-                    showExportSheet(
-                      context,
-                      viewedRange: range,
-                      withJson: true,
-                    ),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: settingsChoiceRowMinHeight,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.spaceSm),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Symbols.file_download_rounded,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: AppSpacing.spaceMd),
-                          Expanded(
-                            child: Text(
-                              l10n.settingsExportRow,
-                              style: AppTypography.bodyLg.copyWith(
-                                color: colors.onSurface,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Symbols.chevron_right_rounded,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        SettingsGroupHeading(l10n.settingsDataHeading),
+        SettingsRow(
+          key: const ValueKey('settings-export'),
+          icon: Symbols.file_download_rounded,
+          label: l10n.settingsExportRow,
+          onTap: () => unawaited(
+            showExportSheet(context, viewedRange: range, withJson: true),
           ),
+          trailingIcon: Symbols.chevron_right_rounded,
         ),
         if (canImport(household))
-          _LinkRow(
+          SettingsRow(
             key: const ValueKey('settings-import'),
             icon: Symbols.file_upload_rounded,
             label: l10n.settingsImportRow,
-            trailing: Symbols.chevron_right_rounded,
+            trailingIcon: Symbols.chevron_right_rounded,
             onTap: () => unawaited(context.push(AppRoutes.importFile)),
           ),
       ],
@@ -311,38 +353,12 @@ class _ColorThemeRow extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => _LinkRow(
+  Widget build(BuildContext context) => SettingsRow(
     key: const ValueKey('settings-color-theme'),
-    icon: Symbols.palette_rounded,
-    label: name,
-    trailing: Symbols.chevron_right_rounded,
+    label: AppLocalizations.of(context).settingsColorThemeRow,
+    value: name,
+    trailingIcon: Symbols.chevron_right_rounded,
     onTap: () => unawaited(context.push(AppRoutes.colorTheme)),
-  );
-}
-
-/// A section heading of S34 (`headline-sm`).
-class _SectionHeading extends StatelessWidget {
-  const new(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(
-      left: AppSpacing.spaceSm,
-      right: AppSpacing.spaceSm,
-      top: AppSpacing.spaceLg,
-      bottom: AppSpacing.spaceXs,
-    ),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: AppTypography.headlineSm.copyWith(
-          color: context.appColors.onSurface,
-        ),
-      ),
-    ),
   );
 }
 
@@ -371,246 +387,6 @@ class _GroupLabel extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// "Cỡ chữ": a switch to follow the system text size and, when it is off, a
-/// slider from 100% to 200% in steps of 10, saved when the finger lifts.
-class _TextSizeSection extends ConsumerStatefulWidget {
-  const new();
-
-  @override
-  ConsumerState<_TextSizeSection> createState() => _TextSizeSectionState();
-}
-
-class _TextSizeSectionState extends ConsumerState<_TextSizeSection> {
-  /// The value under the finger while dragging.
-  double? _dragging;
-
-  /// The value saved last, shown until the settings answer with it.
-  int? _saved;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final controller = ref.read(settingsControllerProvider.notifier);
-    ref.listen(
-      currentUserSettingsProvider.select((s) => s.textScalePercent),
-      (_, _) => setState(() => _saved = null),
-    );
-    final percent = ref.watch(
-      currentUserSettingsProvider.select((s) => s.textScalePercent),
-    );
-    final followSystem = percent == null;
-    // While following the system, the root leaves the system text size in
-    // place, so this is the system's own.
-    final bodySize = AppTypography.bodyLg.fontSize ?? 16;
-    // Measured at the body text size: Android 14+ scales large text less
-    // (nonlinear), so a scale measured at 100 would understate it.
-    final systemPercent = snapTextScalePercent(
-      MediaQuery.textScalerOf(context).scale(bodySize) / bodySize,
-    );
-    final shown =
-        _dragging ??
-        (_saved ?? (followSystem ? systemPercent : percent)).toDouble();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.spaceSm,
-            right: AppSpacing.spaceSm,
-            top: AppSpacing.spaceMd,
-            bottom: AppSpacing.spaceXs,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.settingsTextSizeLabel,
-                    style: AppTypography.labelMd.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  l10n.settingsTextSizeValue(shown.round()),
-                  style: AppTypography.labelMd.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        FocusRing(
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
-          child: SwitchListTile(
-            value: followSystem,
-            onChanged: (on) {
-              setState(() => _saved = on ? null : systemPercent);
-              unawaited(
-                showSaveFailure(
-                  context,
-                  controller.setTextScale(on ? null : systemPercent),
-                ),
-              );
-            },
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.spaceSm,
-            ),
-            title: Text(
-              l10n.settingsTextSizeSystem,
-              style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-            ),
-          ),
-        ),
-        Slider(
-          value: shown,
-          min: minTextScalePercent.toDouble(),
-          max: maxTextScalePercent.toDouble(),
-          divisions:
-              (maxTextScalePercent - minTextScalePercent) ~/
-              textScalePercentStep,
-          label: l10n.settingsTextSizeValue(shown.round()),
-          semanticFormatterCallback: (value) =>
-              l10n.settingsTextSizeValue(value.round()),
-          onChanged: followSystem
-              ? null
-              : (value) => setState(() => _dragging = value),
-          onChangeEnd: followSystem
-              ? null
-              : (value) {
-                  final chosen = value.round();
-                  setState(() {
-                    _dragging = null;
-                    _saved = chosen;
-                  });
-                  if (chosen == percent) return;
-                  unawaited(
-                    showSaveFailure(context, controller.setTextScale(chosen)),
-                  );
-                },
-        ),
-      ],
-    );
-  }
-}
-
-/// "Đăng xuất": opens S36.
-class _SignOutRow extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
-    final row = Material(
-      type: MaterialType.transparency,
-      child: FocusRing(
-        borderRadius: radius,
-        child: InkWell(
-          onTap: () => unawaited(showSignOutDialog(context)),
-          borderRadius: radius,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: hubLinkRowMinHeight),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.spaceSm),
-              child: Row(
-                children: [
-                  Icon(Symbols.logout_rounded, color: colors.onSurfaceVariant),
-                  const SizedBox(width: AppSpacing.spaceMd),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context).signOutAction,
-                      style: AppTypography.bodyLg.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return MergeSemantics(child: Semantics(button: true, child: row));
-  }
-}
-
-/// A row of S34 that opens something: [icon], [label] and an optional
-/// [trailing] icon, at least [hubLinkRowMinHeight] tall, one button for
-/// screen readers (a link when [link], for a page outside the app). A
-/// [destructive] row is in the error colour.
-class _LinkRow extends StatelessWidget {
-  const new({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.trailing,
-    this.link = false,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final IconData? trailing;
-  final bool link;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final trailing = this.trailing;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
-    final row = Material(
-      type: MaterialType.transparency,
-      child: FocusRing(
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: hubLinkRowMinHeight),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.spaceSm),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    color: destructive ? colors.error : colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: AppSpacing.spaceMd),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: AppTypography.bodyLg.copyWith(
-                        color: destructive ? colors.error : colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (trailing != null)
-                    Icon(trailing, color: colors.onSurfaceVariant),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return MergeSemantics(
-      child: Semantics(button: !link, link: link, child: row),
-    );
-  }
 }
 
 /// A sample amount and day in [language], as the rest of the app shows

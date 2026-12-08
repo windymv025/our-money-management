@@ -7024,5 +7024,27 @@
         "example": "04/01/2027"
       }
     }
+  },
+  "netWorthRowSummary": "{trend, select, up{Tài sản ròng {today} · tăng {change} so với Kỳ trước} down{Tài sản ròng {today} · giảm {change} so với Kỳ trước} same{Tài sản ròng {today} · không đổi so với Kỳ trước} other{Tài sản ròng {today}}}",
+  "@netWorthRowSummary": {
+    "description": "The one-line summary row of the net worth chart: today's net worth and its change from the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthChartOpened": "đã mở",
+  "@netWorthChartOpened": {
+    "description": "Read after the net worth summary row when its chart is open."
+  },
+  "netWorthChartCollapsed": "đã thu gọn",
+  "@netWorthChartCollapsed": {
+    "description": "Read after the net worth summary row when its chart is collapsed."
+  },
+  "netWorthNeedsPeriods": "cần ít nhất {count} Kỳ để có biểu đồ",
+  "@netWorthNeedsPeriods": {
+    "description": "Read with the net worth summary row when there are too few periods for a chart.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "moneyAccountsMenu": "Tuỳ chọn",
+  "@moneyAccountsMenu": {
+    "description": "Tooltip of the more (3 dots) menu button of the money accounts and account detail screens."
   }
 }
