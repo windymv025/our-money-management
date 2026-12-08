@@ -427,3 +427,67 @@ abstract final class DayGroupHeaderTokens {
   /// Size of the `add_circle` icon at the end of the left side.
   static const double addIconSize = 20;
 }
+
+/// Sizes of the rows of the transaction lists (DESIGN `transaction-row`).
+abstract final class TransactionRowTokens {
+  /// Minimum height of a row.
+  static const double minHeight = 56;
+
+  /// Diameter of the round icon at the start of a row.
+  static const double leadingIconSize = 36;
+
+  /// The text scale from which the note goes to a line of its own.
+  static const double noteOwnLineScale = 1.3;
+
+  /// The text scale from which the note shows all its lines.
+  static const double noteAllLinesScale = 2;
+
+  /// Lines the note keeps on its own line, below [noteAllLinesScale].
+  static const int noteOwnLineMaxLines = 2;
+}
+
+/// Sizes of the block of one day (DESIGN `day-group`).
+abstract final class DayGroupTokens {
+  /// Width of the hairline between two rows.
+  static const double dividerHeight = 1;
+
+  /// Where the hairline starts: `space-md` + the icon + `space-sm-md`, so it
+  /// starts under the text.
+  static const double dividerInsetStart = 64;
+}
+
+/// Sizes of the totals strip (DESIGN `summary-strip`).
+abstract final class SummaryStripTokens {
+  /// Minimum height of the strip.
+  static const double minHeight = 56;
+
+  /// The text scale from which the three cells stack.
+  static const double stackAtScale = 1.3;
+
+  /// Height of the bar under the selected cell of a selectable strip.
+  static const double selectableIndicatorHeight = 3;
+}
+
+/// Sizes of the pinned header of the book (DESIGN `book-toolbar`).
+abstract final class BookToolbarTokens {
+  /// Size of the search and filter buttons (`iconButtonSize`).
+  static const double iconButtonSize = 48;
+
+  /// Width of the search field on an expanded window
+  /// (`searchFieldWidthExpanded`).
+  static const double searchFieldWidthExpanded = 320;
+
+  /// The share of the window height above which the header scrolls with the
+  /// list instead of staying pinned.
+  static const double maxPinnedShare = 0.4;
+
+  /// Height of the hairline under the pinned header once the list scrolls
+  /// under it.
+  static const double dividerHeight = 1;
+}
+
+/// Sizes of the scope note (DESIGN `scope-note`).
+abstract final class ScopeNoteTokens {
+  /// Size of the `info` icon.
+  static const double infoIconSize = 20;
+}

@@ -93,7 +93,7 @@ class DeletedAccountsScreen extends ConsumerWidget {
         if (context.canPop()) {
           context.pop();
         } else {
-          context.go(AppRoutes.moneyAccounts);
+          context.go(AppRoutes.accounts);
         }
       },
       child: body,
@@ -128,7 +128,7 @@ class _DeletedAccountsList extends StatelessWidget {
         focusNode: rowFocus?.emptyFocus,
         child: EmptyState(
           key: const ValueKey('deleted-accounts-empty'),
-          icon: AppDestination.moneyAccounts.icon,
+          icon: AppDestination.accounts.icon,
           title: l10n.deletedAccountsEmptyTitle,
           body: l10n.deletedAccountsEmptyBody,
         ),

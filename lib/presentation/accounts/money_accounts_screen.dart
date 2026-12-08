@@ -18,6 +18,7 @@ import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/net_worth_chart.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
@@ -45,17 +46,86 @@ String accountGroupNameErrorMessage(AppLocalizations l10n, NameError error) =>
       ),
     };
 
+/// The buttons of S24 for the top bar (`DestinationPage.actions`, Story
+/// 4.18): for the owner (manage_accounts_and_categories) "+" ("Tạo Tài khoản
+/// tiền", S25) and a menu ⋮ with "Tạo nhóm" and "Sắp xếp"; nothing for
+/// editors and viewers, and nothing while sorting (the empty state has its
+/// own button too).
+class MoneyAccountsActions extends ConsumerWidget {
+  /// Creates the buttons.
+  const new({super.key});
+
+  Future<void> _createGroup(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final name = await showAccountGroupNameDialog(
+      context,
+      title: l10n.accountGroupCreate,
+    );
+    if (name == null) return;
+    final useCases = ref.read(accountUseCasesProvider);
+    final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
+    final result = useCases == null || snapshot == null
+        ? const Err<void, Failure>(NotFoundFailure())
+        : await useCases.createGroup(snapshot, name);
+    if (!context.mounted) return;
+    if (result case Err(:final error)) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, error))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final current = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    final canManage =
+        current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
+    if (!canManage || ref.watch(moneyAccountsReorderingProvider)) {
+      return const SizedBox.shrink();
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const ValueKey('money-accounts-create'),
+          tooltip: l10n.homeCreateMoneyAccount,
+          icon: const Icon(Symbols.add_rounded),
+          onPressed: () => unawaited(context.push(AppRoutes.newMoneyAccount)),
+        ),
+        PopupMenuButton<VoidCallback>(
+          key: const ValueKey('money-accounts-menu'),
+          tooltip: l10n.moneyAccountsMenu,
+          icon: const Icon(Symbols.more_vert_rounded),
+          onSelected: (action) => action(),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: () => unawaited(_createGroup(context, ref)),
+              child: Text(l10n.accountGroupCreate),
+            ),
+            PopupMenuItem(
+              value: () =>
+                  ref.read(moneyAccountsReorderingProvider.notifier).enter(),
+              child: Text(l10n.moneyAccountsReorder),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// S24, the money accounts of the household (FR-7): the "Tổng" line, the
 /// groups with their totals and accounts ([AccountSections]), the accounts
 /// with no group, and the collapsed "Đã ẩn (N)" section at the end.
 ///
 /// The owner (manage_accounts_and_categories) also gets "Tạo Tài khoản
-/// tiền" (S25), "Tạo nhóm", "Sắp xếp" (a mode with drag handles and Lên /
-/// Xuống buttons), a menu on each group ("Đổi tên nhóm", "Xoá nhóm" when
-/// empty), and "Bỏ ẩn" on hidden cards; empty groups show for the owner
-/// only. Editors and viewers only read: no button. A tap on a card, hidden
-/// ones included, opens its details (S26, [AppRoutes.accountDetail]) for
-/// every member; S25 opens from there.
+/// tiền" (S25), "Tạo nhóm" and "Sắp xếp" (a mode with drag handles and Lên /
+/// Xuống buttons) on the top bar ([MoneyAccountsActions]), a menu on each
+/// group ("Đổi tên nhóm", "Xoá nhóm" when empty), and "Bỏ ẩn" on hidden
+/// cards; empty groups show for the owner only. Editors and viewers only
+/// read: no button. A tap on a card, hidden ones included, opens its details
+/// (S26, [AppRoutes.accountDetail]) for every member; S25 opens from there.
 ///
 /// When some account is deleted, the owner also gets a last row, "Tài
 /// khoản tiền đã xoá (N)" ([DeletedAccountsEntry]), that opens S28
@@ -76,8 +146,6 @@ class MoneyAccountsBody extends ConsumerStatefulWidget {
 }
 
 class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
-  bool _reordering = false;
-
   LedgerSnapshot? get _snapshot =>
       ref.read(ledgerStateProvider).value?.snapshot;
 
@@ -105,16 +173,6 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, error))));
     }
-  }
-
-  Future<void> _createGroup() async {
-    final l10n = AppLocalizations.of(context);
-    final name = await showAccountGroupNameDialog(
-      context,
-      title: l10n.accountGroupCreate,
-    );
-    if (name == null) return;
-    await _run((useCases, snapshot) => useCases.createGroup(snapshot, name));
   }
 
   Future<void> _renameGroup(AccountGroup group) async {
@@ -166,7 +224,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
       unawaited(context.push(AppRoutes.deletedMoneyAccounts));
 
   void _openDetail(AccountEntry entry) => context.go(
-    AppRoutes.accountDetail(AppDestination.moneyAccounts, entry.account.id),
+    AppRoutes.accountDetail(AppDestination.accounts, entry.account.id),
   );
 
   @override
@@ -198,7 +256,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);
     if (layout == null || layout.isEmpty) {
       final empty = EmptyState(
-        icon: AppDestination.moneyAccounts.icon,
+        icon: AppDestination.accounts.icon,
         title: l10n.emptyMoneyAccountsTitle,
         body: canManage
             ? l10n.homeNoMoneyAccountsOwnerBody
@@ -227,12 +285,14 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
       );
     }
     final language = ref.watch(appLanguageProvider);
-    if (_reordering && canManage) {
+    final reordering = ref.watch(moneyAccountsReorderingProvider);
+    if (reordering && canManage) {
       return _ReorderView(
         layout: layout,
         language: language,
         padding: padding,
-        onDone: () => setState(() => _reordering = false),
+        onDone: () =>
+            ref.read(moneyAccountsReorderingProvider.notifier).leave(),
         run: _run,
       );
     }
@@ -253,30 +313,10 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
             ),
             currency: current.mainCurrency,
             language: language,
+            open: ref.watch(netWorthChartOpenProvider),
+            onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
           ),
-          const SizedBox(height: AppSpacing.spaceMd),
-          if (canManage) ...[
-            Wrap(
-              spacing: AppSpacing.spaceSm,
-              runSpacing: AppSpacing.spaceSm,
-              children: [
-                FilledButton.icon(
-                  onPressed: _openNew,
-                  icon: const Icon(Symbols.add_rounded),
-                  label: Text(l10n.homeCreateMoneyAccount),
-                ),
-                OutlinedButton(
-                  onPressed: () => unawaited(_createGroup()),
-                  child: Text(l10n.accountGroupCreate),
-                ),
-                OutlinedButton(
-                  onPressed: () => setState(() => _reordering = true),
-                  child: Text(l10n.moneyAccountsReorder),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
+          const SizedBox(height: AppSpacing.spaceSm),
           AccountSections(
             layout: layout,
             language: language,

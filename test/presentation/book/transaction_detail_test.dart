@@ -275,9 +275,10 @@ void main() {
     }
     expect(_inDetail(find.text('#chợ')), findsOneWidget);
     expect(_inDetail(find.textContaining(RegExp('^Lan · '))), findsOneWidget);
-    expect(_inDetail(find.textContaining(RegExp('^Minh · '))), findsOneWidget);
+    expect(_inDetail(find.textContaining(RegExp('^Minh · '))), findsNothing);
     expect(_inDetail(find.text(vi.transactionDetailCreatedBy)), findsOneWidget);
-    expect(_inDetail(find.text(vi.transactionDetailEditedBy)), findsOneWidget);
+    // Who edited last is in "Lịch sử sửa" only (Story 4.17).
+    expect(find.text('Người sửa cuối'), findsNothing);
     expect(_inDetail(find.text(vi.recordFromLabel)), findsNothing);
     semantics.dispose();
   });
@@ -288,20 +289,66 @@ void main() {
       await pumpDetail(tester, role: role);
       for (final key in [_edit, _delete]) {
         expect(find.byKey(key), findsOneWidget, reason: '$role');
-        await tester.ensureVisible(find.byKey(key));
-        expect(
-          tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed,
-          isNotNull,
-        );
+        expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
       }
-      expect(find.text(vi.transactionDetailEdit), findsOneWidget);
-      expect(find.text(vi.commonDelete), findsOneWidget);
+      // Icon buttons of the top bar, read as "Sửa/Xoá Giao dịch".
+      expect(find.byTooltip(vi.transactionDetailEdit), findsOneWidget);
+      expect(find.byTooltip(vi.transactionDetailDelete), findsOneWidget);
+      expect(find.text(vi.commonDelete), findsNothing);
     }
 
     await pumpDetail(tester, role: HouseholdRole.viewer);
     expect(_detail, findsOneWidget);
     expect(find.byKey(_edit), findsNothing);
     expect(find.byKey(_delete), findsNothing);
+  });
+
+  testWidgets('"Sửa Giao dịch" and "Xoá Giao dịch" are icon buttons in the top '
+      'bar, after the title, and not in the body (Story 4.17)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpDetail(tester);
+
+    final bar = find.byType(AppTopBar);
+    expect(
+      find.descendant(of: bar, matching: find.byKey(_edit)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: bar, matching: find.byKey(_delete)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _detail, matching: find.byKey(_edit)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: _detail, matching: find.byKey(_delete)),
+      findsNothing,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(_edit)).dx,
+      greaterThan(tester.getTopLeft(find.text(vi.transactionDetailTitle)).dx),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(_delete)).dx,
+      greaterThan(tester.getTopLeft(find.byKey(_edit)).dx),
+    );
+    expect(
+      tester.getSemantics(find.byTooltip(vi.transactionDetailEdit)).tooltip,
+      contains(vi.transactionDetailEdit),
+    );
+    expect(
+      tester.getSemantics(find.byTooltip(vi.transactionDetailDelete)).tooltip,
+      contains(vi.transactionDetailDelete),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a viewer has no gap in the top bar: only the title', (
+    tester,
+  ) async {
+    await pumpDetail(tester, role: HouseholdRole.viewer);
+    expect(tester.getSize(find.byType(TransactionDetailActions)), Size.zero);
   });
 
   testWidgets('a transfer with a fee: Nguồn, Đích, "3.300 ₫ · Phí", no '

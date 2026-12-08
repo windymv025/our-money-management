@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -11,6 +13,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
@@ -22,10 +25,6 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
-/// Minimum height of a [TransactionRow] (DESIGN `transaction-row`
-/// `minHeight`).
-const double transactionRowMinHeight = 64;
-
 /// The share of the row's width beyond which the amount goes under the
 /// texts instead of next to them, so it is never cut.
 const double transactionRowAmountMaxShare = 0.45;
@@ -35,7 +34,7 @@ enum TransactionRowMoment {
   /// The time of day only: the book, where the day heading has the day.
   time,
 
-  /// "Hôm nay, 10:15", "Hôm qua, …" or the day and the time: Home.
+  /// The time of day today, the short date (`10/11`) any other day: Home.
   dayAndTime,
 }
 
@@ -147,27 +146,30 @@ class BookAmount extends StatelessWidget {
   }
 }
 
-/// DESIGN `transaction-row` (S13, Home "Giao dịch gần đây"): a
-/// `surface-container-lowest` card with `rounded.md` corners, `space-md`
-/// padding and the `level-1-row` shadow, at least
-/// [transactionRowMinHeight] tall.
+/// DESIGN `transaction-row` (S13, S26, S27, Home "Giao dịch gần đây"): two
+/// tiers in a [DayGroup] block. The row has no background, corners or
+/// shadow of its own: the block gives them, and a hairline separates it from
+/// the next row. It is at least [TransactionRowTokens.minHeight] tall, with
+/// `space-sm-md` above and below and `space-md` at its sides.
 ///
-/// - Left: the round icon of the category ([CategoryIcon]), `swap_horiz`
+/// - Start: the round icon of the category ([CategoryIcon], 36), `swap_horiz`
 ///   for a transfer.
-/// - Line 1 (`label-lg`): the category "Cha › Con", or "Nguồn → Đích" of a
-///   transfer, then its tags ([transactionTags]); the tags go to a line of
-///   their own when there is no room.
-/// - Line 2: the note (`body-md`), on one line with an ellipsis at normal
-///   text size, wrapped with larger text; no line without a note.
-/// - Line 3 (`body-sm`, `on-surface-variant`): "Tài khoản tiền • Người tạo
-///   • thời điểm" (a transfer leaves out the account), [moment] saying
-///   how the time is written.
+/// - Tier 1: the category "Cha › Con", or "Nguồn → Đích" of a transfer
+///   (`label-lg`), " · " and the note (`body-md`, one line with an ellipsis),
+///   then the tags ([transactionTags]; they wrap inside their share when
+///   there is no room), and at the end the amount ([BookAmount],
+///   `currency-body` 600, never cut: it goes under the texts when it would
+///   take too much of the width). From
+///   [TransactionRowTokens.noteOwnLineScale] of text size the note has a line
+///   of its own under tier 1, two lines at most, and all its lines from
+///   [TransactionRowTokens.noteAllLinesScale].
+/// - Tier 2 (`body-sm`, `on-surface-variant`): "Tài khoản tiền • Người tạo
+///   • thời điểm" (a transfer leaves out the account), [moment] saying how
+///   the time is written.
 /// - Under it, about its sync (Story 3.12, [SyncRowNotice]): "Bản sửa của
 ///   bạn không được giữ — xem Lịch sử sửa" when another edit won over the
 ///   user's; the title of the reason in `field-error` when a change of it
-///   could not sync, with a 4px `error` edge on the left of the card.
-/// - Right: the amount ([BookAmount], `headline-sm` bold, never cut: it
-///   goes under the texts when it would take too much of the width).
+///   could not sync, with a 4px `error` edge on the left of the row.
 ///
 /// Screen readers read the whole row as one button with one sentence
 /// ([BookLabels.spokenSentence]), which always says the day and the time;
@@ -253,6 +255,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       syncReviewProvider.select((review) => syncRowStateOf(review, entry)),
     );
     final transaction = entry.transaction;
+    final now = ref.watch(appClockProvider)();
     // Screen readers always hear the day too (UX-DR306); the book shows
     // only the time, its day heading has the day.
     final dayAndTime = dayAndTimeText(
@@ -261,14 +264,17 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       language,
       day: transaction.occurredOn,
       moment: transaction.occurredAt,
-      today: ref.watch(appClockProvider)(),
+      today: now,
     );
+    final time = timeOfDayText(context, transaction.occurredAt);
+    final day = transaction.occurredOn;
     final momentText = switch (widget.moment) {
-      TransactionRowMoment.time => timeOfDayText(
-        context,
-        transaction.occurredAt,
-      ),
-      TransactionRowMoment.dayAndTime => dayAndTime,
+      TransactionRowMoment.time => time,
+      // The time today, the short date any other day.
+      TransactionRowMoment.dayAndTime =>
+        day == CalendarDay.localDateOf(now)
+            ? time
+            : formatDayMonth(day.month, day.day, language),
     };
     final creator = labels.memberName(transaction.createdBy);
     final meta = [
@@ -276,63 +282,124 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       ?creator,
       momentText,
     ].join(bookMetaSeparator);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1;
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final noteOnItsLine = scale >= TransactionRowTokens.noteOwnLineScale;
     final note = transaction.note.trim();
     final secondary = AppTypography.bodySm.copyWith(
       color: colors.onSurfaceVariant,
     );
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: AppSpacing.spaceSm,
-          runSpacing: AppSpacing.spaceXs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              labels.titleOf(transaction),
-              style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-            ),
-            ...transactionTags(l10n, labels, transaction, pending: pending),
-          ],
-        ),
-        if (note.isNotEmpty)
-          Text(
+    final title = Text(
+      labels.titleOf(transaction),
+      maxLines: noteOnItsLine ? null : 1,
+      overflow: noteOnItsLine ? null : TextOverflow.ellipsis,
+      style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+    );
+    final noteText = note.isEmpty
+        ? null
+        : Text(
             note,
-            maxLines: largeText ? null : 1,
-            overflow: largeText ? null : TextOverflow.ellipsis,
+            maxLines: !noteOnItsLine
+                ? 1
+                : (scale >= TransactionRowTokens.noteAllLinesScale
+                      ? null
+                      : TransactionRowTokens.noteOwnLineMaxLines),
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.bodyMd.copyWith(
               color: colors.onSurfaceVariant,
             ),
-          ),
-        Text(meta, style: secondary),
-        if (sync.any) ...[
-          const SizedBox(height: AppSpacing.spaceXs),
-          SyncRowNotice(state: sync),
-        ],
-      ],
-    );
-    final amountStyle = AppTypography.headlineSm.copyWith(
-      fontWeight: FontWeight.w700,
+          );
+    final tags = transactionTags(l10n, labels, transaction, pending: pending);
+    final tagWrap = tags.isEmpty
+        ? null
+        : Wrap(
+            spacing: AppSpacing.spaceXs,
+            runSpacing: AppSpacing.spaceXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: tags,
+          );
+    final amountStyle = AppTypography.currencyBody.copyWith(
+      fontWeight: FontWeight.w600,
     );
     final amount = BookAmount(
       entry: entry,
       style: amountStyle,
       language: language,
     );
-    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     final content = LayoutBuilder(
       builder: (context, constraints) {
+        final amountWidth = _amountWidth(context, amountStyle, language);
         final beside =
-            _amountWidth(context, amountStyle, language) <=
-            constraints.maxWidth * transactionRowAmountMaxShare;
+            amountWidth <= constraints.maxWidth * transactionRowAmountMaxShare;
         final leading = transaction is Transfer
-            ? const CategoryIcon.transfer()
+            ? const CategoryIcon.transfer(
+                size: TransactionRowTokens.leadingIconSize,
+              )
             : CategoryIcon(
                 labels.categoryIconNameOf(transaction)!,
                 iconKey: labels.categoryIconKeyOf(transaction),
+                size: TransactionRowTokens.leadingIconSize,
               );
+        // Room for the texts: what the icon and its gap leave.
+        final textsWidth =
+            constraints.maxWidth -
+            TransactionRowTokens.leadingIconSize -
+            AppSpacing.spaceSmMd;
+        // With tags, or with larger text, the name and the tags are tier 1
+        // and the note has the line under it; otherwise the note follows
+        // the name on the same line.
+        final noteBelow = noteOnItsLine || tagWrap != null;
+        Widget tierOne() {
+          if (noteBelow) {
+            return Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [title, ?tagWrap],
+            );
+          }
+          if (noteText == null) return title;
+          // What the name and the note share, less the " · ". The name keeps
+          // its width when both fit, and at least 55% of it otherwise.
+          final separator = Text(' · ', style: secondary);
+          final room =
+              (beside
+                  ? textsWidth - amountWidth - AppSpacing.spaceSm
+                  : textsWidth) -
+              _textWidth(context, ' · ', secondary);
+          final titleWidth = _textWidth(
+            context,
+            labels.titleOf(transaction),
+            AppTypography.labelLg,
+          );
+          final noteWidth = _textWidth(context, note, AppTypography.bodyMd);
+          final titleRoom = titleWidth + noteWidth <= room
+              ? titleWidth + 1
+              : math.min(titleWidth, math.max(room * 0.55, room - noteWidth));
+          return Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: math.max(titleRoom, 0)),
+                child: title,
+              ),
+              separator,
+              Expanded(child: noteText),
+            ],
+          );
+        }
+
+        final texts = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            tierOne(),
+            if (noteBelow && noteText != null) noteText,
+            Text(meta, style: secondary),
+            if (sync.any) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              SyncRowNotice(state: sync),
+            ],
+          ],
+        );
         if (beside) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,31 +443,25 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         ),
         onTap: () => unawaited(_open()),
         excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLowest,
-            borderRadius: radius,
-            boxShadow: context.appElevation.level1Row,
-          ),
-          child: _RejectedEdge(
-            shown: sync.rejected,
-            radius: radius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: FocusRing(
-                borderRadius: radius,
-                child: InkWell(
-                  focusNode: _focus,
-                  onTap: () => unawaited(_open()),
-                  borderRadius: radius,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: transactionRowMinHeight,
+        child: _RejectedEdge(
+          shown: sync.rejected,
+          child: Material(
+            type: MaterialType.transparency,
+            child: FocusRing(
+              borderRadius: BorderRadius.zero,
+              child: InkWell(
+                focusNode: _focus,
+                onTap: () => unawaited(_open()),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: TransactionRowTokens.minHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.spaceSmMd,
+                      horizontal: AppSpacing.spaceMd,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.spaceMd),
-                      child: content,
-                    ),
+                    child: content,
                   ),
                 ),
               ),
@@ -409,6 +470,19 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         ),
       ),
     );
+  }
+
+  /// How wide [text] is drawn in [style] on one line, at the text size now.
+  static double _textWidth(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final result = painter.width;
+    painter.dispose();
+    return result;
   }
 
   /// How wide the amount (or the fee line, whichever is wider) is drawn.
@@ -453,36 +527,30 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
 }
 
 /// [child] with, when [shown], a [syncRejectedEdgeWidth] `error` edge on
-/// its left, clipped to the card's [radius].
+/// its left, inside the row (the block of the day clips its corners).
 class _RejectedEdge extends StatelessWidget {
-  const new({required this.shown, required this.radius, required this.child});
+  const new({required this.shown, required this.child});
 
   final bool shown;
-  final BorderRadius radius;
   final Widget child;
 
   @override
   Widget build(BuildContext context) =>
       // The same widgets whether shown or not, so a row that becomes
-      // refused keeps its focus; it clips only with the edge, so the focus
-      // ring outside the card shows otherwise.
-      ClipRRect(
-        borderRadius: radius,
-        clipBehavior: shown ? Clip.antiAlias : Clip.none,
-        child: DecoratedBox(
-          key: const ValueKey('sync-row-edge'),
-          decoration: BoxDecoration(
-            border: Border(
-              left: shown
-                  ? BorderSide(
-                      color: context.appColors.error,
-                      width: syncRejectedEdgeWidth,
-                    )
-                  : BorderSide.none,
-            ),
+      // refused keeps its focus.
+      DecoratedBox(
+        key: const ValueKey('sync-row-edge'),
+        decoration: BoxDecoration(
+          border: Border(
+            left: shown
+                ? BorderSide(
+                    color: context.appColors.error,
+                    width: syncRejectedEdgeWidth,
+                  )
+                : BorderSide.none,
           ),
-          child: child,
         ),
+        child: child,
       );
 }
 

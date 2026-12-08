@@ -15,6 +15,7 @@ import 'package:our_money/presentation/book/book_providers.dart'
     show bookSnapshotProvider;
 import 'package:our_money/presentation/budgets/budget_labels.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/reports/category_chart.dart'
     show reportsTextStacked;
 import 'package:our_money/presentation/reports/trend_providers.dart';
@@ -36,8 +37,8 @@ const double _pointSize = 6;
 ///
 /// - the period selector `‹ Kỳ 12/2026 ›`: the last of the [trendPeriodCount]
 ///   periods shown, and the days the window holds ([TrendPeriodChoice]);
-/// - the reports' switch [adjustments] ("Loại Giao dịch điều chỉnh"), with
-///   "Đã loại Giao dịch điều chỉnh" while it is on;
+/// - the `scope-note` of the figures, with "Đã loại Giao dịch điều chỉnh"
+///   while the reports leave adjustment transactions out (the ⋮ menu);
 /// - when filtered to a category ([ReportsTrendCategory]), a chip with its
 ///   name and a cross that removes the filter;
 /// - the `chart-frame`: its title, a text summary line, a bar of Thu and one
@@ -48,11 +49,8 @@ const double _pointSize = 6;
 /// The chart is left out of the screen reader tree; the table holds the same
 /// figures. The figures are the reports' ([periodTrend]).
 class TrendTab extends ConsumerStatefulWidget {
-  /// Creates the tab, with the reports' switch [adjustments] shown in it.
-  const new({super.key, required this.adjustments});
-
-  /// The reports' switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi".
-  final Widget adjustments;
+  /// Creates the tab.
+  const new({super.key});
 
   @override
   ConsumerState<TrendTab> createState() => _TrendTabState();
@@ -197,18 +195,8 @@ class _TrendTabState extends ConsumerState<TrendTab> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        widget.adjustments,
-        if (view.excludeAdjustments) ...[
-          const SizedBox(height: AppSpacing.spaceXs),
-          Text(
-            l10n.reportsAdjustmentsExcluded,
-            key: const ValueKey('trend-adjustments-note'),
-            style: AppTypography.bodySm.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
+        const SizedBox(height: AppSpacing.spaceXs),
+        ScopeNote(adjustmentsExcluded: view.excludeAdjustments),
         if (categoryName != null) ...[
           const SizedBox(height: AppSpacing.spaceMd),
           Align(

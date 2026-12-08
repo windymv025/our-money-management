@@ -13,17 +13,19 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
-import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -99,10 +101,13 @@ class SyncReviewRow extends StatelessWidget {
 Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
 
-/// Home of the current household: "Kỳ này" with the [PeriodCard], "Ghi
+/// Home of the current household: the [PeriodCard] (its first line "Kỳ này
+/// · …" is its heading), "Ghi
 /// nhanh" (the [QuickRecordPanel], only for a member who may record
-/// transactions), "Số dư", then "Giao dịch gần đây" (the five newest
-/// rows of the book). Above them, the sync status: a
+/// transactions), the templates, "Giao dịch gần đây" (the five newest
+/// rows of the book), then "Số dư" (Story 4.15). On an expanded window with
+/// 960 or more of content, two columns 7 : 5: the first four on the left,
+/// "Số dư" on the right. Above them, the sync status: a
 /// [PendingSyncPill] "N Giao dịch chờ đồng bộ" while changes of this
 /// household wait to sync, and nothing at 0, while the count loads or when
 /// it cannot be read (UX-DR384). While the long-unsynced warning shows
@@ -112,10 +117,10 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// need a look ([syncReviewProvider], Story 3.12), the row "N thay đổi cần
 /// xem lại" ([SyncReviewRow]) opens the review screen.
 ///
-/// "Số dư" shows the "Tổng" line and the account groups as on S24
-/// ([AccountSections]: no hidden section, no management buttons, the same
-/// collapsed state; a tap on a card opens its details, S26 below Home)
-/// once a live account that is not hidden exists. Until
+/// "Số dư" shows one row per account group, collapsed by default, then the
+/// "Tổng" line and "Xem Tài khoản tiền" ([HomeBalances]: no hidden section,
+/// its own collapsed state; a tap on a card opens its details, S26 below
+/// Home) once a live account that is not hidden exists. Until
 /// then it is the "Chưa có Tài khoản tiền" empty state: the owner gets
 /// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
 /// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
@@ -182,69 +187,124 @@ class HomeBody extends ConsumerWidget {
             to: _dayOf(period.end),
             mainCurrency: current.mainCurrency,
           );
-    return SingleChildScrollView(
-      padding: padding.copyWith(
-        top: padding.top + AppSpacing.spaceSmMd,
-        bottom: padding.bottom + AppSpacing.spaceXl,
+    final left = <Widget>[
+      PeriodCard(
+        period: period,
+        currency: current.mainCurrency,
+        language: language,
+        income: totals.income,
+        expense: totals.expense,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (pending > 0 && !warned) ...[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: PendingSyncPill(l10n.homePendingSyncCount(pending)),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
-          if (toReview > 0) ...[
-            SyncReviewRow(count: toReview),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
-          _SectionHeading(l10n.homePeriodHeading),
-          const SizedBox(height: AppSpacing.spaceSm),
-          PeriodCard(
-            period: period,
-            currency: current.mainCurrency,
+      if (current.can(HouseholdPermission.recordTransactions)) ...[
+        const SizedBox(height: _sectionGap),
+        _SectionHeading(l10n.homeQuickRecordHeading),
+        const SizedBox(height: AppSpacing.spaceSm),
+        const QuickRecordPanel(),
+        const SizedBox(height: _sectionGap),
+        const HomeTemplates(),
+      ],
+      const SizedBox(height: _sectionGap),
+      _RecentTransactions(loading: ledgerLoading),
+    ];
+    Widget balances({required bool wide}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeading(l10n.homeBalancesHeading),
+        const SizedBox(height: AppSpacing.spaceSm),
+        if (layout != null && layout.hasVisibleAccounts)
+          HomeBalances(
+            layout: layout,
             language: language,
-            income: totals.income,
-            expense: totals.expense,
-          ),
-          if (current.can(HouseholdPermission.recordTransactions)) ...[
-            const SizedBox(height: AppSpacing.spaceLg),
-            _SectionHeading(l10n.homeQuickRecordHeading),
-            const SizedBox(height: AppSpacing.spaceSm),
-            const QuickRecordPanel(),
-            const SizedBox(height: AppSpacing.spaceLg),
-            const HomeTemplates(),
-          ],
-          const SizedBox(height: AppSpacing.spaceLg),
-          _SectionHeading(l10n.homeBalancesHeading),
-          if (layout != null && layout.hasVisibleAccounts)
-            AccountSections(
-              layout: layout,
-              language: language,
-              onTapAccount: (entry) => context.go(
-                AppRoutes.accountDetail(AppDestination.home, entry.account.id),
-              ),
-            )
-          else if (ledgerLoading)
-            // Still loading: nothing rather than an empty state that the
-            // first load may contradict.
-            const SizedBox(height: AppSpacing.spaceLg)
-          else
-            _NoMoneyAccounts(
-              canCreate: current.can(
-                HouseholdPermission.manageAccountsAndCategories,
-              ),
+            wide: wide,
+            onTapAccount: (entry) => context.go(
+              AppRoutes.accountDetail(AppDestination.home, entry.account.id),
             ),
-          const SizedBox(height: AppSpacing.spaceLg),
-          _RecentTransactions(loading: ledgerLoading),
-        ],
-      ),
+          )
+        else if (ledgerLoading)
+          // Still loading: nothing rather than an empty state that the
+          // first load may contradict.
+          const SizedBox(height: AppSpacing.spaceLg)
+        else
+          _NoMoneyAccounts(
+            canCreate: current.can(
+              HouseholdPermission.manageAccountsAndCategories,
+            ),
+          ),
+      ],
+    );
+    final top = <Widget>[
+      if (pending > 0 && !warned) ...[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PendingSyncPill(l10n.homePendingSyncCount(pending)),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+      ],
+      if (toReview > 0) ...[
+        SyncReviewRow(count: toReview),
+        const SizedBox(height: AppSpacing.spaceSm),
+      ],
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final windowClass = windowClassOf(context);
+        final contentWidth = constraints.maxWidth - padding.horizontal;
+        final rightWidth =
+            (contentWidth - AppSpacing.spaceLg) *
+            homeRightColumnFlex /
+            (homeLeftColumnFlex + homeRightColumnFlex);
+        // The content area counts with its margins: at 1280 the area right
+        // of the sidebar is 992, though the columns have 928.
+        final twoColumns =
+            windowClass == WindowClass.expanded &&
+            contentWidth + 2 * windowClass.margin >= homeTwoColumnsFromWidth &&
+            rightWidth >= homeRightColumnMinWidth;
+        return SingleChildScrollView(
+          padding: padding.copyWith(
+            top: padding.top + AppSpacing.spaceSmMd,
+            bottom: padding.bottom + AppSpacing.spaceXl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...top,
+              if (twoColumns)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: homeLeftColumnFlex,
+                      child: Column(
+                        key: const ValueKey('home-left-column'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: left,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.spaceLg),
+                    Expanded(
+                      flex: homeRightColumnFlex,
+                      child: KeyedSubtree(
+                        key: const ValueKey('home-right-column'),
+                        child: balances(wide: true),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                ...left,
+                const SizedBox(height: _sectionGap),
+                balances(wide: false),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
+
+/// The space between Home sections (DESIGN `page-layout` `sectionGap`).
+const double _sectionGap = AppSpacing.spaceMd;
 
 /// "Giao dịch gần đây" (UX-DR124): the heading with "Xem tất cả trong Sổ"
 /// (to the book tab) next to it, then the [homeRecentCount] newest rows
@@ -289,17 +349,15 @@ class _RecentTransactionsList extends ConsumerWidget {
         ),
       );
     } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, entry) in entries.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
+      // One block without a day heading (the rows are of several days).
+      content = DayGroup(
+        rows: [
+          for (final entry in entries)
             TransactionRow(
               key: ValueKey('home-recent-${entry.transaction.id}'),
               entry: entry,
               moment: TransactionRowMoment.dayAndTime,
             ),
-          ],
         ],
       );
     }
@@ -322,14 +380,13 @@ class _RecentTransactionsList extends ConsumerWidget {
               ),
           ],
         ),
-        const SizedBox(height: AppSpacing.spaceSm),
         content,
       ],
     );
   }
 }
 
-/// A Home section heading (`headline-sm`).
+/// A Home section heading (`label-lg`, `on-surface`).
 class _SectionHeading extends StatelessWidget {
   const new(this.text);
 
@@ -340,9 +397,7 @@ class _SectionHeading extends StatelessWidget {
     header: true,
     child: Text(
       text,
-      style: AppTypography.headlineSm.copyWith(
-        color: context.appColors.onSurface,
-      ),
+      style: AppTypography.labelLg.copyWith(color: context.appColors.onSurface),
     ),
   );
 }
@@ -358,14 +413,14 @@ class _NoMoneyAccounts extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return EmptyState(
-      icon: AppDestination.moneyAccounts.icon,
+      icon: AppDestination.accounts.icon,
       title: l10n.emptyMoneyAccountsTitle,
       body: canCreate
           ? l10n.homeNoMoneyAccountsOwnerBody
           : l10n.homeNoMoneyAccountsOthersBody,
       action: canCreate
           ? FilledButton(
-              onPressed: () => context.go(AppDestination.moneyAccounts.path),
+              onPressed: () => context.go(AppDestination.accounts.path),
               child: Text(l10n.homeCreateMoneyAccount),
             )
           : null,

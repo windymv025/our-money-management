@@ -87,7 +87,12 @@ class RecordPickerField extends StatelessWidget {
     required this.onTap,
     this.locked = false,
     this.hint,
+    this.focusNode,
   });
+
+  /// The focus of the field, or `null` for its own; the form moves it here
+  /// after a picker it opened by itself closes.
+  final FocusNode? focusNode;
 
   /// Whether a lock shows before the value.
   final bool locked;
@@ -129,6 +134,7 @@ class RecordPickerField extends StatelessWidget {
       child: FocusRing(
         borderRadius: radius,
         child: InkWell(
+          focusNode: focusNode,
           onTap: onTap,
           borderRadius: radius,
           child: ConstrainedBox(

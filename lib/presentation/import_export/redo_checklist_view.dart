@@ -33,7 +33,7 @@ String? redoItemRoute(RedoItem item) => switch (item) {
   RedoItem.cardSettings ||
   RedoItem.includeInTotal ||
   RedoItem.transferAsExpense ||
-  RedoItem.installments => AppRoutes.moneyAccounts,
+  RedoItem.installments => AppRoutes.accounts,
   RedoItem.recurring => AppRoutes.recurring,
   RedoItem.templates => AppRoutes.templates,
   RedoItem.budgets => AppRoutes.reports,

@@ -35,6 +35,11 @@ final Finder _weekValue = find.byKey(
   const ValueKey('household-settings-week-start-value'),
 );
 
+/// Whether the switch in [row] is on.
+bool _switchOf(WidgetTester tester, Finder row) => tester
+    .widget<Switch>(find.descendant(of: row, matching: find.byType(Switch)))
+    .value;
+
 final Finder _dialog = find.byKey(householdSettingsConfirmKey);
 
 /// Scrolls the sheet to choice [value] and taps it.
@@ -92,18 +97,18 @@ void main() {
     expect(find.byType(HouseholdSettingsBody), findsOneWidget);
     expect(find.text(vi.householdSettingsSubcategories), findsOneWidget);
     expect(find.text(vi.householdSettingsSubcategoriesHelper), findsOneWidget);
-    expect(tester.widget<SwitchListTile>(_row).value, isTrue);
+    expect(_switchOf(tester, _row), isTrue);
 
     await tester.tap(_row);
     await tester.pumpAndSettle();
     expect(settings.calls, [(householdId: testHouseholdId, enabled: false)]);
     expect(households.households!.single.subcategoriesEnabled, isFalse);
-    expect(tester.widget<SwitchListTile>(_row).value, isFalse);
+    expect(_switchOf(tester, _row), isFalse);
 
     await tester.tap(_row);
     await tester.pumpAndSettle();
     expect(settings.calls.last.enabled, isTrue);
-    expect(tester.widget<SwitchListTile>(_row).value, isTrue);
+    expect(_switchOf(tester, _row), isTrue);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -116,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text(vi.failureSyncRejected), findsOneWidget);
-    expect(tester.widget<SwitchListTile>(_row).value, isTrue);
+    expect(_switchOf(tester, _row), isTrue);
   });
 
   for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
@@ -149,7 +154,7 @@ void main() {
       final (households, settings) = await pump(tester);
       expect(find.text(vi.householdSettingsCarryOver), findsOneWidget);
       expect(find.text(vi.householdSettingsCarryOverHelper), findsOneWidget);
-      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+      expect(_switchOf(tester, carryRow), isFalse);
 
       await tester.tap(carryRow);
       await tester.pumpAndSettle();
@@ -167,7 +172,7 @@ void main() {
         (householdId: testHouseholdId, enabled: true),
       ]);
       expect(households.households!.single.carryOverEnabled, isTrue);
-      expect(tester.widget<SwitchListTile>(carryRow).value, isTrue);
+      expect(_switchOf(tester, carryRow), isTrue);
 
       await tester.tap(carryRow);
       await tester.pumpAndSettle();
@@ -175,7 +180,7 @@ void main() {
       await tester.tap(find.text(vi.householdSettingsChange));
       await tester.pumpAndSettle();
       expect(settings.carryOverCalls.last.enabled, isFalse);
-      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+      expect(_switchOf(tester, carryRow), isFalse);
       // No other setting was touched.
       expect(settings.calls, isEmpty);
     });
@@ -187,13 +192,13 @@ void main() {
       await tester.tap(find.text(vi.commonCancel));
       await tester.pumpAndSettle();
       expect(settings.carryOverCalls, isEmpty);
-      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+      expect(_switchOf(tester, carryRow), isFalse);
     });
 
     for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
       testWidgets('${role.name}: reads "Tắt", no switch', (tester) async {
         final (_, settings) = await pump(tester, role: role);
-        expect(find.byType(SwitchListTile), findsNothing);
+        expect(find.byType(Switch), findsNothing);
         expect(
           find.byKey(const ValueKey('household-settings-carry-over-value')),
           findsOneWidget,

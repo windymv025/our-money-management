@@ -7,6 +7,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -17,27 +18,26 @@ const double periodTileIconCircleSize = 32;
 /// Size of the icons of the Period card.
 const double periodCardIconSize = 18;
 
-/// The Period card of Home (DESIGN `summary-card`): the current [period]
-/// with its days and which day today is, what remains (income minus
-/// expense), and the income and expense, all in [currency] and formatted
-/// for [language]. Always says what the figures leave out (FR-24, FR-13):
-/// internal transfers are not in them (`incomeExpenseTotals`), their fees
-/// are in the expense.
+/// The Period card (DESIGN `summary-card`): the [period] with its days and
+/// which day today is, what remains (income minus expense), and the income
+/// and expense, all in [currency] and formatted for [language]. Always says
+/// what the figures leave out (FR-24, FR-13) with a [ScopeNote]: internal
+/// transfers are not in them (`incomeExpenseTotals`), their fees are in the
+/// expense.
 ///
-/// The book shows it for the range it shows: without "Ngày x/y" unless
-/// [showDayOfPeriod], and with "Còn lại" rather than "Còn lại trong Kỳ"
-/// unless [remainingInPeriod].
+/// With [home] (Home, the default) it is the lean variant of Story 4.13:
+/// the first line "Kỳ này · 05/11/2026 – 04/12/2026 · Ngày 24/30" is the
+/// heading of the card for screen readers; "Còn lại trong Kỳ" and its figure
+/// are on the next line, then the tiles Thu and Chi without an icon, then
+/// the scope note: about 180 tall at normal text size. Otherwise (the
+/// reports) the first line is the range with a calendar icon and, with
+/// [showDayOfPeriod], the chip "Ngày x/y"; the tiles have their round icon;
+/// what remains is "Còn lại" rather than "Còn lại trong Kỳ" unless
+/// [remainingInPeriod].
 ///
-/// With a [matchCount], it is the card of the results of the book's search
-/// and filters ("Tổng của kết quả", Story 4.5): its first line says "N
-/// Giao dịch khớp" instead of the range and the day chip, and what remains
-/// is "Còn lại"; [income] and [expense] are those of the results.
-///
-/// With a [carryOver] (the book's "Chuyển từ Kỳ trước", FR-54), what
-/// remains includes it; [income] and [expense] never do.
-///
-/// A [note] is a third scope line under the two (the reports' "Đã loại
-/// Giao dịch điều chỉnh", Story 4.7).
+/// With [adjustmentsExcluded] (the reports' "Loại Giao dịch điều chỉnh",
+/// Story 4.7) the scope note also says that adjustment transactions are left
+/// out.
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -47,11 +47,10 @@ class PeriodCard extends StatelessWidget {
     required this.language,
     this.income = 0,
     this.expense = 0,
+    this.home = true,
     this.showDayOfPeriod = true,
     this.remainingInPeriod = true,
-    this.matchCount,
-    this.note,
-    this.carryOver,
+    this.adjustmentsExcluded = false,
   });
 
   /// The current period.
@@ -71,164 +70,171 @@ class PeriodCard extends StatelessWidget {
   /// when refunds outweigh it (shown with `+`, as income).
   final int expense;
 
-  /// Whether the chip "Ngày x/y" says which day of [period] today is.
+  /// Whether this is the lean variant of Home.
+  final bool home;
+
+  /// Whether the chip "Ngày x/y" says which day of [period] today is (not
+  /// on Home, where it is always in the first line).
   final bool showDayOfPeriod;
 
   /// Whether what remains is labelled "Còn lại trong Kỳ" (a period) rather
   /// than "Còn lại" (another range).
   final bool remainingInPeriod;
 
-  /// How many rows the book's results have, or `null` for the card of a
-  /// range.
-  final int? matchCount;
-
-  /// A third scope line under "Không gồm Chuyển khoản nội bộ" and "Không
-  /// gồm Quỹ riêng của người khác", or `null` for none.
-  final String? note;
-
-  /// What earlier periods carry into [period], in minor units of
-  /// [currency], or `null` for none.
-  final int? carryOver;
+  /// Whether adjustment transactions are left out of the figures.
+  final bool adjustmentsExcluded;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final caption = AppTypography.bodySm.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    final remaining = income - expense + (carryOver ?? 0);
+    final remaining = income - expense;
     final range = l10n.homePeriodRange(
       _day(period.start, language),
       _day(period.end, language),
     );
-    final matchCount = this.matchCount;
-    final note = this.note;
-    final card = DecoratedBox(
+    final remainingLabel = Text(
+      remainingInPeriod ? l10n.homePeriodRemaining : l10n.bookRemaining,
+      style: AppTypography.labelMd.copyWith(color: colors.onSurfaceVariant),
+    );
+    final remainingFigure = MoneyText(
+      Money(remaining, currency),
+      language: language,
+      style: AppTypography.currencyDisplay.copyWith(color: colors.primary),
+    );
+    final tiles = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _PeriodTile(
+            icon: home ? null : Symbols.arrow_downward_rounded,
+            iconColor: colors.income,
+            label: l10n.homePeriodIncome,
+            figure: Money(income, currency),
+            tone: AmountTone.income,
+            language: language,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Expanded(
+          child: _PeriodTile(
+            icon: home ? null : Symbols.arrow_upward_rounded,
+            iconColor: colors.expense,
+            label: l10n.homePeriodExpense,
+            figure: Money(expense, currency),
+            tone: AmountTone.expense,
+            language: language,
+          ),
+        ),
+      ],
+    );
+    final scope = ScopeNote(adjustmentsExcluded: adjustmentsExcluded);
+    final Widget content;
+    if (home) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.spaceMd),
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.homePeriodEyebrow(range, period.dayNumber, period.dayCount),
+              key: const ValueKey('period-card-eyebrow'),
+              // `eyebrowTypography` of DESIGN: label-md keeps it on one
+              // line at 360 wide.
+              style: AppTypography.labelMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: AppSpacing.spaceSm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [remainingLabel, remainingFigure],
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          tiles,
+          scope,
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.spaceMd),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.spaceSm,
+            runSpacing: AppSpacing.spaceXs,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Symbols.calendar_today_rounded,
+                    size: periodCardIconSize,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  Flexible(
+                    child: Text(
+                      range,
+                      style: AppTypography.labelLg.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (showDayOfPeriod)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainer,
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(AppRadius.full),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.space2xs,
+                      horizontal: AppSpacing.spaceSm,
+                    ),
+                    child: Text(
+                      l10n.homePeriodDay(period.dayNumber, period.dayCount),
+                      style: AppTypography.labelMd.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          remainingLabel,
+          remainingFigure,
+          const SizedBox(height: AppSpacing.spaceSm),
+          tiles,
+          scope,
+        ],
+      );
+    }
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
         boxShadow: context.appElevation.level1,
       ),
+      // Little padding under the scope note: its button is already 48 tall.
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (matchCount != null)
-              Text(
-                l10n.bookFilterMatchCount(matchCount),
-                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-              )
-            else
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.spaceSm,
-                runSpacing: AppSpacing.spaceXs,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Symbols.calendar_today_rounded,
-                        size: periodCardIconSize,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.spaceSm),
-                      Flexible(
-                        child: Text(
-                          range,
-                          style: AppTypography.labelLg.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (showDayOfPeriod)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainer,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(AppRadius.full),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.space2xs,
-                          horizontal: AppSpacing.spaceSm,
-                        ),
-                        child: Text(
-                          l10n.homePeriodDay(period.dayNumber, period.dayCount),
-                          style: AppTypography.labelMd.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            const SizedBox(height: AppSpacing.spaceSmMd),
-            Text(
-              remainingInPeriod && matchCount == null
-                  ? l10n.homePeriodRemaining
-                  : l10n.bookRemaining,
-              style: AppTypography.labelMd.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            MoneyText(
-              Money(remaining, currency),
-              language: language,
-              style: AppTypography.currencyDisplay.copyWith(
-                color: colors.primary,
-              ),
-            ),
-            Text(l10n.homePeriodScopeTransfers, style: caption),
-            Text(l10n.homePeriodScopePrivateFunds, style: caption),
-            if (note != null)
-              Text(
-                note,
-                key: const ValueKey('period-card-note'),
-                style: caption,
-              ),
-            const SizedBox(height: AppSpacing.spaceSmMd),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _PeriodTile(
-                    icon: Symbols.arrow_downward_rounded,
-                    iconColor: colors.income,
-                    label: l10n.homePeriodIncome,
-                    figure: Money(income, currency),
-                    tone: AmountTone.income,
-                    language: language,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.spaceSm),
-                Expanded(
-                  child: _PeriodTile(
-                    icon: Symbols.arrow_upward_rounded,
-                    iconColor: colors.expense,
-                    label: l10n.homePeriodExpense,
-                    figure: Money(expense, currency),
-                    tone: AmountTone.expense,
-                    language: language,
-                  ),
-                ),
-              ],
-            ),
-          ],
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.spaceMd,
+          0,
+          AppSpacing.spaceMd,
+          AppSpacing.space2xs,
         ),
+        child: content,
       ),
-    );
-    if (matchCount == null) return card;
-    return Semantics(
-      container: true,
-      label: l10n.bookResultsTitle,
-      child: card,
     );
   }
 
@@ -236,9 +242,10 @@ class PeriodCard extends StatelessWidget {
       formatDay(day.year, day.month, day.day, language);
 }
 
-/// One `summary-card` tile: a tinted icon circle, a label and a figure
-/// signed and coloured by [tone]. The label already says "Thu" or "Chi", so
-/// the figure reads as the amount alone.
+/// One `summary-card` tile: a label and a figure signed and coloured by
+/// [tone], with a tinted icon circle when it has an [icon] (not on Home). The
+/// label already says "Thu" or "Chi", so the figure reads as the amount
+/// alone.
 class _PeriodTile extends StatelessWidget {
   const new({
     required this.icon,
@@ -249,7 +256,7 @@ class _PeriodTile extends StatelessWidget {
     required this.language,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final Color iconColor;
   final String label;
   final Money figure;
@@ -259,6 +266,7 @@ class _PeriodTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final icon = this.icon;
     return MergeSemantics(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -266,26 +274,31 @@ class _PeriodTile extends StatelessWidget {
           borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceSm),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.spaceSm,
+            vertical: icon == null ? AppSpacing.spaceXs : AppSpacing.spaceSm,
+          ),
           child: Row(
             children: [
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(
-                    dimension: periodTileIconCircleSize,
-                    child: Icon(
-                      icon,
-                      size: periodCardIconSize,
-                      color: iconColor,
+              if (icon != null) ...[
+                ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox.square(
+                      dimension: periodTileIconCircleSize,
+                      child: Icon(
+                        icon,
+                        size: periodCardIconSize,
+                        color: iconColor,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.spaceSm),
+                const SizedBox(width: AppSpacing.spaceSm),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

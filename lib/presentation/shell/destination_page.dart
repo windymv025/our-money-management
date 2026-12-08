@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart' show AppRoutes;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -15,7 +19,6 @@ import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
-import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// Builds the content of a [DestinationPage]. [padding] keeps the content
 /// clear of the bars and the window edges; put it inside the scroll view so
@@ -28,11 +31,14 @@ typedef DestinationBodyBuilder = Widget Function(
 /// The screen of one [AppDestination]: its [body], or its [EmptyState] until
 /// the feature exists.
 ///
-/// On compact and medium windows it has the [AppTopBar]: on a tab root the
+/// On compact and medium windows it has the [AppTopBar]: on a tab root (and
+/// on the funds segment of Accounts, [AppDestination.showsAsTabRoot]) the
 /// household switcher and role chip ([HouseholdIdentity]), or the app name
 /// while the household loads, when there is none and when it cannot be
-/// read ([shownHouseholdOf]); on a child screen a back button and the
-/// destination name ([AppDestination.compactLabel]). The content uses the
+/// read ([shownHouseholdOf]), and at the end of the bar, after [actions], the
+/// ⚙ button ([HubButton]) that opens the household and settings hub; on a
+/// child screen a back button and the destination name
+/// ([AppDestination.compactLabel]). The content uses the
 /// window class margin and, on medium windows, is at most
 /// [mediumMaxContentWidth] wide and centred. On expanded windows there is
 /// no top bar (the sidebar navigates): the destination name
@@ -84,27 +90,40 @@ class DestinationPage extends ConsumerWidget {
             children: [
               const OfflineBanner(),
               Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: windowClass.margin),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.spaceLg),
-                        child: _withActions(
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              title ?? destination.label(l10n),
-                              style: AppTypography.headlineSm.copyWith(
-                                color: context.appColors.onSurface,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth:
+                          expandedMaxContentWidth + 2 * windowClass.margin,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: windowClass.margin,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.spaceLg,
+                            ),
+                            child: _withActions(
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title ?? destination.label(l10n),
+                                  style: AppTypography.headlineSm.copyWith(
+                                    color: context.appColors.onSurface,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          Expanded(child: content(context, EdgeInsets.zero)),
+                        ],
                       ),
-                      Expanded(child: content(context, EdgeInsets.zero)),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -115,7 +134,7 @@ class DestinationPage extends ConsumerWidget {
     }
     // A screen with its own title sits below the destination, even below a
     // tab root (S12 under Home or the book).
-    final tabRoot = destination.isTabRoot && title == null;
+    final tabRoot = destination.showsAsTabRoot && title == null;
     final household = tabRoot
         ? shownHouseholdOf(ref.watch(currentHouseholdProvider))
         : null;
@@ -129,7 +148,8 @@ class DestinationPage extends ConsumerWidget {
             ? null
             : HouseholdIdentity(household: household),
         leading: tabRoot ? AppTopBarLeading.none : AppTopBarLeading.back,
-        actions: actions,
+        onLeadingPressed: tabRoot ? null : () => _goBack(context),
+        actions: tabRoot ? [...?actions, const HubButton()] : actions,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -157,6 +177,21 @@ class DestinationPage extends ConsumerWidget {
     );
   }
 
+  /// Back: pops the route; when nothing is below it (a link opened it), goes
+  /// to the screen it belongs to.
+  void _goBack(BuildContext context) {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go(
+        destination == AppDestination.householdHub
+            ? AppRoutes.home
+            : destination.tab.path,
+      );
+    }
+  }
+
   /// [heading] with the [actions] after it, or [heading] alone.
   Widget _withActions(Widget heading) {
     final buttons = actions;
@@ -180,59 +215,37 @@ class DestinationPage extends ConsumerWidget {
   }
 }
 
+/// The ⚙ button at the end of the top bar of a tab root on compact and
+/// medium windows (UX-DR443): reads "Hộ và Cài đặt" and opens the hub
+/// ([AppRoutes.household]) over the tab, so Back returns to the tab and its
+/// scroll position.
+class HubButton extends StatelessWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('hub-button'),
+    tooltip: AppLocalizations.of(context).navHouseholdAndSettings,
+    icon: const Icon(Symbols.settings_rounded),
+    onPressed: () => context.push(AppRoutes.household),
+  );
+}
+
 /// A row of the household hub (`householdHubBody`) that opens
-/// [destination]: its icon, its name ([AppDestination.compactLabel]) and a
-/// chevron, at least [hubLinkRowMinHeight] tall.
+/// [destination]: a `settings-row` with its icon, its name
+/// ([AppDestination.compactLabel]) and a chevron.
 class HubLinkRow extends StatelessWidget {
   /// Creates the row that opens [destination].
   const new({super.key, required this.destination});
 
-  /// The destination opened, a child screen of the household tab.
+  /// The destination opened, a child screen of the hub.
   final AppDestination destination;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final row = Material(
-      type: MaterialType.transparency,
-      child: FocusRing(
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
-        child: InkWell(
-          onTap: () => context.go(destination.path),
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: hubLinkRowMinHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceSm,
-              ),
-              child: Row(
-                children: [
-                  Icon(destination.icon, color: colors.onSurfaceVariant),
-                  const SizedBox(width: AppSpacing.spaceMd),
-                  Expanded(
-                    child: Text(
-                      destination.compactLabel(AppLocalizations.of(context)),
-                      style: AppTypography.bodyLg.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Symbols.chevron_right_rounded,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return MergeSemantics(child: Semantics(button: true, child: row));
-  }
+  Widget build(BuildContext context) => SettingsRow(
+    icon: destination.icon,
+    label: destination.compactLabel(AppLocalizations.of(context)),
+    onTap: () => unawaited(context.push(destination.path)),
+  );
 }
-
-/// Minimum height of a [HubLinkRow] (DESIGN `picker-sheet` `rowMinHeight`).
-const double hubLinkRowMinHeight = 56;

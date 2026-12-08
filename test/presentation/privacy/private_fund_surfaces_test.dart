@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart' show SemanticsNode;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
@@ -6,11 +7,11 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
-import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -109,9 +110,19 @@ void _expectSealed(WidgetTester tester, String where, {String? typed}) {
   }
 }
 
-/// The only Period card on screen.
-PeriodCard _periodCard(WidgetTester tester) =>
-    tester.widgetList<PeriodCard>(find.byType(PeriodCard)).single;
+/// The income and expense of the only Period card (Home, reports) or totals
+/// strip (the book) on screen.
+({int income, int expense}) _periodCard(WidgetTester tester) {
+  final cards = tester.widgetList<PeriodCard>(find.byType(PeriodCard));
+  if (cards.isNotEmpty) {
+    final card = cards.single;
+    return (income: card.income, expense: card.expense);
+  }
+  final strip = tester
+      .widgetList<SummaryStrip>(find.byType(SummaryStrip))
+      .single;
+  return (income: strip.income, expense: strip.expense);
+}
 
 Finder _inside(Finder parent, Finder matching) =>
     find.descendant(of: parent, matching: matching);
@@ -124,9 +135,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// The chip of book filter [field].
-Finder _chip(BookFilterField field) =>
-    find.byKey(ValueKey('book-filter-${field.name}'));
+/// Opens the filter sheet or popover and taps its row [row].
+Future<void> _openFilterRow(WidgetTester tester, String row) async {
+  await _tap(tester, find.byKey(const ValueKey('book-filter-button')));
+  await _tap(tester, find.byKey(ValueKey('book-filter-row-$row')));
+}
 
 /// Every option of the open filter sheet, by its key name.
 List<String> _filterOptions(WidgetTester tester) => [
@@ -194,7 +207,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       expect(find.text(sharedTemplateName), findsOneWidget);
       expect(find.text(_money(bankBalance)), findsWidgets);
       for (final (id, title) in [
@@ -224,7 +237,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       for (final (id, title) in [
         (household.transferInId, toLan()),
         (household.transferOutId, fromLan()),
@@ -252,6 +265,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpMinh(tester, location: '/book', size: tallCompactSize);
 
+      await _tap(tester, find.byKey(const ValueKey('book-search-button')));
       await tester.enterText(
         find.byKey(const ValueKey('book-search')),
         privateIncomeNote,
@@ -263,7 +277,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('book-search-clear')));
       await tester.pumpAndSettle();
 
-      await _tap(tester, _chip(BookFilterField.accounts));
+      await _openFilterRow(tester, 'accounts');
       final options = _filterOptions(tester);
       expect(options, contains(bookBankId));
       expect(options, isNot(contains(secretFundId)));
@@ -281,6 +295,13 @@ void main() {
         }
       }
       _expectSealed(tester, 'filter Tài khoản tiền');
+      // The "Quỹ" row has none of her private funds either.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(const ValueKey('book-filter-row-funds')));
+      expect(_filterOptions(tester), isNot(contains(secretFundId)));
+      expect(_filterOptions(tester), isNot(contains('type-fund')));
+      _expectSealed(tester, 'filter Quỹ');
       semantics.dispose();
     });
 
@@ -292,10 +313,10 @@ void main() {
       expect(find.byKey(const ValueKey('book-table')), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
       expect(find.text(fromLan()), findsOneWidget);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       _expectSealed(tester, 'S14');
 
-      await _tap(tester, _chip(BookFilterField.accounts));
+      await _openFilterRow(tester, 'accounts');
       expect(_filterOptions(tester), isNot(contains(secretFundId)));
       await _tap(
         tester,
@@ -303,12 +324,9 @@ void main() {
       );
       await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
 
-      final strip = find.byKey(const ValueKey('book-table-results'));
-      expect(strip, findsOneWidget);
-      expect(
-        _inside(strip, find.text(vi.homePeriodScopePrivateFunds)),
-        findsOneWidget,
-      );
+      // Filtered on one account: its card, with the note under it.
+      expect(find.byKey(const ValueKey('book-account-card')), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
       expect(find.text(fromLan()), findsOneWidget);
       _expectSealed(tester, 'S14 filtered');
@@ -393,7 +411,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await pumpMinh(tester, location: AppRoutes.moneyAccounts);
+      await pumpMinh(tester, location: AppRoutes.accounts);
 
       final card = find.byKey(const ValueKey('account-card-$bookBankId'));
       expect(card, findsOneWidget);
@@ -412,10 +430,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpMinh(
         tester,
-        location: AppRoutes.accountDetail(
-          AppDestination.moneyAccounts,
-          bookBankId,
-        ),
+        location: AppRoutes.accountDetail(AppDestination.accounts, bookBankId),
         size: _tallerExpandedSize,
       );
 
@@ -443,22 +458,23 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
-      for (final tab in ReportsTab.values) {
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
+      // Chi · Thu are the cells of the strip, on Danh mục only (Story 4.16):
+      // pick the kind there, then visit the other tabs.
+      for (final kind in ['income', 'expense']) {
         await _tap(
           tester,
-          find.byKey(ValueKey('reports-breakdown-${tab.name}')),
+          find.byKey(const ValueKey('reports-breakdown-category')),
         );
-        if (tab == ReportsTab.fund) {
-          // The fund tab has no Chi · Thu switch.
-          expect(find.byKey(const ValueKey('reports-kind')), findsNothing);
-          _expectSealed(tester, 'Báo cáo › ${tab.name}');
-          continue;
-        }
-        for (final kind in ['income', 'expense']) {
-          final segment = find.byKey(ValueKey('reports-kind-$kind'));
-          expect(segment, findsOneWidget, reason: '${tab.name} › $kind');
-          await _tap(tester, segment);
+        final segment = find.byKey(ValueKey('reports-kind-$kind'));
+        expect(segment, findsOneWidget, reason: 'category › $kind');
+        await _tap(tester, segment);
+        _expectSealed(tester, 'Báo cáo › category › $kind');
+        for (final tab in ReportsTab.values.skip(1)) {
+          await _tap(
+            tester,
+            find.byKey(ValueKey('reports-breakdown-${tab.name}')),
+          );
           _expectSealed(tester, 'Báo cáo › ${tab.name} › $kind');
         }
       }
@@ -483,13 +499,13 @@ void main() {
       var card = _periodCard(tester);
       expect(card.income, sharedIncome + privateIncome);
       expect(card.expense, sharedExpense + privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
 
       await pumpLan(tester, location: '/book', size: tallCompactSize);
       card = _periodCard(tester);
       expect(card.income, sharedIncome + privateIncome);
       expect(card.expense, sharedExpense + privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       for (final id in [
         household.privateIncomeId,
         household.privateExpenseId,
@@ -508,7 +524,7 @@ void main() {
 
     testWidgets('S24: her fund by its name with the badge', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpLan(tester, location: AppRoutes.moneyAccounts);
+      await pumpLan(tester, location: AppRoutes.accounts);
 
       final card = find.byKey(const ValueKey('account-card-$secretFundId'));
       expect(card, findsOneWidget);
@@ -535,7 +551,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income - sharedIncome, privateIncome);
       expect(card.expense - sharedExpense, privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
     });
   });
 
@@ -575,7 +591,7 @@ void main() {
       ),
     );
 
-    expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+    expect(find.text(vi.scopeNoteLine), findsOneWidget);
     expect(find.byType(PrivateFundBadge), findsNothing);
   });
 }

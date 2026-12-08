@@ -21,6 +21,7 @@ void main() {
       expect(WindowClass.medium.margin, 24);
       expect(WindowClass.expanded.margin, 32);
       expect(mediumMaxContentWidth, 680);
+      expect(expandedMaxContentWidth, 1200);
     });
   });
 

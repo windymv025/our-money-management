@@ -155,7 +155,7 @@ void main() {
     tester,
   ) async {
     final server = _seeded();
-    final router = await _pump(tester, server, location: '/household/accounts');
+    final router = await _pump(tester, server, location: '/accounts');
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('deleted-accounts-entry')),
       200,
@@ -186,7 +186,7 @@ void main() {
 
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/household/accounts');
+    expect(currentPath(router), '/accounts');
     expect(find.byKey(const ValueKey('account-card-old')), findsOneWidget);
   });
 
@@ -271,7 +271,7 @@ void main() {
     final router = await _pump(tester, _seeded());
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/household/accounts');
+    expect(currentPath(router), '/accounts');
     expect(find.byType(MoneyAccountsBody), findsOneWidget);
   });
 

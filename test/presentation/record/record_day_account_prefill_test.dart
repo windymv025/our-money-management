@@ -240,7 +240,7 @@ void main() {
       tester,
       _seeded(),
       size: expandedSize,
-      location: '/household/accounts/$bankId',
+      location: '/accounts/$bankId',
     );
 
     await tester.tap(find.byKey(const ValueKey('sidebar-record')));
@@ -256,7 +256,7 @@ void main() {
     final router = await pumpRecord(
       tester,
       server,
-      location: '/household/accounts/$bankId',
+      location: '/accounts/$bankId',
     );
 
     await tester.tap(find.byKey(fabRecordKey));

@@ -33,7 +33,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
 
-const String _path = '/household/funds';
+const String _path = '/accounts/funds';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -195,7 +195,10 @@ void main() {
       'order; archived funds collapsed at the end', (tester) async {
     await _pump(tester, _seeded());
     expect(find.byType(FundsBody), findsOneWidget);
-    expect(find.text(vi.fundCreate), findsOneWidget);
+    expect(find.byKey(const ValueKey('funds-create')), findsOneWidget);
+    // In the top bar only: the content has no big button.
+    expect(find.text(vi.fundCreate), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
     expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
     // 500.000 + 1.200.000 + 100.000 (archived); the USD fund is out.
     expect(find.text(_money(1800000)), findsOneWidget);
@@ -250,7 +253,7 @@ void main() {
       findsOneWidget,
     );
     // The same card, with its badge, on S24.
-    router.go('/household/accounts');
+    router.go('/accounts');
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: _card('FP'), matching: find.byType(PrivateFundBadge)),
@@ -280,7 +283,7 @@ void main() {
     expect(find.text('Quỹ của Lan'), findsNothing);
     expect(find.text(_money(1800000)), findsOneWidget);
     expect(find.byType(PrivateFundBadge), findsNothing);
-    router.go('/household/accounts');
+    router.go('/accounts');
     await tester.pumpAndSettle();
     expect(_card('FX'), findsNothing);
     expect(find.text('Quỹ của Lan'), findsNothing);
@@ -293,7 +296,7 @@ void main() {
     final server = _seeded();
     final receiving = FakePrivateReceivingPublisher();
     await _pump(tester, server, receiving: receiving);
-    await tester.tap(find.text(vi.fundCreate));
+    await tester.tap(find.byKey(const ValueKey('funds-create')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-form-scope')));
     await tester.pumpAndSettle();
@@ -425,7 +428,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FundsBody), findsOneWidget);
 
-    await tester.tap(find.text(vi.fundCreate));
+    await tester.tap(find.byKey(const ValueKey('funds-create')));
     await tester.pumpAndSettle();
     final form = tester.widget<AccountFormScreen>(
       find.byType(AccountFormScreen),
@@ -499,7 +502,10 @@ void main() {
       await _pump(tester, _seeded(), role: role, writeLocked: writeLocked);
       expect(_card('F1'), findsOneWidget);
       expect(find.text(_money(500000)), findsOneWidget);
-      expect(find.text(vi.fundCreate), creates ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('funds-create')),
+        creates ? findsOneWidget : findsNothing,
+      );
       await tester.tap(_card('F1'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountFormScreen), findsNothing);
@@ -522,7 +528,10 @@ void main() {
         find.text(creates ? vi.emptyFundsEditorBody : vi.emptyFundsOthersBody),
         findsOneWidget,
       );
-      expect(find.text(vi.fundCreate), creates ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('funds-create')),
+        creates ? findsOneWidget : findsNothing,
+      );
     });
 
     testWidgets('$name: their own private fund shows; '
@@ -576,7 +585,7 @@ void main() {
       role: HouseholdRole.editor,
       receiving: receiving,
     );
-    await tester.tap(find.text(vi.fundCreate));
+    await tester.tap(find.byKey(const ValueKey('funds-create')));
     await tester.pumpAndSettle();
     expect(find.byType(WriteAccessLostBand), findsNothing);
     final scope = find.byKey(const ValueKey('account-form-scope'));

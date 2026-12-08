@@ -20,6 +20,7 @@ import 'package:our_money/presentation/budgets/budget_bar.dart';
 import 'package:our_money/presentation/budgets/budget_labels.dart';
 import 'package:our_money/presentation/budgets/budget_providers.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -30,25 +31,22 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// children of the reports' scroll view under the top tabs. From the top:
 ///
 /// - the period selector `‹ Kỳ 12/2026 ›` with its days ([BudgetPeriodChoice]);
-/// - "Sửa Ngân sách" for the owner, and the reports' switch [adjustments]
-///   ("Loại Giao dịch điều chỉnh"), with "Đã loại Giao dịch điều chỉnh" while
-///   it is on;
+/// - for the owner, the text button "Sửa" at the end of that row (read "Sửa
+///   Ngân sách"; the empty state has a button too);
+/// - the total row, then the `scope-note` "Không gồm Quỹ riêng người khác"
+///   (and "Đã loại Giao dịch điều chỉnh" while the reports leave them out);
 /// - a line of text about what is over budget;
-/// - the total row, then a `budget-bar` per category with a budget (limit,
-///   spend, "Còn X" or "Vượt X"; "Sao từ Kỳ trước" for a copied limit);
+/// - a `budget-bar` per category with a budget (limit, spend, "Còn X" or
+///   "Vượt X"; "Sao từ Kỳ trước" for a copied limit);
 /// - the categories without a budget, "Chưa đặt", with no bar;
-/// - "Không gồm Quỹ riêng của người khác";
 /// - "Xem dạng bảng": the same as a table, and "Xem dạng thanh" back.
 ///
 /// The spend of a category is the one of the reports for the same days
 /// ([budgetProgress]). The owner taps a row, or "Sửa Ngân sách", to set a
 /// limit for the period shown; everyone else only reads. No alerts (P2).
 class BudgetTab extends ConsumerStatefulWidget {
-  /// Creates the tab, with the reports' switch [adjustments] shown in it.
-  const new({super.key, required this.adjustments});
-
-  /// The reports' switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi".
-  final Widget adjustments;
+  /// Creates the tab.
+  const new({super.key});
 
   @override
   ConsumerState<BudgetTab> createState() => _BudgetTabState();
@@ -171,35 +169,43 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                   onPressed: () =>
                       ref.read(budgetPeriodChoiceProvider.notifier).step(1),
                 ),
+                if (canEdit)
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: l10n.budgetEdit,
+                    excludeSemantics: true,
+                    onTap: () => unawaited(edit()),
+                    child: TextButton(
+                      key: const ValueKey('budget-edit'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(
+                          AppSpacing.minTouchTarget,
+                          AppSpacing.minTouchTarget,
+                        ),
+                      ),
+                      onPressed: () => unawaited(edit()),
+                      child: Text(l10n.budgetEditShort),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
-        if (canEdit) ...[
-          const SizedBox(height: AppSpacing.spaceMd),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.tonalIcon(
-              key: const ValueKey('budget-edit'),
-              onPressed: () => unawaited(edit()),
-              icon: const Icon(Symbols.edit_rounded),
-              label: Text(l10n.budgetEdit),
-            ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        if (progress.lines.isNotEmpty)
+          BudgetTotalBar(
+            key: const ValueKey('budget-total'),
+            keyPrefix: 'budget-total',
+            progress: progress,
+            currency: view.currency,
+            language: language,
           ),
-        ],
-        const SizedBox(height: AppSpacing.spaceMd),
-        widget.adjustments,
-        if (view.excludeAdjustments) ...[
-          const SizedBox(height: AppSpacing.spaceXs),
-          Text(
-            l10n.reportsAdjustmentsExcluded,
-            key: const ValueKey('budget-adjustments-note'),
-            style: AppTypography.bodySm.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.spaceLg),
+        ScopeNote(
+          privateFundsOnly: true,
+          adjustmentsExcluded: view.excludeAdjustments,
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
         Semantics(
           container: true,
           liveRegion: true,
@@ -222,17 +228,16 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
             icon: AppDestination.reports.icon,
             title: l10n.budgetListHeading,
             body: l10n.budgetNoCategories,
+            action: canEdit
+                ? FilledButton.tonal(
+                    key: const ValueKey('budget-empty-edit'),
+                    onPressed: () => unawaited(edit()),
+                    child: Text(l10n.budgetEmptyAction),
+                  )
+                : null,
           )
         else ...[
           if (progress.lines.isNotEmpty) ...[
-            BudgetTotalBar(
-              key: const ValueKey('budget-total'),
-              keyPrefix: 'budget-total',
-              progress: progress,
-              currency: view.currency,
-              language: language,
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
             if (_table)
               _BudgetTable(
                 key: const ValueKey('budget-table'),
@@ -293,14 +298,6 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                 ),
               ),
           ],
-          const SizedBox(height: AppSpacing.spaceMd),
-          Text(
-            l10n.budgetPrivateNote,
-            key: const ValueKey('budget-private-note'),
-            style: AppTypography.bodySm.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
           if (progress.lines.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceSm),
             Align(

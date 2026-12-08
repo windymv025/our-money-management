@@ -127,9 +127,9 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
-      recordDate,
       recordNote,
       recordTags,
+      recordDate,
     ];
     for (var i = 1; i < order.length; i++) {
       expect(top(order[i]), greaterThan(top(order[i - 1])), reason: '$i');
@@ -159,8 +159,8 @@ void main() {
     expect(_focused([recordAmount]), recordAmount);
   });
 
-  testWidgets('Tab goes amount → Danh mục → Tài khoản tiền → Ngày giờ → '
-      'Ghi chú → Tag → Lưu; Shift+Tab from the amount reaches the type', (
+  testWidgets('Tab goes amount → Danh mục → Tài khoản tiền → Ghi chú → Tag → '
+      'Ngày giờ → Lưu; Shift+Tab from the amount reaches the type', (
     tester,
   ) async {
     seedLastUsed(server, walletId);
@@ -175,11 +175,11 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
+      recordNote,
+      recordTags,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordSave,
     ];
     final seen = <Key?>[_focused(keys)];
@@ -192,11 +192,11 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
+      recordNote,
+      recordTags,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordSave,
     ]);
     await tapShown(tester, find.byKey(recordAmount));

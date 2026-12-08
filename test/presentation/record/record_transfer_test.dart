@@ -129,7 +129,7 @@ void main() {
   });
 
   testWidgets('Home "Chuyển khoản" opens S11 on the transfer tab: amount → '
-      'Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → Tag → Phí, no category; '
+      'Nguồn → ⇄ → Đích → Ghi chú → Tag → Ngày giờ → Phí, no category; '
       'Nguồn is the last account used, Đích empty, no fee', (tester) async {
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
@@ -159,9 +159,9 @@ void main() {
       recordFrom,
       recordSwap,
       recordTo,
-      recordDate,
       recordNote,
       recordTags,
+      recordDate,
       recordFee,
     ];
     for (var i = 1; i < order.length; i++) {
@@ -184,8 +184,8 @@ void main() {
     expect(find.byType(AmountKeypad), findsOneWidget);
   });
 
-  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → '
-      'Tag → Phí → Số tiền phí → Danh mục phí → Lưu', (tester) async {
+  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ghi chú → Tag → '
+      'Ngày giờ → Phí → Số tiền phí → Danh mục phí → Lưu', (tester) async {
     seedLastUsed(server, bankId);
     await pumpRecord(tester, server, location: '/transaction/new/transfer');
     await typeOnKeypad(tester, '2000k');
@@ -199,11 +199,11 @@ void main() {
       recordFrom,
       recordSwap,
       recordTo,
+      recordNote,
+      recordTags,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordFee,
       recordFeeAmount,
       recordFeeCategory,

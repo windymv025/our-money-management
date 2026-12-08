@@ -17,7 +17,6 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart';
-import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -26,6 +25,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -45,6 +45,9 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
+/// Diameter of the type icon in the header of S26.
+const double _headerIconSize = 32;
+
 /// Minimum height of a period or year row of S26 (a touch target).
 const double accountDetailRowMinHeight = 48;
 
@@ -61,7 +64,7 @@ enum AccountDetailMode {
 }
 
 /// S26 (FR-7), the details of money account [accountId], below [tab]:
-/// below the money accounts (S24, [AppDestination.moneyAccounts]) or Home
+/// below the Accounts tab (S24, [AppDestination.accounts]) or Home
 /// ([AppDestination.home]), a [DestinationPage] of that tab titled with the
 /// account's name, with a back button; the bottom bar and the sidebar keep
 /// the tab.
@@ -87,10 +90,73 @@ class AccountDetailScreen extends ConsumerWidget {
       destination: tab,
       title: account != null && account.deletedAt == null
           ? account.name
-          : AppDestination.moneyAccounts.compactLabel(l10n),
+          : l10n.navMoneyAccounts,
+      actions: [AccountDetailActions(accountId: accountId)],
       body: (context, padding) => RowFocusGroup(
         child: AccountDetailBody(accountId: accountId, padding: padding),
       ),
+    );
+  }
+}
+
+/// The buttons of S26 and S27 for the top bar (Story 4.18): "Sửa" (`edit`,
+/// opens S25) and a menu ⋮ with "Điều chỉnh số dư" (not for a debit card),
+/// for the members who may manage the account: on a shared account the
+/// owner only, on a private fund its owner (an editor too, Story 6.2, D-1);
+/// nothing for the others, or when the account is gone.
+class AccountDetailActions extends ConsumerWidget {
+  /// Creates the buttons for account [accountId].
+  const new({super.key, required this.accountId});
+
+  /// The ID of the account shown.
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final account = ref.watch(
+      ledgerStateProvider.select(
+        (state) => state.value?.snapshot.account(accountId),
+      ),
+    );
+    final current = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    if (current == null || account == null || account.deletedAt != null) {
+      return const SizedBox.shrink();
+    }
+    final canManage = current.can(
+      account.visibility is PrivateVisibility
+          ? HouseholdPermission.manageOwnPrivateFunds
+          : HouseholdPermission.manageAccountsAndCategories,
+    );
+    if (!canManage) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const ValueKey('account-detail-edit'),
+          tooltip: l10n.accountDetailEdit,
+          icon: const Icon(Symbols.edit_rounded),
+          onPressed: () => unawaited(
+            context.push<void>(AppRoutes.editMoneyAccount(accountId)),
+          ),
+        ),
+        if (account.type != AccountType.debitCard)
+          PopupMenuButton<VoidCallback>(
+            key: const ValueKey('account-detail-menu'),
+            tooltip: l10n.moneyAccountsMenu,
+            icon: const Icon(Symbols.more_vert_rounded),
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey('account-detail-adjust'),
+                value: () => unawaited(
+                  context.push<void>(AppRoutes.balanceAdjustment(accountId)),
+                ),
+                child: Text(l10n.balanceAdjustmentTitle),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -100,9 +166,8 @@ class AccountDetailScreen extends ConsumerWidget {
 /// - at the top the type line (as on its `account-card`), the "Không tính
 ///   vào tổng" and "Đã ẩn" tags, and the balance now ([accountBalance]; a
 ///   negative one with `−` in `expense-text`; none for a debit card);
-/// - "Điều chỉnh số dư" (not for a debit card) and "Sửa" (S25): on a
-///   shared account for the owner only, on a private fund for its owner
-///   (an editor too, Story 6.2); the other members have neither;
+/// - "Sửa" and "Điều chỉnh số dư" are on the top bar
+///   ([AccountDetailActions]), not here;
 /// - the Ngày / Tháng / Năm switcher (Ngày and the current period first;
 ///   kept by the screen only), with ‹ label › for the period (Ngày) or the
 ///   year (Tháng);
@@ -147,20 +212,14 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
   /// The year shown on Tháng; `null` for the current one.
   int? _year;
 
-  void _openAdjust() => unawaited(
-    context.push<void>(AppRoutes.balanceAdjustment(widget.accountId)),
-  );
-
-  void _openEdit() => unawaited(
-    context.push<void>(AppRoutes.editMoneyAccount(widget.accountId)),
-  );
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final padding = widget.padding;
     final scrollPadding = padding.copyWith(
-      top: padding.top + AppSpacing.spaceSmMd,
+      // The content starts right under the bar: S26 puts the first day in
+      // view at 360 x 800.
+      top: padding.top,
       bottom: padding.bottom + AppSpacing.spaceXl,
     );
     final household = ref.watch(currentHouseholdProvider);
@@ -180,7 +239,7 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
         account.deletedAt != null) {
       return EmptyState(
         key: const ValueKey('account-detail-gone'),
-        icon: AppDestination.moneyAccounts.icon,
+        icon: AppDestination.accounts.icon,
         title: l10n.accountDetailGoneTitle,
         body: l10n.accountDetailGoneBody,
         padding: padding,
@@ -189,14 +248,6 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     final language = ref.watch(appLanguageProvider);
     final startDay = current.periodStartDay;
     final today = todayOf(ref);
-    final isCard = account.type == AccountType.debitCard;
-    // The owner manages shared accounts; anyone with their own private
-    // fund (an editor too) adjusts and edits it (Story 6.2, D-1).
-    final canManage = current.can(
-      account.visibility is PrivateVisibility
-          ? HouseholdPermission.manageOwnPrivateFunds
-          : HouseholdPermission.manageAccountsAndCategories,
-    );
     final labels = _Labels(l10n, language, startDay, account.currency);
     final canRecord = current.can(HouseholdPermission.recordTransactions);
 
@@ -208,34 +259,12 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
         today: today,
         canPay: current.can(HouseholdPermission.recordTransactions),
       ),
-      if (canManage) ...[
-        const SizedBox(height: AppSpacing.spaceSm),
-        Wrap(
-          spacing: AppSpacing.spaceSm,
-          runSpacing: AppSpacing.spaceSm,
-          children: [
-            if (!isCard)
-              FilledButton.icon(
-                key: const ValueKey('account-detail-adjust'),
-                onPressed: _openAdjust,
-                icon: const Icon(Symbols.tune_rounded),
-                label: Text(l10n.balanceAdjustmentTitle),
-              ),
-            OutlinedButton.icon(
-              key: const ValueKey('account-detail-edit'),
-              onPressed: _openEdit,
-              icon: const Icon(Symbols.edit_rounded),
-              label: Text(l10n.accountDetailEdit),
-            ),
-          ],
-        ),
-      ],
-      const SizedBox(height: AppSpacing.spaceMd),
+      const SizedBox(height: AppSpacing.spaceSm),
       _ModeSwitcher(
         mode: _mode,
         onChanged: (mode) => setState(() => _mode = mode),
       ),
-      const SizedBox(height: AppSpacing.spaceSm),
+      const SizedBox(height: AppSpacing.spaceXs),
     ];
 
     final List<Object> items;
@@ -259,9 +288,8 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
             ),
           ),
         );
-        items = [
-          for (final day in view.days) ...[day, ...day.entries],
-        ];
+        // One block per day, with its rows.
+        items = [...view.days];
         RowFocusGroup.maybeOf(context)?.order = [
           for (final day in view.days)
             for (final entry in day.entries) entry.transaction.id,
@@ -318,7 +346,7 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
         ];
     }
     header
-      ..add(const SizedBox(height: AppSpacing.spaceSm))
+      ..add(const SizedBox(height: AppSpacing.spaceXs))
       ..add(
         _TotalsCard(
           totals: totals,
@@ -372,38 +400,43 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
                 return switch (item) {
                   final AccountDay day => Padding(
                     key: _keyOf(item),
-                    padding: const EdgeInsets.only(
-                      top: AppSpacing.spaceLg,
-                      bottom: AppSpacing.spaceSm,
+                    padding: EdgeInsets.only(
+                      top: index == 0 ? 0 : DayGroup.dayGroupGap,
                     ),
-                    child: DayGroupHeader(
-                      day: day.day,
-                      today: today,
-                      income: day.totals.inflow,
-                      expense: day.totals.outflow,
-                      closingBalance: day.totals.closingBalance,
-                      currency: account.currency,
-                      language: language,
-                      account: true,
-                      onRecord: canRecord
-                          ? (focus) => unawaited(
-                              openRecordForm(
-                                context,
-                                kind: TransactionKind.expense,
-                                date: day.day,
-                                accountId: account.id,
-                                returnFocus: focus,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  final BookEntry entry => Padding(
-                    key: _keyOf(item),
-                    padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-                    child: TransactionRow(
-                      entry: entry,
-                      moment: TransactionRowMoment.time,
+                    child: DayGroup(
+                      header: DayGroupHeader(
+                        day: day.day,
+                        today: today,
+                        income: day.totals.inflow,
+                        expense: day.totals.outflow,
+                        closingBalance: day.totals.closingBalance,
+                        currency: account.currency,
+                        language: language,
+                        account: true,
+                        onRecord: canRecord
+                            ? (focus) => unawaited(
+                                openRecordForm(
+                                  context,
+                                  kind: TransactionKind.expense,
+                                  date: day.day,
+                                  accountId: account.id,
+                                  returnFocus: focus,
+                                ),
+                              )
+                            : null,
+                      ),
+                      rows: [
+                        for (final entry in day.entries)
+                          KeyedSubtree(
+                            key: ValueKey(
+                              'account-detail-tx-${entry.transaction.id}',
+                            ),
+                            child: TransactionRow(
+                              entry: entry,
+                              moment: TransactionRowMoment.time,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   final _RangeItem range => Padding(
@@ -423,9 +456,6 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
 
   static Key _keyOf(Object item) => switch (item) {
     final AccountDay day => ValueKey('account-detail-day-${day.day.iso}'),
-    final BookEntry entry => ValueKey(
-      'account-detail-tx-${entry.transaction.id}',
-    ),
     final _RangeItem range => ValueKey(
       'account-detail-row-${range.row.range.first.iso}',
     ),
@@ -525,14 +555,15 @@ class _AccountHeader extends StatelessWidget {
           children: [
             ExcludeSemantics(
               child: Container(
-                width: accountCardIconSize,
-                height: accountCardIconSize,
+                width: _headerIconSize,
+                height: _headerIconSize,
                 decoration: BoxDecoration(
                   color: colors.surfaceContainer,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   accountTypeIcon(account.type),
+                  size: _headerIconSize * 0.6,
                   color: colors.onSurfaceVariant,
                 ),
               ),
@@ -592,7 +623,7 @@ class _AccountHeader extends StatelessWidget {
             canRecord: canPay,
           ),
         ] else if (!isCard) ...[
-          const SizedBox(height: AppSpacing.spaceSmMd),
+          const SizedBox(height: AppSpacing.spaceXs),
           MergeSemantics(
             child: Column(
               key: const ValueKey('account-detail-balance'),
@@ -1024,72 +1055,102 @@ class _TotalsCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final closing = totals.closingBalance;
-    Widget figure(String label, Money money, AmountTone tone, Key key) =>
-        MergeSemantics(
-          key: key,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTypography.labelMd.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              MoneyText(
-                money,
-                language: language,
-                tone: tone,
-                style: AppTypography.labelLg,
-                semanticsLabel: spokenMoney(l10n, language, money),
-              ),
-            ],
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(10) / 10 >=
+        SummaryStripTokens.stackAtScale;
+    Widget figure(String label, Money money, AmountTone tone, Key key) {
+      final labelText = Text(
+        label,
+        style: AppTypography.labelMd.copyWith(color: colors.onSurfaceVariant),
+      );
+      final amount = FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: stacked
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
+        child: MoneyText(
+          money,
+          language: language,
+          tone: tone,
+          style: AppTypography.currencyBody.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w600,
           ),
-        );
+          semanticsLabel: spokenMoney(l10n, language, money),
+        ),
+      );
+      return MergeSemantics(
+        key: key,
+        child: stacked
+            ? Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.space2xs,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: labelText),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    Flexible(child: amount),
+                  ],
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [labelText, amount],
+              ),
+      );
+    }
+
+    final cells = [
+      figure(
+        l10n.accountDetailInflow,
+        Money(totals.inflow, currency),
+        AmountTone.income,
+        const ValueKey('account-detail-inflow'),
+      ),
+      figure(
+        l10n.accountDetailOutflow,
+        Money(totals.outflow, currency),
+        AmountTone.expense,
+        const ValueKey('account-detail-outflow'),
+      ),
+      if (closing != null)
+        figure(
+          l10n.accountDetailClosingBalance,
+          Money(closing, currency),
+          AmountTone.neutral,
+          const ValueKey('account-detail-closing'),
+        ),
+    ];
     return DecoratedBox(
       key: const ValueKey('account-detail-totals'),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: colors.surfaceContainerLow,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
-        boxShadow: context.appElevation.level1,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: figure(
-                    l10n.accountDetailInflow,
-                    Money(totals.inflow, currency),
-                    AmountTone.income,
-                    const ValueKey('account-detail-inflow'),
-                  ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: SummaryStripTokens.minHeight,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.spaceSm,
+            horizontal: AppSpacing.spaceMd,
+          ),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: cells,
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (index, cell) in cells.indexed) ...[
+                      if (index > 0) const SizedBox(width: AppSpacing.spaceSm),
+                      Expanded(child: cell),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.spaceSm),
-                Expanded(
-                  child: figure(
-                    l10n.accountDetailOutflow,
-                    Money(totals.outflow, currency),
-                    AmountTone.expense,
-                    const ValueKey('account-detail-outflow'),
-                  ),
-                ),
-              ],
-            ),
-            if (closing != null) ...[
-              const SizedBox(height: AppSpacing.spaceSmMd),
-              figure(
-                l10n.accountDetailClosingBalance,
-                Money(closing, currency),
-                AmountTone.neutral,
-                const ValueKey('account-detail-closing'),
-              ),
-            ],
-          ],
         ),
       ),
     );

@@ -63,10 +63,20 @@ const double duotoneSecondaryOpacity = 0.20;
 /// skip it: the name is always next to it.
 class CategoryIcon extends StatelessWidget {
   /// Creates the icon of the category named [name].
-  const new(String this.name, {this.iconKey, super.key});
+  const new(
+    String this.name, {
+    this.iconKey,
+    this.size = categoryIconSize,
+    super.key,
+  });
 
   /// Creates the icon of a transfer, which has no category.
-  const new transfer({super.key}) : name = null, iconKey = null;
+  const new transfer({this.size = categoryIconSize, super.key})
+    : name = null,
+      iconKey = null;
+
+  /// The diameter of the round icon.
+  final double size;
 
   /// The `icon` of the category, or `null`.
   final String? iconKey;
@@ -101,8 +111,8 @@ class CategoryIcon extends StatelessWidget {
     }
     return ExcludeSemantics(
       child: Container(
-        width: categoryIconSize,
-        height: categoryIconSize,
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: name == null

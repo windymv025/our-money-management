@@ -18,7 +18,6 @@ import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
-import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
@@ -30,11 +29,16 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_balances.dart';
+import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -43,11 +47,16 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
+import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 import 'package:our_money/presentation/templates/template_form_screen.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
@@ -61,6 +70,7 @@ import '../support/ledger_fixtures.dart';
 import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
 import '../support/record_harness.dart' show typeOnKeypad;
+import '../support/reports_menu.dart';
 import '../support/shell_harness.dart' show pumpShell;
 import '../support/sync_issues_fixtures.dart';
 
@@ -191,7 +201,8 @@ void main() {
         testWidgets('InviteSheet (S21), with the invite made', (tester) async {
           await pumpAt(tester, location: '/household/members');
           final strings = lookupAppLocalizations(locale);
-          await tester.tap(find.text(lengthened(strings.inviteCreateAction)));
+          // The "Tạo Lời mời" button is on the top bar (Story 4.18).
+          await tester.tap(find.byKey(const ValueKey('members-invite')));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           await tester.tap(
@@ -339,8 +350,14 @@ void main() {
           );
           final ledger = MemoryLedgerBackend(server);
           await pumpAt(tester, location: '/home', ledger: ledger);
-          expect(find.byType(AccountSections), findsOneWidget);
-          routerOf(tester).go('/household/accounts');
+          expect(find.byType(HomeBalances), findsOneWidget);
+          // A group opens on a tap, with its cards at this size.
+          final group = find.text('Ngân hàng Việt Nam');
+          await tester.ensureVisible(group);
+          await tester.tap(group);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/accounts');
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
@@ -354,17 +371,8 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          // Back to the top, where the owner's buttons are.
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, 5000),
-          );
-          await tester.pumpAndSettle();
-          // The chart sits above the buttons: centre them, clear of the bars.
-          await Scrollable.ensureVisible(
-            tester.element(find.text(lengthened(strings.moneyAccountsReorder))),
-            alignment: 0.5,
-          );
+          // The owner's "+" and ⋮ are on the top bar, never scrolled away.
+          await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
           await tester.pumpAndSettle();
           await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
           await tester.pumpAndSettle();
@@ -403,7 +411,7 @@ void main() {
             ),
           );
           final ledger = MemoryLedgerBackend(server);
-          await pumpAt(tester, location: '/household/funds', ledger: ledger);
+          await pumpAt(tester, location: '/accounts/funds', ledger: ledger);
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
           final archived = find.text(
@@ -847,6 +855,21 @@ void main() {
               findsOneWidget,
               reason: id,
             );
+            // Story 4.17: the top bar keeps "Sửa" and "Xoá" on screen, the
+            // title giving way.
+            for (final key in const [
+              ValueKey('transaction-detail-edit'),
+              ValueKey('transaction-detail-delete'),
+            ]) {
+              expect(find.byKey(key), findsOneWidget, reason: '$id $key');
+              final rect = tester.getRect(find.byKey(key));
+              expect(rect.left, greaterThanOrEqualTo(0), reason: '$id $key');
+              expect(
+                rect.right,
+                lessThanOrEqualTo(layout.size.width),
+                reason: '$id $key',
+              );
+            }
             await scrollThrough();
           }
 
@@ -1066,6 +1089,53 @@ void main() {
           );
         });
 
+        testWidgets('S18 "Ngân sách" (Story 4.16): "Sửa" at the end of the '
+            'period row, the total, the note and the rows', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in bookAccounts) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          seedTransaction(
+            server,
+            expense(
+              'big',
+              amount: vnd(123456789000),
+              categoryId: bookMarketId,
+              account: owned(bookWalletId),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+            ),
+          );
+          seedBudget(server, budget(bookFoodId, '2026-11'));
+          await pumpAt(
+            tester,
+            location: '/reports',
+            ledger: MemoryLedgerBackend(server),
+          );
+          await tester.tap(find.byKey(const ValueKey('reports-tab-budget')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('budget-edit')), findsOneWidget);
+          expect(find.byKey(const ValueKey('scope-note')), findsOneWidget);
+          final body = find.byKey(const ValueKey('reports-body'));
+          for (var i = 0; i < 10; i++) {
+            await tester.drag(body, const Offset(0, -300));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+          await tester.drag(body, const Offset(0, 5000));
+          await tester.pumpAndSettle();
+          await toggleReportsAdjustments(tester);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('period-card-note')),
+            findsOneWidget,
+          );
+        });
+
         testWidgets('S16 "Báo cáo" by account and by fund, adjustments left '
             'out (Story 4.7)', (tester) async {
           const fundId = 'acc-fund';
@@ -1143,7 +1213,7 @@ void main() {
             expect(tester.takeException(), isNull);
           }
 
-          await tap(find.byKey(const ValueKey('reports-adjustments')));
+          await toggleReportsAdjustments(tester);
           expect(
             find.byKey(const ValueKey('period-card-note')),
             findsOneWidget,
@@ -1237,7 +1307,21 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.tap(find.byKey(const ValueKey('book-filter-done')));
           await tester.pumpAndSettle();
+          // The filter sheet: a row for each field, every one whole.
+          await tester.tap(find.byKey(const ValueKey('book-filter-button')));
+          await tester.pumpAndSettle();
+          expect(find.byType(BookFilterListSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final sheetDone = find.byKey(
+            const ValueKey('book-filter-sheet-done'),
+          );
+          await tester.ensureVisible(sheetDone);
+          await tester.pumpAndSettle();
+          await tester.tap(sheetDone);
+          await tester.pumpAndSettle();
           // No match: the card at 0 and the empty state, below the header.
+          await tester.tap(find.byKey(const ValueKey('book-search-button')));
+          await tester.pumpAndSettle();
           await tester.enterText(
             find.byKey(const ValueKey('book-search')),
             'không có ghi chú nào như thế này',
@@ -1249,6 +1333,74 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S24 with the net worth chart open and the top bar menu '
+            '(Story 4.18)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedGroup(server, accountGroup('G', name: 'Ngân hàng Việt Nam'));
+          seedAccount(
+            server,
+            account(
+              'T',
+              name: 'Techcombank chi nhánh Hà Nội',
+              groupId: 'G',
+              initialBalance: vnd(-1234567890),
+            ),
+          );
+          seedTransaction(
+            server,
+            income(
+              'old',
+              amount: vnd(1000),
+              account: owned('T'),
+              occurredOn: CalendarDay(2026, 9, 10),
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/accounts',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(tester.takeException(), isNull);
+          // "+" and ⋮ stay on the bar.
+          final screen = tester.getRect(find.byType(Scaffold).first);
+          for (final key in ['money-accounts-create', 'money-accounts-menu']) {
+            final button = find.byKey(ValueKey(key));
+            expect(screen.contains(tester.getCenter(button)), isTrue);
+          }
+          await tester.tap(find.byKey(const ValueKey('net-worth-row')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('net-worth-toggle')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S34 choice sheets: language, theme and text size '
+            '(Story 4.18)', (tester) async {
+          await pumpAt(tester, location: '/household/settings');
+          for (final key in [
+            'settings-language',
+            'settings-theme',
+            'settings-text-size',
+          ]) {
+            final row = find.byKey(ValueKey(key));
+            // Centred, clear of the translucent bars.
+            await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(find.byType(SettingsChoiceRow), findsWidgets);
+            await tester.tap(find.byType(SettingsChoiceRow).first);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
         });
 
         testWidgets('S26 by day, by period and by year, and the balance '
@@ -1286,10 +1438,23 @@ void main() {
           }
           await pumpAt(
             tester,
-            location: '/household/accounts/long',
+            location: '/accounts/long',
             ledger: MemoryLedgerBackend(server),
           );
           expect(find.byType(AccountDetailBody), findsOneWidget);
+          // "Sửa" and ⋮ stay on the bar, and the menu opens.
+          final screen = tester.getRect(find.byType(Scaffold).first);
+          for (final key in ['account-detail-edit', 'account-detail-menu']) {
+            expect(
+              screen.contains(tester.getCenter(find.byKey(ValueKey(key)))),
+              isTrue,
+            );
+          }
+          await tester.tap(find.byKey(const ValueKey('account-detail-menu')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tapAt(const Offset(5, 400));
+          await tester.pumpAndSettle();
           final list = find.descendant(
             of: find.byKey(const ValueKey('account-detail-list')),
             matching: find.byType(Scrollable),
@@ -1661,6 +1826,43 @@ void main() {
             }
           });
         }
+
+        for (final tab in AppDestination.bottomTabs) {
+          testWidgets('the bottom bar and the ⚙ button on ${tab.name} '
+              '(Story 4.19)', (tester) async {
+            await pumpAt(tester, location: tab.path);
+            final hubButton = find.byKey(const ValueKey('hub-button'));
+            final bar = find.byType(AppBottomNav);
+            if (layout.size.width >= 840) {
+              expect(bar, findsNothing);
+              expect(hubButton, findsNothing);
+              return;
+            }
+            expect(bar, findsOneWidget);
+            final strings = lookupAppLocalizations(locale);
+            for (final destination in AppDestination.bottomTabs) {
+              expect(
+                find.descendant(
+                  of: bar,
+                  matching: find.text(lengthened(destination.label(strings))),
+                ),
+                findsOneWidget,
+                reason: destination.name,
+              );
+            }
+            expect(hubButton, findsOneWidget);
+            final rect = tester.getRect(hubButton);
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(layout.size.width));
+          });
+        }
+
+        testWidgets('the hub has seven rows and no bottom bar '
+            '(Story 4.19)', (tester) async {
+          await pumpAt(tester, location: '/household');
+          expect(find.byType(AppBottomNav), findsNothing);
+          expect(find.byType(HubLinkRow), findsNWidgets(7));
+        });
       });
     }
   }
@@ -1704,6 +1906,163 @@ void main() {
               expect(rects[0].width, lessThan(width * 0.8));
             },
           );
+        }
+      }
+    }
+  });
+  group('Lean rows, day blocks and totals strip (Story 4.13)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 360.0, 600.0, 1000.0]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'the book rows, the blocks and the strip hold; Home too',
+            (tester) async {
+              await pumpBook(
+                tester,
+                size: Size(width, 1000),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              final strip = find.byType(SummaryStrip);
+              expect(strip, findsOneWidget);
+              expect(tester.getRect(strip).right, lessThanOrEqualTo(width));
+              final blocks = find.byType(DayGroup);
+              // The expanded window has the table, not the day blocks.
+              if (width < expandedMinWidth) expect(blocks, findsWidgets);
+              for (final block in blocks.evaluate()) {
+                final rect = tester.getRect(
+                  find.byElementPredicate((e) => e == block),
+                );
+                expect(rect.left, greaterThanOrEqualTo(0));
+                expect(rect.right, lessThanOrEqualTo(width));
+              }
+              for (final row in find.byType(TransactionRow).evaluate()) {
+                final rect = tester.getRect(
+                  find.byElementPredicate((e) => e == row),
+                );
+                expect(rect.right, lessThanOrEqualTo(width));
+                expect(
+                  rect.height,
+                  greaterThanOrEqualTo(TransactionRowTokens.minHeight),
+                );
+              }
+            },
+          );
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'Home holds: the Period card, the block of recent rows',
+            (tester) async {
+              await pumpBook(
+                tester,
+                location: '/home',
+                size: Size(width, 1000),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.byType(PeriodCard), findsOneWidget);
+              expect(
+                tester.getRect(find.byType(PeriodCard)).right,
+                lessThanOrEqualTo(width),
+              );
+            },
+          );
+        }
+      }
+    }
+  });
+
+  group('Home order and two columns (Story 4.15)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 360.0, 600.0, 900.0, 1280.0, 1600.0]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'Home holds in one column or two, nothing cut or overflowing',
+            (tester) async {
+              await pumpBook(
+                tester,
+                location: '/home',
+                size: Size(width, 900),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.byType(PeriodCard), findsOneWidget);
+              final right = find.byKey(const ValueKey('home-right-column'));
+              // Two columns only on an expanded window, from 960 of content.
+              expect(
+                right.evaluate().isNotEmpty,
+                width >= expandedMinWidth &&
+                    width - sidebarNavWidth >= homeTwoColumnsFromWidth,
+              );
+              if (right.evaluate().isNotEmpty) {
+                expect(
+                  tester.getSize(right).width,
+                  greaterThanOrEqualTo(homeRightColumnMinWidth),
+                );
+              }
+              for (final card in find.byType(PeriodCard).evaluate()) {
+                final rect = tester.getRect(find.byWidget(card.widget));
+                expect(rect.right, lessThanOrEqualTo(width));
+              }
+            },
+          );
+        }
+      }
+    }
+  });
+
+  group('Pinned book header (Story 4.14)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final brightness in Brightness.values) {
+        for (final width in [320.0, 360.0, 600.0, 1280.0]) {
+          for (final scale in [1.0, 1.3, 2.0]) {
+            testWidgets('$locale, ${brightness.name}, ${width.toInt()} wide, '
+                '${(scale * 100).round()}% text: the range, 🔍 and "Bộ lọc" '
+                'with its badge, the search row and the chips hold', (
+              tester,
+            ) async {
+              await pumpBook(
+                tester,
+                size: Size(width, 800),
+                locale: locale,
+                textScale: scale,
+                brightness: brightness,
+              );
+              expect(tester.takeException(), isNull);
+              final compact = width < expandedMinWidth;
+              if (compact) {
+                await tester.tap(
+                  find.byKey(const ValueKey('book-search-button')),
+                );
+                await tester.pumpAndSettle();
+              }
+              ProviderScope.containerOf(tester.element(find.byType(BookBody)))
+                  .read(bookFilterProvider.notifier)
+                ..setCategories({bookFoodId})
+                ..setKinds({TransactionKind.expense, TransactionKind.income})
+                ..setCreators({'uid-lan', 'test-uid'});
+              await tester.pumpAndSettle();
+
+              expect(tester.takeException(), isNull);
+              final button = find.byKey(const ValueKey('book-filter-button'));
+              expect(button, findsOneWidget);
+              expect(tester.getRect(button).right, lessThanOrEqualTo(width));
+              expect(
+                find.byKey(const ValueKey('book-filter-badge')),
+                compact ? findsOneWidget : findsNothing,
+              );
+              // Every chip is built; the row scrolls, nothing is cut.
+              expect(find.byType(BookFilterChips), findsOneWidget);
+              expect(
+                tester.getRect(find.byType(BookToolbar)).right,
+                lessThanOrEqualTo(width),
+              );
+            });
+          }
         }
       }
     }

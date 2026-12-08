@@ -64,9 +64,22 @@
   "@navReports": {
     "description": "Navigation label of the Reports destination."
   },
-  "navHousehold": "Hộ",
-  "@navHousehold": {
-    "description": "Navigation label of the Household hub in the bottom bar."
+  "navAccounts": "Tài khoản",
+  "@navAccounts": {
+    "description": "Navigation label of the Accounts tab (money accounts and funds) in the bottom bar and the sidebar."
+  },
+  "navHouseholdAndSettings": "Hộ và Cài đặt",
+  "@navHouseholdAndSettings": {
+    "description": "Label of the button that opens the household and settings hub, the sidebar item and the title of the hub."
+  },
+  "navTabPosition": "{label}, tab {index} trên {count}",
+  "@navTabPosition": {
+    "description": "Accessible label of a bottom bar tab: its name and its place among the tabs.",
+    "placeholders": {
+      "label": {"type": "String"},
+      "index": {"type": "int"},
+      "count": {"type": "int"}
+    }
   },
   "navMoneyAccounts": "Tài khoản tiền",
   "@navMoneyAccounts": {
@@ -815,6 +828,117 @@
   "homePeriodScopePrivateFunds": "Không gồm Quỹ riêng của người khác",
   "@homePeriodScopePrivateFunds": {
     "description": "Home Period card: note that other members' private funds are not counted. Always shown."
+  },
+  "scopeNoteLine": "Không gồm Chuyển khoản, Quỹ riêng người khác",
+  "@scopeNoteLine": {
+    "description": "Scope note under a total: one short line (Story 4.13)."
+  },
+  "scopeNoteLinePrivateFunds": "Không gồm Quỹ riêng người khác",
+  "@scopeNoteLinePrivateFunds": {
+    "description": "Scope note of the budgets: one short line."
+  },
+  "scopeNoteInfoLabel": "Giải thích con số",
+  "@scopeNoteInfoLabel": {
+    "description": "Screen reader label of the info button of a scope note."
+  },
+  "scopeNoteSheetTitle": "Con số này gồm gì",
+  "@scopeNoteSheetTitle": {
+    "description": "Title of the sheet or dialog opened by the info button of a scope note."
+  },
+  "scopeNoteFees": "Phí chuyển khoản tính là Chi.",
+  "@scopeNoteFees": {
+    "description": "Sheet of the scope note: the fee rule."
+  },
+  "scopeNoteAdjustmentsExcluded": "Đã loại Giao dịch điều chỉnh.",
+  "@scopeNoteAdjustmentsExcluded": {
+    "description": "Sheet of the scope note: shown while adjustment transactions are left out of the reports."
+  },
+  "scopeNoteSentence": "{transfers}. {privateFunds}.",
+  "@scopeNoteSentence": {
+    "description": "Full scope sentence read by screen readers and shown in the sheet.",
+    "placeholders": {
+      "transfers": {
+        "type": "String",
+        "example": "Không gồm Chuyển khoản nội bộ"
+      },
+      "privateFunds": {
+        "type": "String",
+        "example": "Không gồm Quỹ riêng của người khác"
+      }
+    }
+  },
+  "summaryStripSpokenPeriod": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@summaryStripSpokenPeriod": {
+    "description": "Screen reader sentence of the totals strip of a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripSpoken": "Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripSpoken": {
+    "description": "Screen reader sentence of the totals strip of a range that is not a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripResultsSpoken": "Tổng của kết quả, {count} Giao dịch khớp. Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripResultsSpoken": {
+    "description": "Screen reader sentence of the totals strip of the search or filter results.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "homePeriodEyebrow": "Kỳ này · {range} · Ngày {day}/{count}",
+  "@homePeriodEyebrow": {
+    "description": "Home Period card: first line, also the heading of the card.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "05/11/2026 – 04/12/2026"
+      },
+      "day": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "homeBalancesHeading": "Số dư",
   "@homeBalancesHeading": {
@@ -2158,6 +2282,18 @@
       }
     }
   },
+  "recordKeypadDone": "Xong",
+  "@recordKeypadDone": {
+    "description": "Button above the numeric keypad of the record form: the amount is typed. It hides the keypad and may open the category picker."
+  },
+  "recordCategorySearch": "Tìm Danh mục",
+  "@recordCategorySearch": {
+    "description": "Label of the search field of the category picker; it matches the names of categories and their parents."
+  },
+  "recordCategorySearchEmpty": "Không có Danh mục nào khớp.",
+  "@recordCategorySearchEmpty": {
+    "description": "Shown in the category picker when the search finds no category."
+  },
   "recordHideKeypad": "Ẩn bàn phím số",
   "@recordHideKeypad": {
     "description": "Button above the numeric keypad that hides it."
@@ -2516,6 +2652,10 @@
   "@homeRecentHeading": {
     "description": "Heading of the recent transactions block on Home."
   },
+  "homeSeeMoneyAccounts": "Xem Tài khoản tiền",
+  "@homeSeeMoneyAccounts": {
+    "description": "Home, link under the balances that opens the money accounts screen"
+  },
   "homeRecentSeeAll": "Xem tất cả trong Sổ",
   "@homeRecentSeeAll": {
     "description": "Button next to the recent transactions heading on Home that opens the book tab."
@@ -2765,10 +2905,6 @@
   "@transactionDetailCreatedBy": {
     "description": "Label of who created the transaction in the transaction details, and column heading of the book table."
   },
-  "transactionDetailEditedBy": "Người sửa cuối",
-  "@transactionDetailEditedBy": {
-    "description": "Label of who last edited the transaction in the transaction details."
-  },
   "transactionDetailBy": "{name} · {moment}",
   "@transactionDetailBy": {
     "description": "Who created or last edited a transaction and when, such as \"Lan · 25/11/2026, 20:05\".",
@@ -2801,9 +2937,13 @@
       }
     }
   },
-  "transactionDetailEdit": "Sửa",
+  "transactionDetailEdit": "Sửa Giao dịch",
   "@transactionDetailEdit": {
-    "description": "Button of the transaction details that edits the transaction."
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that edits the transaction."
+  },
+  "transactionDetailDelete": "Xoá Giao dịch",
+  "@transactionDetailDelete": {
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that deletes the transaction."
   },
   "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
   "@transactionDetailPrivateFundReason": {
@@ -4047,6 +4187,56 @@
   "@bookFilterClearAll": {
     "description": "Button of the empty state of the book that clears the search and every filter."
   },
+  "bookSearchOpen": "Tìm Giao dịch",
+  "@bookSearchOpen": {
+    "description": "Tooltip and screen reader label of the search button of the pinned book header (compact windows); opens the search field."
+  },
+  "bookSearchClose": "Đóng tìm",
+  "@bookSearchClose": {
+    "description": "Tooltip and screen reader label of the button that closes the search field of the book and drops its words."
+  },
+  "bookFilterButton": "Bộ lọc",
+  "@bookFilterButton": {
+    "description": "Tooltip and label of the filter button of the book header; also the title of the filter sheet."
+  },
+  "bookFilterButtonActive": "Bộ lọc, đang lọc {count} điều kiện",
+  "@bookFilterButtonActive": {
+    "description": "Screen reader label of the filter button while count filter conditions are on (the search words are not counted).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterButtonCount": "Bộ lọc ({count})",
+  "@bookFilterButtonCount": {
+    "description": "Label of the filter button of the expanded book header while count filter conditions are on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterFieldFunds": "Quỹ",
+  "@bookFilterFieldFunds": {
+    "description": "Row of the filter sheet of the book for the funds (a view of the account condition)."
+  },
+  "bookFilterRowLabel": "{field}, {value}",
+  "@bookFilterRowLabel": {
+    "description": "Screen reader label of a row of the filter sheet: the field and what it keeps.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      },
+      "value": {
+        "type": "String",
+        "example": "Tất cả"
+      }
+    }
+  },
   "bookAccountCardTitle": "{account} · {range}",
   "@bookAccountCardTitle": {
     "description": "Title of the account card of the book table when it is filtered on one account; account is its name, range the days (\"05/11/2026 – 04/12/2026\").",
@@ -4186,6 +4376,36 @@
   "reportsBreakdownCreator": "Người tạo",
   "@reportsBreakdownCreator": {
     "description": "Breakdown tab of Reports: by the member who created the transaction (not available yet)."
+  },
+  "reportsOptions": "Tuỳ chọn báo cáo",
+  "@reportsOptions": {
+    "description": "Tooltip and screen reader name of the more (⋮) menu of Reports."
+  },
+  "reportsOptionOn": "đã bật",
+  "@reportsOptionOn": {
+    "description": "What a screen reader adds to a checked menu item of Reports."
+  },
+  "reportsOptionOff": "đã tắt",
+  "@reportsOptionOff": {
+    "description": "What a screen reader adds to an unchecked menu item of Reports."
+  },
+  "summaryStripKindSelected": "{kind}, đã chọn",
+  "@summaryStripKindSelected": {
+    "description": "Screen reader name of the selected Chi or Thu cell of the totals strip of Reports.",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "Chi"
+      }
+    }
+  },
+  "budgetEditShort": "Sửa",
+  "@budgetEditShort": {
+    "description": "Text button at the end of the period row of the budget tab; screen readers say the longer budgetEdit."
+  },
+  "budgetEmptyAction": "Đặt Ngân sách",
+  "@budgetEmptyAction": {
+    "description": "Owner button of the empty budget state that starts setting a category limit."
   },
   "reportsKindLabel": "Chi hay Thu",
   "@reportsKindLabel": {
@@ -6817,5 +7037,27 @@
         "example": "04/01/2027"
       }
     }
+  },
+  "netWorthRowSummary": "{trend, select, up{Tài sản ròng {today} · tăng {change} so với Kỳ trước} down{Tài sản ròng {today} · giảm {change} so với Kỳ trước} same{Tài sản ròng {today} · không đổi so với Kỳ trước} other{Tài sản ròng {today}}}",
+  "@netWorthRowSummary": {
+    "description": "The one-line summary row of the net worth chart: today's net worth and its change from the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthChartOpened": "đã mở",
+  "@netWorthChartOpened": {
+    "description": "Read after the net worth summary row when its chart is open."
+  },
+  "netWorthChartCollapsed": "đã thu gọn",
+  "@netWorthChartCollapsed": {
+    "description": "Read after the net worth summary row when its chart is collapsed."
+  },
+  "netWorthNeedsPeriods": "cần ít nhất {count} Kỳ để có biểu đồ",
+  "@netWorthNeedsPeriods": {
+    "description": "Read with the net worth summary row when there are too few periods for a chart.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "moneyAccountsMenu": "Tuỳ chọn",
+  "@moneyAccountsMenu": {
+    "description": "Tooltip of the more (3 dots) menu button of the money accounts and account detail screens."
   }
 }

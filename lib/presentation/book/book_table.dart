@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -20,8 +20,6 @@ import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
-import 'package:our_money/presentation/common/money_speech.dart';
-import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -113,16 +111,17 @@ class LinkedScrollGroup {
   }
 }
 
-/// S14 `book-table` (expanded windows, FR-25): the [header] (the selector
-/// of the range, the search and filters, the Period card or the account
-/// card), then a `surface-container-lowest` card (`rounded.md`, `level-1`)
-/// holding the caption ("Giao dịch · 05/11/2026 – 04/12/2026 · mới nhất
-/// trước"), the heading row (`surface-container-low`, `label-md`, each
-/// cell a heading) and one row per transaction of [view], newest first,
-/// built lazily: the rows of its results ([BookView.results]) while it is
-/// searched or filtered, with the [BookResultsStrip] at the foot of the
-/// card; without results, "Không có Giao dịch khớp." ([BookNoMatch])
-/// instead of the card.
+/// S14 `book-table` (expanded windows, FR-25): the [header] (the
+/// [BookToolbar]: the selector of the range, the search and filters, the
+/// totals strip or the account card), then a `surface-container-lowest` card
+/// (`rounded.md`, `level-1`) holding the heading row (`surface-container-low`,
+/// `label-md`, each cell a heading, which stays on top while the rows
+/// scroll) and one row per transaction of [view], newest first, built
+/// lazily: the rows of its results ([BookView.results]) while it is
+/// searched or filtered; without results, "Không có Giao dịch khớp."
+/// ([BookNoMatch]) instead of the card. The caption ("Giao dịch ·
+/// 05/11/2026 – 04/12/2026 · mới nhất trước") is read by screen readers
+/// only.
 ///
 /// The columns are Ngày (by `occurredOn`), Loại (with the `pending-pill`
 /// and the `row-tag`s under it), Danh mục ("—" for a transfer), Tài khoản
@@ -168,6 +167,7 @@ class _BookTableState extends ConsumerState<BookTable> {
   final LinkedScrollGroup _columns = LinkedScrollGroup();
   final FocusNode _tableFocus = FocusNode(debugLabel: 'BookTable');
   final Map<String, GlobalKey> _rowKeys = {};
+  final GlobalKey _headingKey = GlobalKey(debugLabel: 'book-table-heading');
   List<BookEntry> _entries = const [];
   Map<String, int> _indexById = const {};
   int _selected = 0;
@@ -275,23 +275,34 @@ class _BookTableState extends ConsumerState<BookTable> {
     return KeyEventResult.handled;
   }
 
-  /// Scrolls row [index] fully into view, scrolling a page at a time
-  /// until the lazy list has built it.
+  /// Scrolls row [index] fully into view, under the heading row that stays
+  /// on top, scrolling a page at a time until the lazy list has built it.
   Future<void> _reveal(int index) async {
     final id = _entries[index].transaction.id;
     for (var attempt = 0; attempt < 200 && mounted; attempt++) {
       final row = _rowKeys[id]?.currentContext?.findRenderObject();
-      if (row != null && _vertical.hasClients) {
+      if (row is RenderBox && row.attached && _vertical.hasClients) {
         final position = _vertical.position;
-        await position.ensureVisible(
-          row,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        );
-        if (!row.attached) return;
-        await position.ensureVisible(
-          row,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-        );
+        final viewport = RenderAbstractViewport.maybeOf(row) as RenderBox?;
+        if (viewport == null) return;
+        final top = row.localToGlobal(Offset.zero, ancestor: viewport).dy;
+        final bottom = top + row.size.height;
+        final pinned =
+            (_headingKey.currentContext?.findRenderObject() as RenderBox?)
+                ?.size
+                .height ??
+            0;
+        final delta = bottom > viewport.size.height
+            ? bottom - viewport.size.height
+            : (top < pinned ? top - pinned : 0.0);
+        if (delta != 0) {
+          position.jumpTo(
+            (position.pixels + delta).clamp(
+              position.minScrollExtent,
+              position.maxScrollExtent,
+            ),
+          );
+        }
         return;
       }
       if (!_vertical.hasClients) return;
@@ -362,7 +373,7 @@ class _BookTableState extends ConsumerState<BookTable> {
               SliverPadding(
                 padding: padding.copyWith(
                   top: padding.top + AppSpacing.spaceSmMd,
-                  bottom: AppSpacing.spaceLg,
+                  bottom: AppSpacing.spaceSm,
                 ),
                 sliver: SliverToBoxAdapter(child: widget.header),
               ),
@@ -373,19 +384,13 @@ class _BookTableState extends ConsumerState<BookTable> {
                     bottom: padding.bottom + AppSpacing.spaceXl,
                   ),
                   sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BookResultsStrip(view: view, language: language),
-                        switch (RowFocusGroup.maybeOf(context)) {
-                          final group? => Focus(
-                            focusNode: group.emptyFocus,
-                            child: const BookNoMatch(),
-                          ),
-                          null => const BookNoMatch(),
-                        },
-                      ],
-                    ),
+                    child: switch (RowFocusGroup.maybeOf(context)) {
+                      final group? => Focus(
+                        focusNode: group.emptyFocus,
+                        child: const BookNoMatch(),
+                      ),
+                      null => const BookNoMatch(),
+                    },
                   ),
                 )
               else
@@ -402,23 +407,29 @@ class _BookTableState extends ConsumerState<BookTable> {
                     ),
                     sliver: SliverMainAxisGroup(
                       slivers: [
+                        // The caption is for screen readers only.
                         SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(
-                                  AppSpacing.spaceMd,
-                                ),
-                                child: Text(
-                                  caption,
-                                  style: AppTypography.bodySm.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
+                          child: Semantics(
+                            key: const ValueKey('book-table-caption'),
+                            container: true,
+                            label: caption,
+                            // Screen readers skip a node without a size.
+                            child: const SizedBox(width: 1, height: 1),
+                          ),
+                        ),
+                        // The heading row stays on top while the rows scroll.
+                        PinnedHeaderSliver(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: radius,
+                            ),
+                            child: KeyedSubtree(
+                              key: _headingKey,
+                              child: _HeadingRow(
+                                group: _columns,
+                                widths: widths,
                               ),
-                              _HeadingRow(group: _columns, widths: widths),
-                            ],
+                            ),
                           ),
                         ),
                         SliverList.builder(
@@ -451,13 +462,6 @@ class _BookTableState extends ConsumerState<BookTable> {
                         const SliverToBoxAdapter(
                           child: SizedBox(height: AppSpacing.spaceSm),
                         ),
-                        if (results != null)
-                          SliverToBoxAdapter(
-                            child: BookResultsStrip(
-                              view: view,
-                              language: language,
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -466,107 +470,6 @@ class _BookTableState extends ConsumerState<BookTable> {
           ),
         );
       },
-    );
-  }
-}
-
-/// The strip "Tổng của kết quả" at the foot of the book table while the
-/// book is searched or filtered (`surface-container-low`, a hairline on
-/// top, `label-lg`): "N Giao dịch khớp · Thu +… · Chi −… · Còn lại …",
-/// then the two scope lines of the totals.
-class BookResultsStrip extends StatelessWidget {
-  /// Creates the strip of the results of [view].
-  const new({super.key, required this.view, required this.language});
-
-  /// The book shown, with its results.
-  final BookView view;
-
-  /// The language of the numbers.
-  final AppLanguage language;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final currency = view.currency;
-    final income = view.resultIncome;
-    final expense = view.resultExpense;
-    final label = AppTypography.labelLg.copyWith(color: colors.onSurface);
-    final caption = AppTypography.bodySm.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    final separator = ExcludeSemantics(
-      child: Text('·', style: label.copyWith(color: colors.onSurfaceVariant)),
-    );
-    Widget part(String name, Money figure, AmountTone tone) => MergeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(name, style: label),
-          const SizedBox(width: AppSpacing.spaceXs),
-          MoneyText(
-            figure,
-            language: language,
-            tone: tone,
-            style: AppTypography.labelLg,
-            semanticsLabel: spokenMoney(l10n, language, figure),
-          ),
-        ],
-      ),
-    );
-    const radius = Radius.circular(AppRadius.md);
-    return Semantics(
-      key: const ValueKey('book-table-results'),
-      container: true,
-      explicitChildNodes: true,
-      label: l10n.bookResultsTitle,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
-          borderRadius: const BorderRadius.vertical(bottom: radius),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceMd),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: AppSpacing.spaceSm,
-                runSpacing: AppSpacing.spaceXs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l10n.bookFilterMatchCount(view.resultCount),
-                    style: label,
-                  ),
-                  separator,
-                  part(
-                    l10n.homePeriodIncome,
-                    Money(income, currency),
-                    AmountTone.income,
-                  ),
-                  separator,
-                  part(
-                    l10n.homePeriodExpense,
-                    Money(expense, currency),
-                    AmountTone.expense,
-                  ),
-                  separator,
-                  part(
-                    l10n.bookRemaining,
-                    Money(income - expense, currency),
-                    AmountTone.neutral,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.spaceXs),
-              Text(l10n.homePeriodScopeTransfers, style: caption),
-              Text(l10n.homePeriodScopePrivateFunds, style: caption),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

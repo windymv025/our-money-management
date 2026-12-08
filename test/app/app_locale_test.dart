@@ -81,7 +81,7 @@ void main() {
       );
 
       expect(_appLocale(tester, DestinationPage), const Locale('vi'));
-      expect(find.text(vi.homePeriodHeading), findsOneWidget);
+      expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
     });
 
     testWidgets('settings that are loading, then cannot be read, follow '

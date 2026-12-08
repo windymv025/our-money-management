@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -19,11 +18,9 @@ import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_pickers.dart'
     show PickerSheetFrame, pickerSheetConstraintsOf;
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
+import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
-import 'package:our_money/presentation/theme/app_theme.dart';
-import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
-import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
 /// The content of S23, for `DestinationPage(body:)`.
@@ -182,7 +179,6 @@ class HouseholdSettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
     final household = ref.watch(currentHouseholdProvider);
     if (household.isLoading) {
       return Padding(
@@ -197,7 +193,7 @@ class HouseholdSettingsBody extends ConsumerWidget {
     final periodStartDay = current?.periodStartDay ?? defaultPeriodStartDay;
     final weekStartDay = current?.weekStartDay ?? defaultWeekStartDay;
     final manager = canManage ? current : null;
-    final periodRow = _SettingValueRow(
+    final periodRow = SettingsRow(
       key: const ValueKey('household-settings-period-start'),
       label: l10n.householdSettingsPeriodStart,
       value: l10n.createHouseholdPeriodDay(periodStartDay),
@@ -221,7 +217,7 @@ class HouseholdSettingsBody extends ConsumerWidget {
               ),
             ),
     );
-    final weekRow = _SettingValueRow(
+    final weekRow = SettingsRow(
       key: const ValueKey('household-settings-week-start'),
       label: l10n.householdSettingsWeekStart,
       value: weekdayName(l10n, weekStartDay),
@@ -247,114 +243,42 @@ class HouseholdSettingsBody extends ConsumerWidget {
               ),
             ),
     );
-    final title = Text(
-      l10n.householdSettingsSubcategories,
-      style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-    );
-    final helper = Text(
-      l10n.householdSettingsSubcategoriesHelper,
-      style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
-    );
-    final Widget row;
-    if (canManage && current != null) {
-      row = SwitchListTile(
-        key: const ValueKey('household-settings-subcategories'),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceSm,
-        ),
-        title: title,
-        subtitle: helper,
-        value: enabled,
-        onChanged: (value) => unawaited(
-          _save(
-            context,
-            ref,
-            (repository) =>
-                repository.setSubcategoriesEnabled(current.id, enabled: value),
-          ),
-        ),
-      );
-    } else {
-      row = MergeSemantics(
-        child: Padding(
-          key: const ValueKey('household-settings-subcategories'),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.spaceSm,
-            vertical: AppSpacing.spaceSm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [title, helper],
+    final row = SettingsRow(
+      key: const ValueKey('household-settings-subcategories'),
+      label: l10n.householdSettingsSubcategories,
+      helper: l10n.householdSettingsSubcategoriesHelper,
+      value: canManage ? null : (enabled ? l10n.settingOn : l10n.settingOff),
+      valueKey: const ValueKey('household-settings-subcategories-value'),
+      switchValue: canManage && current != null ? enabled : null,
+      onSwitchChanged: canManage && current != null
+          ? (value) => unawaited(
+              _save(
+                context,
+                ref,
+                (repository) => repository.setSubcategoriesEnabled(
+                  current.id,
+                  enabled: value,
                 ),
               ),
-              const SizedBox(width: AppSpacing.spaceMd),
-              Text(
-                enabled ? l10n.settingOn : l10n.settingOff,
-                key: const ValueKey('household-settings-subcategories-value'),
-                style: AppTypography.bodyLg.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+            )
+          : null,
+    );
     final carryEnabled = current?.carryOverEnabled ?? false;
-    final carryTitle = Text(
-      l10n.householdSettingsCarryOver,
-      style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+    final carryRow = SettingsRow(
+      key: const ValueKey('household-settings-carry-over'),
+      label: l10n.householdSettingsCarryOver,
+      helper: l10n.householdSettingsCarryOverHelper,
+      value: canManage
+          ? null
+          : (carryEnabled ? l10n.settingOn : l10n.settingOff),
+      valueKey: const ValueKey('household-settings-carry-over-value'),
+      switchValue: canManage && current != null ? carryEnabled : null,
+      onSwitchChanged: canManage && current != null
+          ? (value) => unawaited(
+              _confirmCarryOver(context, ref, current.id, enabled: value),
+            )
+          : null,
     );
-    final carryHelper = Text(
-      l10n.householdSettingsCarryOverHelper,
-      style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
-    );
-    final Widget carryRow;
-    if (canManage && current != null) {
-      carryRow = SwitchListTile(
-        key: const ValueKey('household-settings-carry-over'),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceSm,
-        ),
-        title: carryTitle,
-        subtitle: carryHelper,
-        value: carryEnabled,
-        onChanged: (value) => unawaited(
-          _confirmCarryOver(context, ref, current.id, enabled: value),
-        ),
-      );
-    } else {
-      carryRow = MergeSemantics(
-        child: Padding(
-          key: const ValueKey('household-settings-carry-over'),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.spaceSm,
-            vertical: AppSpacing.spaceSm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [carryTitle, carryHelper],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.spaceMd),
-              Text(
-                carryEnabled ? l10n.settingOn : l10n.settingOff,
-                key: const ValueKey('household-settings-carry-over-value'),
-                style: AppTypography.bodyLg.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return SingleChildScrollView(
       padding: padding.add(
         const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
@@ -379,81 +303,6 @@ class HouseholdSettingsBody extends ConsumerWidget {
                 ),
               ],
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Minimum height of a [_SettingValueRow], above the 48 dp touch target.
-const double _settingValueRowMinHeight = 56;
-
-/// A row of S23 that shows a setting's [label] and its [value], read as
-/// one item. With [onTap] (the owner) it is a button with a chevron that
-/// opens the choices; without it, the value is read only.
-class _SettingValueRow extends StatelessWidget {
-  const new({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.valueKey,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final Key valueKey;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final onTap = this.onTap;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _settingValueRowMinHeight),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceSm),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.spaceMd),
-            Flexible(
-              child: Text(
-                value,
-                key: valueKey,
-                textAlign: TextAlign.end,
-                style: AppTypography.bodyLg.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: AppSpacing.spaceXs),
-              Icon(
-                Symbols.chevron_right_rounded,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onTap == null) return MergeSemantics(child: content);
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: FocusRing(
-            borderRadius: radius,
-            child: InkWell(onTap: onTap, borderRadius: radius, child: content),
           ),
         ),
       ),

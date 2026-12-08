@@ -14,6 +14,7 @@ import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/accounts_segments.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
@@ -141,11 +142,23 @@ abstract final class AppRoutes {
   /// Reports.
   static final String reports = AppDestination.reports.path;
 
-  /// The household hub.
-  static final String household = AppDestination.household.path;
+  /// The household and settings hub (S20): a full-screen route outside the
+  /// tab branches, opened from the ⚙ button.
+  static final String household = AppDestination.householdHub.path;
 
-  /// Money accounts, under the household.
-  static final String moneyAccounts = AppDestination.moneyAccounts.path;
+  /// Accounts, the money accounts (S24) segment of the Accounts tab.
+  static final String accounts = AppDestination.accounts.path;
+
+  /// The old path of the money accounts, which redirects to [accounts].
+  static const String legacyMoneyAccounts = '/household/accounts';
+
+  /// The old path of S26 below the money accounts
+  /// (`/household/accounts/<id>`), which redirects to [accountDetail].
+  static const String legacyMoneyAccountDetailPath =
+      '$legacyMoneyAccounts/:$moneyAccountIdParameter';
+
+  /// The old path of the funds, which redirects to [funds].
+  static const String legacyFunds = '/household/funds';
 
   /// S25 for a new money account: a root route, outside the shell.
   static const String newMoneyAccount = '/money-account/new';
@@ -183,31 +196,34 @@ abstract final class AppRoutes {
   static const String homeAccountDetailSegment =
       'account/:$moneyAccountIdParameter';
 
-  /// The location of S26 for account [id] below [tab]: under the money
-  /// accounts (`/household/accounts/<id>`) or Home (`/home/account/<id>`),
-  /// so the bottom bar and the sidebar keep the tab it opened from.
+  /// The location of S26 for account [id] below [tab]: under the Accounts
+  /// tab (`/accounts/<id>`) or Home (`/home/account/<id>`), so the bottom
+  /// bar and the sidebar keep the tab it opened from.
   static String accountDetail(AppDestination tab, String id) {
     final encoded = Uri.encodeComponent(id);
     return tab == AppDestination.home
         ? '${tab.path}/account/$encoded'
-        : '${AppDestination.moneyAccounts.path}/$encoded';
+        : '${AppDestination.accounts.path}/$encoded';
   }
 
   /// Whether [path] is S26 ([accountDetail]) itself, not a route below it.
   static bool isAccountDetailPath(String path) {
     for (final prefix in [
-      '${AppDestination.moneyAccounts.path}/',
+      '${AppDestination.accounts.path}/',
       '${AppDestination.home.path}/account/',
     ]) {
       if (path.startsWith(prefix)) {
         final rest = path.substring(prefix.length);
-        return rest.isNotEmpty && !rest.contains('/');
+        // `/accounts/funds` is the funds segment, not an account.
+        return rest.isNotEmpty &&
+            !rest.contains('/') &&
+            path != AppDestination.funds.path;
       }
     }
     return false;
   }
 
-  /// Funds, under the household.
+  /// Funds (S29), the second segment of the Accounts tab.
   static final String funds = AppDestination.funds.path;
 
   /// Categories, under the household.
@@ -432,9 +448,13 @@ abstract final class AppRoutes {
 /// screen, S3 (create a household), S4 (join with an invite, empty at
 /// `/join`, with the code of an invite link at `/join/<code>`), and the
 /// navigation shell with one
-/// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
-/// destinations are child routes of Hộ. Home, the book (S13, S14 on
-/// expanded windows), the reports (S16), the household hub (S20),
+/// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Tài khoản); the funds
+/// are a child route of Tài khoản. The household and settings hub (S20) and
+/// its screens are full-screen routes outside the shell
+/// ([AppRoutes.household], no bottom bar), opened from the ⚙ button; the old
+/// paths `/household/accounts[/<id>]` and `/household/funds` redirect to
+/// the Accounts tab. Home, the book (S13, S14 on
+/// expanded windows), the reports (S16), the hub,
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
 /// Household settings (S23), the templates (S31), the recurring
@@ -458,8 +478,8 @@ abstract final class AppRoutes {
 /// [AppRoutes.deleteAccountDone]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
-/// opened from. S26 (money account details) is a child route of the money
-/// accounts and of Home ([AppRoutes.accountDetail]), each with S12 below
+/// opened from. S26 (money account details) is a child route of the
+/// Accounts tab and of Home ([AppRoutes.accountDetail]), each with S12 below
 /// it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
@@ -620,6 +640,101 @@ List<RouteBase> appRoutes() => [
       ),
     ],
   ),
+  GoRoute(
+    path: AppRoutes.legacyMoneyAccounts,
+    redirect: (_, _) => AppRoutes.accounts,
+  ),
+  GoRoute(
+    path: AppRoutes.legacyMoneyAccountDetailPath,
+    redirect: (_, state) => AppRoutes.accountDetail(
+      AppDestination.accounts,
+      state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+    ),
+    routes: [
+      // An old link to S12 below the account.
+      GoRoute(
+        path: AppRoutes.transactionDetailSegment,
+        redirect: (_, state) => AppRoutes.transactionDetailBelow(
+          AppRoutes.accountDetail(
+            AppDestination.accounts,
+            state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+          ),
+          state.pathParameters[AppRoutes.transactionIdParameter]!,
+        ),
+      ),
+    ],
+  ),
+  GoRoute(path: AppRoutes.legacyFunds, redirect: (_, _) => AppRoutes.funds),
+  // The hub and its screens: full-screen, outside the tab branches, so the
+  // bottom bar is not there; the sidebar is, on expanded windows.
+  ShellRoute(
+    builder: (_, _, child) => HubFrame(child: child),
+    routes: [
+      GoRoute(
+        path: AppRoutes.household,
+        builder: (_, _) => const DestinationPage(
+          destination: AppDestination.householdHub,
+          body: householdHubBody,
+        ),
+        routes: [
+          for (final child in AppDestination.values)
+            if (child.isInHub && child != AppDestination.householdHub)
+              GoRoute(
+                path: child.childSegment,
+                builder: (_, _) => switch (child) {
+                  AppDestination.settings => const SettingsScreen(),
+                  AppDestination.householdMembers => DestinationPage(
+                    destination: child,
+                    body: membersBody,
+                    actions: const [MembersActions()],
+                  ),
+                  AppDestination.categories => DestinationPage(
+                    destination: child,
+                    body: categoriesBody,
+                  ),
+                  AppDestination.householdSettings => DestinationPage(
+                    destination: child,
+                    body: householdSettingsBody,
+                  ),
+                  AppDestination.templates => DestinationPage(
+                    destination: child,
+                    body: templatesBody,
+                  ),
+                  AppDestination.recurring => DestinationPage(
+                    destination: child,
+                    body: recurringBody,
+                  ),
+                  AppDestination.trash => DestinationPage(
+                    destination: child,
+                    body: trashBody,
+                  ),
+                  _ => DestinationPage(destination: child),
+                },
+                routes: [
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.colorThemeSegment,
+                      builder: (_, _) => const ColorThemeScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.importFileSegment,
+                      builder: (_, _) => const ImportScreen(),
+                    ),
+                  if (child == AppDestination.householdMembers)
+                    GoRoute(
+                      path: ':${AppRoutes.memberUidParameter}',
+                      builder: (_, state) => MemberDetailScreen(
+                        memberUid:
+                            state.pathParameters[AppRoutes.memberUidParameter]!,
+                      ),
+                    ),
+                ],
+              ),
+        ],
+      ),
+    ],
+  ),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) => HomeScreenHintGate(
       child: RecordDraftResumer(
@@ -638,7 +753,10 @@ List<RouteBase> appRoutes() => [
                   AppDestination.home => homeBody,
                   AppDestination.book => bookBody,
                   AppDestination.reports => reportsBody,
-                  AppDestination.household => householdHubBody,
+                  AppDestination.accounts => accountsSegmentBody(
+                    AccountsSegment.accounts,
+                    moneyAccountsBody,
+                  ),
                   _ => null,
                 },
                 actions: switch (tab) {
@@ -646,7 +764,8 @@ List<RouteBase> appRoutes() => [
                     BookMoreMenu(),
                     BookHeaderActions(),
                   ],
-                  AppDestination.reports => const [ReportsExportButton()],
+                  AppDestination.reports => const [ReportsMoreMenu()],
+                  AppDestination.accounts => const [MoneyAccountsActions()],
                   _ => null,
                 },
               ),
@@ -658,73 +777,24 @@ List<RouteBase> appRoutes() => [
                     AppDestination.home,
                     AppRoutes.homeAccountDetailSegment,
                   ),
-                for (final child in AppDestination.values)
-                  if (!child.isTabRoot && child.tab == tab)
-                    GoRoute(
-                      path: child.childSegment,
-                      builder: (_, _) => switch (child) {
-                        AppDestination.settings => const SettingsScreen(),
-                        AppDestination.householdMembers => DestinationPage(
-                          destination: child,
-                          body: membersBody,
-                        ),
-                        AppDestination.moneyAccounts => DestinationPage(
-                          destination: child,
-                          body: moneyAccountsBody,
-                        ),
-                        AppDestination.funds => DestinationPage(
-                          destination: child,
-                          body: fundsBody,
-                        ),
-                        AppDestination.categories => DestinationPage(
-                          destination: child,
-                          body: categoriesBody,
-                        ),
-                        AppDestination.householdSettings => DestinationPage(
-                          destination: child,
-                          body: householdSettingsBody,
-                        ),
-                        AppDestination.templates => DestinationPage(
-                          destination: child,
-                          body: templatesBody,
-                        ),
-                        AppDestination.recurring => DestinationPage(
-                          destination: child,
-                          body: recurringBody,
-                        ),
-                        AppDestination.trash => DestinationPage(
-                          destination: child,
-                          body: trashBody,
-                        ),
-                        _ => DestinationPage(destination: child),
-                      },
-                      routes: [
-                        if (child == AppDestination.settings)
-                          GoRoute(
-                            path: AppRoutes.colorThemeSegment,
-                            builder: (_, _) => const ColorThemeScreen(),
-                          ),
-                        if (child == AppDestination.settings)
-                          GoRoute(
-                            path: AppRoutes.importFileSegment,
-                            builder: (_, _) => const ImportScreen(),
-                          ),
-                        if (child == AppDestination.moneyAccounts)
-                          _accountDetailRoute(
-                            child,
-                            ':${AppRoutes.moneyAccountIdParameter}',
-                          ),
-                        if (child == AppDestination.householdMembers)
-                          GoRoute(
-                            path: ':${AppRoutes.memberUidParameter}',
-                            builder: (_, state) => MemberDetailScreen(
-                              memberUid:
-                                  state.pathParameters[AppRoutes
-                                      .memberUidParameter]!,
-                            ),
-                          ),
-                      ],
+                if (tab == AppDestination.accounts) ...[
+                  // Before the account ID, which would match it.
+                  GoRoute(
+                    path: AppDestination.funds.childSegment,
+                    builder: (_, _) => DestinationPage(
+                      destination: AppDestination.funds,
+                      body: accountsSegmentBody(
+                        AccountsSegment.funds,
+                        fundsBody,
+                      ),
+                      actions: const [FundsActions()],
                     ),
+                  ),
+                  _accountDetailRoute(
+                    AppDestination.accounts,
+                    ':${AppRoutes.moneyAccountIdParameter}',
+                  ),
+                ],
               ],
             ),
           ],

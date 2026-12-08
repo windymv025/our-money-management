@@ -163,7 +163,7 @@ void main() {
     });
 
     test('app screens stay', () {
-      for (final location in ['/home', '/reports', '/household/funds']) {
+      for (final location in ['/home', '/reports', '/accounts/funds']) {
         expect(_redirect(signedIn, location), isNull, reason: location);
       }
     });
@@ -270,7 +270,7 @@ void main() {
         for (final location in [
           '/home',
           '/reports',
-          '/household/accounts',
+          '/accounts',
           AppRoutes.signIn,
           AppRoutes.consent,
         ]) {
@@ -304,7 +304,7 @@ void main() {
         '/?from=/reports',
         '/home',
         '/reports',
-        '/household/accounts',
+        '/accounts',
         '/abc',
         AppRoutes.signIn,
         AppRoutes.signInEmail,
@@ -380,7 +380,7 @@ void main() {
     });
 
     test('with a household, app screens stay', () {
-      for (final location in ['/home', '/reports', '/household/funds']) {
+      for (final location in ['/home', '/reports', '/accounts/funds']) {
         expect(_redirect(signedIn, location), isNull, reason: location);
       }
     });

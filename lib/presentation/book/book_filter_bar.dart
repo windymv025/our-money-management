@@ -132,31 +132,102 @@ final class BookFilterOption extends BookFilterItem {
   final bool indented;
 }
 
-/// The search field and the filter chips of the book (S13 "Ngày", S14),
-/// for [view]: "Tìm theo ghi chú" ([BookSearchField]), then the chips in
-/// their order ([BookFilterChips]). Screen readers hear "N Giao dịch khớp"
-/// once the results stay the same for [bookMatchAnnounceDelay].
-class BookFilterBar extends StatelessWidget {
-  /// Creates the bar of [view].
-  const new({super.key, required this.view});
+/// The rows of the filter sheet and popover (DESIGN `book-toolbar`), in the
+/// order of FR-25: Loại · Danh mục · Tài khoản tiền · Quỹ · Người tạo · Tag,
+/// then "Khoảng thời gian". "Quỹ" and "Tài khoản tiền" are two views of the
+/// one account condition ([BookFilterField.accounts]).
+enum BookFilterRow {
+  /// "Loại".
+  kinds(BookFilterField.kinds),
 
-  /// The book shown.
-  final BookView view;
+  /// "Danh mục".
+  categories(BookFilterField.categories),
 
-  @override
-  Widget build(BuildContext context) => BookMatchAnnouncer(
-    filter: view.filter,
-    count: view.results == null ? null : view.resultCount,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const BookSearchField(),
-        const SizedBox(height: AppSpacing.spaceXs),
-        BookFilterChips(view: view),
-      ],
-    ),
+  /// "Tài khoản tiền": the account types but "Quỹ", and the accounts that
+  /// are not funds.
+  accounts(BookFilterField.accounts),
+
+  /// "Quỹ": "Mọi Quỹ" and the funds.
+  funds(BookFilterField.accounts),
+
+  /// "Người tạo".
+  creators(BookFilterField.creators),
+
+  /// "Tag".
+  tags(BookFilterField.tags),
+
+  /// "Khoảng thời gian" (Story 4.5), kept as the last row.
+  days(BookFilterField.days);
+
+  new(this.field);
+
+  /// The condition the row sets.
+  final BookFilterField field;
+
+  /// The scope of the account condition the row shows.
+  BookAccountScope get scope => switch (this) {
+    BookFilterRow.accounts => BookAccountScope.accounts,
+    BookFilterRow.funds => BookAccountScope.funds,
+    _ => BookAccountScope.all,
+  };
+}
+
+/// Which part of the account condition a row or chip shows.
+enum BookAccountScope {
+  /// The whole condition (the chip).
+  all,
+
+  /// Everything but the funds ("Tài khoản tiền" row).
+  accounts,
+
+  /// The funds only ("Quỹ" row).
+  funds,
+}
+
+/// The name of [row].
+String bookFilterRowName(AppLocalizations l10n, BookFilterRow row) =>
+    row == BookFilterRow.funds
+    ? l10n.bookFilterFieldFunds
+    : bookFilterFieldLabel(l10n, row.field);
+
+/// How many conditions are on (the search words are not counted).
+int bookFilterCount(BookFilter filter) =>
+    BookFilterField.values.where(filter.isSet).length;
+
+/// The part of the account condition of [filter] that [scope] shows.
+({Set<String> ids, Set<AccountType> types}) bookAccountSelection(
+  BookFilter filter,
+  LedgerSnapshot snapshot,
+  BookAccountScope scope,
+) {
+  if (scope == BookAccountScope.all) {
+    return (ids: filter.accountIds, types: filter.accountTypes);
+  }
+  final fundIds = {
+    for (final account in liveAccountsInOrder(snapshot))
+      if (account.type == AccountType.fund) account.id,
+  };
+  final funds = scope == BookAccountScope.funds;
+  return (
+    ids: {
+      for (final id in filter.accountIds)
+        if (fundIds.contains(id) == funds) id,
+    },
+    types: {
+      for (final type in filter.accountTypes)
+        if ((type == AccountType.fund) == funds) type,
+    },
   );
 }
+
+/// The [BookLabels] of the book, from the providers.
+BookLabels bookLabelsOf(WidgetRef ref, BuildContext context) => BookLabels(
+  l10n: AppLocalizations.of(context),
+  language: ref.watch(appLanguageProvider),
+  snapshot: ref.watch(bookSnapshotProvider),
+  memberNames: ref.watch(memberNamesProvider).value,
+  fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
+);
 
 /// The DESIGN `text-field` "Tìm theo ghi chú" of the book: a label that
 /// always shows (no placeholder), a `search` icon, and a button that clears
@@ -164,9 +235,18 @@ class BookFilterBar extends StatelessWidget {
 /// once. Its text follows the session's filter ([bookFilterProvider]), so
 /// it comes back when the book is built again (another view, another
 /// window size) and empties when the filters are cleared elsewhere.
+///
+/// With [onClose] a button "Đóng tìm" (`book-search-close`) follows the
+/// field; [autofocus] gives the field the focus when it shows.
 class BookSearchField extends ConsumerStatefulWidget {
   /// Creates the field.
-  const new({super.key});
+  const new({super.key, this.autofocus = false, this.onClose});
+
+  /// Whether the field takes the focus when it is built.
+  final bool autofocus;
+
+  /// Called by the button "Đóng tìm", which only shows when it is given.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<BookSearchField> createState() => _BookSearchFieldState();
@@ -192,9 +272,10 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
     ref.listen(bookFilterProvider.select((filter) => filter.query), (_, next) {
       if (_controller.text != next) _controller.text = next;
     });
-    return TextField(
+    final field = TextField(
       key: const ValueKey('book-search'),
       controller: _controller,
+      autofocus: widget.autofocus,
       onChanged: _changed,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
@@ -216,195 +297,219 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
         ),
       ),
     );
+    final onClose = widget.onClose;
+    if (onClose == null) return field;
+    return Row(
+      children: [
+        Expanded(child: field),
+        IconButton(
+          key: const ValueKey('book-search-close'),
+          tooltip: l10n.bookSearchClose,
+          icon: const Icon(Symbols.keyboard_arrow_up_rounded),
+          onPressed: onClose,
+        ),
+      ],
+    );
   }
 }
 
-/// The `filter-chip`s of the book for [view], in the order of
-/// [BookFilterField]: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại ·
-/// Khoảng thời gian. A chip that keeps everything reads "Danh mục: Tất cả"
-/// with `expand_more`; a chip that filters shows a `check`, what it keeps
-/// ("Tài khoản tiền: Techcombank +2") and its own ✕ ("Xoá bộ lọc Danh
-/// mục"). A tap opens the chip's sheet; Escape or closing it changes
-/// nothing and gives the focus back to the chip. The chips scroll sideways
-/// on compact and medium windows and wrap on expanded ones.
-class BookFilterChips extends ConsumerStatefulWidget {
-  /// Creates the chips of [view].
-  const new({super.key, required this.view});
+/// What the chip or row of [field] keeps, as it shows it. [scope] limits
+/// the account condition to the part a row shows.
+String bookFilterValue(
+  BookFilterField field,
+  BookFilter filter,
+  BookLabels labels,
+  BookView view, {
+  BookAccountScope scope = BookAccountScope.all,
+}) {
+  final l10n = labels.l10n;
+  String many(List<String> names) => names.length == 1
+      ? names.single
+      : l10n.bookFilterMore(names.first, names.length - 1);
+  final snapshot = labels.snapshot;
+  switch (field) {
+    case BookFilterField.accounts:
+      final selection = bookAccountSelection(filter, snapshot, scope);
+      if (selection.ids.isEmpty && selection.types.isEmpty) {
+        return l10n.bookFilterAll;
+      }
+      final order = {
+        for (final (index, account) in liveAccountsInOrder(snapshot).indexed)
+          account.id: index,
+      };
+      final ids = selection.ids.toList()
+        ..sort(
+          (a, b) =>
+              (order[a] ?? order.length).compareTo(order[b] ?? order.length),
+        );
+      return many([
+        for (final type in AccountType.values)
+          if (selection.types.contains(type)) bookFilterTypeLabel(l10n, type),
+        for (final id in ids)
+          snapshot.account(id)?.name ?? l10n.bookMissingAccount,
+      ]);
+    case BookFilterField.categories:
+      if (!filter.isSet(field)) return l10n.bookFilterAll;
+      final order = {
+        for (final (index, option) in _categoryOptions(
+          l10n,
+          snapshot,
+        ).whereType<BookFilterOption>().indexed)
+          option.value: index,
+      };
+      final ids = filter.categoryIds.toList()
+        ..sort(
+          (a, b) =>
+              (order[a] ?? order.length).compareTo(order[b] ?? order.length),
+        );
+      return many([
+        for (final id in ids)
+          categoryOwnName(
+                snapshot,
+                id,
+                deletedSuffix: l10n.categoryDeletedSuffix,
+              ) ??
+              l10n.bookMissingCategory,
+      ]);
+    case BookFilterField.creators:
+      if (!filter.isSet(field)) return l10n.bookFilterEveryone;
+      final names = [
+        for (final uid in filter.creators) _memberName(labels, uid),
+      ]..sort(compareMemberNames);
+      return many(names);
+    case BookFilterField.tags:
+      if (!filter.isSet(field)) return l10n.bookFilterAll;
+      return many(
+        filter.tags.toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+      );
+    case BookFilterField.kinds:
+      if (!filter.isSet(field)) return l10n.bookFilterAll;
+      return [
+        for (final kind in const [
+          TransactionKind.expense,
+          TransactionKind.income,
+          TransactionKind.transfer,
+        ])
+          if (filter.kinds.contains(kind)) bookFilterKindLabel(l10n, kind),
+      ].join(', ');
+    case BookFilterField.days:
+      final days = filter.days;
+      if (days == null) return _wholeRange(l10n, view);
+      return bookFilterDaysText(l10n, labels.language, days);
+  }
+}
+
+String _memberName(BookLabels labels, String uid) =>
+    labels.memberName(uid) ?? labels.l10n.bookFormerMember;
+
+String _wholeRange(AppLocalizations l10n, BookView view) =>
+    view.kind == ReportRangeKind.period
+    ? l10n.bookFilterWholePeriod
+    : l10n.bookFilterWholeRange;
+
+/// The choices of the sheet "Danh mục": the expense categories, then the
+/// income ones, each parent followed by its subcategories set in.
+List<BookFilterItem> _categoryOptions(
+  AppLocalizations l10n,
+  LedgerSnapshot snapshot,
+) => [
+  for (final (kind, heading) in [
+    (CategoryKind.expense, l10n.bookKindExpense),
+    (CategoryKind.income, l10n.bookKindIncome),
+  ])
+    ...() {
+      final tree = categoryTree(snapshot, kind);
+      if (tree.isEmpty) return const <BookFilterItem>[];
+      final hiddenChildren = <String, List<Category>>{};
+      for (final hidden in tree.hidden) {
+        if (hidden.parent case final parent?) {
+          (hiddenChildren[parent.id] ??= []).add(hidden.category);
+        }
+      }
+      BookFilterOption option(Category category, {bool indented = false}) =>
+          BookFilterOption(
+            value: category.id,
+            label: category.name,
+            keyName: category.id,
+            indented: indented,
+          );
+      return <BookFilterItem>[
+        BookFilterHeading(heading),
+        for (final node in tree.active) ...[
+          option(node.parent),
+          for (final child in [
+            ...node.children,
+            ...?hiddenChildren[node.parent.id],
+          ]..sort(compareCategories))
+            option(child, indented: true),
+        ],
+        for (final hidden in tree.hidden)
+          if (hidden.parent == null) ...[
+            option(hidden.category),
+            for (final child in hidden.children) option(child, indented: true),
+          ],
+      ];
+    }(),
+];
+
+/// Opens the pickers of the filter fields: the sheet of a field with its
+/// choices (Story 4.5), the same for a chip, a row of the filter sheet and
+/// a row of the popover. A tap on a choice checks or unchecks it; "Xong"
+/// applies them, closing the sheet otherwise changes nothing. Once a picker
+/// is closed, [returnFocus] says which node gets the focus back.
+class BookFilterPicker {
+  /// Creates the picker of [view], showing its sheets over [context].
+  ///
+  /// [notifier] is read before any sheet opens: the widgets that opened it
+  /// may be gone when it closes (the header moves when the window class
+  /// changes), and the choice still applies to the session's filters.
+  const new({
+    required this.context,
+    required this.notifier,
+    required this.labels,
+    required this.view,
+    this.returnFocus,
+  });
+
+  /// Where the sheets open from.
+  final BuildContext context;
+
+  /// The session's filters.
+  final BookFilterNotifier notifier;
+
+  /// The names of the ledger.
+  final BookLabels labels;
 
   /// The book shown.
   final BookView view;
 
-  @override
-  ConsumerState<BookFilterChips> createState() => _BookFilterChipsState();
-}
+  /// The node that gets the focus back after the picker of a field closed,
+  /// or `null` for none.
+  final FocusNode? Function(BookFilterField field)? returnFocus;
 
-class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
-  final Map<BookFilterField, FocusNode> _focus = {
-    for (final field in BookFilterField.values)
-      field: FocusNode(debugLabel: 'BookFilter ${field.name}'),
-  };
+  /// Opens the picker of [row].
+  Future<void> openRow(BookFilterRow row) => open(row.field, scope: row.scope);
 
-  @override
-  void dispose() {
-    for (final node in _focus.values) {
-      node.dispose();
-    }
-    super.dispose();
-  }
-
-  BookFilterNotifier get _notifier => ref.read(bookFilterProvider.notifier);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final language = ref.watch(appLanguageProvider);
-    final snapshot = ref.watch(bookSnapshotProvider);
-    final labels = BookLabels(
-      l10n: l10n,
-      language: language,
-      snapshot: snapshot,
-      memberNames: ref.watch(memberNamesProvider).value,
-      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
-    );
-    final view = widget.view;
+  /// Opens the picker of [field]; the account condition is shown as a whole
+  /// unless [scope] limits it.
+  Future<void> open(
+    BookFilterField field, {
+    BookAccountScope scope = BookAccountScope.all,
+  }) async {
+    final l10n = labels.l10n;
+    final snapshot = labels.snapshot;
     final filter = view.filter;
-    final chips = [
-      for (final field in BookFilterField.values)
-        _FilterChip(
-          key: ValueKey('book-filter-${field.name}'),
-          clearKey: ValueKey('book-filter-${field.name}-clear'),
-          focusNode: _focus[field]!,
-          field: bookFilterFieldLabel(l10n, field),
-          value: _valueOf(field, filter, labels, view),
-          active: filter.isSet(field),
-          onOpen: () => unawaited(_open(field, labels)),
-          onClear: () => _notifier.clear(field),
-        ),
-    ];
-    final group = Semantics(
-      container: true,
-      explicitChildNodes: true,
-      child: windowClassOf(context) == WindowClass.expanded
-          ? Wrap(spacing: AppSpacing.spaceSm, children: chips)
-          : SingleChildScrollView(
-              key: const ValueKey('book-filter-chips'),
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final (index, chip) in chips.indexed) ...[
-                    if (index > 0) const SizedBox(width: AppSpacing.spaceXs),
-                    chip,
-                  ],
-                ],
-              ),
-            ),
-    );
-    return group;
-  }
-
-  /// What the chip of [field] keeps, as it shows it.
-  String _valueOf(
-    BookFilterField field,
-    BookFilter filter,
-    BookLabels labels,
-    BookView view,
-  ) {
-    final l10n = labels.l10n;
-    String many(List<String> names) => names.length == 1
-        ? names.single
-        : l10n.bookFilterMore(names.first, names.length - 1);
-    final snapshot = labels.snapshot;
     switch (field) {
       case BookFilterField.accounts:
-        if (!filter.isSet(field)) return l10n.bookFilterAll;
-        final order = {
-          for (final (index, account) in liveAccountsInOrder(snapshot).indexed)
-            account.id: index,
+        bool shown(Account account) => switch (scope) {
+          BookAccountScope.all => true,
+          BookAccountScope.accounts => account.type != AccountType.fund,
+          BookAccountScope.funds => account.type == AccountType.fund,
         };
-        final ids = filter.accountIds.toList()
-          ..sort(
-            (a, b) =>
-                (order[a] ?? order.length).compareTo(order[b] ?? order.length),
-          );
-        return many([
-          for (final type in AccountType.values)
-            if (filter.accountTypes.contains(type))
-              bookFilterTypeLabel(l10n, type),
-          for (final id in ids)
-            snapshot.account(id)?.name ?? l10n.bookMissingAccount,
-        ]);
-      case BookFilterField.categories:
-        if (!filter.isSet(field)) return l10n.bookFilterAll;
-        final order = {
-          for (final (index, option) in _categoryOptions(
-            l10n,
-            snapshot,
-          ).whereType<BookFilterOption>().indexed)
-            option.value: index,
-        };
-        final ids = filter.categoryIds.toList()
-          ..sort(
-            (a, b) =>
-                (order[a] ?? order.length).compareTo(order[b] ?? order.length),
-          );
-        return many([
-          for (final id in ids)
-            categoryOwnName(
-                  snapshot,
-                  id,
-                  deletedSuffix: l10n.categoryDeletedSuffix,
-                ) ??
-                l10n.bookMissingCategory,
-        ]);
-      case BookFilterField.creators:
-        if (!filter.isSet(field)) return l10n.bookFilterEveryone;
-        final names = [
-          for (final uid in filter.creators) _memberName(labels, uid),
-        ]..sort(compareMemberNames);
-        return many(names);
-      case BookFilterField.tags:
-        if (!filter.isSet(field)) return l10n.bookFilterAll;
-        return many(
-          filter.tags.toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
-        );
-      case BookFilterField.kinds:
-        if (!filter.isSet(field)) return l10n.bookFilterAll;
-        return [
-          for (final kind in const [
-            TransactionKind.expense,
-            TransactionKind.income,
-            TransactionKind.transfer,
-          ])
-            if (filter.kinds.contains(kind)) bookFilterKindLabel(l10n, kind),
-        ].join(', ');
-      case BookFilterField.days:
-        final days = filter.days;
-        if (days == null) return _wholeRange(l10n, view);
-        return bookFilterDaysText(l10n, labels.language, days);
-    }
-  }
-
-  static String _memberName(BookLabels labels, String uid) =>
-      labels.memberName(uid) ?? labels.l10n.bookFormerMember;
-
-  static String _wholeRange(AppLocalizations l10n, BookView view) =>
-      view.kind == ReportRangeKind.period
-      ? l10n.bookFilterWholePeriod
-      : l10n.bookFilterWholeRange;
-
-  Future<void> _open(BookFilterField field, BookLabels labels) async {
-    final l10n = labels.l10n;
-    final snapshot = labels.snapshot;
-    final filter = widget.view.filter;
-    // Read before the sheet opens: the chips may be gone when it closes
-    // (the header moves when the window class changes), and the choice
-    // still applies to the session's filters.
-    final notifier = _notifier;
-    switch (field) {
-      case BookFilterField.accounts:
-        final accounts = liveAccountsInOrder(snapshot);
+        final accounts = liveAccountsInOrder(snapshot).where(shown).toList();
         final types = {for (final account in accounts) account.type};
+        final here = bookAccountSelection(filter, snapshot, scope);
         final chosen = await _pick(
           field,
           [
@@ -425,12 +530,25 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
                 keyName: account.id,
               ),
           ],
-          {...filter.accountTypes, ...filter.accountIds},
+          {...here.types, ...here.ids},
+          title: scope == BookAccountScope.funds
+              ? l10n.bookFilterFieldFunds
+              : null,
         );
         if (chosen == null) return;
+        // The other view of the condition keeps what it holds.
+        final other = scope == BookAccountScope.all
+            ? (ids: const <String>{}, types: const <AccountType>{})
+            : bookAccountSelection(
+                filter,
+                snapshot,
+                scope == BookAccountScope.funds
+                    ? BookAccountScope.accounts
+                    : BookAccountScope.funds,
+              );
         notifier.setAccounts(
-          chosen.whereType<String>().toSet(),
-          chosen.whereType<AccountType>().toSet(),
+          {...chosen.whereType<String>(), ...other.ids},
+          {...chosen.whereType<AccountType>(), ...other.types},
         );
       case BookFilterField.categories:
         final chosen = await _pick(
@@ -475,64 +593,18 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
         if (chosen == null) return;
         notifier.setKinds(chosen.whereType<TransactionKind>().toSet());
       case BookFilterField.days:
-        await _pickDays(labels);
+        await _pickDays();
     }
   }
 
-  /// The choices of the sheet "Danh mục": the expense categories, then the
-  /// income ones, each parent followed by its subcategories set in.
-  static List<BookFilterItem> _categoryOptions(
-    AppLocalizations l10n,
-    LedgerSnapshot snapshot,
-  ) => [
-    for (final (kind, heading) in [
-      (CategoryKind.expense, l10n.bookKindExpense),
-      (CategoryKind.income, l10n.bookKindIncome),
-    ])
-      ...() {
-        final tree = categoryTree(snapshot, kind);
-        if (tree.isEmpty) return const <BookFilterItem>[];
-        final hiddenChildren = <String, List<Category>>{};
-        for (final hidden in tree.hidden) {
-          if (hidden.parent case final parent?) {
-            (hiddenChildren[parent.id] ??= []).add(hidden.category);
-          }
-        }
-        BookFilterOption option(Category category, {bool indented = false}) =>
-            BookFilterOption(
-              value: category.id,
-              label: category.name,
-              keyName: category.id,
-              indented: indented,
-            );
-        return <BookFilterItem>[
-          BookFilterHeading(heading),
-          for (final node in tree.active) ...[
-            option(node.parent),
-            for (final child in [
-              ...node.children,
-              ...?hiddenChildren[node.parent.id],
-            ]..sort(compareCategories))
-              option(child, indented: true),
-          ],
-          for (final hidden in tree.hidden)
-            if (hidden.parent == null) ...[
-              option(hidden.category),
-              for (final child in hidden.children)
-                option(child, indented: true),
-            ],
-        ];
-      }(),
-  ];
-
-  /// Opens the sheet of the chip of [field] with [items], [selected]
-  /// checked; the choices once "Xong" is tapped, or `null` when it is
-  /// closed. The focus then goes back to the chip.
+  /// Opens the sheet of [field] with [items], [selected] checked; the
+  /// choices once "Xong" is tapped, or `null` when it is closed.
   Future<Set<Object>?> _pick(
     BookFilterField field,
     List<BookFilterItem> items,
     Set<Object> selected, {
     String? empty,
+    String? title,
   }) async {
     final chosen = await showAppModalBottomSheet<Set<Object>>(
       context: context,
@@ -541,7 +613,8 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
       useSafeArea: true,
       constraints: pickerSheetConstraintsOf(context),
       builder: (context) => BookFilterSheet(
-        title: bookFilterFieldLabel(AppLocalizations.of(context), field),
+        title:
+            title ?? bookFilterFieldLabel(AppLocalizations.of(context), field),
         items: items,
         selected: selected,
         empty: empty,
@@ -554,9 +627,8 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
   /// The sheet "Khoảng thời gian": "Cả Kỳ" (or "Cả khoảng") or "Chọn
   /// ngày…", which opens the date range picker within the range shown.
   /// Closing either changes nothing.
-  Future<void> _pickDays(BookLabels labels) async {
+  Future<void> _pickDays() async {
     final l10n = labels.l10n;
-    final view = widget.view;
     final days = view.filter.days;
     final pick = await showAppModalBottomSheet<bool>(
       context: context,
@@ -588,12 +660,12 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
         ),
       ),
     );
-    if (pick == null || !mounted) {
+    if (pick == null || !context.mounted) {
       _refocus(BookFilterField.days);
       return;
     }
     if (!pick) {
-      _notifier.setDays(null);
+      notifier.setDays(null);
       _refocus(BookFilterField.days);
       return;
     }
@@ -610,8 +682,8 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
       ),
     );
     _refocus(BookFilterField.days);
-    if (picked == null || !mounted) return;
-    _notifier.setDays(
+    if (picked == null || !context.mounted) return;
+    notifier.setDays(
       DayRange(
         CalendarDay(picked.start.year, picked.start.month, picked.start.day),
         CalendarDay(picked.end.year, picked.end.month, picked.end.day),
@@ -619,17 +691,98 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
     );
   }
 
-  /// Gives the focus back to the chip of [field] once its sheet closed.
   void _refocus(BookFilterField field) {
-    if (mounted) _focus[field]!.requestFocus();
+    if (context.mounted) returnFocus?.call(field)?.requestFocus();
   }
 
   static DateTime _dateOf(CalendarDay day) =>
       DateTime(day.year, day.month, day.day);
 }
 
-/// One `filter-chip`: "[field]: [value]" with `expand_more`, or, when
-/// [active], on `primary-container` with a leading `check` and its own ✕.
+/// The `filter-chip`s of the book for [view], one for each condition that
+/// is on (no chip for a field that keeps everything), in the order of
+/// [BookFilterField]: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại ·
+/// Khoảng thời gian. A chip shows a `check`, what it keeps ("Tài khoản tiền:
+/// Techcombank +2") and its own ✕ ("Xoá bộ lọc Danh mục"). A tap opens the
+/// chip's sheet; Escape or closing it changes nothing and gives the focus
+/// back to the chip. The chips scroll sideways on compact and medium
+/// windows and wrap on expanded ones. With no condition on, nothing shows.
+class BookFilterChips extends ConsumerStatefulWidget {
+  /// Creates the chips of [view].
+  const new({super.key, required this.view});
+
+  /// The book shown.
+  final BookView view;
+
+  @override
+  ConsumerState<BookFilterChips> createState() => _BookFilterChipsState();
+}
+
+class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
+  final Map<BookFilterField, FocusNode> _focus = {
+    for (final field in BookFilterField.values)
+      field: FocusNode(debugLabel: 'BookFilter ${field.name}'),
+  };
+
+  @override
+  void dispose() {
+    for (final node in _focus.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final labels = bookLabelsOf(ref, context);
+    final view = widget.view;
+    final filter = view.filter;
+    final notifier = ref.read(bookFilterProvider.notifier);
+    final picker = BookFilterPicker(
+      context: context,
+      notifier: notifier,
+      labels: labels,
+      view: view,
+      returnFocus: (field) => _focus[field],
+    );
+    final chips = [
+      for (final field in BookFilterField.values)
+        if (filter.isSet(field))
+          _FilterChip(
+            key: ValueKey('book-filter-${field.name}'),
+            clearKey: ValueKey('book-filter-${field.name}-clear'),
+            focusNode: _focus[field]!,
+            field: bookFilterFieldLabel(l10n, field),
+            value: bookFilterValue(field, filter, labels, view),
+            onOpen: () => unawaited(picker.open(field)),
+            onClear: () => notifier.clear(field),
+          ),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: windowClassOf(context) == WindowClass.expanded
+          ? Wrap(spacing: AppSpacing.spaceSm, children: chips)
+          : SingleChildScrollView(
+              key: const ValueKey('book-filter-chips'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (index, chip) in chips.indexed) ...[
+                    if (index > 0) const SizedBox(width: AppSpacing.spaceXs),
+                    chip,
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+/// One `filter-chip` of a condition that is on: "[field]: [value]" on
+/// `primary-container` with a leading `check` and its own ✕.
 /// The visible chip is at least [bookFilterChipMinHeight] tall in a touch
 /// area [AppSpacing.minTouchTarget] tall; the ✕ has a touch area of its
 /// own, beside the chip's.
@@ -640,7 +793,6 @@ class _FilterChip extends StatelessWidget {
     required this.focusNode,
     required this.field,
     required this.value,
-    required this.active,
     required this.onOpen,
     required this.onClear,
   });
@@ -649,7 +801,6 @@ class _FilterChip extends StatelessWidget {
   final FocusNode focusNode;
   final String field;
   final String value;
-  final bool active;
   final VoidCallback onOpen;
   final VoidCallback onClear;
 
@@ -657,23 +808,18 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final background = active
-        ? colors.primaryContainer
-        : colors.surfaceContainerLow;
-    final foreground = active
-        ? colors.onPrimaryContainer
-        : colors.onSurfaceVariant;
+    final background = colors.primaryContainer;
+    final foreground = colors.onPrimaryContainer;
     final text = l10n.bookFilterChip(field, value);
     const touchPadding = EdgeInsets.symmetric(
       vertical: (AppSpacing.minTouchTarget - bookFilterChipMinHeight) / 2,
     );
-    const radius = BorderRadius.all(Radius.circular(AppRadius.full));
-    final startRadius = active
-        ? const BorderRadius.horizontal(left: Radius.circular(AppRadius.full))
-        : radius;
+    const startRadius = BorderRadius.horizontal(
+      left: Radius.circular(AppRadius.full),
+    );
     final main = Semantics(
       button: true,
-      selected: active,
+      selected: true,
       label: text,
       excludeSemantics: true,
       onTap: onOpen,
@@ -682,7 +828,7 @@ class _FilterChip extends StatelessWidget {
         child: InkWell(
           focusNode: focusNode,
           onTap: onOpen,
-          customBorder: RoundedRectangleBorder(borderRadius: startRadius),
+          customBorder: const RoundedRectangleBorder(borderRadius: startRadius),
           child: Padding(
             padding: touchPadding,
             child: DecoratedBox(
@@ -695,37 +841,27 @@ class _FilterChip extends StatelessWidget {
                   minHeight: bookFilterChipMinHeight,
                 ),
                 child: Padding(
-                  padding: EdgeInsetsDirectional.only(
+                  padding: const EdgeInsetsDirectional.only(
                     start: AppSpacing.spaceSmMd,
-                    end: active ? AppSpacing.spaceXs : AppSpacing.spaceSmMd,
+                    end: AppSpacing.spaceXs,
                     top: AppSpacing.spaceXs,
                     bottom: AppSpacing.spaceXs,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (active) ...[
-                        Icon(
-                          Symbols.check_rounded,
-                          size: bookFilterChipIconSize,
-                          color: foreground,
-                        ),
-                        const SizedBox(width: AppSpacing.spaceXs),
-                      ],
+                      Icon(
+                        Symbols.check_rounded,
+                        size: bookFilterChipIconSize,
+                        color: foreground,
+                      ),
+                      const SizedBox(width: AppSpacing.spaceXs),
                       Text(
                         text,
                         style: AppTypography.labelMd.copyWith(
                           color: foreground,
                         ),
                       ),
-                      if (!active) ...[
-                        const SizedBox(width: AppSpacing.spaceXs),
-                        Icon(
-                          Symbols.expand_more_rounded,
-                          size: bookFilterChipIconSize,
-                          color: foreground,
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -737,22 +873,20 @@ class _FilterChip extends StatelessWidget {
     );
     final chip = Material(
       type: MaterialType.transparency,
-      child: !active
-          ? main
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                main,
-                _ClearButton(
-                  key: clearKey,
-                  label: l10n.bookFilterClearField(field),
-                  background: background,
-                  foreground: foreground,
-                  onTap: onClear,
-                ),
-              ],
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          main,
+          _ClearButton(
+            key: clearKey,
+            label: l10n.bookFilterClearField(field),
+            background: background,
+            foreground: foreground,
+            onTap: onClear,
+          ),
+        ],
+      ),
     );
     return IntrinsicHeight(child: chip);
   }
