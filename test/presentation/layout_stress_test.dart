@@ -861,6 +861,21 @@ void main() {
               findsOneWidget,
               reason: id,
             );
+            // Story 4.17: the top bar keeps "Sửa" and "Xoá" on screen, the
+            // title giving way.
+            for (final key in const [
+              ValueKey('transaction-detail-edit'),
+              ValueKey('transaction-detail-delete'),
+            ]) {
+              expect(find.byKey(key), findsOneWidget, reason: '$id $key');
+              final rect = tester.getRect(find.byKey(key));
+              expect(rect.left, greaterThanOrEqualTo(0), reason: '$id $key');
+              expect(
+                rect.right,
+                lessThanOrEqualTo(layout.size.width),
+                reason: '$id $key',
+              );
+            }
             await scrollThrough();
           }
 

@@ -205,6 +205,105 @@ void main() {
       );
     });
 
+    group('height and search (Story 4.17)', () {
+      /// Twelve more parents ("Mục 1" …), so the picker offers more than 12.
+      void seedMany(MemoryLedgerServer server) {
+        for (var i = 1; i <= 12; i++) {
+          seedCategory(
+            server,
+            category('cat-extra-$i', name: 'Mục $i', sortOrder: 10 + i),
+          );
+        }
+      }
+
+      Finder search() => find.byKey(const ValueKey('category-picker-search'));
+
+      testWidgets('opens at least 60% of the window tall', (tester) async {
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        final window = tester.getSize(find.byType(MaterialApp)).height;
+        expect(
+          tester.getSize(find.byType(BottomSheet)).height,
+          greaterThanOrEqualTo(window * categorySheetInitialHeightFraction - 1),
+        );
+      });
+
+      testWidgets('drags up to the whole window', (tester) async {
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        final window = tester.getSize(find.byType(MaterialApp)).height;
+        final before = tester.getSize(find.byType(CategoryPickerSheet)).height;
+        await tester.drag(_tile(foodId), const Offset(0, -600));
+        await tester.pumpAndSettle();
+        final after = tester.getSize(find.byType(CategoryPickerSheet)).height;
+        expect(after, greaterThan(before));
+        expect(after, lessThanOrEqualTo(window));
+      });
+
+      testWidgets('12 categories or fewer: no search field', (tester) async {
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        expect(search(), findsNothing);
+      });
+
+      testWidgets('more than 12: the search finds a parent or a child, '
+          'without regard to diacritics', (tester) async {
+        seedMany(server);
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        expect(search(), findsOneWidget);
+
+        // A parent, typed without its diacritics.
+        await tester.enterText(search(), 'an uong');
+        await tester.pumpAndSettle();
+        expect(_tile(foodId), findsOneWidget);
+        // Its subcategory comes with it, as "parent › child".
+        expect(_tile(marketId), findsOneWidget);
+        expect(find.text('Ăn uống › Đi chợ'), findsOneWidget);
+        expect(_tile(travelId), findsNothing);
+
+        // A subcategory.
+        await tester.enterText(search(), 'CHO');
+        await tester.pumpAndSettle();
+        expect(_tile(marketId), findsOneWidget);
+        expect(_tile(foodId), findsNothing);
+
+        await tester.tap(_tile(marketId));
+        await tester.pumpAndSettle();
+        expect(find.byType(CategoryPickerSheet), findsNothing);
+        expect(_fieldValue(tester, recordCategory), 'Ăn uống › Đi chợ');
+      });
+
+      testWidgets('a query with no match says so; clearing it brings the '
+          'grid back', (tester) async {
+        seedMany(server);
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        await tester.enterText(search(), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text(vi.recordCategorySearchEmpty), findsOneWidget);
+
+        await tester.enterText(search(), '');
+        await tester.pumpAndSettle();
+        expect(find.text(vi.recordCategorySearchEmpty), findsNothing);
+        expect(_tile(foodId), findsOneWidget);
+      });
+
+      testWidgets('category picker compact golden, with the search field', (
+        tester,
+      ) async {
+        seedMany(server);
+        await pumpRecord(tester, server, location: '/transaction/new/expense');
+        await tapShown(tester, find.byKey(recordCategory));
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            'goldens/${Platform.operatingSystem}/category_picker_compact.png',
+          ),
+        );
+      }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+    });
+
     testWidgets('category picker light golden', (tester) async {
       await pumpRecord(tester, server, location: '/transaction/new/expense');
       await tapShown(tester, find.byKey(recordCategory));

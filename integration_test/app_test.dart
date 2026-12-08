@@ -4383,10 +4383,14 @@ Future<void> _recordTransactions(
   );
   await takeScreenshot(binding, tester, '20a-record-form');
 
-  // 2. 350000 + 42000 on the keypad, "Ăn uống", "Ví E2E", then save.
+  // 2. 350000 + 42000 on the keypad, "Xong" opens the category picker by
+  // itself (Story 4.17), "Ăn uống", "Ví E2E", then save.
   await typeOnKeypad('350k+42k');
-  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  expect(categories, findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
   await _pumpUntilFound(tester, categories);
+  expect(find.byType(AmountKeypad), findsNothing);
+  await takeScreenshot(binding, tester, '20a2-category-opens-by-itself');
   await choose(categories, _viExpenseCategories[0]);
   await _tap(tester, find.byKey(const ValueKey('record-form-account')));
   await _pumpUntilFound(tester, accounts);
@@ -4844,22 +4848,24 @@ Future<void> _book(
     l10n.recordNoteLabel,
     l10n.recordTags,
     l10n.transactionDetailCreatedBy,
-    l10n.transactionDetailEditedBy,
   ]) {
     expect(find.text(label), findsOneWidget, reason: label);
   }
   expect(find.text('Ví E2E'), findsOneWidget);
-  // On for the owner since Story 3.11.
+  // On for the owner since Story 3.11; icon buttons in the top bar since
+  // Story 4.17, with no "Người sửa cuối" line.
   for (final key in const [
     ValueKey('transaction-detail-edit'),
     ValueKey('transaction-detail-delete'),
   ]) {
     expect(find.byKey(key), findsOneWidget);
     expect(
-      tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed,
-      isNotNull,
+      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+      findsOneWidget,
     );
+    expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
   }
+  expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));

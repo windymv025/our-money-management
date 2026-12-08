@@ -9,6 +9,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
@@ -48,6 +49,14 @@ const double categoryTileIconSize = categoryIconSize;
 /// instead of the grid.
 const double categoryGridMaxTextScale = 1.5;
 
+/// The share of the window height the category picker has at least when it
+/// opens on a compact or medium window (Story 4.17).
+const double categorySheetInitialHeightFraction = 0.6;
+
+/// The category picker has a search field when it offers more categories
+/// than this (parents and subcategories together).
+const int categorySearchMinCount = 12;
+
 /// What the account picker returns when the owner chooses "Tạo Tài khoản
 /// tiền" in its empty state.
 const String createAccountChoice = '_create_account';
@@ -80,7 +89,27 @@ BoxConstraints? pickerSheetConstraintsOf(BuildContext context) =>
 /// `bottomSheetTheme`.
 class PickerSheetFrame extends StatelessWidget {
   /// Creates the content.
-  const new({super.key, required this.title, required this.child, this.action});
+  const new({
+    super.key,
+    required this.title,
+    required this.child,
+    this.action,
+    this.header,
+    this.scrollController,
+    this.fill = false,
+  });
+
+  /// A widget between the title and the scrolling content (a search field),
+  /// or `null`.
+  final Widget? header;
+
+  /// The controller of the scrolling content, or `null` for its own; a
+  /// [DraggableScrollableSheet] passes its own so a drag up grows the sheet.
+  final ScrollController? scrollController;
+
+  /// Whether the content fills the height the sheet is given instead of
+  /// being as tall as it is.
+  final bool fill;
 
   /// The title.
   final String title;
@@ -105,7 +134,7 @@ class PickerSheetFrame extends StatelessWidget {
           AppSpacing.spaceLg,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -130,7 +159,24 @@ class PickerSheetFrame extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.spaceSm),
-            Flexible(child: SingleChildScrollView(child: child)),
+            if (header != null) ...[
+              header!,
+              const SizedBox(height: AppSpacing.spaceSm),
+            ],
+            if (fill)
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: child,
+                ),
+              )
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: child,
+                ),
+              ),
           ],
         ),
       ),
@@ -313,17 +359,43 @@ Future<String?> showCategoryPicker(
   isScrollControlled: true,
   useSafeArea: true,
   constraints: pickerSheetConstraintsOf(context),
-  builder: (_) => CategoryPickerSheet(
-    entries: pickableCategories(
-      snapshot,
-      kind,
-      subcategoriesEnabled: subcategoriesEnabled,
-    ),
-    kind: kind,
-    canManage: canManage,
-    selectedId: selectedId,
-    onOpenCategories: onOpenCategories,
-  ),
+  builder: (sheetContext) {
+    Widget sheet(ScrollController? controller) => CategoryPickerSheet(
+      entries: pickableCategories(
+        snapshot,
+        kind,
+        subcategoriesEnabled: subcategoriesEnabled,
+      ),
+      kind: kind,
+      canManage: canManage,
+      selectedId: selectedId,
+      onOpenCategories: onOpenCategories,
+      scrollController: controller,
+    );
+    // Compact and medium windows: at least 60% of the height at first,
+    // dragged up to the whole screen.
+    if (windowClassOf(sheetContext) == WindowClass.expanded) return sheet(null);
+    // The sheet lies below the status bar and has the drag handle above its
+    // content: the share of what is left is worked out so that the whole sheet
+    // is [categorySheetInitialHeightFraction] of the window. Read from the
+    // view: inside the sheet the status bar is gone already.
+    final window = MediaQuery.sizeOf(context).height;
+    final top = MediaQueryData.fromView(View.of(context)).padding.top;
+    final room = window - top - kMinInteractiveDimension;
+    final fraction = room <= 0
+        ? 1.0
+        : ((window * categorySheetInitialHeightFraction -
+                      kMinInteractiveDimension) /
+                  room)
+              .clamp(0.1, 1.0);
+    return DraggableScrollableSheet(
+      expand: false,
+      snap: true,
+      initialChildSize: fraction,
+      minChildSize: fraction,
+      builder: (_, controller) => sheet(controller),
+    );
+  },
 );
 
 /// The category picker (DESIGN `picker-sheet`, categories): the parents in
@@ -340,7 +412,12 @@ class CategoryPickerSheet extends StatefulWidget {
     required this.canManage,
     required this.onOpenCategories,
     this.selectedId,
+    this.scrollController,
   });
+
+  /// The controller of the scrolling list when the sheet is a
+  /// [DraggableScrollableSheet] (the sheet then fills its height), or `null`.
+  final ScrollController? scrollController;
 
   /// What can be chosen ([pickableCategories]).
   final List<PickableCategory> entries;
@@ -363,6 +440,65 @@ class CategoryPickerSheet extends StatefulWidget {
 
 class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
   PickableCategory? _open;
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _query.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  /// Whether the search field shows: more categories than
+  /// [categorySearchMinCount], parents and subcategories together.
+  bool get _searchable =>
+      widget.entries.fold<int>(
+        0,
+        (count, entry) => count + 1 + entry.children.length,
+      ) >
+      categorySearchMinCount;
+
+  /// The rows the query finds: a category whose name, or whose parent's
+  /// name, holds it (without regard to case or diacritics).
+  List<Widget> _searchRows(String needle) {
+    bool matches(String name) => foldForSearch(name).text.contains(needle);
+    final rows = <Widget>[];
+    for (final entry in widget.entries) {
+      final parentMatches = matches(entry.parent.name);
+      if (parentMatches) {
+        rows.add(
+          PickerRow(
+            key: ValueKey('category-picker-${entry.parent.id}'),
+            leading: CategoryIcon(
+              entry.parent.name,
+              iconKey: entry.parent.icon,
+            ),
+            title: entry.parent.name,
+            selected: widget.selectedId == entry.parent.id,
+            onTap: () => _choose(entry.parent.id),
+          ),
+        );
+      }
+      for (final child in entry.children) {
+        if (parentMatches || matches(child.name)) {
+          rows.add(
+            PickerRow(
+              key: ValueKey('category-picker-${child.id}'),
+              title: '${entry.parent.name} › ${child.name}',
+              selected: widget.selectedId == child.id,
+              onTap: () => _choose(child.id),
+            ),
+          );
+        }
+      }
+    }
+    return rows;
+  }
 
   void _choose(String id) => Navigator.of(context).pop(id);
 
@@ -385,6 +521,9 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final open = _open;
+    final needle = foldForSearch(_query.text.trim()).text;
+    final showSearch = widget.entries.isNotEmpty && _searchable;
+    final searching = showSearch && needle.isNotEmpty;
     final Widget content;
     if (widget.entries.isEmpty) {
       final isExpense = widget.kind == CategoryKind.expense;
@@ -407,6 +546,23 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
               )
             : null,
       );
+    } else if (searching) {
+      final rows = _searchRows(needle);
+      content = rows.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
+              child: Text(
+                l10n.recordCategorySearchEmpty,
+                key: const ValueKey('category-picker-search-empty'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: context.appColors.onSurfaceVariant,
+                ),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            );
     } else if (open != null) {
       final parent = open.parent;
       content = Column(
@@ -490,7 +646,23 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
         ],
       );
     }
-    return PickerSheetFrame(title: l10n.recordPickCategory, child: content);
+    return PickerSheetFrame(
+      title: l10n.recordPickCategory,
+      fill: widget.scrollController != null,
+      scrollController: widget.scrollController,
+      header: showSearch
+          ? TextField(
+              key: const ValueKey('category-picker-search'),
+              controller: _query,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                labelText: l10n.recordCategorySearch,
+                prefixIcon: const Icon(Symbols.search_rounded),
+              ),
+            )
+          : null,
+      child: content,
+    );
   }
 }
 

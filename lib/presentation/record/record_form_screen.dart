@@ -86,12 +86,21 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
 ///
 /// The fields, in display and focus order: Chi | Thu | Chuyển khoản, the
 /// amount (focused first), "Danh mục", "Tài khoản tiền" (the last account
-/// the user used, [lastUsedAccountId]), "Ngày giờ" (now), "Ghi chú", the
-/// "Tag" chip, then "Lưu · 392.000 ₫". A transfer has no category: after
+/// the user used, [lastUsedAccountId]), "Ghi chú", the "Tag" chip, "Ngày
+/// giờ" (now), then "Lưu · 392.000 ₫". A transfer has no category: after
 /// the amount come "Nguồn" (the last account used), ⇄, "Đích" (empty; the
-/// source shows off in its picker), "Ngày giờ", "Ghi chú", the "Tag" chip
-/// and the collapsed "Phí" (an expense of the source, in the default fee
-/// category, [defaultFeeCategoryId]). While something is missing, "Lưu" is
+/// source shows off in its picker), "Ghi chú", the "Tag" chip, "Ngày giờ",
+/// the collapsed "Phí" (an expense of the source, in the default fee
+/// category, [defaultFeeCategoryId]) and, across currencies, the rate and
+/// the amount received.
+///
+/// Once the amount is typed ("Xong" above the keypad, or Enter or Tab in the
+/// amount field) in a new income or expense with no category, the category
+/// picker opens by itself, once (Story 4.17); never with a screen reader on
+/// (`MediaQuery.accessibleNavigation`), after another field was used, for a
+/// transfer, an amount of 0, a template or an edit. Choosing a category
+/// moves the focus to the next empty required field, or "Lưu"; closing the
+/// picker moves it to "Danh mục". While something is missing, "Lưu" is
 /// off and says why under it. Saving writes through `LedgerWriter` (on the
 /// device first, online or not; a transfer and its fee in one batch),
 /// closes the form and shows a snackbar.
@@ -208,6 +217,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   final FocusNode _amountFocus = FocusNode(debugLabel: 'RecordForm amount');
   final FocusNode _noteFocus = FocusNode(debugLabel: 'RecordForm note');
   final FocusNode _feeFocus = FocusNode(debugLabel: 'RecordForm fee');
+  final FocusNode _categoryFocus = FocusNode(debugLabel: 'RecordForm category');
+  final FocusNode _accountFocus = FocusNode(debugLabel: 'RecordForm account');
+  final FocusNode _saveFocus = FocusNode(debugLabel: 'RecordForm save');
   final TextEditingController _note = TextEditingController();
   final TextEditingController _fee = TextEditingController();
   String? _categoryId;
@@ -255,6 +267,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
   bool _keypadOpen = true;
+
+  /// Whether the category picker already opened by itself once (Story 4.17):
+  /// it never opens by itself again for this form.
+  bool _categoryAutoOpened = false;
+
+  /// Whether the person used a field other than the amount, so the category
+  /// picker does not open by itself.
+  bool _touchedOtherField = false;
 
   /// Whether the amount field takes the focus when the form shows: not
   /// when a template filled the amount in.
@@ -431,6 +451,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _amountFocus.dispose();
     _noteFocus.dispose();
     _feeFocus.dispose();
+    _categoryFocus.dispose();
+    _accountFocus.dispose();
+    _saveFocus.dispose();
     _note.dispose();
     _fee.dispose();
     _fxRate.dispose();
@@ -442,8 +465,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// A text field with the platform keyboard ("Ghi chú", "Số tiền phí")
   /// takes the focus: the numeric keypad closes.
   void _textFieldFocusChanged() {
-    if ((_noteFocus.hasFocus || _feeFocus.hasFocus) && _keypadOpen) {
-      setState(() => _keypadOpen = false);
+    if (_noteFocus.hasFocus || _feeFocus.hasFocus) {
+      _touchedOtherField = true;
+      if (_keypadOpen) setState(() => _keypadOpen = false);
     }
   }
 
@@ -1000,6 +1024,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Changes the form with [change], then keeps the draft.
   void _update(VoidCallback change) {
+    _touchedOtherField = true;
     setState(change);
     _persistDraft();
   }
@@ -1103,6 +1128,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   void _setKind(TransactionKind kind) {
     if (kind == _kind) return;
     final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    // Not a field used: the category picker may still open by itself.
+    final touched = _touchedOtherField;
     _update(() {
       _kind = kind;
       final categoryId = _categoryId;
@@ -1111,6 +1138,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         _categoryId = null;
       }
     });
+    _touchedOtherField = touched;
     _syncFx();
   }
 
@@ -1163,12 +1191,17 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _syncFx();
   }
 
-  Future<void> _pickCategory(
+  /// Opens the category picker and chooses what it returns; `true` when a
+  /// category was chosen. [automatic] is for the picker that opens by itself
+  /// once the amount is typed ([_amountDone]).
+  Future<bool> _pickCategory(
     LedgerSnapshot snapshot,
-    CurrentHousehold household,
-  ) async {
+    CurrentHousehold household, {
+    bool automatic = false,
+  }) async {
     final kind = categoryKindOf(_kind);
-    if (kind == null) return;
+    if (kind == null) return false;
+    if (!automatic) _touchedOtherField = true;
     final router = GoRouter.of(context);
     final id = await showCategoryPicker(
       context,
@@ -1180,8 +1213,62 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       onOpenCategories: () =>
           unawaited(router.push<void>(AppRoutes.categories)),
     );
-    if (!mounted || id == null) return;
+    if (!mounted || id == null) return false;
     _update(() => _categoryId = id);
+    return true;
+  }
+
+  /// Whether the category picker opens by itself now that the amount is
+  /// typed (Story 4.17): a new income or expense with no category, an amount
+  /// that is not 0, no other field used, no screen reader, and not yet once.
+  bool _opensCategoryByItself() {
+    if (_editing ||
+        _templateName != null ||
+        _categoryId != null ||
+        _kind == TransactionKind.transfer ||
+        _categoryAutoOpened ||
+        _touchedOtherField ||
+        _busy ||
+        !_canWrite ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return false;
+    }
+    final money = _money;
+    return money != null && money.minor != 0;
+  }
+
+  /// The amount is typed ("Xong", Enter or Tab): opens the category picker
+  /// by itself when [_opensCategoryByItself]; returns whether it did.
+  bool _amountDone() {
+    if (!_opensCategoryByItself()) return false;
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    final household = ref.read(currentHouseholdProvider).value;
+    if (snapshot == null || household == null) return false;
+    _categoryAutoOpened = true;
+    unawaited(_pickCategoryByItself(snapshot, household));
+    return true;
+  }
+
+  /// Opens the category picker, then moves the focus: after a choice to the
+  /// next required field still empty, or "Lưu"; after closing it without one
+  /// back to "Danh mục".
+  Future<void> _pickCategoryByItself(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+  ) async {
+    final chosen = await _pickCategory(snapshot, household, automatic: true);
+    if (!mounted) return;
+    // After the next frame: "Lưu" is on only once the form took the choice.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!chosen) {
+        _categoryFocus.requestFocus();
+      } else if (_accountId == null) {
+        _accountFocus.requestFocus();
+      } else {
+        _saveFocus.requestFocus();
+      }
+    });
   }
 
   Future<void> _pickFeeCategory(
@@ -1213,6 +1300,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   ) async {
     final l10n = AppLocalizations.of(context);
     final transfer = _kind == TransactionKind.transfer;
+    _touchedOtherField = true;
     final id = await showAccountPicker(
       context,
       snapshot: snapshot,
@@ -1294,6 +1382,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   Future<void> _pickDateTime() async {
+    _touchedOtherField = true;
     final value = await pickRecordDateTime(context, _when);
     if (!mounted || value == null) return;
     _update(() => _when = value);
@@ -1311,6 +1400,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   );
 
   Future<void> _editTags(LedgerSnapshot snapshot) async {
+    _touchedOtherField = true;
     final tags = await showRecordTagSheet(
       context,
       tags: _tags,
@@ -1884,7 +1974,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             onTap: () {
               if (!_keypadOpen) setState(() => _keypadOpen = true);
             },
-            onSubmitted: () => unawaited(_save()),
+            // Enter opens the category picker once the amount is typed, and
+            // saves otherwise.
+            onSubmitted: () {
+              if (!_amountDone()) unawaited(_save());
+            },
+            // The focus moves on as usual; the picker opens after it did.
+            onTab: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _amountDone();
+            }),
           ),
           if (approx != null) ...[
             const SizedBox(height: AppSpacing.spaceXs),
@@ -1932,31 +2030,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                         unawaited(_pickToAccount(snapshot, household, language))
                   : null,
             ),
-            if (cross != null) ...[
-              const SizedBox(height: AppSpacing.spaceMd),
-              RecordCrossCurrencyFields(
-                fromCurrency: cross.$1.currency,
-                toCurrency: cross.$2.currency,
-                rateController: _fxRate,
-                toAmountController: _toAmountText,
-                onRateChanged: (_) => _rateTyped(),
-                onToAmountChanged: (_) => _toAmountTyped(),
-                recalculatedRate: _recalculated == _FxField.rate,
-                recalculatedToAmount: _recalculated == _FxField.toAmount,
-                rateError: _fxRate.text.trim().isNotEmpty && entryRate == null
-                    ? l10n.recordRateInvalid
-                    : null,
-                toAmountError:
-                    _toAmountText.text.trim().isNotEmpty &&
-                        _toMoney(cross.$2.currency, language) == null
-                    ? l10n.recordToAmountInvalid
-                    : null,
-                enabled: enabled,
-              ),
-            ],
           ] else ...[
             RecordPickerField(
               key: const ValueKey('record-form-category'),
+              focusNode: _categoryFocus,
               label: l10n.recordCategoryLabel,
               value: categoryId == null
                   ? null
@@ -1970,6 +2047,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             const SizedBox(height: AppSpacing.spaceMd),
             RecordPickerField(
               key: const ValueKey('record-form-account'),
+              focusNode: _accountFocus,
               label: l10n.recordAccountLabel,
               value: sourceName,
               placeholder: l10n.recordPickAccount,
@@ -1978,24 +2056,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                   : null,
             ),
           ],
-          const SizedBox(height: AppSpacing.spaceMd),
-          RecordDateTimeField(
-            text: recordDateTimeText(
-              l10n,
-              language,
-              value: _when,
-              today: ref.read(appClockProvider)(),
-              time: MaterialLocalizations.of(context).formatTimeOfDay(
-                TimeOfDay.fromDateTime(_when),
-                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
-                  context,
-                ),
-              ),
-            ),
-            onPrevious: enabled ? () => _moveDay(-1) : null,
-            onNext: enabled ? () => _moveDay(1) : null,
-            onPick: enabled ? () => unawaited(_pickDateTime()) : null,
-          ),
           const SizedBox(height: AppSpacing.spaceMd),
           NoteSuggestionField(
             controller: _note,
@@ -2014,6 +2074,24 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               count: _tags.length,
               onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
             ),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          RecordDateTimeField(
+            text: recordDateTimeText(
+              l10n,
+              language,
+              value: _when,
+              today: ref.read(appClockProvider)(),
+              time: MaterialLocalizations.of(context).formatTimeOfDay(
+                TimeOfDay.fromDateTime(_when),
+                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                  context,
+                ),
+              ),
+            ),
+            onPrevious: enabled ? () => _moveDay(-1) : null,
+            onNext: enabled ? () => _moveDay(1) : null,
+            onPick: enabled ? () => unawaited(_pickDateTime()) : null,
           ),
           if (foreign) ...[
             const SizedBox(height: AppSpacing.spaceSm),
@@ -2074,6 +2152,28 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               enabled: enabled,
             ),
           ],
+          if (cross != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            RecordCrossCurrencyFields(
+              fromCurrency: cross.$1.currency,
+              toCurrency: cross.$2.currency,
+              rateController: _fxRate,
+              toAmountController: _toAmountText,
+              onRateChanged: (_) => _rateTyped(),
+              onToAmountChanged: (_) => _toAmountTyped(),
+              recalculatedRate: _recalculated == _FxField.rate,
+              recalculatedToAmount: _recalculated == _FxField.toAmount,
+              rateError: _fxRate.text.trim().isNotEmpty && entryRate == null
+                  ? l10n.recordRateInvalid
+                  : null,
+              toAmountError:
+                  _toAmountText.text.trim().isNotEmpty &&
+                      _toMoney(cross.$2.currency, language) == null
+                  ? l10n.recordToAmountInvalid
+                  : null,
+              enabled: enabled,
+            ),
+          ],
           if (failure != null) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             Semantics(
@@ -2104,6 +2204,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             hint: reason,
             child: FilledButton(
               key: const ValueKey('record-form-save'),
+              focusNode: _saveFocus,
               onPressed: canWrite && enabled && reason == null
                   ? () => unawaited(_save())
                   : null,
@@ -2163,9 +2264,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                     ),
                     child: TextButton.icon(
                       key: const ValueKey('record-form-hide-keypad'),
-                      onPressed: () => setState(() => _keypadOpen = false),
+                      // Hides the keypad, and opens the category picker
+                      // when the amount is typed.
+                      onPressed: () {
+                        setState(() => _keypadOpen = false);
+                        _amountDone();
+                      },
                       icon: const Icon(Symbols.keyboard_hide_rounded),
-                      label: Text(l10n.recordHideKeypad),
+                      label: Text(l10n.recordKeypadDone),
                     ),
                   ),
                 ),

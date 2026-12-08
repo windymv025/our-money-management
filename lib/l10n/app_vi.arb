@@ -2269,6 +2269,18 @@
       }
     }
   },
+  "recordKeypadDone": "Xong",
+  "@recordKeypadDone": {
+    "description": "Button above the numeric keypad of the record form: the amount is typed. It hides the keypad and may open the category picker."
+  },
+  "recordCategorySearch": "Tìm Danh mục",
+  "@recordCategorySearch": {
+    "description": "Label of the search field of the category picker; it matches the names of categories and their parents."
+  },
+  "recordCategorySearchEmpty": "Không có Danh mục nào khớp.",
+  "@recordCategorySearchEmpty": {
+    "description": "Shown in the category picker when the search finds no category."
+  },
   "recordHideKeypad": "Ẩn bàn phím số",
   "@recordHideKeypad": {
     "description": "Button above the numeric keypad that hides it."
@@ -2880,10 +2892,6 @@
   "@transactionDetailCreatedBy": {
     "description": "Label of who created the transaction in the transaction details, and column heading of the book table."
   },
-  "transactionDetailEditedBy": "Người sửa cuối",
-  "@transactionDetailEditedBy": {
-    "description": "Label of who last edited the transaction in the transaction details."
-  },
   "transactionDetailBy": "{name} · {moment}",
   "@transactionDetailBy": {
     "description": "Who created or last edited a transaction and when, such as \"Lan · 25/11/2026, 20:05\".",
@@ -2916,9 +2924,13 @@
       }
     }
   },
-  "transactionDetailEdit": "Sửa",
+  "transactionDetailEdit": "Sửa Giao dịch",
   "@transactionDetailEdit": {
-    "description": "Button of the transaction details that edits the transaction."
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that edits the transaction."
+  },
+  "transactionDetailDelete": "Xoá Giao dịch",
+  "@transactionDetailDelete": {
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that deletes the transaction."
   },
   "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
   "@transactionDetailPrivateFundReason": {
