@@ -147,7 +147,10 @@ export const setAnnouncementTopic = defineCommand<AnnouncementTopicRequest, Anno
     } catch (error) {
       if (!DEAD_TOKEN_CODES.has(errorCode(error))) throw error;
       // The browser's token is gone for good: forget it (and its topic).
-      await ref.update({ push_token: FieldValue.delete(), announcement_topic: FieldValue.delete() });
+      // The device may be deleted at the same time (account deletion).
+      await ref
+        .set({ push_token: FieldValue.delete(), announcement_topic: FieldValue.delete() }, { merge: true })
+        .catch(() => undefined);
     }
   },
 });
