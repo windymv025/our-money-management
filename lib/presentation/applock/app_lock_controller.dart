@@ -200,14 +200,13 @@ class AppLockController extends _$AppLockController {
     final authenticator = ref.read(biometricAuthenticatorProvider);
     if (enabled) {
       if (!await authenticator.enroll()) return false;
-    } else {
-      await authenticator.forget();
     }
     // The lock may have changed while the device was asked.
     final config = ref.mounted ? state.config : null;
     if (config == null) return false;
     final next = config.copyWith(biometric: enabled);
     final saved = await ref.read(appLockRepositoryProvider).save(next);
+    if (saved && !enabled) await authenticator.forget();
     if (saved && ref.mounted) state = state.copyWith(config: next);
     return saved;
   }
