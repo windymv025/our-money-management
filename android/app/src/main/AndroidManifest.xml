@@ -77,6 +77,19 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- The Quick Settings tile "Ghi Chi" (Story 12.7): reads the store the
+             app writes and opens the activity with a location. The system
+             binds it (BIND_QUICK_SETTINGS_TILE), so it is exported. -->
+        <service
+            android:name=".QuickTileService"
+            android:label="@string/quick_tile_label"
+            android:icon="@drawable/ic_tile_record"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- flutter_local_notifications: shows the scheduled reminder, brings
              it back after a restart or an update, and handles its button. -->
         <receiver

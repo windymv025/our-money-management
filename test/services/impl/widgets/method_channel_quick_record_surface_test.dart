@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/quick_tile/quick_tile_data.dart';
 import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/impl/widgets/method_channel_quick_record_surface.dart';
+import 'package:our_money/services/quick_record_surface.dart';
 
 const _channel = MethodChannel('test/quick_record');
 
@@ -22,20 +24,30 @@ const _data = QuickRecordWidgetData(
   dark: _palette,
 );
 
+const _tile = QuickTileData(
+  label: 'Ghi Chi',
+  viewOnly: 'Chỉ xem',
+  canRecord: true,
+  location: '/transaction/new/expense?source=tile',
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final calls = <MethodCall>[];
   String? launch;
   var fail = false;
+  String? addAnswer;
 
   setUp(() {
     calls.clear();
     launch = null;
     fail = false;
+    addAnswer = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
           calls.add(call);
           if (fail) throw PlatformException(code: 'boom');
+          if (call.method == 'requestAddTile') return addAnswer;
           return call.method == 'takeLaunchLocation' ? launch : null;
         });
   });
@@ -110,11 +122,35 @@ void main() {
     await subscription.cancel();
   });
 
+  test('writeTile sends the JSON of the tile', () async {
+    final surface = MethodChannelQuickRecordSurface(channel: _channel);
+    await surface.writeTile(_tile);
+    expect(calls.single.method, 'writeTile');
+    expect(calls.single.arguments, _tile.toJsonString());
+  });
+
+  test('requestAddTile maps the answer of the native side', () async {
+    final surface = MethodChannelQuickRecordSurface(channel: _channel);
+    for (final (answer, outcome) in [
+      ('added', QuickTileAddOutcome.added),
+      ('already_added', QuickTileAddOutcome.alreadyAdded),
+      ('declined', QuickTileAddOutcome.declined),
+      ('manual', QuickTileAddOutcome.needsManual),
+      ('failed', QuickTileAddOutcome.failed),
+      (null, QuickTileAddOutcome.failed),
+    ]) {
+      addAnswer = answer;
+      expect(await surface.requestAddTile(), outcome, reason: '$answer');
+    }
+  });
+
   test('a failing native side does nothing and never throws', () async {
     final surface = MethodChannelQuickRecordSurface(channel: _channel);
     fail = true;
     await surface.write(_data);
     await surface.clear();
+    await surface.writeTile(_tile);
+    expect(await surface.requestAddTile(), QuickTileAddOutcome.failed);
     await surface.writePeriodTotals(
       const PeriodTotalsWidgetData(
         appName: 'OurMoney',

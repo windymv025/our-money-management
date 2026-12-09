@@ -15,6 +15,15 @@ const String widgetRecordSource = 'widget';
 /// (Story 12.6).
 const String notificationRecordSource = 'notification';
 
+/// The value of `source` for a tap on the Quick Settings tile (Story 12.7).
+const String tileRecordSource = 'tile';
+
+/// The location the Quick Settings tile sends: the expense form.
+final String tileRecordLocation = Uri(
+  path: '/transaction/new/expense',
+  queryParameters: {quickRecordSourceParameter: tileRecordSource},
+).toString();
+
 /// The location the ongoing notification sends for a record of [kind]
 /// (`expense`, `income` or `transfer`).
 String notificationRecordLocation(String kind) => Uri(

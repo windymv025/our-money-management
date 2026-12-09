@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Brightness, Locale;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/quick_record_location.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/quick_tile/quick_tile_data.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
@@ -84,6 +85,21 @@ QuickRecordWidgetData quickRecordWidgetData({
   );
 }
 
+/// What the Quick Settings tile shows (Story 12.7), in [language]: its label,
+/// "Chỉ xem" and whether the user may record. No amount, no name.
+QuickTileData quickTileData({
+  required AppLanguage language,
+  required bool canRecord,
+}) {
+  final l10n = lookupAppLocalizations(Locale(language.code));
+  return QuickTileData(
+    label: l10n.quickTileLabel,
+    viewOnly: l10n.widgetViewOnly,
+    canRecord: canRecord,
+    location: tileRecordLocation,
+  );
+}
+
 /// The parts of a Mẫu the widget needs.
 typedef TransactionTemplateLabel = ({String id, String name, String kind});
 
@@ -98,6 +114,7 @@ typedef TransactionTemplateLabel = ({String id, String name, String kind});
 @Riverpod(keepAlive: true)
 class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
   QuickRecordWidgetData? _last;
+  QuickTileData? _lastTile;
   bool _cleared = false;
 
   @override
@@ -109,6 +126,7 @@ class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
     final household = ref.watch(currentHouseholdProvider);
     if (auth.value == null || (household.hasValue && household.value == null)) {
       _last = null;
+      _lastTile = null;
       if (!_cleared) {
         _cleared = true;
         unawaited(surface.clear());
@@ -120,6 +138,11 @@ class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
     final canRecord = current.can(HouseholdPermission.recordTransactions);
     final language = ref.watch(appLanguageProvider);
     final scheme = ref.watch(appColorThemeProvider);
+    final tile = quickTileData(language: language, canRecord: canRecord);
+    if (tile != _lastTile) {
+      _lastTile = tile;
+      unawaited(surface.writeTile(tile));
+    }
     var templates = const <TransactionTemplateLabel>[];
     if (canRecord) {
       final ledger = ref.watch(ledgerStateProvider).value;

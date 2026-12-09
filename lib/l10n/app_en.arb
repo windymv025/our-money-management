@@ -2569,5 +2569,29 @@
   "quickNotificationBody": "Tap to record a transaction",
   "@quickNotificationBody": {
     "description": "Line of the ongoing quick-record notification under the app name."
+  },
+  "quickTileLabel": "Add expense",
+  "@quickTileLabel": {
+    "description": "Label of the Quick Settings tile that opens the expense form."
+  },
+  "quickTileRowLabel": "Add tile to Quick Settings",
+  "@quickTileRowLabel": {
+    "description": "Settings: row that asks the system to add the Ghi Chi tile to the Quick Settings panel (Android)."
+  },
+  "quickTileRowHelper": "Pull down the Quick Settings panel and tap the tile to open the expense form.",
+  "@quickTileRowHelper": {
+    "description": "Settings: line under the row that adds the Quick Settings tile."
+  },
+  "quickTileManualTitle": "Add the expense tile",
+  "@quickTileManualTitle": {
+    "description": "Title of the dialog that explains how to add the Quick Settings tile by hand (Android below 13)."
+  },
+  "quickTileManualBody": "Pull down the Quick Settings panel, tap the pencil (Edit), find the \"Add expense\" tile and drag it into the panel.",
+  "@quickTileManualBody": {
+    "description": "How to add the Ghi Chi tile to the Quick Settings panel by hand."
+  },
+  "quickTileManualClose": "Got it",
+  "@quickTileManualClose": {
+    "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
   }
 }

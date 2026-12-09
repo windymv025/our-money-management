@@ -1,6 +1,10 @@
 package com.ourmoney.app
 
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,6 +23,35 @@ class MainActivity : FlutterFragmentActivity() {
         if (!location.isNullOrEmpty()) {
             intent.removeExtra(QuickRecordWidgetProvider.EXTRA_LOCATION)
             quickRecordChannel?.invokeMethod("onLocation", location)
+        }
+    }
+
+    // The Quick Settings tile (Story 12.7): Android 13 and higher shows the system dialog; an
+    // older Android answers "manual" and the app explains how to add the tile by hand.
+    private fun requestAddTile(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success("manual")
+            return
+        }
+        try {
+            val manager = getSystemService(StatusBarManager::class.java)
+            manager.requestAddTileService(
+                ComponentName(this, QuickTileService::class.java),
+                getString(R.string.quick_tile_label),
+                Icon.createWithResource(this, R.drawable.ic_tile_record),
+                mainExecutor,
+            ) { code ->
+                result.success(
+                    when (code) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "already_added"
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "declined"
+                        else -> "failed"
+                    },
+                )
+            }
+        } catch (e: Exception) {
+            result.success("failed")
         }
     }
 
@@ -53,7 +86,18 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                 }
+                "writeTile" -> {
+                    val json = call.arguments as? String
+                    if (json == null) {
+                        result.error("bad_arguments", "A JSON string is expected", null)
+                    } else {
+                        QuickTileStore.write(applicationContext, json)
+                        result.success(null)
+                    }
+                }
+                "requestAddTile" -> requestAddTile(result)
                 "clear" -> {
+                    QuickTileStore.clear(applicationContext)
                     QuickRecordStore.clear(applicationContext)
                     QuickRecordWidgetProvider.refreshAll(applicationContext)
                     PeriodTotalsStore.clear(applicationContext)

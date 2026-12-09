@@ -1,5 +1,25 @@
+import 'package:our_money/domain/quick_tile/quick_tile_data.dart';
 import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
+
+/// What came of asking the system to add the Quick Settings tile.
+enum QuickTileAddOutcome {
+  /// The user added the tile.
+  added,
+
+  /// The tile was there already.
+  alreadyAdded,
+
+  /// The user said no.
+  declined,
+
+  /// The system could not ask (an error): nothing more is shown.
+  failed,
+
+  /// The system has no such dialog (Android below 13): the app explains how
+  /// to add the tile by hand.
+  needsManual,
+}
 
 /// The surfaces outside the app that start a quick record (Story 12.4, the
 /// Android widget): the store they read, and the locations they send. Also
@@ -17,7 +37,15 @@ abstract interface class QuickRecordSurface {
   /// Replaces the store the Period totals widget reads with [data].
   Future<void> writePeriodTotals(PeriodTotalsWidgetData data);
 
-  /// Empties every store: the widgets show the app name only.
+  /// Replaces the store the Quick Settings tile reads with [data] (Story
+  /// 12.7).
+  Future<void> writeTile(QuickTileData data);
+
+  /// Asks the system to add the Quick Settings tile (Android 13 and higher
+  /// shows a dialog); [QuickTileAddOutcome.needsManual] when it cannot.
+  Future<QuickTileAddOutcome> requestAddTile();
+
+  /// Empties every store: the widgets and the tile show the app name only.
   Future<void> clear();
 
   /// The locations the surface sent while the app runs.
@@ -42,6 +70,13 @@ class NoQuickRecordSurface implements QuickRecordSurface {
 
   @override
   Future<void> writePeriodTotals(PeriodTotalsWidgetData data) async {}
+
+  @override
+  Future<void> writeTile(QuickTileData data) async {}
+
+  @override
+  Future<QuickTileAddOutcome> requestAddTile() async =>
+      QuickTileAddOutcome.needsManual;
 
   @override
   Future<void> clear() async {}

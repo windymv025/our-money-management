@@ -239,6 +239,132 @@ void main() {
     });
   });
 
+  group('the store of the Quick Settings tile', () {
+    testWidgets('can_record for the owner, with the label and location', (
+      tester,
+    ) async {
+      await pump(tester);
+      final tile = surface.storedTile!;
+      expect(tile.canRecord, isTrue);
+      expect(tile.label, 'Ghi Chi');
+      expect(tile.location, tileRecordLocation);
+      expect(allowedQuickRecordLocation(tile.location), tile.location);
+    });
+
+    testWidgets('a Recorder may record', (tester) async {
+      await pump(tester, role: HouseholdRole.editor);
+      expect(surface.storedTile?.canRecord, isTrue);
+    });
+
+    for (final (name, role, locked) in [
+      ('a viewer', HouseholdRole.viewer, false),
+      ('a locked Recorder', HouseholdRole.editor, true),
+    ]) {
+      testWidgets('$name cannot: "Chỉ xem", location kept', (tester) async {
+        await pump(tester, role: role, writeLocked: locked);
+        final tile = surface.storedTile!;
+        expect(tile.canRecord, isFalse);
+        expect(tile.viewOnly, 'Chỉ xem');
+        expect(tile.location, tileRecordLocation);
+      });
+    }
+
+    testWidgets('has no ledger data', (tester) async {
+      await pump(tester);
+      final json = surface.storedTile!.toJsonString();
+      expect(json, isNot(contains('Ví')));
+      expect(json, isNot(contains('Mẫu')));
+      expect(json, isNot(contains('amount')));
+    });
+
+    testWidgets('follows the language, written again once', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await pump(tester, settings: settings);
+      final first = surface.tileWrites.length;
+
+      settings.emit(const UserSettings(language: AppLanguage.en));
+      await tester.pumpAndSettle();
+      expect(surface.tileWrites.length, first + 1);
+      expect(surface.storedTile!.label, 'Add expense');
+
+      settings.emit(
+        const UserSettings(language: AppLanguage.en, textScalePercent: 120),
+      );
+      await tester.pumpAndSettle();
+      expect(surface.tileWrites.length, first + 1);
+    });
+
+    testWidgets('a role that becomes Viewer is written again', (tester) async {
+      final households = FakeHouseholdRepository.owner(
+        testHousehold(role: HouseholdRole.editor),
+      );
+      await pump(tester, households: households);
+      expect(surface.storedTile?.canRecord, isTrue);
+
+      households.emit([testHousehold(role: HouseholdRole.viewer)]);
+      await tester.pumpAndSettle();
+      expect(surface.storedTile?.canRecord, isFalse);
+    });
+
+    testWidgets('signed out: emptied', (tester) async {
+      await pump(tester, auth: FakeAuthService.signedOut());
+      expect(surface.storedTile, isNull);
+      expect(surface.clears, greaterThan(0));
+    });
+
+    testWidgets('no household any more: emptied', (tester) async {
+      final households = FakeHouseholdRepository.owner();
+      await pump(tester, households: households);
+      expect(surface.storedTile, isNotNull);
+
+      households.emit(const []);
+      await tester.pumpAndSettle();
+      expect(surface.storedTile, isNull);
+    });
+
+    testWidgets('signing out empties it', (tester) async {
+      await pump(tester);
+      expect(surface.storedTile, isNotNull);
+
+      final signedOut = await containerOf(tester)
+          .read(signOutControllerProvider.notifier)
+          .signOut();
+      await tester.pumpAndSettle();
+
+      expect(signedOut, isTrue);
+      expect(surface.storedTile, isNull);
+    });
+  });
+
+  group('a tap on the tile', () {
+    testWidgets('opens the expense form through the gate', (tester) async {
+      await pump(tester);
+      surface.tap(tileRecordLocation);
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), '/transaction/new/expense');
+      expect(routerOf(tester).state.uri.queryParameters['source'], 'tile');
+    });
+
+    testWidgets('that started the app opens the form', (tester) async {
+      surface.launchLocation = tileRecordLocation;
+      await pump(tester);
+      expect(pathOf(tester), '/transaction/new/expense');
+    });
+
+    testWidgets('of a viewer still opens the app, at Home', (tester) async {
+      await pump(tester, role: HouseholdRole.viewer);
+      surface.tap(tileRecordLocation);
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), '/home');
+    });
+
+    testWidgets('with nobody signed in goes to S1', (tester) async {
+      surface.launchLocation = tileRecordLocation;
+      await pump(tester, auth: FakeAuthService.signedOut());
+      expect(pathOf(tester), '/sign-in');
+    });
+  });
+
   group('a tap on the widget', () {
     testWidgets('opens the form of its kind', (tester) async {
       await pump(tester);

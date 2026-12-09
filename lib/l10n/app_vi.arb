@@ -7898,5 +7898,29 @@
   "quickNotificationBody": "Chạm để ghi một khoản",
   "@quickNotificationBody": {
     "description": "Line of the ongoing quick-record notification under the app name."
+  },
+  "quickTileLabel": "Ghi Chi",
+  "@quickTileLabel": {
+    "description": "Label of the Quick Settings tile that opens the expense form."
+  },
+  "quickTileRowLabel": "Thêm ô vào Cài đặt nhanh",
+  "@quickTileRowLabel": {
+    "description": "Settings: row that asks the system to add the Ghi Chi tile to the Quick Settings panel (Android)."
+  },
+  "quickTileRowHelper": "Kéo bảng Cài đặt nhanh xuống và chạm ô Ghi Chi để mở form ghi Chi.",
+  "@quickTileRowHelper": {
+    "description": "Settings: line under the row that adds the Quick Settings tile."
+  },
+  "quickTileManualTitle": "Thêm ô Ghi Chi",
+  "@quickTileManualTitle": {
+    "description": "Title of the dialog that explains how to add the Quick Settings tile by hand (Android below 13)."
+  },
+  "quickTileManualBody": "Kéo bảng Cài đặt nhanh xuống, chạm biểu tượng bút chì (Sửa), tìm ô \"Ghi Chi\" rồi kéo nó vào bảng.",
+  "@quickTileManualBody": {
+    "description": "How to add the Ghi Chi tile to the Quick Settings panel by hand."
+  },
+  "quickTileManualClose": "Đã hiểu",
+  "@quickTileManualClose": {
+    "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:our_money/domain/quick_tile/quick_tile_data.dart';
 import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/quick_record_surface.dart';
@@ -51,6 +52,30 @@ class MethodChannelQuickRecordSurface implements QuickRecordSurface {
       );
     } on Object {
       // No native side: no widget to update.
+    }
+  }
+
+  @override
+  Future<void> writeTile(QuickTileData data) async {
+    try {
+      await _channel.invokeMethod<void>('writeTile', data.toJsonString());
+    } on Object {
+      // No native side: no tile to update.
+    }
+  }
+
+  @override
+  Future<QuickTileAddOutcome> requestAddTile() async {
+    try {
+      return switch (await _channel.invokeMethod<String>('requestAddTile')) {
+        'added' => QuickTileAddOutcome.added,
+        'already_added' => QuickTileAddOutcome.alreadyAdded,
+        'declined' => QuickTileAddOutcome.declined,
+        'manual' => QuickTileAddOutcome.needsManual,
+        _ => QuickTileAddOutcome.failed,
+      };
+    } on Object {
+      return QuickTileAddOutcome.failed;
     }
   }
 

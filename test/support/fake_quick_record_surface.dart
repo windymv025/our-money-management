@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:our_money/domain/quick_tile/quick_tile_data.dart';
 import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/quick_record_surface.dart';
@@ -26,6 +27,18 @@ class FakeQuickRecordSurface implements QuickRecordSurface {
   /// Every [writePeriodTotals], in order.
   final List<PeriodTotalsWidgetData> totalsWrites = [];
 
+  /// The store of the Quick Settings tile now: `null` when empty.
+  QuickTileData? storedTile;
+
+  /// Every [writeTile], in order.
+  final List<QuickTileData> tileWrites = [];
+
+  /// What [requestAddTile] answers.
+  QuickTileAddOutcome addTileOutcome = QuickTileAddOutcome.added;
+
+  /// How many times [requestAddTile] was called.
+  int addTileRequests = 0;
+
   /// How many times [clear] was called.
   int clears = 0;
 
@@ -47,8 +60,21 @@ class FakeQuickRecordSurface implements QuickRecordSurface {
   }
 
   @override
+  Future<void> writeTile(QuickTileData data) async {
+    tileWrites.add(data);
+    storedTile = data;
+  }
+
+  @override
+  Future<QuickTileAddOutcome> requestAddTile() async {
+    addTileRequests++;
+    return addTileOutcome;
+  }
+
+  @override
   Future<void> clear() async {
     clears++;
+    storedTile = null;
     stored = null;
     storedTotals = null;
   }
