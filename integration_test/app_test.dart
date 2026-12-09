@@ -172,6 +172,7 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -384,6 +385,10 @@ void main() {
           // keeps the files instead.
           fileSharerProvider.overrideWithValue(sharedFiles),
           photoPickerProvider.overrideWithValue(FakePhotoPicker()),
+          // The real Storage adapter, on the Storage Emulator.
+          attachmentStorageProvider.overrideWithValue(
+            FirebaseAttachmentStorage(),
+          ),
           importFilePickerProvider.overrideWithValue(importPicker),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
@@ -10736,6 +10741,7 @@ Future<void> _desktopKeyboard(
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
   addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
   router.go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookTable));
   final tableFocus = Focus.of(

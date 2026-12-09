@@ -353,7 +353,13 @@ class BookBody extends ConsumerWidget {
                 ? TextButton(
                     key: const ValueKey('book-select-all-results'),
                     onPressed: () => selectAllResults(ref, view),
-                    child: Text(l10n.bookSelectAllResults),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text(l10n.bookSelectAllResults, maxLines: 1),
                   )
                 : null,
             showScope: false,
