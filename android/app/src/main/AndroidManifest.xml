@@ -40,6 +40,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The quick-record widget (Story 12.4): reads the store the app
+             writes and opens the activity with a location. -->
+        <receiver
+            android:name=".QuickRecordWidgetProvider"
+            android:label="@string/app_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_record_widget_info" />
+        </receiver>
         <!-- flutter_local_notifications: shows the scheduled reminder, brings
              it back after a restart or an update, and handles its button. -->
         <receiver

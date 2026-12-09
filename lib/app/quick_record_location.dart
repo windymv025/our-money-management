@@ -7,6 +7,20 @@ import 'package:our_money/app/router.dart';
 const String reminderRecordLocation =
     '/transaction/new/expense?source=reminder';
 
+/// The value of `source` for a tap on the Android quick-record widget
+/// (Story 12.4).
+const String widgetRecordSource = 'widget';
+
+/// The location the widget sends for a record of [kind] (`expense`,
+/// `income` or `transfer`), prefilled from the Mẫu [templateId] when given.
+String widgetRecordLocation(String kind, {String? templateId}) => Uri(
+  path: '/transaction/new/$kind',
+  queryParameters: {
+    AppRoutes.transactionTemplateParameter: ?templateId,
+    quickRecordSourceParameter: widgetRecordSource,
+  },
+).toString();
+
 /// Query parameter that names the surface a quick record came from.
 const String quickRecordSourceParameter = 'source';
 

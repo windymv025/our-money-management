@@ -7823,5 +7823,42 @@
   "viewerCannotRecord": "Vai trò Người xem không ghi được Giao dịch",
   "@viewerCannotRecord": {
     "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
+  },
+  "widgetExpenseText": "Chi",
+  "@widgetExpenseText": {
+    "description": "Text of the expense button of the Android quick-record widget."
+  },
+  "widgetIncomeText": "Thu",
+  "@widgetIncomeText": {
+    "description": "Text of the income button of the Android quick-record widget."
+  },
+  "widgetTransferText": "Chuyển khoản",
+  "@widgetTransferText": {
+    "description": "Text of the transfer button of the Android quick-record widget."
+  },
+  "widgetExpenseLabel": "Ghi Chi",
+  "@widgetExpenseLabel": {
+    "description": "Screen reader label of the expense button of the quick-record widget."
+  },
+  "widgetIncomeLabel": "Ghi Thu",
+  "@widgetIncomeLabel": {
+    "description": "Screen reader label of the income button of the quick-record widget."
+  },
+  "widgetTransferLabel": "Ghi Chuyển khoản",
+  "@widgetTransferLabel": {
+    "description": "Screen reader label of the transfer button of the quick-record widget."
+  },
+  "widgetViewOnly": "Chỉ xem",
+  "@widgetViewOnly": {
+    "description": "Shown by the quick-record widget, instead of the buttons, to a member who cannot record."
+  },
+  "widgetTemplateLabel": "Ghi theo Mẫu {name}",
+  "@widgetTemplateLabel": {
+    "description": "Screen reader label of a Mẫu button of the quick-record widget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

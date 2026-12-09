@@ -63,6 +63,8 @@ import 'package:our_money/services/impl/notifications/local_reminder_scheduler.d
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/impl/push/web_reminder_scheduler.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
+import 'package:our_money/services/impl/widgets/method_channel_quick_record_surface.dart';
+import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 
@@ -129,7 +131,9 @@ const String _webPushVapidKey = String.fromEnvironment('WEB_PUSH_VAPID_KEY');
 /// web and `local_auth` elsewhere.
 ///
 /// The daily reminder (Story 12.2) is scheduled by [reminders], by default
-/// local notifications on Android and none elsewhere.
+/// local notifications on Android and none elsewhere. The Android widget
+/// (Story 12.4) reads the store [quickRecord] writes, by default over the
+/// channel to `MainActivity` on Android and none elsewhere.
 ///
 /// Whether the device is online comes from [connectivity], by default the
 /// `connectivity_plus` adapter, created before the app runs. The three
@@ -194,6 +198,7 @@ void bootstrap(
   AppLockRepository? appLock,
   BiometricAuthenticator? biometrics,
   ReminderScheduler? reminders,
+  QuickRecordSurface? quickRecord,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -345,6 +350,12 @@ void bootstrap(
                             defaultTargetPlatform == TargetPlatform.android
                       ? LocalReminderScheduler(FlutterLocalNotificationPlugin())
                       : const NoReminderScheduler()),
+            ),
+            quickRecordSurfaceProvider.overrideWithValue(
+              quickRecord ??
+                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                      ? MethodChannelQuickRecordSurface()
+                      : const NoQuickRecordSurface()),
             ),
             deviceIdStoreProvider.overrideWithValue(
               SharedPreferencesDeviceIdStore(),

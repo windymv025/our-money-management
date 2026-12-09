@@ -88,6 +88,7 @@ import 'package:our_money/services/photo_compressor.dart';
 import 'package:our_money/services/photo_picker.dart';
 import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -871,6 +872,12 @@ SecureWindow secureWindow(Ref ref) => const NoSecureWindow();
 /// it.
 @Riverpod(keepAlive: true)
 ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
+
+/// The surface outside the app that starts a quick record, the Android widget
+/// (Story 12.4): none by default; `bootstrap` overrides it on Android. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+QuickRecordSurface quickRecordSurface(Ref ref) => const NoQuickRecordSurface();
 
 /// Where the reminder of this user on this device is kept
 /// (`users/{uid}/devices/{deviceId}`): in memory by default; `bootstrap`

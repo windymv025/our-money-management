@@ -2494,5 +2494,42 @@
   "viewerCannotRecord": "The Viewer role cannot record transactions",
   "@viewerCannotRecord": {
     "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
+  },
+  "widgetExpenseText": "Expense",
+  "@widgetExpenseText": {
+    "description": "Text of the expense button of the Android quick-record widget."
+  },
+  "widgetIncomeText": "Income",
+  "@widgetIncomeText": {
+    "description": "Text of the income button of the Android quick-record widget."
+  },
+  "widgetTransferText": "Transfer",
+  "@widgetTransferText": {
+    "description": "Text of the transfer button of the Android quick-record widget."
+  },
+  "widgetExpenseLabel": "Record expense",
+  "@widgetExpenseLabel": {
+    "description": "Screen reader label of the expense button of the quick-record widget."
+  },
+  "widgetIncomeLabel": "Record income",
+  "@widgetIncomeLabel": {
+    "description": "Screen reader label of the income button of the quick-record widget."
+  },
+  "widgetTransferLabel": "Record transfer",
+  "@widgetTransferLabel": {
+    "description": "Screen reader label of the transfer button of the quick-record widget."
+  },
+  "widgetViewOnly": "View only",
+  "@widgetViewOnly": {
+    "description": "Shown by the quick-record widget, instead of the buttons, to a member who cannot record."
+  },
+  "widgetTemplateLabel": "Record with template {name}",
+  "@widgetTemplateLabel": {
+    "description": "Screen reader label of a Mẫu button of the quick-record widget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
