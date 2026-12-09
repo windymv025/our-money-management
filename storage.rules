@@ -2,13 +2,91 @@ rules_version = '2';
 
 // Cloud Storage Security Rules (architecture spine AD-6, AD-19).
 //
-// Default deny: no client may read or write any object yet. Receipt photos
-// (AD-19) open `households/{hid}/attachments/...` and
-// `households/{hid}/private/{membership_id}/attachments/...` in their own
-// story, checking membership through Firestore. Every rule has a test in
-// test/rules/ (run on the Emulator).
+// Default deny, except the receipt photos (Story 11.4):
+//
+// - `households/{hid}/attachments/**` of the shared book: an active member
+//   of the household reads; the owner and unlocked editors (`canRecord`)
+//   write and delete.
+// - `households/{hid}/private/{membership_id}/attachments/**` of a private
+//   zone: only the member who holds that membership, read and write (an
+//   owner has no exception); a write needs a role that records.
+//
+// A write is an image of at most 10 MB. Every rule reads two Firestore
+// documents (the limit is 2): `members/{auth.uid}` and the household. The
+// role and the status come only from the member document, as in
+// firestore.rules. Every rule has a test in test/rules/ (run on the
+// Emulator).
 service firebase.storage {
   match /b/{bucket}/o {
+    function memberDoc(hid) {
+      return /databases/(default)/documents/households/$(hid)/members/$(request.auth.uid);
+    }
+
+    function householdDoc(hid) {
+      return /databases/(default)/documents/households/$(hid);
+    }
+
+    // The household is not deleted (the second Firestore read).
+    function householdAlive(hid) {
+      return firestore.get(householdDoc(hid)).data.get('deleted_at', null) == null;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // An active member of the household (the one Firestore read).
+    function isActiveMember(hid) {
+      let member = firestore.get(memberDoc(hid)).data;
+      return signedIn() && member.status == 'active' && householdAlive(hid);
+    }
+
+    // An active owner or editor whose writes are not locked.
+    function canRecord(hid) {
+      let member = firestore.get(memberDoc(hid)).data;
+      return signedIn()
+        && member.status == 'active'
+        && householdAlive(hid)
+        && member.role in ['owner', 'editor']
+        && member.get('write_locked', false) != true;
+    }
+
+    // The caller holds membership `mid` (the one Firestore read).
+    function holdsMembership(hid, mid) {
+      let member = firestore.get(memberDoc(hid)).data;
+      return signedIn()
+        && member.status == 'active'
+        && householdAlive(hid)
+        && member.get('membership_id', null) == mid;
+    }
+
+    function canRecordInZone(hid, mid) {
+      let member = firestore.get(memberDoc(hid)).data;
+      return signedIn()
+        && member.status == 'active'
+        && householdAlive(hid)
+        && member.get('membership_id', null) == mid
+        && member.role in ['owner', 'editor']
+        && member.get('write_locked', false) != true;
+    }
+
+    function isReceiptPhoto() {
+      return request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /households/{hid}/attachments/{file} {
+      allow read: if isActiveMember(hid);
+      allow create, update: if canRecord(hid) && isReceiptPhoto();
+      allow delete: if canRecord(hid);
+    }
+
+    match /households/{hid}/private/{mid}/attachments/{file} {
+      allow read: if holdsMembership(hid, mid);
+      allow create, update: if canRecordInZone(hid, mid) && isReceiptPhoto();
+      allow delete: if canRecordInZone(hid, mid);
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

@@ -1,4 +1,5 @@
 import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
@@ -15,6 +16,7 @@ import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/attachments/attachment_uploader.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/budgets/budget_use_cases.dart';
@@ -57,6 +59,7 @@ import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/attachment_storage.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/connectivity_service.dart';
@@ -66,8 +69,16 @@ import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/file_picker/system_import_file_picker.dart';
 import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
+import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
+import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
+import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
+import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
+import 'package:our_money/services/pending_photo_store.dart';
+import 'package:our_money/services/photo_compressor.dart';
+import 'package:our_money/services/photo_picker.dart';
+import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1332,4 +1343,116 @@ RecurringGenerator? recurringGenerator(Ref ref) {
   );
   ref.onDispose(() => unawaited(generator.dispose()));
   return generator;
+}
+
+/// The camera and gallery of the record form (Story 11.4). Tests override it.
+@Riverpod(keepAlive: true)
+PhotoPicker photoPicker(Ref ref) => const SystemPhotoPicker();
+
+/// Shrinks a receipt photo before it is kept and uploaded (Story 11.4).
+/// Tests override it.
+@Riverpod(keepAlive: true)
+PhotoCompressor photoCompressor(Ref ref) => const ImagePhotoCompressor();
+
+/// Saves a receipt photo to the device (Story 11.4). Tests override it.
+@Riverpod(keepAlive: true)
+PhotoSaver photoSaver(Ref ref) => const FilePickerPhotoSaver();
+
+/// Where the compressed bytes of a photo wait for their upload (Story 11.4):
+/// files in the app folder, memory on the web. Tests override it.
+@Riverpod(keepAlive: true)
+PendingPhotoStore pendingPhotoStore(Ref ref) => createPendingPhotoStore();
+
+/// The file store of receipt photos (Story 11.4): nothing until `bootstrap`
+/// overrides it with Cloud Storage. Tests override it.
+@Riverpod(keepAlive: true)
+AttachmentStorage attachmentStorage(Ref ref) => const NoAttachmentStorage();
+
+/// The photos shown so far, by attachment ID, so a thumbnail does not read
+/// its file again each time it is built; at most [attachmentBytesCacheSize].
+@Riverpod(keepAlive: true)
+Map<String, Uint8List> attachmentBytesCache(Ref ref) => {};
+
+/// How many photos [attachmentBytesCacheProvider] keeps.
+const int attachmentBytesCacheSize = 40;
+
+/// The bytes of receipt photo [id]: the ones kept on the device while the
+/// upload waits, otherwise the file at [path] in Storage; `null` when
+/// neither can be read (offline and never opened). [status] is the wire name
+/// of the photo status: a change (it became uploaded) reads again.
+@riverpod
+Future<Uint8List?> attachmentBytes(
+  Ref ref,
+  String id,
+  String path,
+  String status,
+) async {
+  final cache = ref.watch(attachmentBytesCacheProvider);
+  final cached = cache[id];
+  if (cached != null) return cached;
+  final bytes =
+      await ref.watch(pendingPhotoStoreProvider).read(id) ??
+      await ref.watch(attachmentStorageProvider).download(path);
+  if (bytes != null) {
+    cache[id] = bytes;
+    while (cache.length > attachmentBytesCacheSize) {
+      cache.remove(cache.keys.first);
+    }
+  }
+  return bytes;
+}
+
+/// Uploads the receipt photos this device holds ([AttachmentUploader], Story
+/// 11.4); `null` while there is no [backgroundTaskRunnerProvider],
+/// [ledgerWriterProvider] or ledger scope, and while the user may not record
+/// transactions (a viewer, or writes locked), whose writes the rules would
+/// refuse. A new household, user or right, or sign-out, disposes the old one.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+AttachmentUploader? attachmentUploader(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final household = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value == null
+          ? null
+          : (
+              id: household.value!.id,
+              canRecord: household.value!.can(
+                HouseholdPermission.recordTransactions,
+              ),
+            ),
+    ),
+  );
+  if (runner == null ||
+      store == null ||
+      writer == null ||
+      scope == null ||
+      household == null ||
+      !household.canRecord ||
+      household.id != scope.householdId) {
+    return null;
+  }
+  final uploader = AttachmentUploader(
+    store: store,
+    runner: runner,
+    writer: writer,
+    storage: ref.watch(attachmentStorageProvider),
+    photos: ref.watch(pendingPhotoStoreProvider),
+    uid: scope.uid,
+    online: ref.watch(connectivityServiceProvider).watchOnline(),
+  );
+  ref.onDispose(() => unawaited(uploader.dispose()));
+  return uploader;
+}
+
+/// The IDs of the receipt photos this device could not upload (Story 11.4):
+/// "Chưa tải được" with a retry. Empty while there is no uploader.
+@Riverpod(keepAlive: true)
+Stream<Set<String>> attachmentFailures(Ref ref) {
+  final uploader = ref.watch(attachmentUploaderProvider);
+  return uploader == null ? Stream.value(const {}) : uploader.watchFailed();
 }

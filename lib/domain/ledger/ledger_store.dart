@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
@@ -67,6 +68,14 @@ enum LedgerChannel {
   /// 11.3).
   sharedDayNotes,
 
+  /// `households/{hid}/attachments`: the receipt photos of the shared book
+  /// (Story 11.4).
+  sharedAttachments,
+
+  /// `households/{hid}/private/{membershipId}/attachments`: the receipt
+  /// photos of the signed-in member's private zone (Story 11.4).
+  privateAttachments,
+
   /// `households/{hid}/private/{membershipId}/templates`: the transaction
   /// templates that use a private fund of the signed-in member (Story 6.2).
   privateTemplates,
@@ -95,6 +104,7 @@ enum LedgerChannel {
     sharedInstallmentPlans ||
     sharedBudgets ||
     sharedDayNotes ||
+    sharedAttachments ||
     sharedRecurringRules => false,
     privateAccounts ||
     privateTransactions ||
@@ -102,6 +112,7 @@ enum LedgerChannel {
     privateHistory ||
     privateTemplates ||
     privateRecurringRules ||
+    privateAttachments ||
     privateZone => true,
   };
 }
@@ -158,6 +169,8 @@ final class LedgerSourceState {
     Map<String, EntryStamp> budgetStamps = const {},
     Map<String, DayNote> dayNotes = const {},
     Map<String, EntryStamp> dayNoteStamps = const {},
+    Map<String, Attachment> attachments = const {},
+    Map<String, EntryStamp> attachmentStamps = const {},
     this.privateZone,
     this.privateZoneStamp,
     Map<String, TransferSidePin> transferSides = const {},
@@ -184,6 +197,8 @@ final class LedgerSourceState {
        budgetStamps = Map.unmodifiable(budgetStamps),
        dayNotes = Map.unmodifiable(dayNotes),
        dayNoteStamps = Map.unmodifiable(dayNoteStamps),
+       attachments = Map.unmodifiable(attachments),
+       attachmentStamps = Map.unmodifiable(attachmentStamps),
        transferSides = Map.unmodifiable(transferSides),
        transferSideStamps = Map.unmodifiable(transferSideStamps),
        movedTransactionIds = Set.unmodifiable(movedTransactionIds),
@@ -251,6 +266,13 @@ final class LedgerSourceState {
 
   /// The stamp of each note in [dayNotes], by ID.
   final Map<String, EntryStamp> dayNoteStamps;
+
+  /// Every receipt photo of both zones, deleted ones included, by ID (Story
+  /// 11.4).
+  final Map<String, Attachment> attachments;
+
+  /// The stamp of each photo in [attachments], by ID.
+  final Map<String, EntryStamp> attachmentStamps;
 
   /// The private zone document of the signed-in membership (Story 6.1), or
   /// `null` when it does not exist.
@@ -344,6 +366,7 @@ final class LedgerStore {
   final Map<String, _Overlay<InstallmentPlan>> _planOverlays = {};
   final Map<String, _Overlay<Budget>> _budgetOverlays = {};
   final Map<String, _Overlay<DayNote>> _dayNoteOverlays = {};
+  final Map<String, _Overlay<Attachment>> _attachmentOverlays = {};
   final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
@@ -436,6 +459,13 @@ final class LedgerStore {
             );
           case BudgetChange(:final after):
             _budgetOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case AttachmentChange(:final after):
+            _attachmentOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -556,6 +586,7 @@ final class LedgerStore {
         InstallmentPlanChange() => _planOverlays,
         BudgetChange() => _budgetOverlays,
         DayNoteChange() => _dayNoteOverlays,
+        AttachmentChange() => _attachmentOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
       };
@@ -591,6 +622,7 @@ final class LedgerStore {
         _planOverlays.length +
         _budgetOverlays.length +
         _dayNoteOverlays.length +
+        _attachmentOverlays.length +
         _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
     final before = count();
@@ -648,6 +680,13 @@ final class LedgerStore {
         overlay,
         _synced.budgetStamps[id],
         _synced.budgets.containsKey(id),
+      ),
+    );
+    _attachmentOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.attachmentStamps[id],
+        _synced.attachments.containsKey(id),
       ),
     );
     _dayNoteOverlays.removeWhere(
@@ -719,6 +758,11 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _dayNoteOverlays.entries)
         key: value.value,
     };
+    final attachments = <String, Attachment>{
+      ..._synced.attachments,
+      for (final MapEntry(:key, :value) in _attachmentOverlays.entries)
+        key: value.value,
+    };
     final sides = <String, TransferSidePin>{..._synced.transferSides};
     for (final MapEntry(key: id, value: overlay) in _sideOverlays.entries) {
       final pin = overlay.value;
@@ -749,6 +793,7 @@ final class LedgerStore {
         installmentPlans: plans.values,
         budgets: budgets.values,
         dayNotes: dayNotes.values,
+        attachments: attachments.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
         // A move waiting on this device leaves a tombstone where the

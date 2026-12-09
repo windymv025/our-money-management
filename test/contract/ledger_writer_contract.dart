@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -1148,6 +1149,107 @@ void ledgerWriterContract(
       ]);
       expect(result.isErr, isTrue);
       expect(await h.serverDoc('day_notes/${bad.id}'), isNull);
+    });
+
+    define('writes receipt photos with the transaction in its zone, then '
+        'marks one uploaded and removes one (Story 11.4)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, _privateFund(h, 'F'));
+      Attachment fresh(String id, String transactionId) => Attachment(
+        id: id,
+        transactionId: transactionId,
+        status: AttachmentStatus.pendingUpload,
+        editedAt: fixedMoment,
+      );
+
+      final sharedId = newId();
+      final shared = await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.create(expense(sharedId, amount: vnd(5000))),
+          companions: [
+            AttachmentChange.create(fresh('photo-1', sharedId)),
+            AttachmentChange.create(fresh('photo-2', sharedId)),
+          ],
+        ),
+      ]);
+      var doc = await _doc(h, 'attachments/photo-1');
+      expect(doc['transaction_id'], sharedId);
+      expect(doc['status'], 'pending_upload');
+      expect(
+        doc['path'],
+        allOf(startsWith('households/'), endsWith('/attachments/photo-1.jpg')),
+      );
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, shared.single, WriteOp.create);
+      expect(await h.serverDoc('attachments/photo-2'), isNotNull);
+
+      final privateId = newId();
+      final privateBatch = await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.create(
+            expense(privateId, amount: vnd(5000), account: owned('F')),
+          ),
+          companions: [AttachmentChange.create(fresh('photo-3', privateId))],
+        ),
+      ]);
+      final zone = 'private/${h.membershipId}';
+      doc = await _doc(h, '$zone/attachments/photo-3');
+      expect(doc['path'], endsWith('/$zone/attachments/photo-3.jpg'));
+      _expectStamped(doc, h, privateBatch.single, WriteOp.create);
+      expect(await h.serverDoc('attachments/photo-3'), isNull);
+
+      // The upload service marks one uploaded: only the photo is written.
+      final stored = (shared.single.changes[1] as AttachmentChange).after;
+      final txDocBefore = await _doc(h, 'transactions/$sharedId');
+      final uploaded = await _write(h, clock, [
+        LedgerOperation(
+          AttachmentChange.update(
+            before: stored,
+            after: stored.copyWith(status: AttachmentStatus.uploaded),
+          ),
+        ),
+      ]);
+      doc = await _doc(h, 'attachments/photo-1');
+      expect(doc['status'], 'uploaded');
+      expect(doc['source_path'], isNull);
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, uploaded.single, WriteOp.update);
+      expect(await _doc(h, 'transactions/$sharedId'), txDocBefore);
+
+      final removed = await _write(h, clock, [
+        LedgerOperation(AttachmentChange.delete(stored)),
+      ]);
+      doc = await _doc(h, 'attachments/photo-1');
+      expect(doc['deleted_at'], removed.single.editedAt);
+      _expectStamped(doc, h, removed.single, WriteOp.delete);
+    });
+
+    define('refuses a photo of another transaction with the transaction '
+        '(Story 11.4)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final result = await h.writer.write([
+        LedgerOperation(
+          TransactionChange.create(expense(id, amount: vnd(5000))),
+          companions: [
+            AttachmentChange.create(
+              Attachment(
+                id: 'photo-x',
+                transactionId: 'another',
+                status: AttachmentStatus.pendingUpload,
+                editedAt: fixedMoment,
+              ),
+            ),
+          ],
+        ),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(await h.serverDoc('transactions/$id'), isNull);
+      expect(await h.serverDoc('attachments/photo-x'), isNull);
     });
 
     define('splits many operations into batches that fit the rules', () async {

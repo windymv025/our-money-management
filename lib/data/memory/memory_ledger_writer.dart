@@ -514,6 +514,7 @@ final class MemoryLedgerServer {
     installmentPlansCollection,
     budgetsCollection,
     dayNotesCollection,
+    attachmentsCollection,
     historyCollection,
     transferSidesCollection,
   };

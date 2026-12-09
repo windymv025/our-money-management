@@ -6420,7 +6420,7 @@
   "@importRedoDayNotes": {
     "description": "S35 item to redo, opens the book at the Notes view."
   },
-  "importRedoPhotos": "Ảnh của giao dịch (chưa có)",
+  "importRedoPhotos": "Ảnh của giao dịch (đính lại ở từng giao dịch)",
   "@importRedoPhotos": {
     "description": "S35 item to redo for a feature that is not built yet; plain text."
   },
@@ -7415,5 +7415,120 @@
   "dayNotesNoMatch": "Không có ghi chú khớp.",
   "@dayNotesNoMatch": {
     "description": "The Notes view while searching with no match."
+  },
+  "recordPhotos": "Ảnh",
+  "@recordPhotos": {
+    "description": "The photo chip of the record form with no photo."
+  },
+  "recordPhotosCount": "Ảnh · {count}",
+  "@recordPhotosCount": {
+    "description": "The photo chip of the record form with count photos.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSourceTitle": "Thêm ảnh hoá đơn",
+  "@photoSourceTitle": {
+    "description": "Title of the sheet that asks where the photo comes from."
+  },
+  "photoSourceCamera": "Chụp ảnh",
+  "@photoSourceCamera": {
+    "description": "Option of the photo sheet: open the camera."
+  },
+  "photoSourceGallery": "Chọn từ thư viện",
+  "@photoSourceGallery": {
+    "description": "Option of the photo sheet: pick several photos."
+  },
+  "photoReadFailed": "Không đọc được ảnh này.",
+  "@photoReadFailed": {
+    "description": "Snackbar when a picked file cannot be compressed as a photo."
+  },
+  "photoThumbLabel": "Ảnh hoá đơn {index} trên {total}",
+  "@photoThumbLabel": {
+    "description": "Screen reader label of a photo thumbnail; opens the viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoRemove": "Xoá ảnh {index}",
+  "@photoRemove": {
+    "description": "Screen reader label of the round button that removes a photo from the record form.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoPending": "Chờ tải",
+  "@photoPending": {
+    "description": "Label of a photo that is not uploaded yet."
+  },
+  "photoFailed": "Chưa tải được",
+  "@photoFailed": {
+    "description": "Label of a photo whose upload failed."
+  },
+  "photoRetry": "Thử lại",
+  "@photoRetry": {
+    "description": "Button on a photo whose upload failed: upload it again."
+  },
+  "photoRetrySpoken": "Thử tải lại ảnh {index}",
+  "@photoRetrySpoken": {
+    "description": "Screen reader label of the retry button of a photo.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoLoadFailed": "Chưa xem được ảnh. Kiểm tra kết nối.",
+  "@photoLoadFailed": {
+    "description": "Shown in place of a photo whose file cannot be read."
+  },
+  "photoViewerPosition": "Ảnh {index} trên {total}",
+  "@photoViewerPosition": {
+    "description": "The position in the full-screen photo viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoViewerPrevious": "Trước",
+  "@photoViewerPrevious": {
+    "description": "Button of the photo viewer: the photo before."
+  },
+  "photoViewerNext": "Sau",
+  "@photoViewerNext": {
+    "description": "Button of the photo viewer: the photo after."
+  },
+  "photoViewerSave": "Lưu về máy",
+  "@photoViewerSave": {
+    "description": "Button of the photo viewer: save the photo on the device."
+  },
+  "photoViewerClose": "Đóng",
+  "@photoViewerClose": {
+    "description": "Button of the photo viewer: close it."
+  },
+  "photoSaved": "Đã lưu ảnh về máy.",
+  "@photoSaved": {
+    "description": "Snackbar after a photo is saved on the device."
+  },
+  "photoSaveFailed": "Không lưu được ảnh.",
+  "@photoSaveFailed": {
+    "description": "Snackbar when saving a photo on the device fails."
+  },
+  "detailPhotosTitle": "Ảnh hoá đơn",
+  "@detailPhotosTitle": {
+    "description": "Heading of the photos of a transaction on S12."
   }
 }

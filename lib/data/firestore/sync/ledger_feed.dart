@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
@@ -20,6 +21,7 @@ import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -51,6 +53,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedInstallmentPlans => installmentPlansCollection,
   LedgerChannel.sharedBudgets => budgetsCollection,
   LedgerChannel.sharedDayNotes => dayNotesCollection,
+  LedgerChannel.sharedAttachments ||
+  LedgerChannel.privateAttachments => attachmentsCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
   LedgerChannel.privateZone => privateCollection,
@@ -205,6 +209,8 @@ final class LedgerFeed {
   final Map<String, EntryStamp> _budgetStamps = {};
   final Map<String, DayNote> _dayNotes = {};
   final Map<String, EntryStamp> _dayNoteStamps = {};
+  final Map<String, Attachment> _attachments = {};
+  final Map<String, EntryStamp> _attachmentStamps = {};
   final Map<String, EntryStamp> _privateTemplateStamps = {};
   final Map<String, RecurringRule> _rules = {};
   final Map<String, EntryStamp> _ruleStamps = {};
@@ -579,6 +585,22 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedAttachments || LedgerChannel.privateAttachments:
+        final dto = sameId ? AttachmentDto.fromMap(data) : null;
+        if (dto case Ok(value: final photo)) {
+          _attachments[id] = photo.toAttachment(
+            channel == LedgerChannel.privateAttachments
+                ? scope.membershipId
+                : null,
+          );
+          _attachmentStamps[id] = EntryStamp(
+            photo.stamp.writeId,
+            photo.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.privateZone:
         // Only the zone document of the signed-in membership.
         final dto = sameId && id == scope.membershipId
@@ -645,6 +667,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedDayNotes:
         _dayNotes.remove(id);
         _dayNoteStamps.remove(id);
+      case LedgerChannel.sharedAttachments || LedgerChannel.privateAttachments:
+        _attachments.remove(id);
+        _attachmentStamps.remove(id);
       case LedgerChannel.privateZone:
         _zone = null;
         _zoneStamp = null;
@@ -783,6 +808,8 @@ final class LedgerFeed {
       budgetStamps: _budgetStamps,
       dayNotes: _dayNotes,
       dayNoteStamps: _dayNoteStamps,
+      attachments: _attachments,
+      attachmentStamps: _attachmentStamps,
       privateZone: _zone,
       privateZoneStamp: _zoneStamp,
       transferSides: {

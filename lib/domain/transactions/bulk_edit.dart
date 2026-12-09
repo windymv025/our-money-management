@@ -4,6 +4,7 @@
 // per transaction (the writer adds the edit history and splits the batches).
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -363,7 +364,21 @@ Result<LedgerOperation, BulkSkipReason> _editOf(
               overTombstone: snapshot.movedTransactionIds.contains(before.id),
             )
           : TransactionChange.update(before: before, after: after);
-      return _valid(after, LedgerOperation(transactionChange));
+      return _valid(
+        after,
+        LedgerOperation(
+          transactionChange,
+          // A move takes the photos along (AD-22, Story 11.4).
+          companions: zone == ZoneEdit.move
+              ? attachmentChangesOf(
+                  snapshot,
+                  before.id,
+                  AttachmentEdit.none,
+                  moves: true,
+                )
+              : const [],
+        ),
+      );
   }
 }
 

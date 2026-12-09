@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -235,6 +236,28 @@ void main() {
       expect(change.op, WriteOp.moveIn);
       expect(change.overTombstone, isFalse);
       expect((change.after as Expense).account, owned('mine'));
+    });
+
+    test('a move takes the photos along; a change that keeps the zone does '
+        'not touch them', () {
+      final photo = attachment('p1', transactionId: 'e1');
+      final snapshot = LedgerSnapshot(
+        accounts: _accounts,
+        categories: _categories,
+        transactions: [_expense('e1')],
+        attachments: [photo],
+      );
+
+      final moved = _plan(snapshot, ['e1'], const BulkAccount('mine'));
+      final companions = moved.operations.single.companions
+          .cast<AttachmentChange>();
+      expect(companions.map((c) => c.op), [WriteOp.create, WriteOp.delete]);
+      expect(companions.first.after.status, AttachmentStatus.pendingMove);
+      expect(companions.first.after.sourcePath, photo.path);
+      expect(companions.last.after.id, 'p1');
+
+      final kept = _plan(snapshot, ['e1'], const BulkAccount('bank'));
+      expect(kept.operations.single.companions, isEmpty);
     });
 
     test('a move over the tombstone of an earlier move says so', () {

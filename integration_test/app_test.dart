@@ -180,6 +180,7 @@ import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_servic
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
 
+import 'support/fake_photo_picker.dart';
 import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
@@ -381,6 +382,7 @@ void main() {
           // The share sheet or the download would leave the app: the test
           // keeps the files instead.
           fileSharerProvider.overrideWithValue(sharedFiles),
+          photoPickerProvider.overrideWithValue(FakePhotoPicker()),
           importFilePickerProvider.overrideWithValue(importPicker),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
@@ -1048,6 +1050,11 @@ void main() {
     // colour, a text); the card is in the list and the document
     // `day_notes/{id}` is on the server; it ends on the hub.
     await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
+    // upload), S12 shows them and opens the viewer; it ends on the hub.
+    await _receiptPhotos(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
@@ -10593,6 +10600,114 @@ Future<void> _budgets(
   // The reports open on "Báo cáo" again for the steps that follow.
   await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.4: the owner records an expense on S11 with two receipt photos
+/// from the (fake) gallery: the row shows both "Chờ tải"; "Lưu" writes the
+/// expense and two `attachments` documents in the same batch; the upload
+/// task puts the files in the Storage Emulator and marks them `uploaded`;
+/// S12 shows the thumbnails and the full-screen viewer opens at "Ảnh 1 trên
+/// 2", goes to the next and closes.
+Future<void> _receiptPhotos(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // 1. S11: an expense of 7.000 in the first category, on the last account.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.ofDigit(7).name}')),
+  );
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+
+  // 2. "Ảnh" › the gallery: two thumbnails, each "Chờ tải".
+  await _tap(tester, find.byKey(const ValueKey('record-form-photos')));
+  await _tap(tester, find.byKey(const ValueKey('photo-source-gallery')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('record-form-photo-row')),
+  );
+  expect(find.text(l10n.recordPhotosCount(2)), findsOneWidget);
+  expect(find.text(l10n.photoPending), findsNWidgets(2));
+  await takeScreenshot(binding, tester, '29d-receipt-photos-form');
+
+  // 3. "Lưu": the expense and the two photo documents, together.
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(7000))),
+  );
+  final docs = await _readLedgerDocs(householdId, 'attachments', 2);
+  expect(docs, hasLength(2));
+  final transactionId = docs.first['transaction_id']!['stringValue']! as String;
+  for (final doc in docs) {
+    expect(doc['transaction_id']!['stringValue'], transactionId);
+    expect(doc['path']!['stringValue'], startsWith('households/$householdId/'));
+    expect(doc['write_op']!['stringValue'], anyOf('create', 'update'));
+  }
+
+  // 4. The upload task marks both uploaded; the transaction is not touched
+  // by it (its `write_id` is the one of the save).
+  final deadline = DateTime.now().add(const Duration(seconds: 60));
+  var uploaded = false;
+  while (!uploaded && DateTime.now().isBefore(deadline)) {
+    final now = await _readLedgerDocs(householdId, 'attachments', 2);
+    uploaded = now.every((doc) => doc['status']!['stringValue'] == 'uploaded');
+    if (!uploaded) {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+  expect(uploaded, isTrue);
+
+  // 5. S12: two thumbnails; a tap opens the viewer on "Ảnh 1 trên 2".
+  router.go(AppRoutes.transactionDetail(AppDestination.book, transactionId));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('transaction-detail-photos')),
+  );
+  await takeScreenshot(binding, tester, '29e-receipt-photos-detail');
+  final first = find.descendant(
+    of: find.byKey(const ValueKey('transaction-detail-photos')),
+    matching: find.byType(Image),
+  );
+  await _tap(tester, first.first);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('photo-viewer')));
+  expect(find.text(l10n.photoViewerPosition(1, 2)), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-next')));
+  expect(find.text(l10n.photoViewerPosition(2, 2)), findsOneWidget);
+  await takeScreenshot(binding, tester, '29f-receipt-photo-viewer');
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-close')));
+  expect(find.byKey(const ValueKey('photo-viewer')), findsNothing);
 
   // Back to the hub.
   router.go(AppRoutes.household);

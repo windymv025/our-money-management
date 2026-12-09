@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
@@ -1040,6 +1041,93 @@ void main() {
       await pumpEventQueue();
       expect(store.current.loaded, isFalse);
       expect(LedgerChannel.sharedDayNotes.isPrivate, isFalse);
+    });
+  });
+
+  group('receipt photos (Story 11.4)', () {
+    final waiting = attachment('P');
+
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [AttachmentChange.create(waiting)]),
+      ]);
+      expect(store.current.snapshot.attachment('P'), waiting);
+      expect(store.current.snapshot.attachmentsOf('T'), [waiting]);
+      source.emit(
+        LedgerSourceState(
+          attachments: {'P': waiting},
+          attachmentStamps: {'P': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.attachment('P'), waiting);
+    });
+
+    test('an upload shows over the synced photo; a removed photo leaves '
+        'attachmentsOf; a refused write drops its overlay', () async {
+      source.emit(
+        LedgerSourceState(
+          attachments: {'P': waiting},
+          attachmentStamps: {'P': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      final uploaded = waiting.copyWith(status: AttachmentStatus.uploaded);
+      store.applyBatches([
+        _batch('w1', _t2, [
+          AttachmentChange.update(before: waiting, after: uploaded),
+        ]),
+      ]);
+      expect(
+        store.current.snapshot.attachment('P')!.status,
+        AttachmentStatus.uploaded,
+      );
+      final refused = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w2', _t2.add(const Duration(seconds: 1)), [
+          AttachmentChange.delete(uploaded.copyWith(deletedAt: _t2)),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.attachmentsOf('T'), isEmpty);
+      expect(store.current.snapshot.attachment('P')!.isDeleted, isTrue);
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.attachmentsOf('T'), hasLength(1));
+    });
+
+    test('photos of a transaction come oldest first', () {
+      store.applyBatches([
+        _batch('w1', _t2, [
+          AttachmentChange.create(attachment('B')),
+          AttachmentChange.create(attachment('A')),
+          AttachmentChange.create(attachment('C', transactionId: 'other')),
+        ]),
+      ]);
+      expect(
+        [
+          for (final photo in store.current.snapshot.attachmentsOf('T'))
+            photo.id,
+        ],
+        ['A', 'B'],
+      );
+    });
+
+    test('loaded waits for both photo channels', () async {
+      for (final missing in [
+        LedgerChannel.sharedAttachments,
+        LedgerChannel.privateAttachments,
+      ]) {
+        source.emit(
+          LedgerSourceState(
+            loadedChannels: {
+              for (final channel in LedgerChannel.values)
+                if (channel != missing) channel,
+            },
+          ),
+        );
+        await pumpEventQueue();
+        expect(store.current.loaded, isFalse);
+      }
     });
   });
 }

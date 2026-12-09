@@ -375,6 +375,8 @@ void main() {
         'installment_plans',
         'budgets',
         'day_notes',
+        'attachments',
+        'attachments',
         'private',
       ]),
     );

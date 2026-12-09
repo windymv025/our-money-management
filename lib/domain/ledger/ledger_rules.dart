@@ -2,6 +2,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
@@ -38,6 +39,7 @@ final class LedgerSnapshot {
     Iterable<InstallmentPlan> installmentPlans = const [],
     Iterable<Budget> budgets = const [],
     Iterable<DayNote> dayNotes = const [],
+    Iterable<Attachment> attachments = const [],
     this.privateZone,
     Map<String, TransferSidePin> transferSides = const {},
     Set<String> movedTransactionIds = const {},
@@ -73,6 +75,9 @@ final class LedgerSnapshot {
        _dayNotes = Map.unmodifiable({
          for (final note in dayNotes) note.id: note,
        }),
+       _attachments = Map.unmodifiable({
+         for (final attachment in attachments) attachment.id: attachment,
+       }),
        _installmentPlans = Map.unmodifiable({
          for (final plan in installmentPlans) plan.id: plan,
        }),
@@ -90,6 +95,7 @@ final class LedgerSnapshot {
   final Map<String, InstallmentPlan> _installmentPlans;
   final Map<String, Budget> _budgets;
   final Map<String, DayNote> _dayNotes;
+  final Map<String, Attachment> _attachments;
   final Map<String, InstallmentPlan> _planByTransaction;
   final Map<String, HistoryEntry> _history;
   final Map<String, List<HistoryEntry>> _historyByTransaction;
@@ -156,6 +162,34 @@ final class LedgerSnapshot {
 
   /// The day note with [id], or `null` when the snapshot does not have it.
   DayNote? dayNote(String id) => _dayNotes[id];
+
+  /// Every receipt photo (Story 11.4), deleted ones included, one per ID.
+  Iterable<Attachment> get attachments => _attachments.values;
+
+  /// The attachment with [id], or `null` when the snapshot does not have it.
+  Attachment? attachment(String id) => _attachments[id];
+
+  /// The live photos of transaction [transactionId], oldest first.
+  List<Attachment> attachmentsOf(String transactionId) =>
+      _liveAttachments[transactionId] ?? const [];
+
+  late final Map<String, List<Attachment>> _liveAttachments = _groupLive(
+    _attachments.values,
+  );
+
+  static Map<String, List<Attachment>> _groupLive(
+    Iterable<Attachment> attachments,
+  ) {
+    final grouped = <String, List<Attachment>>{};
+    for (final attachment in attachments) {
+      if (attachment.isDeleted) continue;
+      (grouped[attachment.transactionId] ??= []).add(attachment);
+    }
+    for (final list in grouped.values) {
+      list.sort((a, b) => a.id.compareTo(b.id));
+    }
+    return grouped;
+  }
 
   /// Every installment plan (Story 7.3), deleted ones included, one per ID.
   Iterable<InstallmentPlan> get installmentPlans => _installmentPlans.values;

@@ -27,7 +27,8 @@ enum RedoItem {
   /// The notes of a day (Story 11.3): opens the book at the Notes view.
   dayNotes(linked: true),
 
-  /// The photos of transactions: no screen yet, shown as text.
+  /// The photos of transactions (Story 11.4): an import brings none, so they
+  /// are attached again on each transaction; shown as text.
   photos(linked: false);
 
   new({required this.linked});

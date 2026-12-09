@@ -1,5 +1,6 @@
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -307,6 +308,30 @@ DayNote dayNote(
   occurredOn: occurredOn,
   text: text,
   color: color,
+  createdBy: createdBy,
+  editedAt: editedAt ?? fixedMoment,
+  deletedAt: deletedAt,
+);
+
+/// A receipt photo [id] of transaction [transactionId], by default in the
+/// shared book and waiting for its upload (Story 11.4).
+Attachment attachment(
+  String id, {
+  String transactionId = 'T',
+  AttachmentStatus status = AttachmentStatus.pendingUpload,
+  String? path,
+  String? sourcePath,
+  String? membershipId,
+  String createdBy = 'u1',
+  DateTime? editedAt,
+  DateTime? deletedAt,
+}) => Attachment(
+  id: id,
+  transactionId: transactionId,
+  status: status,
+  path: path ?? attachmentStoragePath('h1', membershipId, id),
+  sourcePath: sourcePath,
+  membershipId: membershipId,
   createdBy: createdBy,
   editedAt: editedAt ?? fixedMoment,
   deletedAt: deletedAt,

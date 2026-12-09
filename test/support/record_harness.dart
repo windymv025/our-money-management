@@ -31,6 +31,7 @@ const ValueKey<String> recordDatePrev = ValueKey('record-form-date-prev');
 const ValueKey<String> recordDateNext = ValueKey('record-form-date-next');
 const ValueKey<String> recordNote = ValueKey('record-form-note');
 const ValueKey<String> recordTags = ValueKey('record-form-tags');
+const ValueKey<String> recordPhotos = ValueKey('record-form-photos');
 const ValueKey<String> recordSave = ValueKey('record-form-save');
 const ValueKey<String> recordSaveReason = ValueKey('record-form-save-reason');
 const ValueKey<String> recordHideKeypad = ValueKey('record-form-hide-keypad');

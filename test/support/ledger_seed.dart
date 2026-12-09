@@ -1,5 +1,6 @@
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
@@ -13,6 +14,7 @@ import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
@@ -284,6 +286,23 @@ void seedDayNote(
     note,
     stamp: _stamp(note.id),
     createdBy: note.createdBy.isEmpty ? 'owner-uid' : note.createdBy,
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [photo] in the shared book of [householdId], or in the private zone
+/// of its `membershipId` (Story 11.4).
+void seedAttachment(
+  MemoryLedgerServer server,
+  Attachment photo, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  '${ledgerZonePath(householdId, photo.membershipId)}/$attachmentsCollection/'
+  '${photo.id}',
+  AttachmentDto.fromAttachment(
+    photo,
+    stamp: _stamp(photo.id),
+    createdBy: photo.createdBy.isEmpty ? 'owner-uid' : photo.createdBy,
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );

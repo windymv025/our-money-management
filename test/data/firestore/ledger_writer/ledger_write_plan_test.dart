@@ -4,6 +4,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -1111,6 +1112,293 @@ void main() {
           ),
         ],
         [LedgerOperation(DayNoteChange(WriteOp.update, after: saved))],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+  });
+
+  group('receipt photos (Story 11.4)', () {
+    final onShared = expense('t1', amount: vnd(5000), account: owned('A'));
+    final onFund = expense('t1', amount: vnd(5000), account: owned('F'));
+
+    Attachment fresh(String id, {String transactionId = 't1'}) => Attachment(
+      id: id,
+      transactionId: transactionId,
+      status: AttachmentStatus.pendingUpload,
+      editedAt: fixedMoment,
+    );
+
+    test('new photos go in the zone of the transaction, in its batch, with '
+        'the path of that zone and no extra lookups', () {
+      final alone = _plan([_create(onShared)]).single;
+      final shared = _plan([
+        LedgerOperation(
+          TransactionChange.create(onShared),
+          companions: [
+            AttachmentChange.create(fresh('p1')),
+            AttachmentChange.create(fresh('p2')),
+          ],
+        ),
+      ]).single;
+      expect(shared.lookups, alone.lookups);
+      final write = _writeAt(shared, '$_book/attachments/p1');
+      expect(write.merge, isFalse);
+      expect(write.data['id'], 'p1');
+      expect(write.data['transaction_id'], 't1');
+      expect(write.data['status'], 'pending_upload');
+      expect(write.data['path'], 'households/h1/attachments/p1.jpg');
+      expect(write.data['source_path'], isNull);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(write.data['write_op'], 'create');
+      expect(write.data['write_id'], 'w1');
+      _writeAt(shared, '$_book/transactions/t1');
+      _writeAt(shared, '$_book/attachments/p2');
+      final stamped = shared.changes.whereType<AttachmentChange>().first.after;
+      expect(stamped.membershipId, isNull);
+      expect(stamped.path, 'households/h1/attachments/p1.jpg');
+      expect(stamped.createdBy, 'u1');
+      expect(stamped.editedAt, _nowMs);
+
+      final private = _plan([
+        LedgerOperation(
+          TransactionChange.create(onFund),
+          companions: [AttachmentChange.create(fresh('p1'))],
+        ),
+      ]).single;
+      final privateWrite = _writeAt(private, '$_zone/attachments/p1');
+      expect(
+        privateWrite.data['path'],
+        'households/h1/private/m1/attachments/p1.jpg',
+      );
+      expect(
+        private.changes.whereType<AttachmentChange>().single.after.membershipId,
+        _me,
+      );
+    });
+
+    test('a transfer and its fee take photos too, and an edit adds and '
+        'removes them', () {
+      final batch = _plan([
+        LedgerOperation(
+          TransactionChange.create(transfer('t1', amount: vnd(1000))),
+          companions: [
+            TransactionChange.create(
+              fee('f1', transferId: 't1', amount: vnd(10), account: owned('A')),
+            ),
+            AttachmentChange.create(fresh('p1')),
+          ],
+        ),
+      ]).single;
+      _writeAt(batch, '$_book/attachments/p1');
+
+      final stored = attachment('old', transactionId: 't1');
+      final edited = _plan([
+        LedgerOperation(
+          TransactionChange.update(
+            before: onShared,
+            after: onShared.copyWith(note: 'đổi'),
+          ),
+          companions: [
+            AttachmentChange.create(fresh('p1')),
+            AttachmentChange.delete(stored),
+          ],
+        ),
+      ]).single;
+      expect(_writeAt(edited, '$_book/attachments/p1').merge, isFalse);
+      final removal = _writeAt(edited, '$_book/attachments/old');
+      expect(removal.merge, isTrue);
+      expect(removal.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(removal.data['deleted_at'], _nowMs);
+    });
+
+    test('a move carries the photos: a new pending_move document in the '
+        'zone it goes to and the old one deleted where it was', () {
+      final old = attachment(
+        'old',
+        transactionId: 't1',
+        status: AttachmentStatus.uploaded,
+      );
+      final batch = _plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: onShared,
+            after: onFund,
+            overTombstone: false,
+          ),
+          companions: [
+            AttachmentChange.create(
+              Attachment(
+                id: 'new',
+                transactionId: 't1',
+                status: AttachmentStatus.pendingMove,
+                sourcePath: old.path,
+                editedAt: fixedMoment,
+              ),
+            ),
+            AttachmentChange.delete(old),
+          ],
+        ),
+      ]).single;
+      final created = _writeAt(batch, '$_zone/attachments/new');
+      expect(created.data['status'], 'pending_move');
+      expect(created.data['source_path'], 'households/h1/attachments/old.jpg');
+      expect(
+        created.data['path'],
+        'households/h1/private/m1/attachments/new.jpg',
+      );
+      final removed = _writeAt(batch, '$_book/attachments/old');
+      expect(removed.merge, isTrue);
+      expect(removed.data['deleted_at'], _nowMs);
+    });
+
+    test('a photo removed must be of the zone the transaction is in', () {
+      final inZone = attachment('old', transactionId: 't1', membershipId: _me);
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.update(before: onShared, after: onShared),
+            companions: [AttachmentChange.delete(inZone)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('a photo alone: the upload marks it uploaded in its own zone', () {
+      final waiting = attachment('p1');
+      final uploaded = waiting.copyWith(status: AttachmentStatus.uploaded);
+      final batch = _plan([
+        LedgerOperation(
+          AttachmentChange.update(before: waiting, after: uploaded),
+        ),
+      ]).single;
+      expect(batch.lookups, 3);
+      final write = batch.writes.single;
+      expect(write.path, '$_book/attachments/p1');
+      expect(write.merge, isTrue);
+      expect(write.data['status'], 'uploaded');
+      expect(write.data['source_path'], isNull);
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data['write_op'], 'update');
+
+      final inZone = attachment('p2', membershipId: _me);
+      final zoneBatch = _plan([
+        LedgerOperation(
+          AttachmentChange.update(
+            before: inZone,
+            after: inZone.copyWith(status: AttachmentStatus.uploaded),
+          ),
+        ),
+      ]).single;
+      expect(zoneBatch.writes.single.path, '$_zone/attachments/p2');
+
+      final deleted = _plan([LedgerOperation(AttachmentChange.delete(waiting))])
+          .single;
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+    });
+
+    test("another member's zone is not the writer's to use", () {
+      final foreign = attachment('p1', membershipId: _other);
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AttachmentChange.update(
+              before: foreign,
+              after: foreign.copyWith(status: AttachmentStatus.uploaded),
+            ),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+    });
+
+    test('refuses what the rules would: a restore, a create alone with no '
+        'path, a change of transaction or path, a photo of another '
+        'transaction, an update or a restore as a companion, a photo with a '
+        'delete, and a pending_move without its source', () {
+      final waiting = attachment('p1');
+      for (final operations in [
+        [LedgerOperation(AttachmentChange(WriteOp.restore, after: waiting))],
+        [LedgerOperation(AttachmentChange(WriteOp.update, after: waiting))],
+        [
+          LedgerOperation(
+            AttachmentChange.update(
+              before: waiting,
+              after: attachment('p1', transactionId: 'other'),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            AttachmentChange.update(
+              before: waiting,
+              after: waiting.copyWith(path: 'households/h1/attachments/x.jpg'),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.create(onShared),
+            companions: [
+              AttachmentChange.create(fresh('p1', transactionId: 'x')),
+            ],
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.create(onShared),
+            companions: [
+              AttachmentChange.update(
+                before: waiting,
+                after: waiting.copyWith(status: AttachmentStatus.uploaded),
+              ),
+            ],
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.create(onShared),
+            companions: [AttachmentChange(WriteOp.restore, after: waiting)],
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.delete(onShared),
+            companions: [AttachmentChange.create(fresh('p1'))],
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.create(onShared),
+            companions: [
+              AttachmentChange.create(
+                Attachment(
+                  id: 'p1',
+                  transactionId: 't1',
+                  status: AttachmentStatus.pendingMove,
+                  editedAt: fixedMoment,
+                ),
+              ),
+            ],
+          ),
+        ],
+        [
+          LedgerOperation(
+            TransactionChange.create(onShared),
+            companions: [
+              AttachmentChange.create(fresh('p1')),
+              AttachmentChange.create(fresh('p1')),
+            ],
+          ),
+        ],
       ]) {
         expect(_failureOf(operations), const InvalidDataFailure());
       }

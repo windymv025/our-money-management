@@ -1580,7 +1580,7 @@
   "@importRedoDayNotes": {
     "description": "S35 item to redo, opens the book at the Notes view."
   },
-  "importRedoPhotos": "Photos of transactions (not available yet)",
+  "importRedoPhotos": "Photos of transactions (attach them again on each transaction)",
   "@importRedoPhotos": {
     "description": "S35 item to redo for a feature that is not built yet; plain text."
   },
@@ -2086,5 +2086,120 @@
   "dayNotesNoMatch": "No notes match.",
   "@dayNotesNoMatch": {
     "description": "The Notes view while searching with no match."
+  },
+  "recordPhotos": "Photos",
+  "@recordPhotos": {
+    "description": "The photo chip of the record form with no photo."
+  },
+  "recordPhotosCount": "Photos · {count}",
+  "@recordPhotosCount": {
+    "description": "The photo chip of the record form with count photos.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSourceTitle": "Add a receipt photo",
+  "@photoSourceTitle": {
+    "description": "Title of the sheet that asks where the photo comes from."
+  },
+  "photoSourceCamera": "Take a photo",
+  "@photoSourceCamera": {
+    "description": "Option of the photo sheet: open the camera."
+  },
+  "photoSourceGallery": "Choose from the gallery",
+  "@photoSourceGallery": {
+    "description": "Option of the photo sheet: pick several photos."
+  },
+  "photoReadFailed": "This photo could not be read.",
+  "@photoReadFailed": {
+    "description": "Snackbar when a picked file cannot be compressed as a photo."
+  },
+  "photoThumbLabel": "Receipt photo {index} of {total}",
+  "@photoThumbLabel": {
+    "description": "Screen reader label of a photo thumbnail; opens the viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoRemove": "Remove photo {index}",
+  "@photoRemove": {
+    "description": "Screen reader label of the round button that removes a photo from the record form.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoPending": "Waiting to upload",
+  "@photoPending": {
+    "description": "Label of a photo that is not uploaded yet."
+  },
+  "photoFailed": "Not uploaded",
+  "@photoFailed": {
+    "description": "Label of a photo whose upload failed."
+  },
+  "photoRetry": "Retry",
+  "@photoRetry": {
+    "description": "Button on a photo whose upload failed: upload it again."
+  },
+  "photoRetrySpoken": "Retry the upload of photo {index}",
+  "@photoRetrySpoken": {
+    "description": "Screen reader label of the retry button of a photo.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoLoadFailed": "The photo cannot be shown. Check the connection.",
+  "@photoLoadFailed": {
+    "description": "Shown in place of a photo whose file cannot be read."
+  },
+  "photoViewerPosition": "Photo {index} of {total}",
+  "@photoViewerPosition": {
+    "description": "The position in the full-screen photo viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoViewerPrevious": "Previous",
+  "@photoViewerPrevious": {
+    "description": "Button of the photo viewer: the photo before."
+  },
+  "photoViewerNext": "Next",
+  "@photoViewerNext": {
+    "description": "Button of the photo viewer: the photo after."
+  },
+  "photoViewerSave": "Save to device",
+  "@photoViewerSave": {
+    "description": "Button of the photo viewer: save the photo on the device."
+  },
+  "photoViewerClose": "Close",
+  "@photoViewerClose": {
+    "description": "Button of the photo viewer: close it."
+  },
+  "photoSaved": "Photo saved to the device.",
+  "@photoSaved": {
+    "description": "Snackbar after a photo is saved on the device."
+  },
+  "photoSaveFailed": "The photo could not be saved.",
+  "@photoSaveFailed": {
+    "description": "Snackbar when saving a photo on the device fails."
+  },
+  "detailPhotosTitle": "Receipt photos",
+  "@detailPhotosTitle": {
+    "description": "Heading of the photos of a transaction on S12."
   }
 }

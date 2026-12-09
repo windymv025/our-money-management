@@ -1473,6 +1473,24 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // Receipt photos of this zone (Story 11.4), as the shared ones but
+        // read and written by the holder of the zone only.
+        match /attachments/{attachmentId} {
+          function zonePath() {
+            return 'households/' + hid + '/private/' + membershipId
+              + '/attachments/' + attachmentId + '.jpg';
+          }
+
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(attachmentId, ['create'])
+            && validNewAttachment(zonePath());
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && validAttachmentChange(zonePath());
+          allow delete: if false;
+        }
+
         // Private funds; a deleted fund may be restored at any time.
         match /accounts/{accountId} {
           allow get, list: if holdsZone();
@@ -1667,6 +1685,59 @@ service cloud.firestore {
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
           && validDayNoteContent();
+        allow delete: if false;
+      }
+
+      // The content of a receipt photo document (Story 11.4), in both zones:
+      // the transaction it belongs to, a status of `pending_upload`,
+      // `uploaded` or `pending_move`, the Storage path `path`, and the
+      // `source_path` of a move only while it is `pending_move`. `zonePath`
+      // is the path the file must have in this zone.
+      function validAttachmentContent(zonePath) {
+        let data = request.resource.data;
+        return isDocId(data.get('transaction_id', null))
+          && data.get('status', null) in ['pending_upload', 'uploaded', 'pending_move']
+          && data.get('path', null) == zonePath
+          && (data.status == 'pending_move'
+            ? (data.get('source_path', null) is string
+              && data.source_path.size() > 0
+              && data.source_path.size() <= 300)
+            : data.get('source_path', null) == null);
+      }
+
+      // A new photo waits for its file: never `uploaded` yet.
+      function validNewAttachment(zonePath) {
+        return validAttachmentContent(zonePath)
+          && request.resource.data.status in ['pending_upload', 'pending_move'];
+      }
+
+      // A photo keeps its transaction and path; its status only goes to
+      // `uploaded` (the upload or the copy of a move finished).
+      function validAttachmentChange(zonePath) {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return validAttachmentContent(zonePath)
+          && data.transaction_id == stored.transaction_id
+          && data.path == stored.path
+          && (data.status == stored.status || data.status == 'uploaded');
+      }
+
+      // Receipt photos (Story 11.4) of the shared book: a companion document
+      // of a transaction. Every active member reads; the owner and unlocked
+      // editors (canRecord) create, edit and soft-delete them, like their
+      // transactions. The file is in Storage at `path` (storage.rules).
+      match /attachments/{attachmentId} {
+        function sharedPath() {
+          return 'households/' + hid + '/attachments/' + attachmentId + '.jpg';
+        }
+
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(attachmentId, ['create'])
+          && validNewAttachment(sharedPath());
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validAttachmentChange(sharedPath());
         allow delete: if false;
       }
 

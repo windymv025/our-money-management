@@ -10,9 +10,12 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
+import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart' as ids;
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -43,6 +46,7 @@ import 'package:our_money/presentation/amount/amount_form_layout.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_input_controller.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/attachments/record_photos.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -285,6 +289,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   bool _installmentExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
+
+  /// The receipt photos added in this form (Story 11.4), compressed.
+  List<NewPhoto> _photos = const [];
+
+  /// The IDs of the stored photos of the transaction being edited that were
+  /// removed in this form.
+  Set<String> _removedPhotos = const {};
   bool _keypadOpen = true;
 
   /// Whether the category picker already opened by itself once (Story 4.17):
@@ -547,7 +558,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Whether the form has data: something differs from when it opened, or
   /// it opened from a draft.
-  bool get _dirty => _initial != null && (_restored || _values != _initial);
+  bool get _dirty =>
+      _initial != null &&
+      (_restored ||
+          _values != _initial ||
+          _photos.isNotEmpty ||
+          _removedPhotos.isNotEmpty);
 
   /// Fills the form once the household, the ledger and the draft are read.
   void _initialize(
@@ -1551,6 +1567,54 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     ),
   );
 
+  /// The live stored photos of the transaction being edited that are not
+  /// removed in this form: none for a new transaction and for a copy (a copy
+  /// never carries photos, Story 11.1).
+  List<Attachment> _storedPhotos(LedgerSnapshot snapshot) {
+    final stored = _editing ? _stored(snapshot) : null;
+    if (stored == null) return const [];
+    return [
+      for (final photo in snapshot.attachmentsOf(stored.id))
+        if (!_removedPhotos.contains(photo.id) &&
+            !_photos.any((added) => added.id == photo.id))
+          photo,
+    ];
+  }
+
+  /// "Ảnh": asks where the photo comes from, then compresses what the user
+  /// takes or picks and adds it to the row (Story 11.4).
+  Future<void> _addPhotos() async {
+    _touchedOtherField = true;
+    final source = await showPhotoSourceSheet(context);
+    if (!mounted || source == null) return;
+    final picker = ref.read(photoPickerProvider);
+    final raw = switch (source) {
+      PhotoSource.camera => [?await picker.takePhoto()],
+      PhotoSource.gallery => await picker.pickPhotos(),
+    };
+    if (!mounted || raw.isEmpty) return;
+    final compressor = ref.read(photoCompressorProvider);
+    final added = <NewPhoto>[];
+    var unreadable = false;
+    for (final bytes in raw) {
+      final compressed = await compressor.compress(bytes);
+      if (compressed == null) {
+        unreadable = true;
+      } else {
+        added.add(NewPhoto(id: ids.newId(), bytes: compressed));
+      }
+    }
+    if (!mounted) return;
+    setState(() => _photos = List.unmodifiable([..._photos, ...added]));
+    if (unreadable) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).photoReadFailed)),
+        );
+    }
+  }
+
   Future<void> _editTags(LedgerSnapshot snapshot) async {
     _touchedOtherField = true;
     final tags = await showRecordTagSheet(
@@ -1744,6 +1808,34 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       occurredOn = stored.occurredOn;
       occurredAt = stored.occurredAt;
     }
+    // The bytes of the new photos wait on the device for their upload; the
+    // documents go with the transaction in the same batch (Story 11.4).
+    final photoStore = ref.read(pendingPhotoStoreProvider);
+    final kept = <String>[];
+    for (final photo in _photos) {
+      if (await photoStore.save(photo.id, photo.bytes)) {
+        kept.add(photo.id);
+        continue;
+      }
+      for (final id in kept) {
+        await photoStore.delete(id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failure = const InvalidDataFailure();
+      });
+      return;
+    }
+    final attachments = AttachmentEdit(
+      newIds: kept,
+      removed: stored == null
+          ? const []
+          : [
+              for (final photo in snapshot.attachmentsOf(stored.id))
+                if (_removedPhotos.contains(photo.id)) photo,
+            ],
+    );
     final Result<Transaction, Failure> result;
     if (_kind == TransactionKind.transfer) {
       final fee = switch (_feeOf(language)) {
@@ -1770,6 +1862,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             ? null
             : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
         origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
+        attachments: attachments,
       );
       result = switch (stored) {
         null => await useCases.recordTransfer(snapshot: snapshot, draft: draft),
@@ -1797,6 +1890,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         rates: _rates,
         fxToMain: _rateValue,
         origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
+        attachments: attachments,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1805,6 +1899,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               before: stored,
               draft: draft,
             );
+    }
+    if (result is Err) {
+      for (final id in kept) {
+        await photoStore.delete(id);
+      }
     }
     if (!mounted) return;
     switch (result) {
@@ -2228,12 +2327,46 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           const SizedBox(height: AppSpacing.spaceSm),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: RecordTagChip(
-              key: const ValueKey('record-form-tags'),
-              count: _tags.length,
-              onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
+            child: Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceXs,
+              children: [
+                RecordTagChip(
+                  key: const ValueKey('record-form-tags'),
+                  count: _tags.length,
+                  onPressed: enabled
+                      ? () => unawaited(_editTags(snapshot))
+                      : null,
+                ),
+                RecordPhotoChip(
+                  key: const ValueKey('record-form-photos'),
+                  count: _storedPhotos(snapshot).length + _photos.length,
+                  onPressed: enabled ? () => unawaited(_addPhotos()) : null,
+                ),
+              ],
             ),
           ),
+          if (_storedPhotos(snapshot).isNotEmpty || _photos.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            RecordPhotoRow(
+              key: const ValueKey('record-form-photo-row'),
+              stored: _storedPhotos(snapshot),
+              added: _photos,
+              onRemoveStored: enabled
+                  ? (photo) => setState(
+                      () => _removedPhotos = {..._removedPhotos, photo.id},
+                    )
+                  : null,
+              onRemoveAdded: enabled
+                  ? (photo) => setState(
+                      () => _photos = [
+                        for (final other in _photos)
+                          if (other.id != photo.id) other,
+                      ],
+                    )
+                  : null,
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceMd),
           RecordDateTimeField(
             text: recordDateTimeText(

@@ -56,6 +56,9 @@ const String budgetsCollection = 'budgets';
 /// Ledger collection of day notes (shared book only, Story 11.3).
 const String dayNotesCollection = 'day_notes';
 
+/// Ledger collection of receipt photos (both zones, Story 11.4).
+const String attachmentsCollection = 'attachments';
+
 /// Ledger collection of installment plans (shared book only, Story 7.3).
 const String installmentPlansCollection = 'installment_plans';
 

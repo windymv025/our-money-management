@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
@@ -45,7 +46,11 @@ final class TransactionDraft {
     this.rates = const {},
     this.fxToMain,
     this.origin = TransactionOrigin.normal,
+    this.attachments = AttachmentEdit.none,
   });
+
+  /// The receipt photos this save attaches and removes (Story 11.4).
+  final AttachmentEdit attachments;
 
   /// Where the transaction comes from: `normal`, or `copy` for a copy of
   /// another one (Story 11.1).
@@ -289,7 +294,10 @@ final class RecordTransaction {
     final result = await _writer.write([
       LedgerOperation(
         TransactionChange.create(transaction),
-        companions: [if (plan != null) InstallmentPlanChange.create(plan)],
+        companions: [
+          if (plan != null) InstallmentPlanChange.create(plan),
+          ...attachmentChangesOf(snapshot, id, draft.attachments),
+        ],
       ),
     ]);
     return switch (result) {
@@ -470,7 +478,17 @@ final class UpdateTransaction {
             overTombstone: snapshot.movedTransactionIds.contains(after.id),
           )
         : TransactionChange.update(before: before, after: after);
-    final result = await _writer.write([LedgerOperation(change)]);
+    final result = await _writer.write([
+      LedgerOperation(
+        change,
+        companions: attachmentChangesOf(
+          snapshot,
+          after.id,
+          draft.attachments,
+          moves: zoneEdit == ZoneEdit.move,
+        ),
+      ),
+    ]);
     return switch (result) {
       Err(:final error) => Err(error),
       Ok(:final value) => Ok(

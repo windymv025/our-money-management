@@ -43,6 +43,7 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/device_lock/device_lock.dart';
@@ -218,6 +219,9 @@ void bootstrap(
               auth ?? FirebaseAuthService(reporter: errorReporter),
             ),
             connectivityServiceProvider.overrideWithValue(connectivityService),
+            attachmentStorageProvider.overrideWithValue(
+              FirebaseAttachmentStorage(),
+            ),
             consentRepositoryProvider.overrideWithValue(
               consent ??
                   FirestoreConsentRepository(

@@ -22,6 +22,7 @@ import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/attachments/transaction_photos.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -480,6 +481,14 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
           for (final (index, field) in fields.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
             field,
+          ],
+          if (snapshot.attachmentsOf(transaction.id) case final photos
+              when photos.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            TransactionPhotos(
+              key: const ValueKey('transaction-detail-photos'),
+              photos: photos,
+            ),
           ],
           if (installment != null) ...[
             const SizedBox(height: AppSpacing.spaceMd),
