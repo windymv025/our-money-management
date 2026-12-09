@@ -7590,5 +7590,182 @@
   "shortcutsRowSaveAny": "Lưu từ mọi trường của form ghi",
   "@shortcutsRowSaveAny": {
     "description": "Shortcut list row."
+  },
+  "appLockHeading": "Bảo mật",
+  "@appLockHeading": {
+    "description": "Settings: group heading of the app lock."
+  },
+  "appLockRowLabel": "Khoá app bằng PIN",
+  "@appLockRowLabel": {
+    "description": "Settings: switch row that turns the app lock on or off."
+  },
+  "appLockRowHelper": "Che màn hình khi bạn rời app. Đây là màn che, không phải mã hoá.",
+  "@appLockRowHelper": {
+    "description": "Settings: helper line under the app lock switch."
+  },
+  "appLockTimeoutLabel": "Hỏi lại PIN",
+  "@appLockTimeoutLabel": {
+    "description": "Settings: row and sheet title for how long away asks for the PIN again."
+  },
+  "appLockTimeoutImmediately": "Ngay khi quay lại app",
+  "@appLockTimeoutImmediately": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneMinute": "Sau 1 phút",
+  "@appLockTimeoutOneMinute": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFiveMinutes": "Sau 5 phút",
+  "@appLockTimeoutFiveMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFifteenMinutes": "Sau 15 phút",
+  "@appLockTimeoutFifteenMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneHour": "Sau 1 giờ",
+  "@appLockTimeoutOneHour": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFourHours": "Sau 4 giờ",
+  "@appLockTimeoutFourHours": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOnlyWhenLeaving": "Chỉ khi rời app",
+  "@appLockTimeoutOnlyWhenLeaving": {
+    "description": "App lock timeout choice: asks only after the app was closed and opened again."
+  },
+  "appLockBiometricLabel": "Mở khoá bằng sinh trắc",
+  "@appLockBiometricLabel": {
+    "description": "Settings: switch row for fingerprint, face or WebAuthn unlock."
+  },
+  "appLockBiometricHelper": "Vân tay hoặc khuôn mặt của thiết bị. PIN vẫn dùng được.",
+  "@appLockBiometricHelper": {
+    "description": "Settings: helper line under the biometrics switch."
+  },
+  "appLockBiometricFailed": "Thiết bị này chưa bật được sinh trắc.",
+  "@appLockBiometricFailed": {
+    "description": "Settings: snackbar when biometrics could not be set up."
+  },
+  "appLockBiometricReason": "Mở khoá OurMoney",
+  "@appLockBiometricReason": {
+    "description": "Reason shown by the system biometric prompt."
+  },
+  "appLockSetupTitle": "Bật khoá app",
+  "@appLockSetupTitle": {
+    "description": "Title of the app lock setup screen."
+  },
+  "appLockSetupEnterPin": "Đặt PIN từ 4 đến 6 chữ số",
+  "@appLockSetupEnterPin": {
+    "description": "Setup step: enter the new PIN."
+  },
+  "appLockSetupConfirmPin": "Nhập lại PIN",
+  "@appLockSetupConfirmPin": {
+    "description": "Setup step: repeat the new PIN."
+  },
+  "appLockSetupMismatch": "Hai lần nhập không giống nhau. Hãy đặt lại.",
+  "@appLockSetupMismatch": {
+    "description": "Setup: the repeated PIN differs."
+  },
+  "appLockSetupTimeoutTitle": "Hỏi lại PIN sau bao lâu?",
+  "@appLockSetupTimeoutTitle": {
+    "description": "Setup step: choose the timeout."
+  },
+  "appLockSetupBiometricTitle": "Dùng sinh trắc để mở khoá?",
+  "@appLockSetupBiometricTitle": {
+    "description": "Setup step: offer biometrics."
+  },
+  "appLockSetupBiometricBody": "Bạn vẫn có thể nhập PIN bất cứ lúc nào.",
+  "@appLockSetupBiometricBody": {
+    "description": "Setup step: biometrics offer, explanation."
+  },
+  "appLockSetupUseBiometric": "Dùng sinh trắc",
+  "@appLockSetupUseBiometric": {
+    "description": "Setup: button to turn biometrics on."
+  },
+  "appLockSetupSkipBiometric": "Không dùng",
+  "@appLockSetupSkipBiometric": {
+    "description": "Setup: button to skip biometrics."
+  },
+  "appLockSetupContinue": "Tiếp tục",
+  "@appLockSetupContinue": {
+    "description": "Setup: button to the next step."
+  },
+  "appLockSetupTurnOn": "Bật khoá",
+  "@appLockSetupTurnOn": {
+    "description": "Setup: button that turns the lock on."
+  },
+  "appLockDisableTitle": "Tắt khoá app",
+  "@appLockDisableTitle": {
+    "description": "Title of the screen that asks for the PIN before turning the lock off."
+  },
+  "appLockDisablePrompt": "Nhập PIN để tắt khoá",
+  "@appLockDisablePrompt": {
+    "description": "Prompt of the screen that asks for the PIN before turning the lock off."
+  },
+  "pinPadConfirm": "Xác nhận",
+  "@pinPadConfirm": {
+    "description": "PIN pad: confirm key."
+  },
+  "pinPadDelete": "Xoá số cuối",
+  "@pinPadDelete": {
+    "description": "PIN pad: backspace key, read by screen readers."
+  },
+  "pinPadEntered": "Đã nhập {count} trên {total}",
+  "@pinPadEntered": {
+    "description": "PIN pad: how many digits were entered, read by screen readers; never the digits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pinPadFieldLabel": "PIN",
+  "@pinPadFieldLabel": {
+    "description": "PIN pad: label of the PIN field on the web."
+  },
+  "pinPadBiometricKey": "Mở khoá bằng sinh trắc",
+  "@pinPadBiometricKey": {
+    "description": "PIN pad: biometric key, read by screen readers."
+  },
+  "pinWrong": "PIN không đúng",
+  "@pinWrong": {
+    "description": "PIN pad: the PIN is wrong."
+  },
+  "pinWaiting": "Nhập sai nhiều lần. Thử lại sau {seconds} giây.",
+  "@pinWaiting": {
+    "description": "PIN pad: too many wrong PINs in a row.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lockScreenTitle": "Nhập PIN để mở OurMoney",
+  "@lockScreenTitle": {
+    "description": "S6: title of the lock screen."
+  },
+  "lockForgotPin": "Quên PIN?",
+  "@lockForgotPin": {
+    "description": "S6: link for a forgotten PIN."
+  },
+  "lockForgotBody": "Bạn sẽ đăng nhập lại để đặt PIN mới. Dữ liệu trên máy, kể cả Giao dịch chưa đồng bộ, được giữ nguyên.",
+  "@lockForgotBody": {
+    "description": "S6: explains what Forgot PIN does."
+  },
+  "lockForgotConfirm": "Đăng nhập lại để đặt PIN mới",
+  "@lockForgotConfirm": {
+    "description": "S6: button that signs out so the user can sign in again."
+  },
+  "lockForgotBack": "Quay lại",
+  "@lockForgotBack": {
+    "description": "S6: button back to the PIN pad."
+  },
+  "lockForgotFailed": "Không đăng xuất được. Hãy thử lại.",
+  "@lockForgotFailed": {
+    "description": "S6: signing out for a forgotten PIN failed."
   }
 }

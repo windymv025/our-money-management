@@ -4,6 +4,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/applock/app_lock_gate.dart';
 import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/auth/signed_out_elsewhere.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
@@ -73,6 +74,8 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// [signedOutElsewhereProvider] reloads the page when another tab signed
 /// out. [accountDeletionControllerProvider] continues a deletion of the
 /// signed-in account that stopped, then clears the device (Story 5.4).
+/// While the app lock is locked, [AppLockGate] covers everything with S6
+/// (Story 12.1), the forms below it kept.
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -123,10 +126,14 @@ class OurMoneyApp extends ConsumerWidget {
       themeMode: themeModeOf(theme),
       builder: (context, child) => applyTextScale(
         context,
-        RoleChangeSnackbar(
-          child: ConnectivityAnnouncer(
-            child: UpdateRequiredGate(
-              child: HouseholdExitGate(child: child ?? const SizedBox.shrink()),
+        AppLockGate(
+          child: RoleChangeSnackbar(
+            child: ConnectivityAnnouncer(
+              child: UpdateRequiredGate(
+                child: HouseholdExitGate(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ),

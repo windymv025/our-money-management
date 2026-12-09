@@ -47,6 +47,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -93,6 +94,7 @@ import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
@@ -1280,6 +1282,10 @@ void main() {
     expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
     await takeScreenshot(binding, tester, '11-settings');
 
+    // Story 12.1: the app lock on S34, S6 after leaving the app, the right
+    // PIN, then the lock off again for the rest of the run.
+    await _appLock(tester, binding, l10n);
+
     // English: the whole app changes at once, without signing in again,
     // and the choice reaches users/{uid} on the Emulator.
     await _chooseSetting(
@@ -1507,6 +1513,81 @@ class _RemoteConfig implements FeatureFlags {
   }
 
   Future<void> close() => _changes.close();
+}
+
+/// Story 12.1 (FR-2): turns the app lock on from S34 with a PIN and the
+/// "every time" timeout, leaves and comes back to the app so S6 covers it,
+/// shows a wrong PIN and the right one, then turns the lock off.
+Future<void> _appLock(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  const pin = '4821';
+  Future<void> type(String digits) async {
+    for (final digit in digits.split('')) {
+      await _tap(tester, find.byKey(ValueKey('pin-key-$digit')));
+    }
+  }
+
+  final confirm = find.byKey(const ValueKey('pin-pad-confirm'));
+  final lockRow = find.byKey(const ValueKey('settings-app-lock'));
+  final lockScreen = find.byKey(const ValueKey('lock-screen'));
+
+  // 1. The switch opens the setup: PIN, the same PIN again, the timeout.
+  await _tap(tester, lockRow);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupEnterPin));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupConfirmPin));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupTimeoutTitle));
+  await _tap(tester, find.byKey(const ValueKey('setup-timeout-immediately')));
+  await takeScreenshot(binding, tester, '11a-app-lock-setup');
+  final turnOn = find.byKey(const ValueKey('setup-turn-on'));
+  final carryOn = find.byKey(const ValueKey('setup-timeout-continue'));
+  await _pumpUntil(
+    tester,
+    () => turnOn.evaluate().isNotEmpty || carryOn.evaluate().isNotEmpty,
+  );
+  if (turnOn.evaluate().isNotEmpty) {
+    await _tap(tester, turnOn);
+  } else {
+    // A device with biometrics offers them; not used in this run.
+    await _tap(tester, carryOn);
+    await _tap(tester, find.byKey(const ValueKey('setup-skip-biometric')));
+  }
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+  expect(lockScreen, findsNothing);
+
+  // 2. Leaving the app and coming back: S6 covers every screen.
+  binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await _pumpUntilFound(tester, lockScreen);
+  expect(find.byType(SettingsScreen), findsNothing);
+  await takeScreenshot(binding, tester, '11b-app-lock-s6');
+
+  // 3. A wrong PIN says so; the right one opens the app where it was.
+  await type('1111');
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.pinWrong));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntil(tester, () => lockScreen.evaluate().isEmpty);
+  expect(find.byType(SettingsScreen), findsOneWidget);
+
+  // 4. The lock off again: it asks for the PIN first.
+  await _tap(tester, lockRow);
+  await _pumpUntilFound(tester, find.text(l10n.appLockDisablePrompt));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+  expect(find.byKey(const ValueKey('settings-lock-timeout')), findsNothing);
 }
 
 /// Waits until `users/{uid}.[field]` on the Emulator server is [expected]:
@@ -8981,6 +9062,31 @@ Future<void> _templates(
 
   final save = find.byKey(const ValueKey('record-form-save'));
 
+  // UJ-2 (Story 12.1): the app lock is on. Coming back to the app shows S6
+  // over everything; the PIN opens it where it was, and the chip then works
+  // as it did.
+  final appLock = container.read(appLockControllerProvider.notifier);
+  expect(
+    await appLock.enable('4821', timeout: AppLockTimeout.immediately),
+    isTrue,
+  );
+  binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  final lockScreen = find.byKey(const ValueKey('lock-screen'));
+  await _pumpUntilFound(tester, lockScreen);
+  expect(chip, findsNothing);
+  await takeScreenshot(binding, tester, '26c2-app-lock-before-template');
+  for (final digit in '4821'.split('')) {
+    await _tap(tester, find.byKey(ValueKey('pin-key-$digit')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('pin-pad-confirm')));
+  await _pumpUntil(tester, () => lockScreen.evaluate().isEmpty);
+  expect(chip.hitTestable(), findsOneWidget);
+
   // 4. The chip, the amount, "Lưu": every action counted.
   var actions = 0;
   actions++;
@@ -9010,6 +9116,8 @@ Future<void> _templates(
   expect(actions, lessThanOrEqualTo(3));
   expect(find.byType(RecordFormScreen), findsNothing);
   await takeScreenshot(binding, tester, '26d-recorded-from-template');
+  // The lock off again for the rest of the run.
+  expect(await appLock.disable('4821'), PinCheck.correct);
 
   // The server has the expense with the template's values.
   final recorded = await _readTransactionWhere(

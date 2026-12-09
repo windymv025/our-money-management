@@ -10,6 +10,7 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_app_lock_repository.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
@@ -28,6 +29,7 @@ import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
@@ -40,10 +42,12 @@ import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
+import 'package:our_money/services/impl/biometric/biometric_authenticator.dart';
 import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/device_lock/device_lock.dart';
@@ -53,6 +57,8 @@ import 'package:our_money/services/impl/firebase/firebase_backend_initializer.da
 import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
+import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
+import 'package:our_money/services/secure_window.dart';
 
 /// How long startup waits for the backend before opening the app anyway.
 const Duration backendInitTimeout = Duration(seconds: 15);
@@ -105,6 +111,11 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// When that clearing fails again (another tab of the app still holds the
 /// cache), the app runs on the instance it created, with the persistent
 /// cache, and in that session the choice cannot switch to a memory cache.
+///
+/// The app lock (FR-2, Story 12.1) is kept by [appLock], by default
+/// `shared_preferences`, and read before the first frame so a locked app
+/// never shows its content; [biometrics] unlocks it, by default WebAuthn on
+/// web and `local_auth` elsewhere.
 ///
 /// Whether the device is online comes from [connectivity], by default the
 /// `connectivity_plus` adapter, created before the app runs. The three
@@ -166,6 +177,8 @@ void bootstrap(
   LedgerBackend? ledger,
   FeatureFlags? featureFlags,
   ConnectivityService? connectivity,
+  AppLockRepository? appLock,
+  BiometricAuthenticator? biometrics,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -196,6 +209,8 @@ void bootstrap(
         return;
       }
       final connectivityService = connectivity ?? ConnectivityPlusService();
+      final appLockRepository = appLock ?? SharedPreferencesAppLockRepository();
+      final savedAppLock = await appLockRepository.read();
       final deviceLock = createDeviceLock();
       final outbox = LedgerOutbox(
         storage: SessionAwareOutboxStorage(
@@ -299,6 +314,16 @@ void bootstrap(
               ),
             ),
             deviceLockProvider.overrideWithValue(deviceLock),
+            appLockRepositoryProvider.overrideWithValue(appLockRepository),
+            initialAppLockProvider.overrideWithValue(savedAppLock),
+            biometricAuthenticatorProvider.overrideWithValue(
+              biometrics ?? createBiometricAuthenticator(),
+            ),
+            secureWindowProvider.overrideWithValue(
+              isWeb
+                  ? const NoSecureWindow()
+                  : const MethodChannelSecureWindow(),
+            ),
             featureFlagsProvider.overrideWithValue(
               featureFlags ??
                   (backendTarget.usesEmulator

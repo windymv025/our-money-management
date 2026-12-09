@@ -6,6 +6,8 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -20,12 +22,14 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/secure_window.dart';
 
 import 'fake_account_repository.dart';
 import 'fake_analytics_service.dart';
@@ -349,6 +353,10 @@ Widget appWithAuth(
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
   RecordDraftRepository? recordDrafts,
+  AppLockConfig? appLock,
+  BiometricAuthenticator? biometrics,
+  SecureWindow? secureWindow,
+  AppLockRepository? appLockRepository,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
@@ -405,6 +413,13 @@ Widget appWithAuth(
     if (ledger != null) ledgerBackendProvider.overrideWithValue(ledger),
     if (recordDrafts != null)
       recordDraftRepositoryProvider.overrideWithValue(recordDrafts),
+    if (appLock != null) initialAppLockProvider.overrideWithValue(appLock),
+    if (appLockRepository != null)
+      appLockRepositoryProvider.overrideWithValue(appLockRepository),
+    if (biometrics != null)
+      biometricAuthenticatorProvider.overrideWithValue(biometrics),
+    if (secureWindow != null)
+      secureWindowProvider.overrideWithValue(secureWindow),
     flavorProvider.overrideWithValue(flavor),
     if (featureFlags != null)
       featureFlagsProvider.overrideWithValue(featureFlags),

@@ -2261,5 +2261,182 @@
   "shortcutsRowSaveAny": "Save from any field of the record form",
   "@shortcutsRowSaveAny": {
     "description": "Shortcut list row."
+  },
+  "appLockHeading": "Security",
+  "@appLockHeading": {
+    "description": "Settings: group heading of the app lock."
+  },
+  "appLockRowLabel": "Lock app with a PIN",
+  "@appLockRowLabel": {
+    "description": "Settings: switch row that turns the app lock on or off."
+  },
+  "appLockRowHelper": "Covers the screen when you leave the app. It is a cover, not encryption.",
+  "@appLockRowHelper": {
+    "description": "Settings: helper line under the app lock switch."
+  },
+  "appLockTimeoutLabel": "Ask for the PIN again",
+  "@appLockTimeoutLabel": {
+    "description": "Settings: row and sheet title for how long away asks for the PIN again."
+  },
+  "appLockTimeoutImmediately": "Every time I come back",
+  "@appLockTimeoutImmediately": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneMinute": "After 1 minute",
+  "@appLockTimeoutOneMinute": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFiveMinutes": "After 5 minutes",
+  "@appLockTimeoutFiveMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFifteenMinutes": "After 15 minutes",
+  "@appLockTimeoutFifteenMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneHour": "After 1 hour",
+  "@appLockTimeoutOneHour": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFourHours": "After 4 hours",
+  "@appLockTimeoutFourHours": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOnlyWhenLeaving": "Only when I leave the app",
+  "@appLockTimeoutOnlyWhenLeaving": {
+    "description": "App lock timeout choice: asks only after the app was closed and opened again."
+  },
+  "appLockBiometricLabel": "Unlock with biometrics",
+  "@appLockBiometricLabel": {
+    "description": "Settings: switch row for fingerprint, face or WebAuthn unlock."
+  },
+  "appLockBiometricHelper": "The fingerprint or face of this device. The PIN still works.",
+  "@appLockBiometricHelper": {
+    "description": "Settings: helper line under the biometrics switch."
+  },
+  "appLockBiometricFailed": "This device could not turn biometrics on.",
+  "@appLockBiometricFailed": {
+    "description": "Settings: snackbar when biometrics could not be set up."
+  },
+  "appLockBiometricReason": "Unlock OurMoney",
+  "@appLockBiometricReason": {
+    "description": "Reason shown by the system biometric prompt."
+  },
+  "appLockSetupTitle": "Turn on app lock",
+  "@appLockSetupTitle": {
+    "description": "Title of the app lock setup screen."
+  },
+  "appLockSetupEnterPin": "Choose a PIN of 4 to 6 digits",
+  "@appLockSetupEnterPin": {
+    "description": "Setup step: enter the new PIN."
+  },
+  "appLockSetupConfirmPin": "Enter the PIN again",
+  "@appLockSetupConfirmPin": {
+    "description": "Setup step: repeat the new PIN."
+  },
+  "appLockSetupMismatch": "The two entries do not match. Start again.",
+  "@appLockSetupMismatch": {
+    "description": "Setup: the repeated PIN differs."
+  },
+  "appLockSetupTimeoutTitle": "How long before asking again?",
+  "@appLockSetupTimeoutTitle": {
+    "description": "Setup step: choose the timeout."
+  },
+  "appLockSetupBiometricTitle": "Use biometrics to unlock?",
+  "@appLockSetupBiometricTitle": {
+    "description": "Setup step: offer biometrics."
+  },
+  "appLockSetupBiometricBody": "You can still enter the PIN at any time.",
+  "@appLockSetupBiometricBody": {
+    "description": "Setup step: biometrics offer, explanation."
+  },
+  "appLockSetupUseBiometric": "Use biometrics",
+  "@appLockSetupUseBiometric": {
+    "description": "Setup: button to turn biometrics on."
+  },
+  "appLockSetupSkipBiometric": "Not now",
+  "@appLockSetupSkipBiometric": {
+    "description": "Setup: button to skip biometrics."
+  },
+  "appLockSetupContinue": "Continue",
+  "@appLockSetupContinue": {
+    "description": "Setup: button to the next step."
+  },
+  "appLockSetupTurnOn": "Turn on lock",
+  "@appLockSetupTurnOn": {
+    "description": "Setup: button that turns the lock on."
+  },
+  "appLockDisableTitle": "Turn off app lock",
+  "@appLockDisableTitle": {
+    "description": "Title of the screen that asks for the PIN before turning the lock off."
+  },
+  "appLockDisablePrompt": "Enter the PIN to turn the lock off",
+  "@appLockDisablePrompt": {
+    "description": "Prompt of the screen that asks for the PIN before turning the lock off."
+  },
+  "pinPadConfirm": "Confirm",
+  "@pinPadConfirm": {
+    "description": "PIN pad: confirm key."
+  },
+  "pinPadDelete": "Delete last digit",
+  "@pinPadDelete": {
+    "description": "PIN pad: backspace key, read by screen readers."
+  },
+  "pinPadEntered": "Entered {count} of {total}",
+  "@pinPadEntered": {
+    "description": "PIN pad: how many digits were entered, read by screen readers; never the digits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pinPadFieldLabel": "PIN",
+  "@pinPadFieldLabel": {
+    "description": "PIN pad: label of the PIN field on the web."
+  },
+  "pinPadBiometricKey": "Unlock with biometrics",
+  "@pinPadBiometricKey": {
+    "description": "PIN pad: biometric key, read by screen readers."
+  },
+  "pinWrong": "Wrong PIN",
+  "@pinWrong": {
+    "description": "PIN pad: the PIN is wrong."
+  },
+  "pinWaiting": "Too many wrong tries. Try again in {seconds} seconds.",
+  "@pinWaiting": {
+    "description": "PIN pad: too many wrong PINs in a row.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lockScreenTitle": "Enter your PIN to open OurMoney",
+  "@lockScreenTitle": {
+    "description": "S6: title of the lock screen."
+  },
+  "lockForgotPin": "Forgot PIN?",
+  "@lockForgotPin": {
+    "description": "S6: link for a forgotten PIN."
+  },
+  "lockForgotBody": "You will sign in again to set a new PIN. Your data on this device, including transactions that are not synced yet, stays.",
+  "@lockForgotBody": {
+    "description": "S6: explains what Forgot PIN does."
+  },
+  "lockForgotConfirm": "Sign in again to set a new PIN",
+  "@lockForgotConfirm": {
+    "description": "S6: button that signs out so the user can sign in again."
+  },
+  "lockForgotBack": "Back",
+  "@lockForgotBack": {
+    "description": "S6: button back to the PIN pad."
+  },
+  "lockForgotFailed": "Could not sign out. Please try again.",
+  "@lockForgotFailed": {
+    "description": "S6: signing out for a forgotten PIN failed."
   }
 }

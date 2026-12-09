@@ -24,6 +24,7 @@ import 'package:our_money/data/firestore/firestore_user_settings_repository.dart
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
+import 'package:our_money/data/memory/memory_app_lock_repository.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -31,6 +32,7 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
@@ -43,10 +45,12 @@ import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
+import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
 import 'package:our_money/services/push_service.dart';
 
 import '../support/auth_harness.dart' show setDeviceLocales;
 import '../support/fake_analytics_service.dart';
+import '../support/fake_app_lock.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_connectivity_service.dart';
 import '../support/fake_consent_repository.dart';
@@ -225,6 +229,49 @@ void main() {
       expect(
         reporter.recorded.map((r) => r.error),
         containsAll(<Object>[flutterError, platformError]),
+      );
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
+  testWidgets('bootstrap reads the saved app lock before the first frame', (
+    tester,
+  ) async {
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      bootstrap(
+        Flavor.dev,
+        target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+        backend: _FakeBackend(),
+        reporter: RecordingErrorReporter(),
+        auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
+        members: FakeMembersRepository(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
+        settings: FakeUserSettingsRepository(),
+        localData: FakeLocalDataRepository(),
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+        appLock: MemoryAppLockRepository(lockedConfig()),
+        biometrics: FakeBiometricAuthenticator(),
+        isWeb: false,
+      );
+      await tester.pumpAndSettle();
+
+      // The app starts locked: S6 covers it and shows no financial screen.
+      expect(find.byKey(const ValueKey('lock-screen')), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('lock-screen'))),
+      );
+      expect(container.read(appLockControllerProvider).locked, isTrue);
+      // Off the web the Android window is protected.
+      expect(
+        container.read(secureWindowProvider),
+        isA<MethodChannelSecureWindow>(),
       );
     } finally {
       FlutterError.onError = flutterOnError;

@@ -6,6 +6,8 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
@@ -19,11 +21,13 @@ import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/secure_window.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_error_reporter.dart';
@@ -78,6 +82,10 @@ Future<GoRouter> pumpAuthApp(
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
   RecordDraftRepository? recordDrafts,
+  AppLockConfig? appLock,
+  BiometricAuthenticator? biometrics,
+  SecureWindow? secureWindow,
+  AppLockRepository? appLockRepository,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
@@ -125,6 +133,10 @@ Future<GoRouter> pumpAuthApp(
       connectivity: connectivity,
       ledger: ledger,
       recordDrafts: recordDrafts,
+      appLock: appLock,
+      biometrics: biometrics,
+      secureWindow: secureWindow,
+      appLockRepository: appLockRepository,
       flavor: flavor,
       isWeb: isWeb,
       withInviteOrigin: withInviteOrigin,
