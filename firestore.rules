@@ -1701,7 +1701,8 @@ service cloud.firestore {
           && (data.status == 'pending_move'
             ? (data.get('source_path', null) is string
               && data.source_path.size() > 0
-              && data.source_path.size() <= 300)
+              && data.source_path.size() <= 300
+              && data.source_path.matches('households/' + hid + '/.*[.]jpg'))
             : data.get('source_path', null) == null);
       }
 

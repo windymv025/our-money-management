@@ -4583,6 +4583,7 @@ describe('receipt photos (Story 11.4)', () => {
     await assertFails(attempt({ path: null }));
     await assertFails(attempt({ source_path: 'households/x/attachments/y.jpg' }));
     await assertFails(attempt({ status: 'pending_move', source_path: null }));
+    await assertFails(attempt({ status: 'pending_move', source_path: 'households/other/attachments/y.jpg' }));
     await assertFails(attempt({ id: 'other' }));
     await assertFails(attempt({ created_by: EDITOR }));
     await assertFails(attempt({ deleted_at: ago(0) }));
