@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-11-26
+updated: 2026-12-08
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -619,6 +619,16 @@ Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân ho�
 Chủ sản phẩm có thể bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), tần suất quảng cáo, và đặt phiên bản app tối thiểu.
 - App dưới phiên bản tối thiểu hiện màn hình bắt buộc cập nhật, không cho ghi tiếp.
 
+#### FR-61: Thông báo chung từ OurMoney
+Chủ sản phẩm (người vận hành OurMoney) gửi được thông báo tới mọi người dùng mà không cần phát hành app hay dựng máy chủ riêng, để báo tin mới và chạy ưu đãi có thời hạn (flash sale) cho Gói trả phí (FR-33, từ P3). (Quyết định của chủ sản phẩm, 08/12/2026.)
+- **Thông báo đẩy:** mọi thiết bị đã đăng nhập (app Android; bản web qua Web Push, ở mức cố gắng như FR-56) nhận thông báo chung theo Ngôn ngữ giao diện (FR-43). Chủ sản phẩm soạn và hẹn giờ trên công cụ gửi thông báo của Firebase; môi trường thử (`dev`) và thật (`prod`) tách riêng. Trên app Android, thông báo chung nằm ở kênh thông báo riêng "Thông báo chung", tách khỏi nhắc ghi sổ và thông báo ghi nhanh.
+- Người dùng tắt được thông báo đẩy chung trong Cài đặt ("Thông báo từ OurMoney"), theo từng thiết bị; mặc định bật. `[ASSUMPTION: mặc định bật]` App không tự xin quyền thông báo chỉ để nhận thông báo chung; quyền được xin theo cùng cách với nhắc ghi sổ (FR-56), khi Người dùng bật công tắc.
+- **Banner trong app:** banner đóng được ở Home, cấu hình từ xa (FR-36): tiêu đề, nội dung, nút hành động tuỳ chọn, thời điểm bắt đầu và kết thúc, nhóm nhận (mọi người, Hộ ở Gói Miễn phí, Hộ có Gói trả phí). `[ASSUMPTION: ba nhóm nhận]` Banner tới cả người đã tắt thông báo và người dùng bản web chưa nhận được thông báo đẩy (iPhone chưa thêm vào màn hình chính). Đóng một banner thì banner đó không hiện lại trên thiết bị đó. Banner không bao giờ chặn việc ghi Giao dịch; khi mất mạng, app dùng cấu hình đã nhận gần nhất.
+- Chạm thông báo đẩy hay nút của banner chỉ mở một màn trong app thuộc danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi đang chạy); màn khác hoặc màn chưa có thì về Home. Không mở trang web ngoài app.
+- Nội dung là chữ thường, có giới hạn độ dài, giống nhau cho mọi người nhận, nên không bao giờ chứa dữ liệu sổ của ai (số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay Hộ). Giá và mức giảm của Gói trả phí thì được ghi.
+- Mọi Vai trò đều nhận, kể cả Người xem và Người ghi tạm khoá.
+- Thống kê sử dụng (chỉ khi Người dùng đã đồng ý, CR-1) chỉ mang mã của thông báo: banner hiện, banner bị đóng, nút được chạm, thông báo đẩy được mở.
+
 ### 4.13 Trợ lý AI — P3
 
 **Mô tả:** Chủ hộ và Người ghi ghi Giao dịch bằng câu nhắn tự nhiên (tiếng Việt hoặc tiếng Anh, FR-46) hoặc ảnh hoá đơn. Trợ lý AI hiểu số tiền viết kiểu đời thường ("20k", "1tr2", "50 nghìn"), suy ra loại Giao dịch, Danh mục, Tài khoản tiền (kể cả Quỹ), thời gian, rồi trả về Giao dịch đề xuất. **Không có gì vào sổ khi Người dùng chưa xác nhận.** Số Lượt AI mỗi ngày tuỳ Gói. Trợ lý AI cần mạng; khi mất mạng, app mở form ghi tay. Người xem và Người ghi tạm khoá không dùng Trợ lý AI vì không có quyền ghi. Tính năng này đổi so với tài liệu kỹ thuật (vốn loại tính năng AI phân loại giao dịch) theo quyết định của chủ sản phẩm. Realizes UJ-6.
@@ -837,7 +847,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026), FR-61 (thông báo chung từ OurMoney, Epic 12 — quyết định của chủ sản phẩm, 08/12/2026; phần flash sale dùng được từ P3 khi có Gói trả phí); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
 - **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 đã chốt theo năm tầng, không cắt phạm vi (Q14).
 - **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
 - **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.
