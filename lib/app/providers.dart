@@ -88,6 +88,7 @@ import 'package:our_money/services/photo_compressor.dart';
 import 'package:our_money/services/photo_picker.dart';
 import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
@@ -878,6 +879,11 @@ ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
 /// override it.
 @Riverpod(keepAlive: true)
 QuickRecordSurface quickRecordSurface(Ref ref) => const NoQuickRecordSurface();
+
+/// The ongoing quick-record notification (Story 12.6): none by default;
+/// `bootstrap` overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+QuickNotification quickNotification(Ref ref) => const NoQuickNotification();
 
 /// Where the reminder of this user on this device is kept
 /// (`users/{uid}/devices/{deviceId}`): in memory by default; `bootstrap`

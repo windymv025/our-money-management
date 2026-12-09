@@ -2545,5 +2545,29 @@
   "@widgetTotalsDescription": {
     "description": "Screen reader sentence of the Period totals widget.",
     "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
+  },
+  "quickNotificationHeading": "Quick record",
+  "@quickNotificationHeading": {
+    "description": "Settings: group heading of the quick-record notification."
+  },
+  "quickNotificationRowLabel": "Quick record notification",
+  "@quickNotificationRowLabel": {
+    "description": "Settings: switch that shows the quick-record notification in the notification shade."
+  },
+  "quickNotificationRowHelper": "Shows in the notification shade so you can record without finding the app. It has the app name and three buttons only, no amounts.",
+  "@quickNotificationRowHelper": {
+    "description": "Settings: line under the quick-record notification switch; also asks for the notification permission before the system dialog."
+  },
+  "quickNotificationDeniedHelper": "Notifications are blocked for OurMoney (or its Quick record channel). Allow them in the system settings, then come back to turn this on.",
+  "@quickNotificationDeniedHelper": {
+    "description": "Settings: shown when the system blocks notifications or the Ghi nhanh channel."
+  },
+  "quickNotificationOpenSettings": "Open system settings",
+  "@quickNotificationOpenSettings": {
+    "description": "Settings: button that opens the notification settings of the app in the system settings."
+  },
+  "quickNotificationBody": "Tap to record a transaction",
+  "@quickNotificationBody": {
+    "description": "Line of the ongoing quick-record notification under the app name."
   }
 }

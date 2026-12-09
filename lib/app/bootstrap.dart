@@ -60,10 +60,12 @@ import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/notifications/flutter_local_notification_plugin.dart';
 import 'package:our_money/services/impl/notifications/local_reminder_scheduler.dart';
+import 'package:our_money/services/impl/notifications/method_channel_quick_notification.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/impl/push/web_reminder_scheduler.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
 import 'package:our_money/services/impl/widgets/method_channel_quick_record_surface.dart';
+import 'package:our_money/services/quick_notification.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
@@ -199,6 +201,7 @@ void bootstrap(
   BiometricAuthenticator? biometrics,
   ReminderScheduler? reminders,
   QuickRecordSurface? quickRecord,
+  QuickNotification? quickNotification,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -356,6 +359,12 @@ void bootstrap(
                   (!isWeb && defaultTargetPlatform == TargetPlatform.android
                       ? MethodChannelQuickRecordSurface()
                       : const NoQuickRecordSurface()),
+            ),
+            quickNotificationProvider.overrideWithValue(
+              quickNotification ??
+                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                      ? const MethodChannelQuickNotification()
+                      : const NoQuickNotification()),
             ),
             deviceIdStoreProvider.overrideWithValue(
               SharedPreferencesDeviceIdStore(),

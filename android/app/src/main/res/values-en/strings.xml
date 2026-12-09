@@ -2,4 +2,5 @@
 <resources>
     <string name="widget_quick_record_description">Record an expense, income, transfer or template from the home screen</string>
     <string name="widget_period_totals_description">Income, expense and what remains of the current Period on the home screen</string>
+    <string name="quick_notification_channel">Quick record</string>
 </resources>

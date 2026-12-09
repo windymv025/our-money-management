@@ -28,6 +28,7 @@ import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
@@ -91,6 +92,7 @@ Future<GoRouter> pumpAuthApp(
   AppLockRepository? appLockRepository,
   ReminderScheduler? reminders,
   QuickRecordSurface? quickRecord,
+  QuickNotification? quickNotification,
   ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
@@ -145,6 +147,7 @@ Future<GoRouter> pumpAuthApp(
       appLockRepository: appLockRepository,
       reminders: reminders,
       quickRecord: quickRecord,
+      quickNotification: quickNotification,
       reminderSettings: reminderSettings,
       flavor: flavor,
       isWeb: isWeb,

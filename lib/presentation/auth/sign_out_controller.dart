@@ -147,6 +147,12 @@ class SignOutController extends _$SignOutController {
       // Never throws by contract; a widget store left behind must not block
       // sign-out (the widget sync empties it once nobody is signed in).
     }
+    try {
+      await ref.read(quickNotificationProvider).cancel();
+    } on Object {
+      // Never throws by contract; a notification left behind must not block
+      // sign-out (the reconciler removes it once nobody is signed in).
+    }
     if (!ref.mounted) return false;
     await _settleSignedOut();
     if (!ref.mounted) return false;

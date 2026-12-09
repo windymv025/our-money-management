@@ -70,6 +70,40 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // The ongoing quick-record notification (Story 12.6): the app hands over its words, and the
+        // native side posts it. A tap arrives through the quick-record channel above.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.ourmoney.app/quick_notification",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> {
+                    val json = call.arguments as? String
+                    if (json == null) {
+                        result.error("bad_arguments", "A JSON string is expected", null)
+                    } else {
+                        QuickNotification.show(applicationContext, json)
+                        result.success(null)
+                    }
+                }
+                "cancel" -> {
+                    QuickNotification.cancel(applicationContext)
+                    result.success(null)
+                }
+                "isEnabled" -> result.success(QuickNotification.isEnabled(applicationContext))
+                "isAllowedBySystem" ->
+                    result.success(QuickNotification.isAllowedBySystem(applicationContext))
+                "openSystemSettings" -> {
+                    try {
+                        QuickNotification.openSystemSettings(this)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("no_settings", "The settings screen cannot open", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         // FLAG_SECURE while the app lock is on (AD-15): no content in the
         // recent apps screen or screenshots.
         MethodChannel(

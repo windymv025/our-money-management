@@ -7874,5 +7874,29 @@
   "@widgetTotalsDescription": {
     "description": "Screen reader sentence of the Period totals widget.",
     "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
+  },
+  "quickNotificationHeading": "Ghi nhanh",
+  "@quickNotificationHeading": {
+    "description": "Settings: group heading of the quick-record notification."
+  },
+  "quickNotificationRowLabel": "Thông báo ghi nhanh",
+  "@quickNotificationRowLabel": {
+    "description": "Settings: switch that shows the quick-record notification in the notification shade."
+  },
+  "quickNotificationRowHelper": "Hiện trên thanh thông báo để ghi một khoản mà không cần tìm app. Chỉ có tên app và ba nút, không có số tiền.",
+  "@quickNotificationRowHelper": {
+    "description": "Settings: line under the quick-record notification switch; also asks for the notification permission before the system dialog."
+  },
+  "quickNotificationDeniedHelper": "Thông báo của OurMoney (hoặc kênh Ghi nhanh) đang bị chặn. Hãy cho phép trong cài đặt hệ thống, rồi quay lại để bật.",
+  "@quickNotificationDeniedHelper": {
+    "description": "Settings: shown when the system blocks notifications or the Ghi nhanh channel."
+  },
+  "quickNotificationOpenSettings": "Mở cài đặt hệ thống",
+  "@quickNotificationOpenSettings": {
+    "description": "Settings: button that opens the notification settings of the app in the system settings."
+  },
+  "quickNotificationBody": "Chạm để ghi một khoản",
+  "@quickNotificationBody": {
+    "description": "Line of the ongoing quick-record notification under the app name."
   }
 }

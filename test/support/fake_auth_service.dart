@@ -30,6 +30,7 @@ import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
@@ -362,6 +363,7 @@ Widget appWithAuth(
   AppLockRepository? appLockRepository,
   ReminderScheduler? reminders,
   QuickRecordSurface? quickRecord,
+  QuickNotification? quickNotification,
   ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
@@ -430,6 +432,8 @@ Widget appWithAuth(
       reminderSchedulerProvider.overrideWithValue(reminders),
     if (quickRecord != null)
       quickRecordSurfaceProvider.overrideWithValue(quickRecord),
+    if (quickNotification != null)
+      quickNotificationProvider.overrideWithValue(quickNotification),
     if (reminderSettings != null)
       reminderSettingsRepositoryProvider.overrideWithValue(reminderSettings),
     flavorProvider.overrideWithValue(flavor),

@@ -11,6 +11,17 @@ const String reminderRecordLocation =
 /// (Story 12.4).
 const String widgetRecordSource = 'widget';
 
+/// The value of `source` for a tap on the ongoing quick-record notification
+/// (Story 12.6).
+const String notificationRecordSource = 'notification';
+
+/// The location the ongoing notification sends for a record of [kind]
+/// (`expense`, `income` or `transfer`).
+String notificationRecordLocation(String kind) => Uri(
+  path: '/transaction/new/$kind',
+  queryParameters: {quickRecordSourceParameter: notificationRecordSource},
+).toString();
+
 /// The location the widget sends for a record of [kind] (`expense`,
 /// `income` or `transfer`), prefilled from the Mẫu [templateId] when given.
 String widgetRecordLocation(String kind, {String? templateId}) => Uri(
