@@ -7767,5 +7767,45 @@
   "lockForgotFailed": "Không đăng xuất được. Hãy thử lại.",
   "@lockForgotFailed": {
     "description": "S6: signing out for a forgotten PIN failed."
+  },
+  "reminderHeading": "Nhắc ghi sổ",
+  "@reminderHeading": {
+    "description": "Settings: group heading of the daily bookkeeping reminder."
+  },
+  "reminderRowLabel": "Nhắc ghi sổ hằng ngày",
+  "@reminderRowLabel": {
+    "description": "Settings: switch row of the daily reminder."
+  },
+  "reminderRowHelper": "Một thông báo mỗi ngày vào giờ bạn chọn, cả khi mất mạng.",
+  "@reminderRowHelper": {
+    "description": "Settings: helper of the reminder switch."
+  },
+  "reminderTimeLabel": "Giờ nhắc",
+  "@reminderTimeLabel": {
+    "description": "Settings: row that picks the time of the reminder."
+  },
+  "reminderDeniedHelper": "Thông báo của OurMoney đang bị chặn. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@reminderDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission."
+  },
+  "reminderSaveFailed": "Không lưu được cài đặt",
+  "@reminderSaveFailed": {
+    "description": "Settings: snackbar when the reminder setting could not be saved."
+  },
+  "reminderNotificationTitle": "Đến giờ ghi sổ",
+  "@reminderNotificationTitle": {
+    "description": "Title of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationBody": "Dành ít phút ghi lại các giao dịch hôm nay nhé.",
+  "@reminderNotificationBody": {
+    "description": "Body of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationAction": "Ghi ngay",
+  "@reminderNotificationAction": {
+    "description": "Action button of the reminder notification that opens the expense form."
+  },
+  "viewerCannotRecord": "Vai trò Người xem không ghi được Giao dịch",
+  "@viewerCannotRecord": {
+    "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
   }
 }

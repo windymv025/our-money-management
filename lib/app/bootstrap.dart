@@ -12,6 +12,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/device/shared_preferences_app_lock_repository.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
@@ -22,6 +23,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -56,8 +58,11 @@ import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
 import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/notifications/flutter_local_notification_plugin.dart';
+import 'package:our_money/services/impl/notifications/local_reminder_scheduler.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 
 /// How long startup waits for the backend before opening the app anyway.
@@ -116,6 +121,9 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// `shared_preferences`, and read before the first frame so a locked app
 /// never shows its content; [biometrics] unlocks it, by default WebAuthn on
 /// web and `local_auth` elsewhere.
+///
+/// The daily reminder (Story 12.2) is scheduled by [reminders], by default
+/// local notifications on Android and none elsewhere.
 ///
 /// Whether the device is online comes from [connectivity], by default the
 /// `connectivity_plus` adapter, created before the app runs. The three
@@ -179,6 +187,7 @@ void bootstrap(
   ConnectivityService? connectivity,
   AppLockRepository? appLock,
   BiometricAuthenticator? biometrics,
+  ReminderScheduler? reminders,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -251,6 +260,9 @@ void bootstrap(
             noteSuggestionRepositoryProvider.overrideWithValue(
               FirestoreNoteSuggestionRepository(reporter: errorReporter),
             ),
+            reminderSettingsRepositoryProvider.overrideWithValue(
+              FirestoreReminderSettingsRepository(reporter: errorReporter),
+            ),
             householdRepositoryProvider.overrideWithValue(
               households ??
                   FirestoreHouseholdRepository(
@@ -318,6 +330,15 @@ void bootstrap(
             initialAppLockProvider.overrideWithValue(savedAppLock),
             biometricAuthenticatorProvider.overrideWithValue(
               biometrics ?? createBiometricAuthenticator(),
+            ),
+            reminderSchedulerProvider.overrideWithValue(
+              reminders ??
+                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                      ? LocalReminderScheduler(FlutterLocalNotificationPlugin())
+                      : const NoReminderScheduler()),
+            ),
+            deviceIdStoreProvider.overrideWithValue(
+              SharedPreferencesDeviceIdStore(),
             ),
             secureWindowProvider.overrideWithValue(
               isWeb

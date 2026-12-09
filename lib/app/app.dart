@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/quick_record_entry.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/auth/signed_out_elsewhere.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/household/role_change_snackbar.dart';
+import 'package:our_money/presentation/reminders/reminder_controller.dart';
 import 'package:our_money/presentation/sync/connectivity_announcer.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
@@ -76,6 +78,9 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// signed-in account that stopped, then clears the device (Story 5.4).
 /// While the app lock is locked, [AppLockGate] covers everything with S6
 /// (Story 12.1), the forms below it kept.
+/// [reminderReconcilerProvider] keeps the daily reminder scheduled (Story
+/// 12.2) and [quickRecordEntryProvider] opens the record form for the taps on
+/// it, through the router's gates.
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -104,7 +109,9 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(noteSuggestionHarvesterProvider, (_, _) {})
       ..listen(privateTransferPinnerProvider, (_, _) {})
       ..listen(recurringGeneratorProvider, (_, _) {})
-      ..listen(attachmentUploaderProvider, (_, _) {});
+      ..listen(attachmentUploaderProvider, (_, _) {})
+      ..listen(reminderReconcilerProvider, (_, _) {})
+      ..listen(quickRecordEntryProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final colorTheme = ref.watch(appColorThemeProvider);

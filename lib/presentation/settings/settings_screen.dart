@@ -22,6 +22,7 @@ import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/reminders/reminder_section.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
@@ -103,6 +104,7 @@ class _SettingsContent extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _SecuritySection(),
+              const ReminderSection(),
               SettingsGroupHeading(l10n.settingsDisplayHeading),
               SettingsRow(
                 key: const ValueKey('settings-language'),

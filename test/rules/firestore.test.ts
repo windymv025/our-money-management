@@ -2,7 +2,7 @@
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own), `audit_log` and `jobs` (Story 5.3); each user's own settings document
 // `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
-// 3.12) and `note_suggestions` (Story 3.15), and the writes of a deleted
+// 3.12) and `note_suggestions` (Story 3.15), its `devices` (Story 12.2), and the writes of a deleted
 // account (Story 5.4); and the household paths of
 // Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
@@ -55,7 +55,7 @@ const JOB = 'delete_household:hh-job';
 /** Paths that no rule opens, at several depths. */
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
-  'users/alice/devices/d1',
+  'users/alice/other/d1',
   'households/h1/server/plan',
   'config/other',
   'some_collection/some_doc',
@@ -780,6 +780,86 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     const id = await seedSuggestion('u-ns-delete');
     await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
     await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+  });
+});
+
+// The reminder of one user on one device (Story 12.2):
+// `users/{uid}/devices/{deviceId}` holding exactly `reminder_enabled`,
+// `reminder_hour` and `reminder_minute`; only that user reads and writes it,
+// nobody lists or deletes it from a client.
+describe('users/{uid}/devices (Story 12.2)', () => {
+  const DEVICE = '0190a0b0-0000-7000-8000-00000000dd01';
+  const OTHER_DEVICE = '0190a0b0-0000-7000-8000-00000000dd02';
+  const reminder = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    reminder_enabled: true,
+    reminder_hour: 20,
+    reminder_minute: 0,
+    ...overrides,
+  });
+  const devicesOf = (uid: string, as: string = uid) =>
+    testEnv.authenticatedContext(as).firestore().collection(`users/${uid}/devices`);
+
+  it('the owner creates, merges and reads a device document', async () => {
+    const ref = devicesOf('u-dev').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder(), { merge: true }));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 7, reminder_minute: 45 }), { merge: true }));
+    await assertSucceeds(ref.set(reminder({ reminder_enabled: false }), { merge: true }));
+    await assertSucceeds(ref.get());
+  });
+
+  it('refuses a device ID that is not a lowercase UUID v7', async () => {
+    await assertFails(devicesOf('u-dev').doc('d1').set(reminder()));
+    await assertFails(devicesOf('u-dev').doc(DEVICE.toUpperCase()).set(reminder()));
+  });
+
+  it('refuses a missing, extra or wrongly typed field', async () => {
+    const ref = devicesOf('u-dev').doc(OTHER_DEVICE);
+    await assertFails(ref.set({ reminder_enabled: true }));
+    await assertFails(ref.set(reminder({ push_token: 'abc' })));
+    await assertFails(ref.set(reminder({ reminder_enabled: 'yes' })));
+    await assertFails(ref.set(reminder({ reminder_hour: 20.5 })));
+    await assertFails(ref.set(reminder({ reminder_hour: '20' })));
+  });
+
+  it('refuses an hour or minute out of range', async () => {
+    const ref = devicesOf('u-dev').doc(OTHER_DEVICE);
+    await assertFails(ref.set(reminder({ reminder_hour: 24 })));
+    await assertFails(ref.set(reminder({ reminder_hour: -1 })));
+    await assertFails(ref.set(reminder({ reminder_minute: 60 })));
+    await assertFails(ref.set(reminder({ reminder_minute: -1 })));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 23, reminder_minute: 59 })));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 0, reminder_minute: 0 })));
+  });
+
+  it('refuses to change a field the server owns', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/u-dev2/devices/${DEVICE}`).set(reminder({ push_token: 'server' }));
+    });
+    const ref = devicesOf('u-dev2').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 9 }), { merge: true }));
+    await assertFails(ref.update({ push_token: 'client' }));
+  });
+
+  it('refuses other users, signed-out users, lists and deletes', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/u-dev3/devices/${DEVICE}`).set(reminder());
+    });
+    const other = devicesOf('u-dev3', 'someone-else');
+    await assertFails(other.doc(DEVICE).get());
+    await assertFails(other.doc(DEVICE).set(reminder({ reminder_hour: 1 })));
+    await assertFails(
+      signedOut().firestore().collection('users/u-dev3/devices').doc(DEVICE).get(),
+    );
+    const owner = devicesOf('u-dev3');
+    await assertFails(owner.get());
+    await assertFails(owner.doc(DEVICE).delete());
+  });
+
+  it('refuses every write once the account is deleted', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('users/u-dev-gone').set({ deleted_at: Timestamp.fromMillis(5) });
+    });
+    await assertFails(devicesOf('u-dev-gone').doc(DEVICE).set(reminder()));
   });
 });
 

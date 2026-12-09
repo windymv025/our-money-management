@@ -1,0 +1,70 @@
+import 'package:our_money/app/router.dart';
+
+/// The location a surface outside the app (the reminder notification, and
+/// later the widgets, the ongoing notification, the Quick Settings tile and
+/// the shortcuts, Story 12.2, AD-28) asks the app to open for a quick
+/// record: the expense form, from the reminder.
+const String reminderRecordLocation =
+    '/transaction/new/expense?source=reminder';
+
+/// Query parameter that names the surface a quick record came from.
+const String quickRecordSourceParameter = 'source';
+
+/// The kinds of transaction a quick record may open.
+const Set<String> _kinds = {'expense', 'income', 'transfer'};
+
+/// The query parameters a quick record location may carry.
+const Set<String> _parameters = {
+  AppRoutes.transactionTemplateParameter,
+  quickRecordSourceParameter,
+};
+
+/// A value of `template` or `source`: letters, digits, `_` and `-`, 1 to 64.
+final RegExp _value = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+/// The location the app opens for [location], asked for by a surface
+/// outside the app: the single gate of AD-28.
+///
+/// Only `/transaction/new/<expense|income|transfer>` passes, with at most
+/// the query parameters `template` and `source`, each once with a plain
+/// value; it is returned in that normal form. Anything else (any other
+/// path, a host or scheme, `//x`, a backslash, a fragment, another or a
+/// repeated parameter) gives Home. The router's `redirect` then applies the
+/// sign-in, consent, household and role gates to the result.
+String allowedQuickRecordLocation(String? location) {
+  final home = AppRoutes.home;
+  if (location == null ||
+      !location.startsWith('/') ||
+      location.startsWith('//') ||
+      location.contains(r'\')) {
+    return home;
+  }
+  final uri = Uri.tryParse(location);
+  if (uri == null ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      uri.hasFragment ||
+      location.split('?').first.contains('%')) {
+    return home;
+  }
+  final segments = uri.pathSegments;
+  if (segments.length != 3 ||
+      segments[0] != 'transaction' ||
+      segments[1] != 'new' ||
+      !_kinds.contains(segments[2])) {
+    return home;
+  }
+  final query = <String, String>{};
+  for (final entry in uri.queryParametersAll.entries) {
+    if (!_parameters.contains(entry.key) ||
+        entry.value.length != 1 ||
+        !_value.hasMatch(entry.value.single)) {
+      return home;
+    }
+    query[entry.key] = entry.value.single;
+  }
+  return Uri(
+    path: '/transaction/new/${segments[2]}',
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}

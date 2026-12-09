@@ -41,7 +41,8 @@ enum SignOutPhase {
 /// 1. removes this device's push token, while still signed in;
 /// 2. signs out through the `AuthService`; on failure it stops in
 ///    [SignOutPhase.failed] with nothing cleared; then waits for the app to
-///    see nobody signed in, so no listener reads the user's Firestore data
+///    see nobody signed in (the daily reminder, Story 12.2, is cancelled once
+///    sign-out succeeded), so no listener reads the user's Firestore data
 ///    any more;
 /// 3. removes the data kept on the device: the outbox (nothing waits in it
 ///    any more), the record drafts, then the Firestore cache;
@@ -128,13 +129,19 @@ class SignOutController extends _$SignOutController {
       // Never throws by contract; a token left behind must not block
       // sign-out.
     }
-    if (!ref.mounted) return false;
     final result = await ref.read(authServiceProvider).signOut();
     if (!ref.mounted) return false;
     if (result.isErr) {
       state = SignOutPhase.failed;
       return false;
     }
+    try {
+      await ref.read(reminderSchedulerProvider).cancel();
+    } on Object {
+      // Never throws by contract; a reminder left scheduled must not block
+      // sign-out (the reconciler cancels it once nobody is signed in).
+    }
+    if (!ref.mounted) return false;
     await _settleSignedOut();
     if (!ref.mounted) return false;
     try {

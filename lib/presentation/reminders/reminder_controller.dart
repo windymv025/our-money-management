@@ -1,0 +1,199 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/quick_record_location.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/reminders/reminder_settings.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'reminder_controller.g.dart';
+
+/// The words of the reminder notification in [language] (Story 12.2): from
+/// the ARB files, with no amount and no account or fund name.
+ReminderText reminderTextFor(AppLanguage language) {
+  final l10n = lookupAppLocalizations(Locale(language.code));
+  return ReminderText(
+    title: l10n.reminderNotificationTitle,
+    body: l10n.reminderNotificationBody,
+    actionLabel: l10n.reminderNotificationAction,
+    channelName: l10n.reminderHeading,
+  );
+}
+
+/// The ID of this device, kept on it.
+@Riverpod(keepAlive: true)
+Future<String> deviceId(Ref ref) => ref.watch(deviceIdStoreProvider).read();
+
+/// The reminder of the signed-in user on this device: off while nobody is
+/// signed in, loading until the device ID and the document are read, then
+/// every change.
+@Riverpod(keepAlive: true)
+Stream<ReminderSettings> reminderSettings(Ref ref) async* {
+  final uid = ref.watch(authStateProvider).value?.uid;
+  if (uid == null) {
+    yield ReminderSettings.off;
+    return;
+  }
+  final id = await ref.watch(deviceIdProvider.future);
+  yield* ref.watch(reminderSettingsRepositoryProvider).watch(uid, id);
+}
+
+/// Whether the user may have the reminder: this platform has local
+/// reminders, and they are the owner or a Recorder, a locked one too (a
+/// viewer records nothing). `null` while that is not known yet.
+@Riverpod(keepAlive: true)
+bool? reminderAvailable(Ref ref) {
+  if (!ref.watch(reminderSchedulerProvider).isSupported) return false;
+  final household = ref.watch(currentHouseholdProvider);
+  if (!household.hasValue && !household.hasError) return null;
+  final role = household.value?.role;
+  return role != null && role != HouseholdRole.viewer;
+}
+
+/// Keeps the scheduled reminder in line with the saved settings, so it is
+/// scheduled again (never twice) when the app opens, the language, the time
+/// or the role changes, and cancelled when it is turned off, the user signs
+/// out or leaves the household, or may not record any more (FR-24).
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+void reminderReconciler(Ref ref) {
+  final scheduler = ref.watch(reminderSchedulerProvider);
+  if (!scheduler.isSupported) return;
+  final auth = ref.watch(authStateProvider);
+  if (!auth.hasValue && !auth.hasError) return;
+  final signedIn = auth.value != null;
+  final available = ref.watch(reminderAvailableProvider);
+  if (signedIn && available == null) return;
+  if (!signedIn || available != true) {
+    unawaited(scheduler.cancel());
+    return;
+  }
+  final language = ref.watch(appLanguageProvider);
+  final settings = ref.watch(reminderSettingsProvider).value;
+  if (settings == null) return;
+  if (!settings.enabled) {
+    unawaited(scheduler.cancel());
+    return;
+  }
+  unawaited(() async {
+    if (!await scheduler.isPermissionGranted()) {
+      await scheduler.cancel();
+      return;
+    }
+    await scheduler.schedule(
+      time: settings.time,
+      text: reminderTextFor(language),
+      location: reminderRecordLocation,
+    );
+  }());
+}
+
+/// What the reminder row of Settings shows besides the saved settings.
+class ReminderUiState {
+  /// Creates the state.
+  const new({this.permissionDenied = false});
+
+  /// Whether the system refused the notification permission: the switch
+  /// cannot be turned on, and the row says how to allow it.
+  final bool permissionDenied;
+}
+
+/// Turns the reminder on or off and changes its time, from S34 (Story
+/// 12.2).
+///
+/// Turning it on asks for the notification permission once; a refusal
+/// leaves it off, sets [ReminderUiState.permissionDenied] and never asks
+/// again by itself. A change schedules or cancels the local reminder first,
+/// then saves it; a save that fails keeps the schedule.
+@riverpod
+class ReminderController extends _$ReminderController {
+  @override
+  ReminderUiState build() {
+    unawaited(_checkPermission());
+    return const ReminderUiState();
+  }
+
+  /// A reminder on in the document whose permission is gone counts as
+  /// denied.
+  Future<void> _checkPermission() async {
+    final scheduler = ref.read(reminderSchedulerProvider);
+    if (!scheduler.isSupported) return;
+    final ReminderSettings settings;
+    try {
+      settings = await ref.read(reminderSettingsProvider.future);
+    } on Object {
+      return;
+    }
+    if (!settings.enabled) return;
+    final granted = await scheduler.isPermissionGranted();
+    if (!ref.mounted || granted) return;
+    state = const ReminderUiState(permissionDenied: true);
+  }
+
+  /// Turns the reminder on or off. Returns `false` when saving it failed
+  /// (the schedule is kept as chosen), otherwise `true`, also when the
+  /// permission was refused.
+  Future<bool> setEnabled({required bool enabled}) async {
+    final scheduler = ref.read(reminderSchedulerProvider);
+    if (!scheduler.isSupported) return true;
+    final current = await _current();
+    if (enabled) {
+      final granted =
+          await scheduler.isPermissionGranted() ||
+          await scheduler.requestPermission();
+      if (!ref.mounted) return true;
+      if (!granted) {
+        state = const ReminderUiState(permissionDenied: true);
+        return true;
+      }
+      state = const ReminderUiState();
+      await _schedule(scheduler, current.time);
+    } else {
+      await scheduler.cancel();
+    }
+    return await _save(current.copyWith(enabled: enabled));
+  }
+
+  /// Changes the time; while the reminder is on, schedules it again at
+  /// [time]. Returns `false` when saving it failed.
+  Future<bool> setTime(ReminderTime time) async {
+    final scheduler = ref.read(reminderSchedulerProvider);
+    final current = await _current();
+    if (current.enabled && scheduler.isSupported) {
+      await scheduler.cancel();
+      await _schedule(scheduler, time);
+    }
+    return await _save(current.copyWith(time: time));
+  }
+
+  Future<ReminderSettings> _current() async {
+    try {
+      return await ref.read(reminderSettingsProvider.future);
+    } on Object {
+      return ReminderSettings.off;
+    }
+  }
+
+  Future<void> _schedule(ReminderScheduler scheduler, ReminderTime time) {
+    return scheduler.schedule(
+      time: time,
+      text: reminderTextFor(ref.read(appLanguageProvider)),
+      location: reminderRecordLocation,
+    );
+  }
+
+  Future<bool> _save(ReminderSettings settings) async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return false;
+    final id = await ref.read(deviceIdProvider.future);
+    final result = await ref
+        .read(reminderSettingsRepositoryProvider)
+        .save(uid, id, settings);
+    return result.isOk;
+  }
+}

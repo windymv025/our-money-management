@@ -149,9 +149,9 @@ service cloud.firestore {
     // the document with only `deleted_at` and `server_updated_at`, so the
     // refusal holds; the household paths refuse that uid already, as its
     // memberships ended in the same commit. Nobody deletes it from a client.
-    // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
-    // their own rules (below); every other sub-collection has none, so it is
-    // denied.
+    // The sub-collections `clock`, `devices` (Story 12.2) and
+    // `note_suggestions` (Story 3.15) have their own rules (below); every
+    // other sub-collection has none, so it is denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -242,6 +242,52 @@ service cloud.firestore {
         allow get: if isOwner() && docId == 'now';
         allow list: if false;
         allow create, update: if validClock();
+        allow delete: if false;
+      }
+
+      // The reminder of one user on one device (Story 12.2, FR-24):
+      // `users/{uid}/devices/{deviceId}`, where the device ID is a lowercase
+      // UUID v7 the app made once. Configuration data the client writes
+      // directly (no Command), one merge at a time with exactly the fields
+      // `reminder_enabled` (a bool), `reminder_hour` (a whole number 0 to
+      // 23) and `reminder_minute` (a whole number 0 to 59). The rules check
+      // only ownership and shape (AD-6); other fields of the document (the
+      // push token of Story 12.3) are the server's, so an update may change
+      // only these three. Only that user reads and writes it, never once the
+      // account is deleted; nobody lists or deletes it from a client.
+      match /devices/{deviceId} {
+        function isDeviceId() {
+          return deviceId.matches(
+            '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+        }
+
+        function reminderKeys() {
+          return ['reminder_enabled', 'reminder_hour', 'reminder_minute'];
+        }
+
+        function validReminder(data) {
+          return data.reminder_enabled is bool
+            && data.reminder_hour is int
+            && data.reminder_hour >= 0 && data.reminder_hour <= 23
+            && data.reminder_minute is int
+            && data.reminder_minute >= 0 && data.reminder_minute <= 59;
+        }
+
+        allow get: if isOwner();
+        allow list: if false;
+        allow create: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.keys().hasOnly(reminderKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
+        allow update: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(reminderKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
         allow delete: if false;
       }
 

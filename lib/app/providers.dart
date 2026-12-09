@@ -14,6 +14,7 @@ import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
@@ -44,6 +45,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
@@ -85,6 +87,7 @@ import 'package:our_money/services/photo_compressor.dart';
 import 'package:our_money/services/photo_picker.dart';
 import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -845,6 +848,24 @@ BiometricAuthenticator biometricAuthenticator(Ref ref) =>
 /// default; `bootstrap` overrides it on Android. Tests override it.
 @Riverpod(keepAlive: true)
 SecureWindow secureWindow(Ref ref) => const NoSecureWindow();
+
+/// The daily reminder of this device (Story 12.2): no local reminders by
+/// default (web, tests); `bootstrap` overrides it on Android. Tests override
+/// it.
+@Riverpod(keepAlive: true)
+ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
+
+/// Where the reminder of this user on this device is kept
+/// (`users/{uid}/devices/{deviceId}`): in memory by default; `bootstrap`
+/// overrides it with the Firestore adapter. Tests override it.
+@Riverpod(keepAlive: true)
+ReminderSettingsRepository reminderSettingsRepository(Ref ref) =>
+    MemoryReminderSettingsRepository();
+
+/// Where this device keeps its ID (a UUID v7): a fixed one by default;
+/// `bootstrap` overrides it with `shared_preferences`. Tests override it.
+@Riverpod(keepAlive: true)
+DeviceIdStore deviceIdStore(Ref ref) => const MemoryDeviceIdStore();
 
 /// The app's single [FeatureFlags]: [BundledFeatureFlags] (the bundled
 /// defaults) unless `bootstrap` overrides it with Remote Config. Tests

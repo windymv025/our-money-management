@@ -13,6 +13,7 @@ import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -27,6 +28,7 @@ import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 
 import 'fake_auth_service.dart';
@@ -86,6 +88,8 @@ Future<GoRouter> pumpAuthApp(
   BiometricAuthenticator? biometrics,
   SecureWindow? secureWindow,
   AppLockRepository? appLockRepository,
+  ReminderScheduler? reminders,
+  ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
@@ -137,6 +141,8 @@ Future<GoRouter> pumpAuthApp(
       biometrics: biometrics,
       secureWindow: secureWindow,
       appLockRepository: appLockRepository,
+      reminders: reminders,
+      reminderSettings: reminderSettings,
       flavor: flavor,
       isWeb: isWeb,
       withInviteOrigin: withInviteOrigin,

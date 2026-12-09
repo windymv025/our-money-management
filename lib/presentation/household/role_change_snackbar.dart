@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart' show recordBlockedNoticeProvider;
 import 'package:our_money/domain/household/role_change.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_identity.dart'
@@ -16,7 +17,9 @@ import 'package:our_money/presentation/household/household_identity.dart'
 /// counts, whatever its reason (the owner changed it, or the user received
 /// or handed over ownership), also when it arrives right after a reload.
 /// Switching households and the first load say nothing. The screens follow
-/// the new role by themselves.
+/// the new role by themselves. It also says "Vai trò Người xem không ghi
+/// được Giao dịch" when the router refused the record form to a viewer or a
+/// Recorder whose writes are locked.
 ///
 /// Put it in `MaterialApp.router(builder:)`, under the app's
 /// `ScaffoldMessenger`; [child] is shown as it is.
@@ -39,6 +42,19 @@ class RoleChangeSnackbar extends ConsumerWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(content: Text(l10n.yourRoleChanged(roleLabel(l10n, role)))),
+        );
+    });
+    // The router sent a viewer from the record form to Home (Story 12.2).
+    // ignore: cascade_invocations
+    ref.listen(recordBlockedNoticeProvider, (_, _) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).viewerCannotRecord),
+          ),
         );
     });
     return child;
