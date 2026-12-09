@@ -783,11 +783,12 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
   });
 });
 
-// The reminder of one user on one device (Story 12.2):
-// `users/{uid}/devices/{deviceId}` holding exactly `reminder_enabled`,
-// `reminder_hour` and `reminder_minute`; only that user reads and writes it,
-// nobody lists or deletes it from a client.
-describe('users/{uid}/devices (Story 12.2)', () => {
+// The reminder of one user on one device (Stories 12.2, 12.3):
+// `users/{uid}/devices/{deviceId}` holding `reminder_enabled`,
+// `reminder_hour` and `reminder_minute`, and on the web `push_token` and
+// `time_zone`; only that user reads and writes it, nobody lists or deletes it
+// from a client.
+describe('users/{uid}/devices (Stories 12.2, 12.3)', () => {
   const DEVICE = '0190a0b0-0000-7000-8000-00000000dd01';
   const OTHER_DEVICE = '0190a0b0-0000-7000-8000-00000000dd02';
   const reminder = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -815,7 +816,7 @@ describe('users/{uid}/devices (Story 12.2)', () => {
   it('refuses a missing, extra or wrongly typed field', async () => {
     const ref = devicesOf('u-dev').doc(OTHER_DEVICE);
     await assertFails(ref.set({ reminder_enabled: true }));
-    await assertFails(ref.set(reminder({ push_token: 'abc' })));
+    await assertFails(ref.set(reminder({ note: 'abc' })));
     await assertFails(ref.set(reminder({ reminder_enabled: 'yes' })));
     await assertFails(ref.set(reminder({ reminder_hour: 20.5 })));
     await assertFails(ref.set(reminder({ reminder_hour: '20' })));
@@ -833,11 +834,38 @@ describe('users/{uid}/devices (Story 12.2)', () => {
 
   it('refuses to change a field the server owns', async () => {
     await testEnv.withSecurityRulesDisabled(async (admin) => {
-      await admin.firestore().doc(`users/u-dev2/devices/${DEVICE}`).set(reminder({ push_token: 'server' }));
+      await admin
+        .firestore()
+        .doc(`users/u-dev2/devices/${DEVICE}`)
+        .set(reminder({ reminder_last_sent_on: '2026-12-08' }));
     });
     const ref = devicesOf('u-dev2').doc(DEVICE);
     await assertSucceeds(ref.set(reminder({ reminder_hour: 9 }), { merge: true }));
-    await assertFails(ref.update({ push_token: 'client' }));
+    await assertFails(ref.update({ reminder_last_sent_on: '2026-12-09' }));
+    await assertFails(ref.update({ reminder_last_sent_on: deleteField() }));
+  });
+
+  it('the owner keeps the Web Push token and time zone of the browser', async () => {
+    const ref = devicesOf('u-dev4').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ push_token: 'tok-1', time_zone: 'Asia/Ho_Chi_Minh' })));
+    await assertSucceeds(ref.set(reminder({ push_token: 'tok-2' }), { merge: true }));
+    await assertSucceeds(ref.update({ push_token: deleteField() }));
+    await assertSucceeds(ref.get());
+  });
+
+  it('refuses a Web Push token or time zone of the wrong shape', async () => {
+    const ref = devicesOf('u-dev4').doc(OTHER_DEVICE);
+    await assertFails(ref.set(reminder({ push_token: '' })));
+    await assertFails(ref.set(reminder({ push_token: 7 })));
+    await assertFails(ref.set(reminder({ push_token: 'x'.repeat(4097) })));
+    await assertFails(ref.set(reminder({ time_zone: '' })));
+    await assertFails(ref.set(reminder({ time_zone: 'x'.repeat(65) })));
+    await assertSucceeds(ref.set(reminder({ push_token: 'x'.repeat(4096), time_zone: 'UTC' })));
+  });
+
+  it('refuses a token update on a device that has no document', async () => {
+    const ref = devicesOf('u-dev5').doc(DEVICE);
+    await assertFails(ref.update({ push_token: 'tok' }));
   });
 
   it('refuses other users, signed-out users, lists and deletes', async () => {

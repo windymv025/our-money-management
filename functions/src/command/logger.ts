@@ -24,6 +24,9 @@ export interface CommandLogEntry {
   /** Stack frames of that error, without its message. */
   readonly stack?: string;
   readonly duration_ms?: number;
+  /** Scheduled Commands (`sendDueReminders`): how many sends succeeded and failed in one run. */
+  readonly sent_count?: number;
+  readonly failed_count?: number;
 }
 
 /**

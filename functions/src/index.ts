@@ -13,4 +13,5 @@ export { leaveHousehold } from './commands/leave_household.ts';
 export { recordConsent } from './commands/record_consent.ts';
 export { redeemInvite } from './commands/redeem_invite.ts';
 export { removeMember } from './commands/remove_member.ts';
+export { sendDueReminders } from './commands/send_due_reminders.ts';
 export { transferOwnership } from './commands/transfer_ownership.ts';

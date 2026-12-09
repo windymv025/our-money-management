@@ -2475,6 +2475,22 @@
   "@reminderNotificationAction": {
     "description": "Action button of the reminder notification that opens the expense form."
   },
+  "reminderWebHelper": "A notification every day at the time you choose. It may be late or not arrive, and needs the network at that time.",
+  "@reminderWebHelper": {
+    "description": "Settings (web): helper of the reminder switch; says the Web Push is best effort and needs the network."
+  },
+  "reminderDeniedWebHelper": "Notifications are blocked for OurMoney in your browser. Allow them in the browser's site settings, then come back to turn this on.",
+  "@reminderDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission."
+  },
+  "reminderNeedsHomeScreenHelper": "Safari on iPhone sends reminders only to apps added to the Home Screen. Tap Share, choose \"Add to Home Screen\", then open OurMoney from the Home Screen to turn this on.",
+  "@reminderNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the reminder switch is off in an iPhone Safari tab, and how to add the app to the Home Screen."
+  },
+  "reminderUnsupportedBrowserHelper": "This browser cannot receive reminder notifications. On iPhone it needs iOS 16.4 or later.",
+  "@reminderUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the reminder switch is off when the browser cannot receive Web Push (iOS before 16.4, or no push support)."
+  },
   "viewerCannotRecord": "The Viewer role cannot record transactions",
   "@viewerCannotRecord": {
     "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."

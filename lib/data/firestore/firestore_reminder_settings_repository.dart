@@ -21,6 +21,14 @@ const String reminderHourField = 'reminder_hour';
 /// Field of `users/{uid}/devices/{deviceId}`: the minute, 0 to 59.
 const String reminderMinuteField = 'reminder_minute';
 
+/// Field of `users/{uid}/devices/{deviceId}`: the Web Push token (web only,
+/// Story 12.3).
+const String pushTokenField = 'push_token';
+
+/// Field of `users/{uid}/devices/{deviceId}`: the IANA time zone of the
+/// device (web only, Story 12.3).
+const String timeZoneField = 'time_zone';
+
 /// The [ReminderSettings] in the data of a device document (`null` when it
 /// does not exist). A missing or invalid field reads as its default.
 ReminderSettings reminderSettingsFrom(Map<String, Object?>? data) {
@@ -33,13 +41,19 @@ ReminderSettings reminderSettingsFrom(Map<String, Object?>? data) {
           data[reminderMinuteField],
         ) ??
         ReminderTime.defaultTime,
+    pushToken: _text(data[pushTokenField]),
+    timeZone: _text(data[timeZoneField]),
   );
 }
 
+String? _text(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
+
 /// [ReminderSettingsRepository] on `users/{uid}/devices/{deviceId}`.
 ///
-/// Each save merges the three reminder fields only (`set` with merge), so
-/// fields written by the server stay. A refused write fails with
+/// Each save merges the reminder fields only (`set` with merge: the three of
+/// Story 12.2, and the token and time zone when given), so fields written by
+/// the server stay. A refused write fails with
 /// [SyncRejectedFailure] and goes to [reporter] as a
 /// [SaveSettingsFailedError] with the error code only (AD-15). Never throws.
 class FirestoreReminderSettingsRepository
@@ -86,9 +100,30 @@ class FirestoreReminderSettingsRepository
         reminderEnabledField: settings.enabled,
         reminderHourField: settings.time.hour,
         reminderMinuteField: settings.time.minute,
+        if (settings.pushToken != null) pushTokenField: settings.pushToken,
+        if (settings.timeZone != null) timeZoneField: settings.timeZone,
       }, SetOptions(merge: true));
       return const Ok(null);
     } on FirebaseException catch (error) {
+      _report(error.code);
+      return const Err(SyncRejectedFailure());
+    } on Object {
+      _report(SaveSettingsFailedError.unexpectedCode);
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
+  @override
+  Future<Result<void, Failure>> clearPushToken(
+    String uid,
+    String deviceId,
+  ) async {
+    try {
+      await _doc(uid, deviceId).update({pushTokenField: FieldValue.delete()});
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      // No document yet: there is no token to remove.
+      if (error.code == 'not-found') return const Ok(null);
       _report(error.code);
       return const Err(SyncRejectedFailure());
     } on Object {

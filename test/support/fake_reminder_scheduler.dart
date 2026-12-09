@@ -16,13 +16,24 @@ class FakeReminderScheduler implements ReminderScheduler {
   /// Creates a scheduler; [permission] is what the system says now.
   new({
     this.supported = true,
+    this.reminderMode,
+    this.registration,
     this.permission = true,
     this.grantsOnRequest = true,
     this.launchLocation,
   });
 
-  /// Whether [isSupported] is true.
+  /// Whether [isSupported] is true (when [reminderMode] is not set).
   final bool supported;
+
+  /// The [mode], when a test needs one other than local or none.
+  final ReminderMode? reminderMode;
+
+  /// What [registerPush] answers while the permission is given.
+  PushRegistration? registration;
+
+  /// How many times [registerPush] was called.
+  int registrations = 0;
 
   /// Whether the notification permission is given now.
   bool permission;
@@ -52,7 +63,18 @@ class FakeReminderScheduler implements ReminderScheduler {
   void tap(String location) => _taps.add(location);
 
   @override
-  bool get isSupported => supported;
+  ReminderMode get mode =>
+      reminderMode ?? (supported ? ReminderMode.local : ReminderMode.none);
+
+  @override
+  bool get isSupported =>
+      mode == ReminderMode.local || mode == ReminderMode.webPush;
+
+  @override
+  Future<PushRegistration?> registerPush() async {
+    registrations++;
+    return permission ? registration : null;
+  }
 
   @override
   Future<bool> isPermissionGranted() async => permission;

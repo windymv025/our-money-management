@@ -61,12 +61,18 @@ import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_servic
 import 'package:our_money/services/impl/notifications/flutter_local_notification_plugin.dart';
 import 'package:our_money/services/impl/notifications/local_reminder_scheduler.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
+import 'package:our_money/services/impl/push/web_reminder_scheduler.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:our_money/services/secure_window.dart';
 
 /// How long startup waits for the backend before opening the app anyway.
 const Duration backendInitTimeout = Duration(seconds: 15);
+
+/// The `--dart-define=WEB_PUSH_VAPID_KEY=…` value: the public Web Push key
+/// of the Firebase project (Cloud Messaging settings). Without it the web
+/// build has no bookkeeping reminder (Story 12.3).
+const String _webPushVapidKey = String.fromEnvironment('WEB_PUSH_VAPID_KEY');
 
 /// Starts the app for [flavor].
 ///
@@ -333,7 +339,10 @@ void bootstrap(
             ),
             reminderSchedulerProvider.overrideWithValue(
               reminders ??
-                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                  (kIsWeb
+                      ? createWebReminderScheduler(vapidKey: _webPushVapidKey)
+                      : !isWeb &&
+                            defaultTargetPlatform == TargetPlatform.android
                       ? LocalReminderScheduler(FlutterLocalNotificationPlugin())
                       : const NoReminderScheduler()),
             ),

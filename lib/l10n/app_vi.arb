@@ -7804,6 +7804,22 @@
   "@reminderNotificationAction": {
     "description": "Action button of the reminder notification that opens the expense form."
   },
+  "reminderWebHelper": "Một thông báo mỗi ngày vào giờ bạn chọn. Có thể trễ hoặc không tới; cần mạng lúc đến giờ.",
+  "@reminderWebHelper": {
+    "description": "Settings (web): helper of the reminder switch; says the Web Push is best effort and needs the network."
+  },
+  "reminderDeniedWebHelper": "Trình duyệt đang chặn thông báo của OurMoney. Hãy cho phép trong cài đặt trang web của trình duyệt, rồi quay lại để bật.",
+  "@reminderDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission."
+  },
+  "reminderNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi nhắc cho app đã thêm vào màn hình chính. Chạm nút Chia sẻ, chọn \"Thêm vào MH chính\", rồi mở OurMoney từ màn hình chính để bật nhắc.",
+  "@reminderNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the reminder switch is off in an iPhone Safari tab, and how to add the app to the Home Screen."
+  },
+  "reminderUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo nhắc. Trên iPhone cần iOS 16.4 trở lên.",
+  "@reminderUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the reminder switch is off when the browser cannot receive Web Push (iOS before 16.4, or no push support)."
+  },
   "viewerCannotRecord": "Vai trò Người xem không ghi được Giao dịch",
   "@viewerCannotRecord": {
     "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."

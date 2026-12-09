@@ -54,6 +54,26 @@ final class MemoryReminderSettingsRepository
     seed(uid, deviceId, settings);
     return const Ok(null);
   }
+
+  /// How many times [clearPushToken] was called.
+  int tokenClears = 0;
+
+  @override
+  Future<Result<void, Failure>> clearPushToken(
+    String uid,
+    String deviceId,
+  ) async {
+    tokenClears++;
+    final current = _byKey[_key(uid, deviceId)];
+    if (current != null) {
+      seed(
+        uid,
+        deviceId,
+        ReminderSettings(enabled: current.enabled, time: current.time),
+      );
+    }
+    return const Ok(null);
+  }
 }
 
 /// [DeviceIdStore] in memory: one fixed ID, for tests and as the default.

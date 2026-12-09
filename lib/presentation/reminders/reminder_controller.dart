@@ -42,12 +42,15 @@ Stream<ReminderSettings> reminderSettings(Ref ref) async* {
   yield* ref.watch(reminderSettingsRepositoryProvider).watch(uid, id);
 }
 
-/// Whether the user may have the reminder: this platform has local
-/// reminders, and they are the owner or a Recorder, a locked one too (a
-/// viewer records nothing). `null` while that is not known yet.
+/// Whether the user may see the reminder row: this platform has a reminder
+/// (local on Android, Web Push on the web, or a web browser that shows why it
+/// cannot), and they are the owner or a Recorder, a locked one too (a viewer
+/// records nothing). `null` while that is not known yet.
 @Riverpod(keepAlive: true)
 bool? reminderAvailable(Ref ref) {
-  if (!ref.watch(reminderSchedulerProvider).isSupported) return false;
+  if (ref.watch(reminderSchedulerProvider).mode == ReminderMode.none) {
+    return false;
+  }
   final household = ref.watch(currentHouseholdProvider);
   if (!household.hasValue && !household.hasError) return null;
   final role = household.value?.role;
@@ -76,8 +79,19 @@ void reminderReconciler(Ref ref) {
   final language = ref.watch(appLanguageProvider);
   final settings = ref.watch(reminderSettingsProvider).value;
   if (settings == null) return;
+  final repository = ref.watch(reminderSettingsRepositoryProvider);
+  final uid = ref.watch(authStateProvider).value?.uid;
   if (!settings.enabled) {
-    unawaited(scheduler.cancel());
+    // On the web a token left in the document is removed with the browser's.
+    if (scheduler.mode != ReminderMode.webPush || settings.pushToken != null) {
+      unawaited(scheduler.cancel());
+    }
+    if (settings.pushToken != null && uid != null) {
+      unawaited(() async {
+        final id = await ref.read(deviceIdProvider.future);
+        await repository.clearPushToken(uid, id);
+      }());
+    }
     return;
   }
   unawaited(() async {
@@ -89,6 +103,24 @@ void reminderReconciler(Ref ref) {
       time: settings.time,
       text: reminderTextFor(language),
       location: reminderRecordLocation,
+    );
+    // Web Push (Story 12.3): the server needs this browser's token and time
+    // zone; keep them in the device document, and again when the browser
+    // changes the token.
+    final registration = await scheduler.registerPush();
+    if (registration == null || uid == null) return;
+    if (registration.token == settings.pushToken &&
+        registration.timeZone == settings.timeZone) {
+      return;
+    }
+    final id = await ref.read(deviceIdProvider.future);
+    await repository.save(
+      uid,
+      id,
+      settings.copyWith(
+        pushToken: registration.token,
+        timeZone: registration.timeZone,
+      ),
     );
   }());
 }
@@ -109,7 +141,10 @@ class ReminderUiState {
 /// Turning it on asks for the notification permission once; a refusal
 /// leaves it off, sets [ReminderUiState.permissionDenied] and never asks
 /// again by itself. A change schedules or cancels the local reminder first,
-/// then saves it; a save that fails keeps the schedule.
+/// then saves it; a save that fails keeps the schedule. On the web (Story
+/// 12.3) turning it on also registers this browser for Web Push and saves
+/// its token and time zone with the settings, and turning it off drops the
+/// token from the browser and from the document.
 @riverpod
 class ReminderController extends _$ReminderController {
   @override
@@ -153,10 +188,24 @@ class ReminderController extends _$ReminderController {
       }
       state = const ReminderUiState();
       await _schedule(scheduler, current.time);
-    } else {
-      await scheduler.cancel();
+      final registration = await scheduler.registerPush();
+      // On the web, a reminder with no token would never arrive: leave it off
+      // and say so, as for a save that failed.
+      if (scheduler.mode == ReminderMode.webPush && registration == null) {
+        return false;
+      }
+      return await _save(
+        current.copyWith(
+          enabled: true,
+          pushToken: registration?.token,
+          timeZone: registration?.timeZone,
+        ),
+      );
     }
-    return await _save(current.copyWith(enabled: enabled));
+    await scheduler.cancel();
+    final saved = await _save(ReminderSettings(time: current.time));
+    if (current.pushToken != null) await _clearToken();
+    return saved;
   }
 
   /// Changes the time; while the reminder is on, schedules it again at
@@ -165,7 +214,9 @@ class ReminderController extends _$ReminderController {
     final scheduler = ref.read(reminderSchedulerProvider);
     final current = await _current();
     if (current.enabled && scheduler.isSupported) {
-      await scheduler.cancel();
+      // A Web Push reminder is sent by the server from the saved time: its
+      // token stays.
+      if (scheduler.mode == ReminderMode.local) await scheduler.cancel();
       await _schedule(scheduler, time);
     }
     return await _save(current.copyWith(time: time));
@@ -185,6 +236,13 @@ class ReminderController extends _$ReminderController {
       text: reminderTextFor(ref.read(appLanguageProvider)),
       location: reminderRecordLocation,
     );
+  }
+
+  Future<void> _clearToken() async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    final id = await ref.read(deviceIdProvider.future);
+    await ref.read(reminderSettingsRepositoryProvider).clearPushToken(uid, id);
   }
 
   Future<bool> _save(ReminderSettings settings) async {

@@ -490,7 +490,7 @@ flowchart LR
 | firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
 | flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
 | quick_actions (thêm 07/12/2026: lối tắt biểu tượng app, AD-28; kiểm tra pub.dev 07/12/2026) | 1.1.1 |
-| firebase_messaging (thêm 08/12/2026: topic thông báo chung trên Android, token Web Push, AD-29; Story 12.3 hoặc 12.9 thêm, ai làm trước) | cùng dòng FlutterFire với firebase_core 5.2.0; chốt và kiểm pub.dev khi thêm |
+| firebase_messaging (thêm 09/12/2026 ở Story 12.3: token Web Push; Story 12.9 dùng lại cho topic thông báo chung, AD-29; kiểm pub.dev 09/12/2026) | 17.1.0 (cùng dòng FlutterFire với firebase_core 5.2.0) |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |

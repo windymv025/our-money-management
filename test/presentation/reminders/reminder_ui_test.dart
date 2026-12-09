@@ -11,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/reminders/reminder_controller.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
@@ -428,6 +429,198 @@ void main() {
       scheduler.launchLocation = reminderRecordLocation;
       await pump(tester, auth: FakeAuthService.signedOut());
       expect(pathOf(tester), '/sign-in');
+    });
+  });
+
+  group('on the web (Story 12.3)', () {
+    const registration = PushRegistration(
+      token: 'tok-1',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    );
+    const onWithToken = ReminderSettings(
+      enabled: true,
+      pushToken: 'tok-1',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    );
+
+    FakeReminderScheduler web({
+      ReminderMode mode = ReminderMode.webPush,
+      PushRegistration? push = registration,
+    }) => FakeReminderScheduler(reminderMode: mode, registration: push);
+
+    testWidgets('the row says the reminder may be late or not arrive', (
+      tester,
+    ) async {
+      scheduler = web();
+      await pump(tester, location: _settingsPath);
+      expect(row, findsOneWidget);
+      expect(find.text(vi.reminderWebHelper), findsOneWidget);
+      expect(find.textContaining('Có thể trễ hoặc không tới'), findsOneWidget);
+      expect(tester.widget<Switch>(switchOf).value, isFalse);
+    });
+
+    testWidgets('turning it on asks the permission, registers the browser and '
+        'saves the token, time zone and time', (tester) async {
+      scheduler = web()..permission = false;
+      await pump(tester, location: _settingsPath);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(scheduler.requests, 1);
+      expect(scheduler.registrations, greaterThan(0));
+      expect(repository.saves.single.settings, onWithToken);
+      expect(tester.widget<Switch>(switchOf).value, isTrue);
+      expect(find.text('20:00'), findsOneWidget);
+    });
+
+    testWidgets('a browser that gives no token leaves it off and says so', (
+      tester,
+    ) async {
+      scheduler = web(push: null);
+      await pump(tester, location: _settingsPath);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(repository.saves, isEmpty);
+      expect(tester.widget<Switch>(switchOf).value, isFalse);
+      expect(snackBarText(vi.reminderSaveFailed), findsOneWidget);
+    });
+
+    testWidgets('a refused permission says how to allow it in the browser', (
+      tester,
+    ) async {
+      scheduler = web()
+        ..permission = false
+        ..grantsOnRequest = false;
+      await pump(tester, location: _settingsPath);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(repository.saves, isEmpty);
+      expect(tester.widget<Switch>(switchOf).value, isFalse);
+      expect(find.text(vi.reminderDeniedWebHelper), findsOneWidget);
+    });
+
+    testWidgets('turning it off drops the token from the browser and the '
+        'document', (tester) async {
+      scheduler = web();
+      repository.seed(testUser.uid, _deviceId, onWithToken);
+      await pump(tester, location: _settingsPath);
+      scheduler.cancels = 0;
+      repository.tokenClears = 0;
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(scheduler.cancels, greaterThan(0));
+      expect(repository.tokenClears, greaterThan(0));
+      expect(repository.saves.single.settings.enabled, isFalse);
+      expect(repository.saves.single.settings.pushToken, isNull);
+    });
+
+    testWidgets('changing the time keeps the token and saves the time', (
+      tester,
+    ) async {
+      scheduler = web();
+      repository.seed(testUser.uid, _deviceId, onWithToken);
+      await pump(tester, location: _settingsPath);
+      scheduler.cancels = 0;
+      await containerOf(tester)
+          .read(reminderControllerProvider.notifier)
+          .setTime(const ReminderTime(hour: 7, minute: 30));
+      await tester.pumpAndSettle();
+
+      expect(scheduler.cancels, 0);
+      final saved = repository.saves.single.settings;
+      expect(saved.time, const ReminderTime(hour: 7, minute: 30));
+      expect(saved.pushToken, 'tok-1');
+    });
+
+    testWidgets('opening the app saves a token the browser changed', (
+      tester,
+    ) async {
+      scheduler = web(
+        push: const PushRegistration(token: 'tok-2', timeZone: 'UTC'),
+      );
+      repository.seed(testUser.uid, _deviceId, onWithToken);
+      await pump(tester, location: _settingsPath);
+      await tester.pumpAndSettle();
+      expect(repository.saves, isNotEmpty);
+      expect(repository.saves.last.settings.pushToken, 'tok-2');
+      expect(repository.saves.last.settings.timeZone, 'UTC');
+    });
+
+    testWidgets('opening the app with the same token saves nothing', (
+      tester,
+    ) async {
+      scheduler = web();
+      repository.seed(testUser.uid, _deviceId, onWithToken);
+      await pump(tester, location: _settingsPath);
+      await tester.pumpAndSettle();
+      expect(scheduler.registrations, greaterThan(0));
+      expect(repository.saves, isEmpty);
+    });
+
+    testWidgets('a reminder that is off with a token left removes the token', (
+      tester,
+    ) async {
+      scheduler = web();
+      repository.seed(
+        testUser.uid,
+        _deviceId,
+        const ReminderSettings(pushToken: 'tok-1'),
+      );
+      await pump(tester, location: _settingsPath);
+      await tester.pumpAndSettle();
+      expect(repository.tokenClears, greaterThan(0));
+      expect(scheduler.cancels, greaterThan(0));
+    });
+
+    testWidgets('a reminder that is off and has no token touches nothing', (
+      tester,
+    ) async {
+      scheduler = web();
+      await pump(tester, location: _settingsPath);
+      await tester.pumpAndSettle();
+      expect(repository.tokenClears, 0);
+      expect(scheduler.requests, 0);
+    });
+
+    testWidgets('Safari on an iPhone outside the Home Screen: the switch is '
+        'off and locked, with the steps to add the app', (tester) async {
+      scheduler = web(mode: ReminderMode.needsHomeScreen);
+      await pump(tester, location: _settingsPath);
+      expect(row, findsOneWidget);
+      expect(tester.widget<Switch>(switchOf).value, isFalse);
+      expect(tester.widget<Switch>(switchOf).onChanged, isNull);
+      expect(find.text(vi.reminderNeedsHomeScreenHelper), findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(scheduler.requests, 0);
+      expect(repository.saves, isEmpty);
+    });
+
+    testWidgets('a browser without Web Push: the switch is locked and the '
+        'reason is shown, also in English', (tester) async {
+      scheduler = web(mode: ReminderMode.unsupportedBrowser);
+      await pump(tester, location: _settingsPath, locale: const Locale('en'));
+      expect(tester.widget<Switch>(switchOf).onChanged, isNull);
+      expect(find.text(en.reminderUnsupportedBrowserHelper), findsOneWidget);
+      expect(timeRow, findsNothing);
+    });
+
+    testWidgets('a viewer does not see the row on the web either', (
+      tester,
+    ) async {
+      scheduler = web();
+      await pump(tester, location: _settingsPath, role: HouseholdRole.viewer);
+      expect(row, findsNothing);
+    });
+
+    testWidgets('no row where the build has no Web Push key', (tester) async {
+      scheduler = web(mode: ReminderMode.none);
+      await pump(tester, location: _settingsPath);
+      expect(row, findsNothing);
     });
   });
 }

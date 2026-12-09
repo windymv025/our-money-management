@@ -40,10 +40,18 @@ final class ReminderTime {
 
 /// The daily reminder of one user on one device (FR-24, Story 12.2): off by
 /// default, at [time] when on.
+///
+/// On the web (Story 12.3) the device also has a Web Push [pushToken] and its
+/// [timeZone], which the server needs to send the reminder at [time].
 @immutable
 final class ReminderSettings {
   /// Creates the settings.
-  const new({this.enabled = false, this.time = ReminderTime.defaultTime});
+  const new({
+    this.enabled = false,
+    this.time = ReminderTime.defaultTime,
+    this.pushToken,
+    this.timeZone,
+  });
 
   /// The settings of a device that never turned the reminder on.
   static const ReminderSettings off = ReminderSettings();
@@ -54,21 +62,37 @@ final class ReminderSettings {
   /// The time of day of the reminder.
   final ReminderTime time;
 
-  /// These settings with [enabled] and [time] replaced when given.
-  ReminderSettings copyWith({bool? enabled, ReminderTime? time}) =>
-      ReminderSettings(
-        enabled: enabled ?? this.enabled,
-        time: time ?? this.time,
-      );
+  /// The Web Push token of this device, `null` when it has none. Never
+  /// logged or reported.
+  final String? pushToken;
+
+  /// The IANA time zone of this device (`Asia/Ho_Chi_Minh`), `null` when
+  /// unknown.
+  final String? timeZone;
+
+  /// These settings with the given fields replaced.
+  ReminderSettings copyWith({
+    bool? enabled,
+    ReminderTime? time,
+    String? pushToken,
+    String? timeZone,
+  }) => ReminderSettings(
+    enabled: enabled ?? this.enabled,
+    time: time ?? this.time,
+    pushToken: pushToken ?? this.pushToken,
+    timeZone: timeZone ?? this.timeZone,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is ReminderSettings &&
       other.enabled == enabled &&
-      other.time == time;
+      other.time == time &&
+      other.pushToken == pushToken &&
+      other.timeZone == timeZone;
 
   @override
-  int get hashCode => Object.hash(enabled, time);
+  int get hashCode => Object.hash(enabled, time, pushToken, timeZone);
 
   @override
   String toString() => 'ReminderSettings($enabled, $time)';

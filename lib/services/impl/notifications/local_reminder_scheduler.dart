@@ -35,7 +35,13 @@ class LocalReminderScheduler implements ReminderScheduler {
   }();
 
   @override
+  ReminderMode get mode => ReminderMode.local;
+
+  @override
   bool get isSupported => true;
+
+  @override
+  Future<PushRegistration?> registerPush() async => null;
 
   @override
   Stream<String> get taps => _taps.stream;

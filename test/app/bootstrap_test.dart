@@ -45,8 +45,8 @@ import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
+import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
-import 'package:our_money/services/push_service.dart';
 
 import '../support/auth_harness.dart' show setDeviceLocales;
 import '../support/fake_analytics_service.dart';
@@ -468,8 +468,8 @@ void main() {
         container.read(homeScreenHintServiceProvider),
         isA<NoHomeScreenHintService>(),
       );
-      // Sign-out has no push notifications yet.
-      expect(container.read(pushServiceProvider), isA<NoopPushService>());
+      // Sign-out removes the Web Push token of the reminder, if any.
+      expect(container.read(pushServiceProvider), isA<DevicePushService>());
       // Tests run on the VM, as Android does; web gets the no-op service.
       expect(
         container.read(analyticsServiceProvider),

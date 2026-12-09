@@ -11,14 +11,19 @@ abstract interface class ReminderSettingsRepository {
   /// stream error.
   Stream<ReminderSettings> watch(String uid, String deviceId);
 
-  /// Saves [settings] (only `reminder_enabled`, `reminder_hour` and
-  /// `reminder_minute`). Offline, the write waits in the queue. Fails with
-  /// [SyncRejectedFailure] when the server refuses it. Never throws.
+  /// Saves [settings]: `reminder_enabled`, `reminder_hour` and
+  /// `reminder_minute`, and `push_token` and `time_zone` when the settings
+  /// have them (Story 12.3). Offline, the write waits in the queue. Fails
+  /// with [SyncRejectedFailure] when the server refuses it. Never throws.
   Future<Result<void, Failure>> save(
     String uid,
     String deviceId,
     ReminderSettings settings,
   );
+
+  /// Removes the Web Push token of [deviceId] (the reminder settings stay).
+  /// Does nothing when the device has no document. Never throws.
+  Future<Result<void, Failure>> clearPushToken(String uid, String deviceId);
 }
 
 /// The ID of this device, a UUID v7 made once and kept on the device (not

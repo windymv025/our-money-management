@@ -80,6 +80,7 @@ import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
 import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
 import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
 import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
+import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/pending_photo_store.dart';
@@ -792,10 +793,26 @@ Stream<bool> isOnline(Ref ref) =>
 LocalDataRepository localDataRepository(Ref ref) =>
     throw UnimplementedError('localDataRepositoryProvider must be overridden.');
 
-/// The app's single [PushService]: [NoopPushService] until push
-/// notifications exist (Story 12.3).
+/// The app's single [PushService] (Story 12.3): removes this browser's Web
+/// Push token, from the reminder settings of this device and from the
+/// browser. Nothing to remove where the reminder is not Web Push.
 @Riverpod(keepAlive: true)
-PushService pushService(Ref ref) => const NoopPushService();
+PushService pushService(Ref ref) => DevicePushService(
+  scheduler: ref.watch(reminderSchedulerProvider),
+  clearStoredToken: () async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    final id = await ref.read(deviceIdStoreProvider).read();
+    // No token in the document: nothing to remove (and no document to
+    // update, which the rules refuse).
+    final saved = await ref
+        .read(reminderSettingsRepositoryProvider)
+        .watch(uid, id)
+        .first;
+    if (saved.pushToken == null) return;
+    await ref.read(reminderSettingsRepositoryProvider).clearPushToken(uid, id);
+  },
+);
 
 /// Reloads the web page; does nothing on other platforms.
 typedef PageReloader = void Function();

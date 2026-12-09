@@ -140,6 +140,76 @@ void main() {
       },
     );
 
+    test('merges the push token and time zone of the web when given', () async {
+      final t = setUp();
+      await t.repository.save(
+        'u1',
+        'device-1',
+        const ReminderSettings(
+          enabled: true,
+          pushToken: 'tok',
+          timeZone: 'Asia/Ho_Chi_Minh',
+        ),
+      );
+      expect(t.doc.writes.single.$1, {
+        reminderEnabledField: true,
+        reminderHourField: 20,
+        reminderMinuteField: 0,
+        pushTokenField: 'tok',
+        timeZoneField: 'Asia/Ho_Chi_Minh',
+      });
+      expect(t.doc.writes.single.$2?.merge, isTrue);
+    });
+
+    test('reads the push token and time zone, an empty one as none', () {
+      final settings = reminderSettingsFrom(const {
+        reminderEnabledField: true,
+        pushTokenField: 'tok',
+        timeZoneField: 'UTC',
+      });
+      expect(settings.pushToken, 'tok');
+      expect(settings.timeZone, 'UTC');
+      final empty = reminderSettingsFrom(const {
+        pushTokenField: '',
+        timeZoneField: 7,
+      });
+      expect(empty.pushToken, isNull);
+      expect(empty.timeZone, isNull);
+    });
+
+    test('clearPushToken removes only the token field', () async {
+      final t = setUp();
+      final result = await t.repository.clearPushToken('u1', 'device-1');
+      expect(result.isOk, isTrue);
+      expect(t.doc.updates, hasLength(1));
+      expect(t.doc.updates.single.keys, [pushTokenField]);
+      expect(t.doc.writes, isEmpty);
+    });
+
+    test('clearPushToken on a device with no document is fine', () async {
+      final t = setUp(
+        error: FirebaseException(plugin: 'cloud_firestore', code: 'not-found'),
+      );
+      final result = await t.repository.clearPushToken('u1', 'device-1');
+      expect(result.isOk, isTrue);
+      expect(t.reporter.recorded, isEmpty);
+    });
+
+    test('clearPushToken refused fails and reports only the code', () async {
+      final t = setUp(
+        error: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'permission-denied',
+        ),
+      );
+      final result = await t.repository.clearPushToken('u1', 'device-1');
+      expect(result, isA<Err<void, Failure>>());
+      expect(
+        t.reporter.recorded.single.error.toString(),
+        contains('permission-denied'),
+      );
+    });
+
     test('a refused write fails and reports only the code', () async {
       final t = setUp(
         error: FirebaseException(
