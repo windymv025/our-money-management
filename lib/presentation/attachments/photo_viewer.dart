@@ -7,9 +7,14 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/attachments/attachment_thumb.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// The viewer is always dark: light text on the scrim colour in both themes.
+final Color _viewerFore = AppColors.dark.onSurface;
+final Color _viewerDim = _viewerFore.withValues(alpha: 0.38);
 
 /// Opens the full-screen viewer of [photos] at the one at [initialIndex]
 /// (Story 11.4).
@@ -107,7 +112,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     final position = l10n.photoViewerPosition(_index + 1, total);
     return Scaffold(
       key: const ValueKey('photo-viewer'),
-      backgroundColor: Colors.black,
+      backgroundColor: context.appColors.scrim,
       body: SafeArea(
         child: Column(
           children: [
@@ -124,7 +129,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                     child: IconButton(
                       key: const ValueKey('photo-viewer-close'),
                       tooltip: l10n.photoViewerClose,
-                      color: Colors.white,
+                      color: _viewerFore,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Symbols.close_rounded),
                     ),
@@ -138,16 +143,14 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                     child: Text(
                       position,
                       key: const ValueKey('photo-viewer-position'),
-                      style: AppTypography.labelLg.copyWith(
-                        color: Colors.white,
-                      ),
+                      style: AppTypography.labelLg.copyWith(color: _viewerFore),
                     ),
                   ),
                   const Spacer(),
                   TextButton.icon(
                     key: const ValueKey('photo-viewer-save'),
                     onPressed: _saving ? null : () => unawaited(_save()),
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    style: TextButton.styleFrom(foregroundColor: _viewerFore),
                     icon: const Icon(Symbols.download_rounded),
                     label: Text(l10n.photoViewerSave),
                   ),
@@ -178,8 +181,8 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                         ? () => unawaited(_go(_index - 1))
                         : null,
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white38,
+                      foregroundColor: _viewerFore,
+                      disabledForegroundColor: _viewerDim,
                       minimumSize: const Size(48, 48),
                     ),
                     icon: const Icon(Symbols.chevron_left_rounded),
@@ -191,8 +194,8 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                         ? () => unawaited(_go(_index + 1))
                         : null,
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white38,
+                      foregroundColor: _viewerFore,
+                      disabledForegroundColor: _viewerDim,
                       minimumSize: const Size(48, 48),
                     ),
                     iconAlignment: IconAlignment.end,
@@ -267,7 +270,7 @@ class _Unavailable extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: AppTypography.bodyLg.copyWith(color: Colors.white),
+        style: AppTypography.bodyLg.copyWith(color: _viewerFore),
       ),
     ),
   );
