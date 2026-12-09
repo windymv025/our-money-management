@@ -397,6 +397,21 @@ test('a page load offline gets the cached shell', async () => {
   assert.equal(answer.body, 'cached index');
 });
 
+test('the URLs of the manifest shortcuts offline get the cached shell', async () => {
+  for (const path of [
+    '/transaction/new/expense?source=pwa',
+    '/transaction/new/income?source=pwa',
+  ]) {
+    const worker = loadWorker({ routes: { [`${ORIGIN}${path}`]: new TypeError('offline') } });
+    const cache = await worker.caches.open('ourmoney-shell-B');
+    await cache.put(`${ORIGIN}/`, response('cached index'));
+
+    const answer = await worker.request(`${ORIGIN}${path}`, { mode: 'navigate' }).done();
+
+    assert.equal(answer.body, 'cached index');
+  }
+});
+
 test('a page load that takes more than 3 s gets the cached shell', async () => {
   const worker = loadWorker({ routes: { [`${ORIGIN}/`]: 'hang' } });
   const cache = await worker.caches.open('ourmoney-shell-B');

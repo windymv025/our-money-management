@@ -18,6 +18,20 @@ const String notificationRecordSource = 'notification';
 /// The value of `source` for a tap on the Quick Settings tile (Story 12.7).
 const String tileRecordSource = 'tile';
 
+/// The value of `source` for a tap on a shortcut of the app icon (Story 12.8).
+const String shortcutRecordSource = 'shortcut';
+
+/// The value of `source` for the shortcuts of the installed web app, set in
+/// `web/manifest.json` (Story 12.8).
+const String pwaRecordSource = 'pwa';
+
+/// The location a shortcut of the app icon sends for a record of [kind]
+/// (`expense`, `income` or `transfer`).
+String shortcutRecordLocation(String kind) => Uri(
+  path: '/transaction/new/$kind',
+  queryParameters: {quickRecordSourceParameter: shortcutRecordSource},
+).toString();
+
 /// The location the Quick Settings tile sends: the expense form.
 final String tileRecordLocation = Uri(
   path: '/transaction/new/expense',

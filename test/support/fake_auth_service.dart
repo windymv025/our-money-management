@@ -22,6 +22,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
@@ -364,6 +365,7 @@ Widget appWithAuth(
   ReminderScheduler? reminders,
   QuickRecordSurface? quickRecord,
   QuickNotification? quickNotification,
+  AppShortcuts? shortcuts,
   ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
@@ -432,6 +434,7 @@ Widget appWithAuth(
       reminderSchedulerProvider.overrideWithValue(reminders),
     if (quickRecord != null)
       quickRecordSurfaceProvider.overrideWithValue(quickRecord),
+    if (shortcuts != null) appShortcutsProvider.overrideWithValue(shortcuts),
     if (quickNotification != null)
       quickNotificationProvider.overrideWithValue(quickNotification),
     if (reminderSettings != null)

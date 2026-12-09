@@ -49,6 +49,7 @@ dependencies:
   package_info_plus: 10.2.2
   path_provider: 2.1.6
   phosphor_flutter: 2.1.0
+  quick_actions: 1.1.1
   riverpod_annotation: 4.0.8
   sentry: 10.7.0
   share_plus: 13.3.1

@@ -65,6 +65,7 @@ import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/attachment_storage.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -879,6 +880,11 @@ ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
 /// override it.
 @Riverpod(keepAlive: true)
 QuickRecordSurface quickRecordSurface(Ref ref) => const NoQuickRecordSurface();
+
+/// The shortcuts of the app icon (Story 12.8): none by default; `bootstrap`
+/// overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+AppShortcuts appShortcuts(Ref ref) => const NoAppShortcuts();
 
 /// The ongoing quick-record notification (Story 12.6): none by default;
 /// `bootstrap` overrides it on Android. Tests override it.

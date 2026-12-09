@@ -12,6 +12,7 @@ import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/household/role_change_snackbar.dart';
 import 'package:our_money/presentation/quick_notification/quick_notification_controller.dart';
 import 'package:our_money/presentation/reminders/reminder_controller.dart';
+import 'package:our_money/presentation/shortcuts/app_shortcuts_sync.dart';
 import 'package:our_money/presentation/sync/connectivity_announcer.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
@@ -87,7 +88,9 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// store of the Android quick-record widget up to date (Story 12.4) and
 /// [periodTotalsWidgetSyncProvider] that of the Period totals widget
 /// (Story 12.5); [quickNotificationReconcilerProvider] keeps the ongoing
-/// quick-record notification shown or removed (Story 12.6).
+/// quick-record notification shown or removed (Story 12.6) and
+/// [appShortcutsSyncProvider] sets or removes the shortcuts of the app icon
+/// (Story 12.8).
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -121,6 +124,7 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(quickRecordEntryProvider, (_, _) {})
       ..listen(quickNotificationReconcilerProvider, (_, _) {})
       ..listen(quickRecordWidgetSyncProvider, (_, _) {})
+      ..listen(appShortcutsSyncProvider, (_, _) {})
       ..listen(periodTotalsWidgetSyncProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));

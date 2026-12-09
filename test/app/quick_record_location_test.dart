@@ -80,4 +80,21 @@ void main() {
       }
     });
   });
+
+  group('shortcutRecordLocation', () {
+    test('builds the locations of the shortcuts, which pass the gate', () {
+      for (final kind in ['expense', 'income', 'transfer']) {
+        final location = shortcutRecordLocation(kind);
+        expect(location, '/transaction/new/$kind?source=shortcut');
+        expect(allowedQuickRecordLocation(location), location);
+      }
+    });
+
+    test('the locations of the web manifest pass the gate', () {
+      for (final kind in ['expense', 'income']) {
+        final location = '/transaction/new/$kind?source=$pwaRecordSource';
+        expect(allowedQuickRecordLocation(location), location);
+      }
+    });
+  });
 }

@@ -41,6 +41,7 @@ import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -64,6 +65,7 @@ import 'package:our_money/services/impl/notifications/method_channel_quick_notif
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/impl/push/web_reminder_scheduler.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
+import 'package:our_money/services/impl/shortcuts/quick_actions_app_shortcuts.dart';
 import 'package:our_money/services/impl/widgets/method_channel_quick_record_surface.dart';
 import 'package:our_money/services/quick_notification.dart';
 import 'package:our_money/services/quick_record_surface.dart';
@@ -202,6 +204,7 @@ void bootstrap(
   ReminderScheduler? reminders,
   QuickRecordSurface? quickRecord,
   QuickNotification? quickNotification,
+  AppShortcuts? shortcuts,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -359,6 +362,12 @@ void bootstrap(
                   (!isWeb && defaultTargetPlatform == TargetPlatform.android
                       ? MethodChannelQuickRecordSurface()
                       : const NoQuickRecordSurface()),
+            ),
+            appShortcutsProvider.overrideWithValue(
+              shortcuts ??
+                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                      ? QuickActionsAppShortcuts()
+                      : const NoAppShortcuts()),
             ),
             quickNotificationProvider.overrideWithValue(
               quickNotification ??
