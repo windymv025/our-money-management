@@ -16,6 +16,7 @@ import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/attachments/attachment_uploader.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
@@ -1370,8 +1371,13 @@ AttachmentStorage attachmentStorage(Ref ref) => const NoAttachmentStorage();
 
 /// The photos shown so far, by attachment ID, so a thumbnail does not read
 /// its file again each time it is built; at most [attachmentBytesCacheSize].
+/// A new ledger scope (sign-out, another household or user) starts it empty,
+/// so no photo of a private zone outlives its holder's session.
 @Riverpod(keepAlive: true)
-Map<String, Uint8List> attachmentBytesCache(Ref ref) => {};
+Map<String, Uint8List> attachmentBytesCache(Ref ref) {
+  ref.watch(ledgerScopeProvider);
+  return {};
+}
 
 /// How many photos [attachmentBytesCacheProvider] keeps.
 const int attachmentBytesCacheSize = 40;
@@ -1390,9 +1396,22 @@ Future<Uint8List?> attachmentBytes(
   final cache = ref.watch(attachmentBytesCacheProvider);
   final cached = cache[id];
   if (cached != null) return cached;
-  final bytes =
-      await ref.watch(pendingPhotoStoreProvider).read(id) ??
-      await ref.watch(attachmentStorageProvider).download(path);
+  final pending = ref.watch(pendingPhotoStoreProvider);
+  var bytes = await pending.read(id);
+  if (bytes == null && status == AttachmentStatus.pendingMove.wireName) {
+    // A photo moved before its upload finished: its bytes wait on the
+    // device under the ID of the document it moved from (`path` is that
+    // document's file).
+    final from = ref
+        .read(ledgerStoreProvider)
+        ?.current
+        .snapshot
+        .attachments
+        .where((other) => other.path == path)
+        .firstOrNull;
+    if (from != null) bytes = await pending.read(from.id);
+  }
+  bytes ??= await ref.watch(attachmentStorageProvider).download(path);
   if (bytes != null) {
     cache[id] = bytes;
     while (cache.length > attachmentBytesCacheSize) {

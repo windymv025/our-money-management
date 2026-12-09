@@ -151,7 +151,11 @@ final class AttachmentUploader {
       if (_disposed) return;
       if (photo.createdBy != _uid) continue;
       if (photo.isDeleted) {
-        await _clean(photo, movingFrom);
+        try {
+          await _clean(photo, movingFrom);
+        } on Object {
+          _markFailed(photo.id, isFailed: true);
+        }
         continue;
       }
       try {
@@ -173,7 +177,15 @@ final class AttachmentUploader {
   /// A removed photo: its bytes go, and so does its file once uploaded,
   /// unless a move still has to copy it.
   Future<void> _clean(Attachment photo, Set<String?> movingFrom) async {
-    if (movingFrom.contains(photo.path)) return;
+    if (movingFrom.contains(photo.path)) {
+      // A move copies this file: a photo that moved before its upload
+      // finished is uploaded now, for the copy to find it.
+      if (photo.status == AttachmentStatus.pendingUpload) {
+        final bytes = await _photos.read(photo.id);
+        if (bytes != null) await _storage.put(photo.path, bytes);
+      }
+      return;
+    }
     if (photo.status != AttachmentStatus.uploaded) {
       await _photos.delete(photo.id);
       _markFailed(photo.id, isFailed: false);
@@ -228,8 +240,17 @@ final class AttachmentUploader {
   Future<bool> _markUploaded(Attachment stale) async {
     final photo = _store.current.snapshot.attachment(stale.id);
     if (photo == null || photo.isDeleted) {
-      await _storage.delete(stale.path);
-      await _photos.delete(stale.id);
+      // A live move still copies this file and may need these bytes.
+      final copied = _store.current.snapshot.attachments.any(
+        (other) =>
+            !other.isDeleted &&
+            other.status == AttachmentStatus.pendingMove &&
+            other.sourcePath == stale.path,
+      );
+      if (!copied) {
+        await _storage.delete(stale.path);
+        await _photos.delete(stale.id);
+      }
       _markFailed(stale.id, isFailed: false);
       return false;
     }
