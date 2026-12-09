@@ -12,6 +12,7 @@ import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 
 import '../../support/auth_harness.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_quick_record_surface.dart';
@@ -55,6 +56,7 @@ void main() {
     MemoryLedgerServer? server,
     String? location,
     bool settle = true,
+    bool lock = false,
   }) => pumpAuthApp(
     tester,
     auth: auth ?? FakeAuthService.signedIn(),
@@ -69,6 +71,7 @@ void main() {
     locale: locale,
     location: location,
     settle: settle,
+    appLock: lock ? lockedConfig() : null,
   );
 
   ProviderContainer containerOf(WidgetTester tester) =>
@@ -102,6 +105,13 @@ void main() {
         data.templates.first.location,
         '/transaction/new/expense?template=t0&source=widget',
       );
+    });
+
+    testWidgets('while the app lock is on holds no Mẫu name', (tester) async {
+      await pump(tester, lock: true);
+      final data = surface.stored!;
+      expect(data.canRecord, isTrue);
+      expect(data.templates, isEmpty);
     });
 
     testWidgets('carries no amount and every location passes the gate', (

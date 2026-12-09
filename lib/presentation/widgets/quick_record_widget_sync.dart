@@ -10,6 +10,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -144,7 +145,10 @@ class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
       unawaited(surface.writeTile(tile));
     }
     var templates = const <TransactionTemplateLabel>[];
-    if (canRecord) {
+    // Like the figures of the period widget, Mẫu names stay off the home
+    // screen while the app lock is on.
+    final lockOn = ref.watch(appLockControllerProvider).enabled;
+    if (canRecord && !lockOn) {
       final ledger = ref.watch(ledgerStateProvider).value;
       if (ledger == null || !ledger.loaded) return;
       templates = [
