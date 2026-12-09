@@ -32,6 +32,7 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -293,6 +294,10 @@ abstract final class AppRoutes {
   /// With [date] (a day heading, Story 4.12) the form starts on that day,
   /// `?date=YYYY-MM-DD`; with [accountId] (money account details) it starts
   /// with that account, `?account=<id>`. Both are in-app only.
+  ///
+  /// With [copyOfId] (Story 11.1) the form starts as a copy of that
+  /// transaction, `?copy=<id>`, on the day and time of the original with
+  /// [keepDate] (`&keepDate=1`), otherwise on now.
   static String newTransaction(
     TransactionKind kind, {
     String? templateId,
@@ -301,6 +306,8 @@ abstract final class AppRoutes {
     int? amountMinor,
     CalendarDay? date,
     String? accountId,
+    String? copyOfId,
+    bool keepDate = false,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -309,12 +316,20 @@ abstract final class AppRoutes {
       if (amountMinor != null) transactionAmountParameter: '$amountMinor',
       if (date != null) transactionDateParameter: date.iso,
       transactionAccountParameter: ?accountId,
+      transactionCopyParameter: ?copyOfId,
+      if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
+  static const String transactionCopyParameter = 'copy';
+
+  /// Query parameter: a copy keeps the day and time of the original.
+  static const String transactionKeepDateParameter = 'keepDate';
 
   /// Query parameter of the day S11 starts on (Story 4.12).
   static const String transactionDateParameter = 'date';
@@ -404,6 +419,27 @@ abstract final class AppRoutes {
       '/budgets/edit/${Uri.encodeComponent(categoryId)}'
       '/${Uri.encodeComponent(periodLabel)}';
 
+  /// The route of the day note form (S15, Story 11.3) for a new note: a root
+  /// route, outside the shell. Its query holds the day it starts on
+  /// ([transactionDateParameter]).
+  static const String newDayNotePath = '/day-notes/new';
+
+  /// The location of S15 for a new note on [day] (today when `null`).
+  static String newDayNote([CalendarDay? day]) => Uri(
+    path: newDayNotePath,
+    queryParameters: day == null ? null : {transactionDateParameter: day.iso},
+  ).toString();
+
+  /// Path parameter of the note ID under [editDayNotePath].
+  static const String dayNoteIdParameter = 'dayNoteId';
+
+  /// The route of S15 for an existing note.
+  static const String editDayNotePath = '/day-notes/edit/:$dayNoteIdParameter';
+
+  /// The location of S15 for note [id]: `/day-notes/edit/<id>`.
+  static String editDayNote(String id) =>
+      '/day-notes/edit/${Uri.encodeComponent(id)}';
+
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
@@ -459,7 +495,9 @@ abstract final class AppRoutes {
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
 /// Household settings (S23), the templates (S31), the recurring
 /// transactions (S32) and the trash (S33) have their screens; the budget
-/// form (Story 10.1) is a root route at [AppRoutes.editBudget]; any other
+/// form (Story 10.1) is a root route at [AppRoutes.editBudget], the day note
+/// form (S15, Story 11.3) at [AppRoutes.newDayNote] and
+/// [AppRoutes.editDayNote]; any other
 /// destination shows its empty state until its feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
@@ -587,6 +625,20 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newDayNotePath,
+    builder: (_, state) => DayNoteFormScreen(
+      date: calendarDayOfQuery(
+        state.uri.queryParameters[AppRoutes.transactionDateParameter],
+      ),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editDayNotePath,
+    builder: (_, state) => DayNoteFormScreen(
+      noteId: state.pathParameters[AppRoutes.dayNoteIdParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.editBudgetPath,
     builder: (_, state) => BudgetFormScreen(
       categoryId: state.pathParameters[AppRoutes.budgetCategoryParameter]!,
@@ -607,6 +659,10 @@ List<RouteBase> appRoutes() => [
       ),
       accountId:
           state.uri.queryParameters[AppRoutes.transactionAccountParameter],
+      copyOfId: state.uri.queryParameters[AppRoutes.transactionCopyParameter],
+      copyKeepDate:
+          state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
+          '1',
     ),
   ),
   GoRoute(

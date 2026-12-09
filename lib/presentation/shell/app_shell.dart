@@ -16,8 +16,10 @@ import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/sync_issue_announcer.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The adaptive navigation frame around the four tab branches (Trang chủ,
 /// Sổ, Báo cáo, Tài khoản).
@@ -91,6 +93,22 @@ class _AppShellState extends ConsumerState<AppShell> {
         child: navigationShell,
       );
     }
+    return KeyboardShortcutsLayer(
+      onNewTransaction: canRecord
+          ? () => unawaited(
+              openRecordForm(
+                context,
+                kind: TransactionKind.expense,
+                accountId: openAccountIdOf(context),
+                returnFocus: _recordFocus,
+              ),
+            )
+          : null,
+      child: _compactLayout(canRecord),
+    );
+  }
+
+  Widget _compactLayout(bool canRecord) {
     return Scaffold(
       extendBody: true,
       body: navigationShell,
@@ -194,52 +212,66 @@ class _SidebarFrameState extends ConsumerState<SidebarFrame> {
     final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSidebarNav(
-            selected: sidebarDestinationFor(location),
-            onSelected: widget.onSelected,
-            pendingCount: pendingCount,
-            household: household == null
-                ? null
-                : HouseholdIdentity(household: household),
-            account: account == null
-                ? null
-                : sidebarAccountOf(
-                    displayName: account.name,
-                    email: account.email,
-                    role: household == null
-                        ? null
-                        : roleLabel(l10n, household.role),
-                  ),
-            onSignOut: () => unawaited(showSignOutDialog(context)),
-            onRecord: canRecord
-                ? () => unawaited(
-                    openRecordForm(
-                      context,
-                      kind: TransactionKind.expense,
-                      accountId: openAccountIdOf(context),
-                      returnFocus: _sidebarRecordFocus,
+    void recordNew() => unawaited(
+      openRecordForm(
+        context,
+        kind: TransactionKind.expense,
+        accountId: openAccountIdOf(context),
+        returnFocus: _sidebarRecordFocus,
+      ),
+    );
+    return KeyboardShortcutsLayer(
+      onNewTransaction: canRecord ? recordNew : null,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSidebarNav(
+                  selected: sidebarDestinationFor(location),
+                  onSelected: widget.onSelected,
+                  pendingCount: pendingCount,
+                  household: household == null
+                      ? null
+                      : HouseholdIdentity(household: household),
+                  account: account == null
+                      ? null
+                      : sidebarAccountOf(
+                          displayName: account.name,
+                          email: account.email,
+                          role: household == null
+                              ? null
+                              : roleLabel(l10n, household.role),
+                        ),
+                  onSignOut: () => unawaited(showSignOutDialog(context)),
+                  onRecord: canRecord ? recordNew : null,
+                  recordFocusNode: _sidebarRecordFocus,
+                  onShowShortcuts: () =>
+                      unawaited(showKeyboardShortcutsDialog(context)),
+                ),
+                // The sidebar already keeps clear of the left system inset.
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    role: SemanticsRole.main,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: true,
+                      child: widget.child,
                     ),
-                  )
-                : null,
-            recordFocusNode: _sidebarRecordFocus,
-          ),
-          // The sidebar already keeps clear of the left system inset.
-          Expanded(
-            child: Semantics(
-              container: true,
-              role: SemanticsRole.main,
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: true,
-                child: widget.child,
-              ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            // The first stop of the Tab order; it shows only with the focus.
+            const Positioned(
+              top: AppSpacing.spaceSm,
+              left: AppSpacing.spaceSm,
+              child: SkipToTableLink(),
+            ),
+          ],
+        ),
       ),
     );
   }

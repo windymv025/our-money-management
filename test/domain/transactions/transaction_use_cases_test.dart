@@ -196,6 +196,24 @@ void main() {
       expect(doc['write_op'], 'create');
     });
 
+    test('a draft with origin copy is stored as a copy (Story 11.1)', () async {
+      final base = _draft();
+      final result = await env.record(
+        TransactionDraft(
+          kind: base.kind,
+          amount: base.amount,
+          categoryId: base.categoryId,
+          accountId: base.accountId,
+          occurredOn: base.occurredOn,
+          occurredAt: base.occurredAt,
+          origin: TransactionOrigin.copy,
+        ),
+      );
+      expect(result.isOk, isTrue);
+      expect(env.doc('tx1')!['origin'], 'copy');
+      expect(env.doc('tx1')!['kind'], 'expense');
+    });
+
     test('records an income on a subcategory-free income category', () async {
       final result = await env.record(
         _draft(

@@ -139,6 +139,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -171,6 +172,7 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -180,6 +182,7 @@ import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_servic
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
 
+import 'support/fake_photo_picker.dart';
 import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
@@ -381,6 +384,11 @@ void main() {
           // The share sheet or the download would leave the app: the test
           // keeps the files instead.
           fileSharerProvider.overrideWithValue(sharedFiles),
+          photoPickerProvider.overrideWithValue(FakePhotoPicker()),
+          // The real Storage adapter, on the Storage Emulator.
+          attachmentStorageProvider.overrideWithValue(
+            FirebaseAttachmentStorage(),
+          ),
           importFilePickerProvider.overrideWithValue(importPicker),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
@@ -1042,6 +1050,22 @@ void main() {
     // expense category for this period; the document `budgets/{id}` is on the
     // server and the tab shows the limit; it ends on the hub.
     await _budgets(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.3: Sổ › Notes: the owner creates a day note on S15 (a
+    // colour, a text); the card is in the list and the document
+    // `day_notes/{id}` is on the server; it ends on the hub.
+    await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
+    // upload), S12 shows them and opens the viewer; it ends on the hub.
+    await _receiptPhotos(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.5: the keyboard on an expanded window: the skip link, `N`,
+    // `/` and Esc; it ends on the hub.
+    await _desktopKeyboard(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
@@ -4982,8 +5006,25 @@ Future<void> _book(
   }
   expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
+  // the expense and not saved; closing it changes nothing.
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));
+  await _tap(tester, find.byKey(const ValueKey('transaction-copy-today')));
+  await _pumpUntilFound(tester, find.text(l10n.recordCopyTitle));
+  await takeScreenshot(binding, tester, '22b1-transaction-copy');
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));
+  // Story 11.2: a long press starts the selection mode with the batch
+  // action bar "Đã chọn 1"; ✕ leaves it.
+  await scrollTo(row(expense.id));
+  await tester.longPress(row(expense.id));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('batch-action-bar')));
+  expect(find.text(l10n.bookSelectionCount(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '22b2-batch-selection');
+  await _tap(tester, find.byKey(const ValueKey('batch-exit')));
+  expect(find.byKey(const ValueKey('batch-action-bar')), findsNothing);
 
   // S12 of the transfer: "Nguồn", "Đích" and its fee, no category.
   await scrollTo(row(transfer.id));
@@ -5101,6 +5142,7 @@ Future<void> _book(
   // 5. S14 on an expanded window: Tab into the table, Enter, Escape.
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
   final tableFocus = Focus.of(
@@ -6684,6 +6726,7 @@ Future<void> _bookFilter(
   final account = snapshot().account(accountId)!;
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
   // "Bộ lọc" opens a popover with a row for each field.
@@ -10385,6 +10428,69 @@ Future<void> _accountKinds(
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
+/// Story 11.3: the owner opens the book's "Notes" view, taps "Tạo", writes a
+/// note on S15 with a colour and saves; the card shows in the list and the
+/// server has the document in the shared book. The book goes back to "Ngày".
+Future<void> _dayNotes(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  const text = 'Sinh nhật mẹ, chi nhiều';
+
+  // 1. Sổ › Notes: nothing yet, and "Tạo" for the owner.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _tap(tester, find.byKey(const ValueKey('book-view-notes')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  expect(find.byKey(const ValueKey('book-notes-empty')), findsOneWidget);
+  await takeScreenshot(binding, tester, '29a-notes-empty');
+
+  // 2. "Tạo": S15 with the colours; a text and "Tím".
+  await _tap(tester, find.byKey(const ValueKey('book-notes-create')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('day-note-text')));
+  await _enterText(tester, find.byKey(const ValueKey('day-note-text')), text);
+  await _tap(tester, find.byKey(const ValueKey('day-note-color-chart-1')));
+  await takeScreenshot(binding, tester, '29b-day-note-form');
+
+  // 3. "Lưu": back in the list, with the card.
+  await _tap(tester, find.byKey(const ValueKey('day-note-save')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  await _pumpUntilFound(tester, find.text(text));
+  await takeScreenshot(binding, tester, '29c-day-note-card');
+
+  // 4. The server has the note in the shared book.
+  final docs = await _readLedgerDocs(householdId, 'day_notes', 1);
+  final stored = docs.single;
+  expect(stored['text']?['stringValue'], text);
+  expect(stored['color']?['stringValue'], 'chart-1');
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 5. A search for the words (no accents) lists the note; other words none.
+  await _tap(tester, find.byKey(const ValueKey('book-search-button')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('book-search')),
+    'sinh nhat',
+  );
+  expect(find.text(text), findsOneWidget);
+  await _enterText(tester, find.byKey(const ValueKey('book-search')), 'zzz');
+  expect(find.byKey(const ValueKey('book-notes-no-match')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('book-search-close')));
+
+  // The book shows "Ngày" again for the steps that follow.
+  await _tap(tester, find.byKey(const ValueKey('book-view-day')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-list')));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
 /// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
 /// sách", picks an expense category, types a limit and saves; the tab shows
 /// it, and the server has `budgets/{budgetId(category, period label)}`; then
@@ -10509,6 +10615,167 @@ Future<void> _budgets(
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.4: the owner records an expense on S11 with two receipt photos
+/// from the (fake) gallery: the row shows both "Chờ tải"; "Lưu" writes the
+/// expense and two `attachments` documents in the same batch; the upload
+/// task puts the files in the Storage Emulator and marks them `uploaded`;
+/// S12 shows the thumbnails and the full-screen viewer opens at "Ảnh 1 trên
+/// 2", goes to the next and closes.
+Future<void> _receiptPhotos(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // 1. S11: an expense of 7.000 in the first category, on the last account.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.ofDigit(7).name}')),
+  );
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+
+  // 2. "Ảnh" › the gallery: two thumbnails, each "Chờ tải".
+  await _tap(tester, find.byKey(const ValueKey('record-form-photos')));
+  await _tap(tester, find.byKey(const ValueKey('photo-source-gallery')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('record-form-photo-row')),
+  );
+  expect(find.text(l10n.recordPhotosCount(2)), findsOneWidget);
+  expect(find.text(l10n.photoPending), findsNWidgets(2));
+  await takeScreenshot(binding, tester, '29d-receipt-photos-form');
+
+  // 3. "Lưu": the expense and the two photo documents, together.
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(7000))),
+  );
+  final docs = await _readLedgerDocs(householdId, 'attachments', 2);
+  expect(docs, hasLength(2));
+  final transactionId = docs.first['transaction_id']!['stringValue']! as String;
+  for (final doc in docs) {
+    expect(doc['transaction_id']!['stringValue'], transactionId);
+    expect(doc['path']!['stringValue'], startsWith('households/$householdId/'));
+    expect(doc['write_op']!['stringValue'], anyOf('create', 'update'));
+  }
+
+  // 4. The upload task marks both uploaded; the transaction is not touched
+  // by it (its `write_id` is the one of the save).
+  final deadline = DateTime.now().add(const Duration(seconds: 60));
+  var uploaded = false;
+  while (!uploaded && DateTime.now().isBefore(deadline)) {
+    final now = await _readLedgerDocs(householdId, 'attachments', 2);
+    uploaded = now.every((doc) => doc['status']!['stringValue'] == 'uploaded');
+    if (!uploaded) {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+  expect(uploaded, isTrue);
+
+  // 5. S12: two thumbnails; a tap opens the viewer on "Ảnh 1 trên 2".
+  router.go(AppRoutes.transactionDetail(AppDestination.book, transactionId));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('transaction-detail-photos')),
+  );
+  await takeScreenshot(binding, tester, '29e-receipt-photos-detail');
+  final first = find.descendant(
+    of: find.byKey(const ValueKey('transaction-detail-photos')),
+    matching: find.byType(Image),
+  );
+  await _tap(tester, first.first);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('photo-viewer')));
+  expect(find.text(l10n.photoViewerPosition(1, 2)), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-next')));
+  expect(find.text(l10n.photoViewerPosition(2, 2)), findsOneWidget);
+  await takeScreenshot(binding, tester, '29f-receipt-photo-viewer');
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-close')));
+  expect(find.byKey(const ValueKey('photo-viewer')), findsNothing);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.5: on an expanded window the first Tab on the book is the skip
+/// link "Bỏ qua tới bảng Giao dịch" and Enter moves into the table; `N` opens
+/// S11 and Esc closes it; `/` moves to the search field.
+Future<void> _desktopKeyboard(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  final tableFocus = Focus.of(
+    tester.element(find.byKey(const ValueKey('book-table'))),
+  );
+
+  // 1. The first Tab is the skip link; Enter goes into the table.
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.skipToTable), findsOneWidget);
+  await takeScreenshot(binding, tester, '29g-keyboard-skip-link');
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(tableFocus.hasPrimaryFocus, isTrue);
+
+  // 2. `N` opens a new transaction; Esc closes the empty form.
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+  await _pumpUntilFound(tester, find.byType(RecordFormPanel));
+  await takeScreenshot(binding, tester, '29h-keyboard-new-transaction');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
+  expect(find.byType(RecordFormPanel), findsNothing);
+
+  // 3. `/` moves to the search field.
+  await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+  await tester.pumpAndSettle();
+  expect(
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>(),
+    isNotNull,
+  );
+
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

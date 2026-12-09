@@ -14,6 +14,7 @@ String bookViewModeLabel(AppLocalizations l10n, BookViewMode mode) =>
       BookViewMode.week => l10n.bookViewWeek,
       BookViewMode.month => l10n.bookViewMonth,
       BookViewMode.summary => l10n.bookViewSummary,
+      BookViewMode.notes => l10n.bookViewNotes,
     };
 
 /// DESIGN `view-switcher` of the book (UX-DR187): Ngày · Lịch · Tuần ·

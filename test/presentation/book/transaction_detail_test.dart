@@ -50,6 +50,7 @@ const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
 const ValueKey<String> _edit = ValueKey('transaction-detail-edit');
 const ValueKey<String> _delete = ValueKey('transaction-detail-delete');
+const ValueKey<String> _copy = ValueKey('transaction-detail-copy');
 const ValueKey<String> _repin = ValueKey('transaction-detail-repin');
 const ValueKey<String> _privateReason = ValueKey(
   'transaction-detail-private-reason',
@@ -299,6 +300,89 @@ void main() {
 
     await pumpDetail(tester, role: HouseholdRole.viewer);
     expect(_detail, findsOneWidget);
+    expect(find.byKey(_edit), findsNothing);
+    expect(find.byKey(_delete), findsNothing);
+  });
+
+  testWidgets('"Sao chép Giao dịch" (Story 11.1): a recorder sees it with a '
+      'menu of two choices, a viewer does not; none for a fee', (tester) async {
+    for (final role in [HouseholdRole.owner, HouseholdRole.editor]) {
+      await pumpDetail(tester, role: role);
+      expect(find.byKey(_copy), findsOneWidget, reason: '$role');
+      expect(find.byTooltip(vi.transactionDetailCopy), findsOneWidget);
+      await tester.tap(find.byKey(_copy));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.transactionCopyKeepDate), findsOneWidget);
+      expect(find.text(vi.transactionCopyToday), findsOneWidget);
+    }
+
+    await pumpDetail(tester, role: HouseholdRole.viewer);
+    expect(find.byKey(_copy), findsNothing);
+
+    await pumpDetail(tester, id: 'tx-ck-fee');
+    expect(find.byKey(_copy), findsNothing);
+  });
+
+  testWidgets('"Sao chép" opens S11 as a copy', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(_copy));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(vi.transactionCopyKeepDate));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.recordCopyTitle), findsOneWidget);
+  });
+
+  for (final (label, keep) in [
+    ('Giữ ngày gốc', true),
+    ('Lấy hôm nay', false),
+  ]) {
+    testWidgets('"$label" pushes a copy location '
+        '${keep ? 'with' : 'without'} keepDate=1', (tester) async {
+      final router = await pumpDetail(tester);
+      await tester.tap(find.byKey(_copy));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(keep ? vi.transactionCopyKeepDate : vi.transactionCopyToday),
+      );
+      await tester.pumpAndSettle();
+      final location = router.state.uri.toString();
+      expect(location, contains('copy=tx-chi'));
+      expect(location.contains('keepDate=1'), keep);
+    });
+  }
+
+  testWidgets('a balance adjustment has no copy button', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'tx-adj',
+      ledger: TestLedger(
+        bookLedger([
+          (_taggedExpense as Expense).copyWith(
+            id: 'tx-adj',
+            origin: TransactionOrigin.adjustment,
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_copy), findsNothing);
+  });
+
+  testWidgets("a transaction on another member's private fund can be copied "
+      'but not changed', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'to-pf',
+      ledger: TestLedger(
+        bookLedger([
+          (bookTransfer as Transfer).copyWith(
+            id: 'to-pf',
+            to: const AccountRef.privateFundOf('m-lan'),
+            createdBy: 'uid-lan',
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_copy), findsOneWidget);
     expect(find.byKey(_edit), findsNothing);
     expect(find.byKey(_delete), findsNothing);
   });

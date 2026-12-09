@@ -160,7 +160,7 @@ void main() {
   });
 
   testWidgets('Tab goes amount → Danh mục → Tài khoản tiền → Ghi chú → Tag → '
-      'Ngày giờ → Lưu; Shift+Tab from the amount reaches the type', (
+      'Ảnh → Ngày giờ → Lưu; Shift+Tab from the amount reaches the type', (
     tester,
   ) async {
     seedLastUsed(server, walletId);
@@ -177,13 +177,14 @@ void main() {
       recordAccount,
       recordNote,
       recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,
       recordSave,
     ];
     final seen = <Key?>[_focused(keys)];
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 9; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       seen.add(_focused(keys));
@@ -194,6 +195,7 @@ void main() {
       recordAccount,
       recordNote,
       recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,

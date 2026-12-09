@@ -46,6 +46,7 @@ class SummaryStrip extends StatelessWidget {
     this.carryOver,
     this.inPeriod = false,
     this.matchCount,
+    this.matchAction,
     this.showScope = true,
     this.adjustmentsExcluded = false,
     this.selectedKind,
@@ -74,6 +75,10 @@ class SummaryStrip extends StatelessWidget {
   /// How many rows the results have, or `null` when the strip is not that of
   /// results.
   final int? matchCount;
+
+  /// A button after the "N Giao dịch khớp" line, such as "Chọn tất cả kết
+  /// quả" (Story 11.2); only with a [matchCount].
+  final Widget? matchAction;
 
   /// Whether the [ScopeNote] shows under the strip.
   final bool showScope;
@@ -194,24 +199,21 @@ class SummaryStrip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (matchCount != null) ...[
-                Wrap(
-                  spacing: AppSpacing.spaceSm,
-                  runSpacing: AppSpacing.space2xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      l10n.bookResultsTitle,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
-                      ),
+                _ResultsLine(
+                  title: Text(
+                    l10n.bookResultsTitle,
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
                     ),
-                    Text(
-                      l10n.bookFilterMatchCount(matchCount),
-                      style: AppTypography.bodySm.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                  ),
+                  count: Text(
+                    l10n.bookFilterMatchCount(matchCount),
+                    style: AppTypography.bodySm.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
-                  ],
+                  ),
+                  action: matchAction,
+                  oneLine: !stacked,
                 ),
                 const SizedBox(height: AppSpacing.spaceXs),
               ],
@@ -405,3 +407,52 @@ String _spokenChoice(
   String money,
   bool selected,
 ) => '${selected ? l10n.summaryStripKindSelected(label) : label} $money';
+
+/// The line above the figures of a search: "Kết quả", "N Giao dịch khớp" and,
+/// when there is one, an action at the end. It stays one line tall, so the
+/// action does not push the figures down.
+class _ResultsLine extends StatelessWidget {
+  const new({
+    required this.title,
+    required this.count,
+    required this.oneLine,
+    this.action,
+  });
+
+  final Widget title;
+  final Widget count;
+  final Widget? action;
+
+  /// Whether the text is small enough to keep the line on one row; at large
+  /// text sizes the parts wrap.
+  final bool oneLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    if (action == null || !oneLine) {
+      return Wrap(
+        spacing: AppSpacing.spaceSm,
+        runSpacing: AppSpacing.space2xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [title, count, ?action],
+      );
+    }
+    // Each part shrinks before it wraps: the line stays one row tall.
+    return Row(
+      children: [
+        title,
+        const SizedBox(width: AppSpacing.spaceSm),
+        Flexible(
+          child: FittedBox(fit: BoxFit.scaleDown, child: count),
+        ),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FittedBox(fit: BoxFit.scaleDown, child: action),
+          ),
+        ),
+      ],
+    );
+  }
+}

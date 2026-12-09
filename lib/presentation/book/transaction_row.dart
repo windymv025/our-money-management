@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
@@ -13,6 +14,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
@@ -174,11 +176,25 @@ class BookAmount extends StatelessWidget {
 /// Screen readers read the whole row as one button with one sentence
 /// ([BookLabels.spokenSentence]), which always says the day and the time;
 /// a tap or Enter opens the details (S12, [showTransactionDetail]) once at
-/// a time, and closing them gives the focus back to the row. No long
-/// press, no swipe.
+/// a time, and closing them gives the focus back to the row. No swipe.
+///
+/// A [selectable] row (the book, Story 11.2) of a member who may record
+/// starts the selection mode on a long press, or on the screen reader action
+/// "Chọn nhiều". While the book is in that mode, a [RowCheckbox] replaces the
+/// icon, a tap chooses or unchooses the row and the chosen row is on
+/// `surface-container`. A row with another member's private fund is off, but
+/// still takes the focus, and screen readers read why.
 class TransactionRow extends ConsumerStatefulWidget {
   /// Creates the row of [entry].
-  const new({super.key, required this.entry, required this.moment});
+  const new({
+    super.key,
+    required this.entry,
+    required this.moment,
+    this.selectable = false,
+  });
+
+  /// Whether the row can be chosen for a bulk edit.
+  final bool selectable;
 
   /// The row's transaction and the fee of a transfer.
   final BookEntry entry;
@@ -255,6 +271,24 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       syncReviewProvider.select((review) => syncRowStateOf(review, entry)),
     );
     final transaction = entry.transaction;
+    final id = transaction.id;
+    final canSelect = widget.selectable && ref.watch(canSelectRowsProvider);
+    final selecting =
+        canSelect &&
+        ref.watch(rowSelectionProvider.select((state) => state.active));
+    final selected =
+        selecting &&
+        ref.watch(rowSelectionProvider.select((s) => s.ids.contains(id)));
+    final blocked =
+        canSelect &&
+        rowBlocked(transaction, ref.watch(ledgerScopeProvider)?.uid);
+    final selection = ref.read(rowSelectionProvider.notifier);
+    final tap = selecting
+        ? (blocked ? () {} : () => selection.toggle(id))
+        : () => unawaited(_open());
+    final startSelecting = canSelect && !selecting && !blocked
+        ? () => selection.enter(id)
+        : null;
     final now = ref.watch(appClockProvider)();
     // Screen readers always hear the day too (UX-DR306); the book shows
     // only the time, its day heading has the day.
@@ -330,7 +364,9 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         final amountWidth = _amountWidth(context, amountStyle, language);
         final beside =
             amountWidth <= constraints.maxWidth * transactionRowAmountMaxShare;
-        final leading = transaction is Transfer
+        final leading = selecting
+            ? RowCheckbox(selected: selected, enabled: !blocked)
+            : transaction is Transfer
             ? const CategoryIcon.transfer(
                 size: TransactionRowTokens.leadingIconSize,
               )
@@ -432,26 +468,38 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         );
       },
     );
+    final spoken = labels.spokenSentence(
+      entry,
+      moment: dayAndTime,
+      pending: pending,
+      notice: sync.text(l10n),
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
-        label: labels.spokenSentence(
-          entry,
-          moment: dayAndTime,
-          pending: pending,
-          notice: sync.text(l10n),
-        ),
-        onTap: () => unawaited(_open()),
+        selected: selecting ? selected : null,
+        enabled: selecting && blocked ? false : null,
+        label: selecting && blocked
+            ? '$spoken. ${blockedReasonText(l10n, labels, transaction)}'
+            : spoken,
+        onTap: tap,
+        onLongPress: startSelecting,
+        customSemanticsActions: {
+          CustomSemanticsAction(label: l10n.bookSelectMultiple):
+              ?startSelecting,
+        },
         excludeSemantics: true,
         child: _RejectedEdge(
           shown: sync.rejected,
           child: Material(
-            type: MaterialType.transparency,
+            type: selected ? MaterialType.canvas : MaterialType.transparency,
+            color: selected ? colors.surfaceContainer : null,
             child: FocusRing(
               borderRadius: BorderRadius.zero,
               child: InkWell(
                 focusNode: _focus,
-                onTap: () => unawaited(_open()),
+                onTap: tap,
+                onLongPress: startSelecting,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
                     minHeight: TransactionRowTokens.minHeight,

@@ -26,6 +26,7 @@ import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -256,9 +257,20 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
   late final TextEditingController _controller = TextEditingController(
     text: ref.read(bookFilterProvider).query,
   );
+  final FocusNode _focus = FocusNode(debugLabel: 'book-search');
+  late final KeyboardHub _hub = ref.read(keyboardHubProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    // `/` moves the focus here (Story 11.5).
+    _hub.registerSearch(_focus);
+  }
 
   @override
   void dispose() {
+    _hub.unregisterSearch(_focus);
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -275,6 +287,7 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
     final field = TextField(
       key: const ValueKey('book-search'),
       controller: _controller,
+      focusNode: _focus,
       autofocus: widget.autofocus,
       onChanged: _changed,
       textInputAction: TextInputAction.search,

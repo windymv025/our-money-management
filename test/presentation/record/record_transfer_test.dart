@@ -184,7 +184,7 @@ void main() {
     expect(find.byType(AmountKeypad), findsOneWidget);
   });
 
-  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ghi chú → Tag → '
+  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ghi chú → Tag → Ảnh → '
       'Ngày giờ → Phí → Số tiền phí → Danh mục phí → Lưu', (tester) async {
     seedLastUsed(server, bankId);
     await pumpRecord(tester, server, location: '/transaction/new/transfer');
@@ -201,6 +201,7 @@ void main() {
       recordTo,
       recordNote,
       recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,
@@ -210,7 +211,7 @@ void main() {
       recordSave,
     ];
     final seen = <Key?>[_focused(keys)];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 13; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       seen.add(_focused(keys));

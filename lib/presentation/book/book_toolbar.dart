@@ -11,6 +11,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -68,9 +69,31 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
   final FocusNode _filterButton = FocusNode(debugLabel: 'book-filter-button');
   bool _searchOpen = false;
   bool _autofocus = false;
+  late final KeyboardHub _hub = ref.read(keyboardHubProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _hub.registerOpenSearch(_openSearchByKey);
+  }
+
+  /// `/` where the search field is not always there: opens it (compact and
+  /// medium windows, in the views that can be searched).
+  bool _openSearchByKey() {
+    // The book stays built under another tab: `/` is not for it then.
+    if (!mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        !widget.filterable ||
+        windowClassOf(context) == WindowClass.expanded) {
+      return false;
+    }
+    _openSearch();
+    return true;
+  }
 
   @override
   void dispose() {
+    _hub.unregisterOpenSearch(_openSearchByKey);
     _searchButton.dispose();
     _filterButton.dispose();
     super.dispose();
@@ -113,10 +136,11 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
             runSpacing: AppSpacing.spaceSm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SizedBox(
-                width: _expandedSelectorWidth,
-                child: BookPeriodSelector(view: view),
-              ),
+              if (view.mode != BookViewMode.notes)
+                SizedBox(
+                  width: _expandedSelectorWidth,
+                  child: BookPeriodSelector(view: view),
+                ),
               if (filterable) ...[
                 const SizedBox(
                   width: BookToolbarTokens.searchFieldWidthExpanded,
@@ -129,6 +153,24 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
                   focusNode: _filterButton,
                 ),
               ],
+              TextButton(
+                key: const ValueKey('book-notes-toggle'),
+                onPressed: () => ref
+                    .read(bookSelectionProvider.notifier)
+                    .selectMode(
+                      view.mode == BookViewMode.notes
+                          ? BookViewMode.day
+                          : BookViewMode.notes,
+                    ),
+                child: Text(
+                  bookViewModeLabel(
+                    AppLocalizations.of(context),
+                    view.mode == BookViewMode.notes
+                        ? BookViewMode.day
+                        : BookViewMode.notes,
+                  ),
+                ),
+              ),
             ],
           ),
           ?_gapped(chips),
@@ -137,7 +179,10 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
       );
     } else {
       final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
-      final selector = BookPeriodSelector(view: view, dense: true);
+      // The notes are not limited to a range: no selector in their view.
+      final selector = view.mode == BookViewMode.notes
+          ? const SizedBox.shrink()
+          : BookPeriodSelector(view: view, dense: true);
       final buttons = filterable
           ? Row(
               mainAxisSize: MainAxisSize.min,

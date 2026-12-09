@@ -10,9 +10,12 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
+import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart' as ids;
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -43,6 +46,7 @@ import 'package:our_money/presentation/amount/amount_form_layout.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_input_controller.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/attachments/record_photos.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -55,6 +59,7 @@ import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -123,6 +128,15 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
 /// it between the shared book and their private funds (Story 6.5); ⇄ is
 /// off, saying why, when swapping would be neither.
 ///
+/// With [copyOfId] (Story 11.1) it records a new transaction filled from that
+/// saved one, titled "Sao chép Giao dịch": kind,
+/// amount, category, accounts, note, tags, the live fee and what the other
+/// currency receives, each only while a new transaction may use it; never the
+/// rate, photos, history, recurring link or installment. A side in a private
+/// fund stays blank. The day and time are the original's with
+/// [copyKeepDate], otherwise now. No draft on the device is opened. A source
+/// that is gone opens the usual new form.
+///
 /// With [templateId] of a live template (Story 3.14) it records a new
 /// transaction from that template, titled "Mẫu: (name)": the fields start
 /// with what [templatePrefill] keeps of it (kind, amount, category,
@@ -145,7 +159,17 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.transferPrefill,
     this.date,
     this.accountId,
+    this.copyOfId,
+    this.copyKeepDate = false,
   });
+
+  /// The saved transaction a new one is copied from (Story 11.1), or
+  /// `null`; ignored when editing.
+  final String? copyOfId;
+
+  /// Whether the copy keeps the day and time of the original, otherwise it
+  /// takes now.
+  final bool copyKeepDate;
 
   /// The tab it opens on (a draft wins over it); ignored when editing.
   final TransactionKind kind;
@@ -266,6 +290,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   bool _installmentExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
+
+  /// The receipt photos added in this form (Story 11.4), compressed.
+  List<NewPhoto> _photos = const [];
+
+  /// The IDs of the stored photos of the transaction being edited that were
+  /// removed in this form.
+  Set<String> _removedPhotos = const {};
   bool _keypadOpen = true;
 
   /// Whether the category picker already opened by itself once (Story 4.17):
@@ -283,6 +314,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// The name of the template the form was filled from, or `null`.
   String? _templateName;
   bool _busy = false;
+
+  /// The kind of the transaction the form was filled from as a copy (Story
+  /// 11.1), or `null`; a transaction of another kind (the tab was changed)
+  /// is no copy.
+  TransactionKind? _copiedKind;
+  bool get _copying => _copiedKind == _kind;
   bool _canWrite = false;
   Failure? _failure;
   _Values? _initial;
@@ -522,7 +559,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Whether the form has data: something differs from when it opened, or
   /// it opened from a draft.
-  bool get _dirty => _initial != null && (_restored || _values != _initial);
+  bool get _dirty =>
+      _initial != null &&
+      (_restored ||
+          _values != _initial ||
+          _photos.isNotEmpty ||
+          _removedPhotos.isNotEmpty);
 
   /// Fills the form once the household, the ledger and the draft are read.
   void _initialize(
@@ -533,6 +575,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   ) {
     if (_editing) {
       _initializeEdit(snapshot, household, language);
+      return;
+    }
+    final source = _copySource(snapshot);
+    if (source != null) {
+      _initializeFromCopy(snapshot, household, language, source);
       return;
     }
     final template = _liveTemplate(snapshot);
@@ -654,6 +701,121 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
+    _syncFx();
+    _initial = _values;
+  }
+
+  /// The saved transaction [RecordFormScreen.copyOfId] of [snapshot] that may
+  /// be copied, or `null`: none, gone, deleted, a transfer fee or a balance
+  /// adjustment, or the form edits.
+  Transaction? _copySource(LedgerSnapshot snapshot) {
+    final id = widget.copyOfId;
+    if (id == null || _editing) return null;
+    final tx = snapshot.transaction(id);
+    if (tx == null ||
+        tx.deletedAt != null ||
+        tx.origin == TransactionOrigin.fee ||
+        tx.origin == TransactionOrigin.adjustment) {
+      return null;
+    }
+    return tx;
+  }
+
+  /// Fills the form from [source], once (Story 11.1): its kind, amount,
+  /// category, accounts, note, tags, live fee and the amount the other
+  /// currency receives. A category, account or fee category is kept only
+  /// while a new transaction may use it, and a side in a private fund stays
+  /// blank. The rate is not copied (the current one applies). The day and
+  /// time are the original's with [RecordFormScreen.copyKeepDate], otherwise
+  /// now. Nothing is saved until "Lưu"; these are the values it opens with.
+  void _initializeFromCopy(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    AppLanguage language,
+    Transaction source,
+  ) {
+    _kind = source.kind;
+    _copiedKind = source.kind;
+    String? ownedPickable(AccountRef side) => switch (side) {
+      Owned(:final accountId)
+          when pickableAccount(snapshot, accountId) != null =>
+        accountId,
+      _ => null,
+    };
+    String? categoryId;
+    String? accountId;
+    String? toAccountId;
+    String? feeCategoryId;
+    var feeText = '';
+    switch (source) {
+      case Income(:final account, categoryId: final category) ||
+          Expense(:final account, categoryId: final category):
+        if (offersCategory(
+          snapshot,
+          category,
+          source.kind,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        )) {
+          categoryId = category;
+        }
+        accountId = ownedPickable(account);
+      case Transfer(:final from, :final to):
+        accountId = ownedPickable(from);
+        toAccountId = ownedPickable(to);
+        if (toAccountId == accountId) toAccountId = null;
+        final fee = storedTransferFee(snapshot, source.id);
+        if (fee != null && fee.deletedAt == null) {
+          feeText = formatMoneyNumber(fee.amount, language);
+          if (offersCategoryOf(
+            snapshot,
+            fee.categoryId,
+            CategoryKind.expense,
+            subcategoriesEnabled: household.subcategoriesEnabled,
+          )) {
+            feeCategoryId = fee.categoryId;
+          }
+        }
+    }
+    _amount = AmountInputController(
+      currency: source.amount.currency,
+      initial: source.amount,
+    )..addListener(_amountChanged);
+    _focusAmount = false;
+    _keypadOpen = false;
+    _categoryId = categoryId;
+    _accountId = accountId;
+    _toAccountId = toAccountId;
+    _feeCategoryId =
+        feeCategoryId ??
+        defaultFeeCategoryId(
+          snapshot,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        );
+    _feeExpanded = feeText.isNotEmpty;
+    if (widget.copyKeepDate) {
+      final day = source.occurredOn;
+      final local = source.occurredAt.toLocal();
+      _when = DateTime(day.year, day.month, day.day, local.hour, local.minute);
+    } else {
+      _when = ref.read(appClockProvider)();
+    }
+    _tags = List.unmodifiable(source.tags);
+    _note.text = source.note;
+    _note.addListener(_textChanged);
+    _fee.text = feeText;
+    _fee.addListener(_textChanged);
+    if (source case Transfer(:final amount, :final toAmount?)) {
+      final from = accountId == null ? null : snapshot.account(accountId);
+      final to = toAccountId == null ? null : snapshot.account(toAccountId);
+      if (from != null &&
+          to != null &&
+          from.currency == amount.currency &&
+          to.currency == toAmount.currency) {
+        _toAmountText.text = formatMoneyNumber(toAmount, language);
+        _fxLast = _FxField.toAmount;
+        _fxPair = '${amount.currency}>${toAmount.currency}';
+      }
+    }
     _syncFx();
     _initial = _values;
   }
@@ -1061,7 +1223,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Keeps the draft when the form has data, drops it when not.
   void _persistDraft({bool force = false}) {
     final scope = _scope;
-    if (scope == null || _initial == null || _closing || _editing) return;
+    if (scope == null ||
+        _initial == null ||
+        _closing ||
+        _editing ||
+        widget.copyOfId != null) {
+      return;
+    }
     final repository = ref.read(recordDraftRepositoryProvider);
     if (_dirty) {
       final draft = _currentDraft();
@@ -1078,7 +1246,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   void _clearDraft() {
     final scope = _scope;
-    if (scope == null || _editing) return;
+    // A copy leaves the draft of a new transaction alone.
+    if (scope == null || _editing || widget.copyOfId != null) return;
     final repository = ref.read(recordDraftRepositoryProvider);
     _draftStored = false;
     _lastSaved = null;
@@ -1399,6 +1568,54 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     ),
   );
 
+  /// The live stored photos of the transaction being edited that are not
+  /// removed in this form: none for a new transaction and for a copy (a copy
+  /// never carries photos, Story 11.1).
+  List<Attachment> _storedPhotos(LedgerSnapshot snapshot) {
+    final stored = _editing ? _stored(snapshot) : null;
+    if (stored == null) return const [];
+    return [
+      for (final photo in snapshot.attachmentsOf(stored.id))
+        if (!_removedPhotos.contains(photo.id) &&
+            !_photos.any((added) => added.id == photo.id))
+          photo,
+    ];
+  }
+
+  /// "Ảnh": asks where the photo comes from, then compresses what the user
+  /// takes or picks and adds it to the row (Story 11.4).
+  Future<void> _addPhotos() async {
+    _touchedOtherField = true;
+    final source = await showPhotoSourceSheet(context);
+    if (!mounted || source == null) return;
+    final picker = ref.read(photoPickerProvider);
+    final raw = switch (source) {
+      PhotoSource.camera => [?await picker.takePhoto()],
+      PhotoSource.gallery => await picker.pickPhotos(),
+    };
+    if (!mounted || raw.isEmpty) return;
+    final compressor = ref.read(photoCompressorProvider);
+    final added = <NewPhoto>[];
+    var unreadable = false;
+    for (final bytes in raw) {
+      final compressed = await compressor.compress(bytes);
+      if (compressed == null) {
+        unreadable = true;
+      } else {
+        added.add(NewPhoto(id: ids.newId(), bytes: compressed));
+      }
+    }
+    if (!mounted) return;
+    setState(() => _photos = List.unmodifiable([..._photos, ...added]));
+    if (unreadable) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).photoReadFailed)),
+        );
+    }
+  }
+
   Future<void> _editTags(LedgerSnapshot snapshot) async {
     _touchedOtherField = true;
     final tags = await showRecordTagSheet(
@@ -1592,6 +1809,34 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       occurredOn = stored.occurredOn;
       occurredAt = stored.occurredAt;
     }
+    // The bytes of the new photos wait on the device for their upload; the
+    // documents go with the transaction in the same batch (Story 11.4).
+    final photoStore = ref.read(pendingPhotoStoreProvider);
+    final kept = <String>[];
+    for (final photo in _photos) {
+      if (await photoStore.save(photo.id, photo.bytes)) {
+        kept.add(photo.id);
+        continue;
+      }
+      for (final id in kept) {
+        await photoStore.delete(id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failure = const InvalidDataFailure();
+      });
+      return;
+    }
+    final attachments = AttachmentEdit(
+      newIds: kept,
+      removed: stored == null
+          ? const []
+          : [
+              for (final photo in snapshot.attachmentsOf(stored.id))
+                if (_removedPhotos.contains(photo.id)) photo,
+            ],
+    );
     final Result<Transaction, Failure> result;
     if (_kind == TransactionKind.transfer) {
       final fee = switch (_feeOf(language)) {
@@ -1617,6 +1862,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         fee: fee == null || feeCategoryId == null
             ? null
             : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
+        origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
+        attachments: attachments,
       );
       result = switch (stored) {
         null => await useCases.recordTransfer(snapshot: snapshot, draft: draft),
@@ -1643,6 +1890,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         mainCurrency: household?.mainCurrency,
         rates: _rates,
         fxToMain: _rateValue,
+        origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
+        attachments: attachments,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1652,10 +1901,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               draft: draft,
             );
     }
+    if (result is Err) {
+      for (final id in kept) {
+        await photoStore.delete(id);
+      }
+    }
     if (!mounted) return;
     switch (result) {
-      case Ok():
-        _saved(money);
+      case Ok(:final value):
+        _saved(money, value.id);
       case Err(:final error):
         setState(() {
           _busy = false;
@@ -1666,7 +1920,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Closes the form after a save and says so: the amount when online, that
   /// it waits to sync when offline.
-  void _saved(Money money) {
+  void _saved(Money money, String transactionId) {
+    // The row that takes the focus once the panel closes (Story 11.5).
+    if (widget.panel) {
+      ref.read(keyboardHubProvider).savedTransactionId = transactionId;
+    }
     final l10n = AppLocalizations.of(context);
     final language = ref.read(appLanguageProvider);
     final spoken = amountSpokenLabel(
@@ -1716,7 +1974,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     });
     if (scope != null && _scope == null) {
       _scope = scope;
-      if (_editing) {
+      if (_editing || widget.copyOfId != null) {
         _draftLoaded = true;
       } else {
         unawaited(_readDraft(scope));
@@ -1755,6 +2013,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             : null);
     final title = _editing
         ? l10n.recordEditTitle
+        : _copiedKind != null ||
+              (_initial == null &&
+                  ledger != null &&
+                  _copySource(ledger.snapshot) != null)
+        ? l10n.recordCopyTitle
         : templateName != null
         ? l10n.recordFromTemplateTitle(templateName)
         : l10n.recordFormTitle;
@@ -1767,20 +2030,59 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               unawaited(_close()),
+          // Ctrl/Cmd+Enter saves from every field (Story 11.5).
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              unawaited(_save()),
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
+              unawaited(_save()),
         },
-        child: widget.panel
-            ? _PanelFrame(
-                title: title,
-                onClose: () => unawaited(_close()),
-                child: body,
-              )
-            : FullScreenPage(
-                title: title,
-                onClose: () => unawaited(_close()),
-                child: body,
-              ),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onEnterKey,
+          child: widget.panel
+              ? _PanelFrame(
+                  title: title,
+                  onClose: () => unawaited(_close()),
+                  child: body,
+                )
+              : FullScreenPage(
+                  title: title,
+                  onClose: () => unawaited(_close()),
+                  child: body,
+                ),
+        ),
       ),
     );
+  }
+
+  /// Enter saves from a single-line field (the amount field does so by
+  /// itself); in the multi-line note it is a new line, on a button or chip it
+  /// is theirs, and it stays the text's while a word is being composed.
+  KeyEventResult _onEnterKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final field = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null || field.widget.maxLines != 1) {
+      return KeyEventResult.ignored;
+    }
+    final composing = field.textEditingValue.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(_save());
+    return KeyEventResult.handled;
   }
 
   /// What the collapsed "Trả góp" says: the months, or "Không trả góp".
@@ -2069,12 +2371,46 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           const SizedBox(height: AppSpacing.spaceSm),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: RecordTagChip(
-              key: const ValueKey('record-form-tags'),
-              count: _tags.length,
-              onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
+            child: Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceXs,
+              children: [
+                RecordTagChip(
+                  key: const ValueKey('record-form-tags'),
+                  count: _tags.length,
+                  onPressed: enabled
+                      ? () => unawaited(_editTags(snapshot))
+                      : null,
+                ),
+                RecordPhotoChip(
+                  key: const ValueKey('record-form-photos'),
+                  count: _storedPhotos(snapshot).length + _photos.length,
+                  onPressed: enabled ? () => unawaited(_addPhotos()) : null,
+                ),
+              ],
             ),
           ),
+          if (_storedPhotos(snapshot).isNotEmpty || _photos.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            RecordPhotoRow(
+              key: const ValueKey('record-form-photo-row'),
+              stored: _storedPhotos(snapshot),
+              added: _photos,
+              onRemoveStored: enabled
+                  ? (photo) => setState(
+                      () => _removedPhotos = {..._removedPhotos, photo.id},
+                    )
+                  : null,
+              onRemoveAdded: enabled
+                  ? (photo) => setState(
+                      () => _photos = [
+                        for (final other in _photos)
+                          if (other.id != photo.id) other,
+                      ],
+                    )
+                  : null,
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceMd),
           RecordDateTimeField(
             text: recordDateTimeText(
