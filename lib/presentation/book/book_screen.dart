@@ -297,7 +297,7 @@ class BookBody extends ConsumerWidget {
     final expanded = windowClassOf(context) == WindowClass.expanded;
     // Only the day list, S14 and the Notes view are searched and filtered;
     // the Notes view has no totals of transactions.
-    final notesView = !expanded && view.mode == BookViewMode.notes;
+    final notesView = view.mode == BookViewMode.notes;
     final filterable =
         expanded ||
         view.mode == BookViewMode.day ||
@@ -394,11 +394,16 @@ class BookBody extends ConsumerWidget {
       ];
     // Searched or filtered, a range without transactions has no match
     // either: the results card at 0 and "Không có Giao dịch khớp.".
-    if (expanded) {
+    if (expanded && !notesView) {
       if (view.days.isEmpty && results == null) {
         return _emptyRange(current, view, rowFocus, toolbar, scrollPadding);
       }
       return BookTable(view: view, header: toolbar, padding: padding);
+    }
+    if (expanded) {
+      // S14 has no switcher: the day notes are a list of their own, which
+      // the toolbar's "Ghi chú" button opens and "Ngày" leaves.
+      return BookNotes(view: view, header: toolbar, padding: padding);
     }
     return BookPinnedLayout(
       toolbar: toolbar,

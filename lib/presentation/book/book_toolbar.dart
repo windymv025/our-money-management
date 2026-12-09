@@ -136,10 +136,11 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
             runSpacing: AppSpacing.spaceSm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SizedBox(
-                width: _expandedSelectorWidth,
-                child: BookPeriodSelector(view: view),
-              ),
+              if (view.mode != BookViewMode.notes)
+                SizedBox(
+                  width: _expandedSelectorWidth,
+                  child: BookPeriodSelector(view: view),
+                ),
               if (filterable) ...[
                 const SizedBox(
                   width: BookToolbarTokens.searchFieldWidthExpanded,
@@ -152,6 +153,24 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
                   focusNode: _filterButton,
                 ),
               ],
+              TextButton(
+                key: const ValueKey('book-notes-toggle'),
+                onPressed: () => ref
+                    .read(bookSelectionProvider.notifier)
+                    .selectMode(
+                      view.mode == BookViewMode.notes
+                          ? BookViewMode.day
+                          : BookViewMode.notes,
+                    ),
+                child: Text(
+                  bookViewModeLabel(
+                    AppLocalizations.of(context),
+                    view.mode == BookViewMode.notes
+                        ? BookViewMode.day
+                        : BookViewMode.notes,
+                  ),
+                ),
+              ),
             ],
           ),
           ?_gapped(chips),

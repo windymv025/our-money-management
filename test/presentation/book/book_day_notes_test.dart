@@ -16,6 +16,7 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/shell_harness.dart' show expandedSize;
 
 // The day notes in the book (Story 11.3): the card under the day heading,
 // the Notes view, the search, the calendar icon and its menu.
@@ -261,6 +262,20 @@ void main() {
         expect(top, greaterThan(previous), reason: id);
         previous = top;
       }
+    });
+
+    testWidgets('on an expanded window the toolbar button opens the notes and '
+        'brings the table back', (tester) async {
+      await pumpBook(tester, ledger: _ledger(), size: expandedSize);
+      final toggle = find.byKey(const ValueKey('book-notes-toggle'));
+      expect(find.byKey(const ValueKey('book-notes')), findsNothing);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('book-notes')), findsOneWidget);
+      expect(_card('n-today'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('book-notes')), findsNothing);
     });
 
     testWidgets('a deleted note is not listed; with none, an empty state', (
