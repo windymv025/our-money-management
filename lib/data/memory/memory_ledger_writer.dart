@@ -288,6 +288,7 @@ final class MemoryLedgerServer {
     if (collection == categoriesCollection && private) return false;
     if (collection == installmentPlansCollection && private) return false;
     if (collection == budgetsCollection && private) return false;
+    if (collection == dayNotesCollection && private) return false;
     if (!_collections.contains(collection) && !zoneDocument) return false;
 
     // Every write.
@@ -512,6 +513,8 @@ final class MemoryLedgerServer {
     recurringRulesCollection,
     installmentPlansCollection,
     budgetsCollection,
+    dayNotesCollection,
+    attachmentsCollection,
     historyCollection,
     transferSidesCollection,
   };

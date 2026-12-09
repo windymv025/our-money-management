@@ -91,7 +91,8 @@ Future<TransactionDetailResult?> showTransactionDetail(
 /// The side panel of S12 on an expanded window: as tall as the window and
 /// [transactionDetailPanelWidth] wide on the right, `surface-container-
 /// lowest` with `rounded.xl` corners on its left and the `level-3` shadow;
-/// "Chi tiết Giao dịch" (`headline-sm`) with a ✕ at the top, then
+/// "Chi tiết Giao dịch" (`headline-sm`) with [TransactionDetailActions] and
+/// a ✕ at the top, then
 /// [TransactionDetailView]. Escape, ✕ and a tap outside close it.
 class TransactionDetailPanel extends StatelessWidget {
   /// Creates the panel of transaction [transactionId].
@@ -152,6 +153,11 @@ class TransactionDetailPanel extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ),
+                          TransactionDetailActions(
+                            transactionId: transactionId,
+                            onClose: (result) =>
+                                Navigator.of(context).pop(result),
                           ),
                           IconButton(
                             key: const ValueKey('transaction-detail-close'),

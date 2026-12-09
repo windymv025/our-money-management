@@ -16,7 +16,9 @@
   "navHome": "Home",
   "navBook": "Book",
   "navReports": "Reports",
-  "navHousehold": "Household",
+  "navAccounts": "Accounts",
+  "navHouseholdAndSettings": "Household & settings",
+  "navTabPosition": "{label}, tab {index} of {count}",
   "navMoneyAccounts": "Money accounts",
   "navFunds": "Funds",
   "navCategories": "Categories",
@@ -180,6 +182,17 @@
   "homePeriodExpense": "Expense",
   "homePeriodScopeTransfers": "Excludes internal transfers, except transfers counted as expense",
   "homePeriodScopePrivateFunds": "Excludes others' Private funds",
+  "scopeNoteLine": "Excludes transfers, others' private funds",
+  "scopeNoteLinePrivateFunds": "Excludes others' private funds",
+  "scopeNoteInfoLabel": "Explain these figures",
+  "scopeNoteSheetTitle": "What these figures include",
+  "scopeNoteFees": "Transfer fees count as expense.",
+  "scopeNoteAdjustmentsExcluded": "Adjustment transactions are left out.",
+  "scopeNoteSentence": "{transfers}. {privateFunds}.",
+  "summaryStripSpokenPeriod": "Income this period {income}, expense this period {expense}, remaining {remaining}",
+  "summaryStripSpoken": "Income {income}, expense {expense}, remaining {remaining}",
+  "summaryStripResultsSpoken": "Totals of the results, {count} matching transactions. Income {income}, expense {expense}, remaining {remaining}",
+  "homePeriodEyebrow": "This Period · {range} · Day {day} of {count}",
   "homeBalancesHeading": "Balances",
   "homeCreateMoneyAccount": "Create a money account",
   "homeNoMoneyAccountsOwnerBody": "Add the household's cash, bank accounts, e-wallets or cards to start recording.",
@@ -428,6 +441,9 @@
   "recordPickCategory": "Choose a category",
   "recordPickAccount": "Choose a money account",
   "recordFieldSemantics": "{label}, {value}",
+  "recordKeypadDone": "Done",
+  "recordCategorySearch": "Search categories",
+  "recordCategorySearchEmpty": "No category matches.",
   "recordHideKeypad": "Hide keypad",
   "recordSaveAmount": "Save · {amount}",
   "recordSaveSpoken": "Save {amount}",
@@ -494,6 +510,7 @@
   "recordTransferSameCurrency": "The source and the destination need the same currency",
   "recordTransferZonePair": "To move it into your private funds, choose your private funds for both the source and the destination",
   "homeRecentHeading": "Recent transactions",
+  "homeSeeMoneyAccounts": "See money accounts",
   "homeRecentSeeAll": "See all in Book",
   "homeRecentEmpty": "No transactions yet.",
   "bookWeekday": "{weekday, select, 1{Monday} 2{Tuesday} 3{Wednesday} 4{Thursday} 5{Friday} 6{Saturday} 7{Sunday} other{}}",
@@ -556,12 +573,16 @@
   "transactionDetailTitle": "Transaction details",
   "transactionDetailKind": "Type",
   "transactionDetailCreatedBy": "Created by",
-  "transactionDetailEditedBy": "Last edited by",
   "transactionDetailBy": "{name} · {moment}",
   "transactionDetailNoNote": "No note",
   "transactionDetailNoTags": "No tags",
   "transactionDetailFee": "{amount} · {category}",
-  "transactionDetailEdit": "Edit",
+  "transactionDetailEdit": "Edit transaction",
+  "transactionDetailCopy": "Copy transaction",
+  "transactionCopyKeepDate": "Keep original date",
+  "transactionCopyToday": "Use today",
+  "recordCopyTitle": "Copy transaction",
+  "transactionDetailDelete": "Delete transaction",
   "transactionDetailPrivateFundReason": "This transaction has {name}'s private fund — only {name} or the person who recorded it can change it",
   "transactionDetailPinPending": "This transfer is going into your private funds and waits to be put in your default receiving fund — you can change it once that is done",
   "transactionDetailRepin": "Change private fund",
@@ -766,6 +787,13 @@
   "bookNoMatchTitle": "No matching transactions.",
   "bookNoMatchBody": "Try fewer filters or other words.",
   "bookFilterClearAll": "Clear filters",
+  "bookSearchOpen": "Search transactions",
+  "bookSearchClose": "Close search",
+  "bookFilterButton": "Filters",
+  "bookFilterButtonActive": "{count, plural, =1{Filters, 1 condition on} other{Filters, {count} conditions on}}",
+  "bookFilterButtonCount": "Filters ({count})",
+  "bookFilterFieldFunds": "Fund",
+  "bookFilterRowLabel": "{field}, {value}",
   "bookAccountCardTitle": "{account} · {range}",
   "bookAccountOpening": "Opening balance",
   "bookAccountTransferIn": "Transfers in",
@@ -786,6 +814,12 @@
   "reportsBreakdownAccount": "Account",
   "reportsBreakdownFund": "Fund",
   "reportsBreakdownCreator": "Creator",
+  "reportsOptions": "Report options",
+  "reportsOptionOn": "on",
+  "reportsOptionOff": "off",
+  "summaryStripKindSelected": "{kind}, selected",
+  "budgetEditShort": "Edit",
+  "budgetEmptyAction": "Set a budget",
   "reportsKindLabel": "Expense or income",
   "reportsSummaryHeading": "Summary",
   "reportsChartHeading": "Chart",
@@ -1542,11 +1576,11 @@
   "@importRedoBudgets": {
     "description": "S35 item to redo, opens the budget tab of the reports."
   },
-  "importRedoDayNotes": "Notes of a day (not available yet)",
+  "importRedoDayNotes": "Notes of a day",
   "@importRedoDayNotes": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the book at the Notes view."
   },
-  "importRedoPhotos": "Photos of transactions (not available yet)",
+  "importRedoPhotos": "Photos of transactions (attach them again on each transaction)",
   "@importRedoPhotos": {
     "description": "S35 item to redo for a feature that is not built yet; plain text."
   },
@@ -1870,5 +1904,362 @@
   "trendViewCategorySpoken": "View the trend of {category}",
   "@trendViewCategorySpoken": {"placeholders": {"category": {"type": "String"}}},
   "trendWindowRange": "{start} – {end}",
-  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "netWorthRowSummary": "{trend, select, up{Net worth {today} · up {change} from the previous period} down{Net worth {today} · down {change} from the previous period} same{Net worth {today} · unchanged from the previous period} other{Net worth {today}}}",
+  "@netWorthRowSummary": {"placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}},
+  "netWorthChartOpened": "opened",
+  "netWorthChartCollapsed": "collapsed",
+  "netWorthNeedsPeriods": "needs at least {count} periods for a chart",
+  "@netWorthNeedsPeriods": {"placeholders": {"count": {"type": "int"}}},
+  "moneyAccountsMenu": "Options",
+  "bookSelectAction": "Select",
+  "bookSelectMultiple": "Select multiple",
+  "bookSelectionCount": "{count} selected",
+  "@bookSelectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "bookSelectionExit": "Exit selection",
+  "bookSelectionBar": "Actions for the selected transactions",
+  "bookRowCheckbox": "Select transaction",
+  "bookSelectionBlocked": "Cannot bulk edit a transaction with {name}'s private fund",
+  "@bookSelectionBlocked": {"placeholders": {"name": {"type": "String"}}},
+  "bookSelectionBlockedOther": "Cannot bulk edit a transaction with another member's private fund",
+  "bookBatchDate": "Change date",
+  "bookBatchNote": "Note",
+  "bookBatchAccount": "Money account",
+  "bookBatchCategory": "Category",
+  "bookBatchTags": "Tags",
+  "bookBatchDelete": "Delete",
+  "bookSelectAllResults": "Select all results",
+  "bookBulkNoteTitle": "Replace the note",
+  "bookBulkNoteHint": "The new note replaces the current one. Leave it empty to clear the note.",
+  "bookBulkNext": "Continue",
+  "bookBulkConfirmTitle": "Bulk edit",
+  "bookBulkDeleteTitle": "Bulk delete",
+  "bookBulkApply": "Change",
+  "bookBulkConfirmChange": "Change {count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@bookBulkConfirmChange": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkConfirmChangeSkip": "Change {count, plural, =1{1 transaction} other{{count} transactions}}, skip {skipped} ({reasons})",
+  "@bookBulkConfirmChangeSkip": {"placeholders": {"count": {"type": "int"}, "skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkNothing": "No transaction can be changed: skip {skipped} ({reasons})",
+  "@bookBulkNothing": {"placeholders": {"skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkConfirmDelete": "Move {count, plural, =1{1 transaction} other{{count} transactions}} to the trash (restorable for 30 days)",
+  "@bookBulkConfirmDelete": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkConfirmDeleteSkip": "Move {count, plural, =1{1 transaction} other{{count} transactions}} to the trash (restorable for 30 days), skip {skipped} ({reasons})",
+  "@bookBulkConfirmDeleteSkip": {"placeholders": {"count": {"type": "int"}, "skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkChanged": "Changed {count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@bookBulkChanged": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkDeleted": "Moved {count, plural, =1{1 transaction} other{{count} transactions}} to the trash",
+  "@bookBulkDeleted": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkNeedsNetwork": "A connection is needed to change more than 100 transactions",
+  "bookBulkReasonUnavailable": "no longer available",
+  "bookBulkReasonPrivateFund": "has another member's private fund",
+  "bookBulkReasonInstallment": "installment",
+  "bookBulkReasonTransfer": "transfer",
+  "bookBulkReasonKind": "other type",
+  "bookBulkReasonCurrency": "other currency",
+  "bookBulkReasonZone": "cannot be moved",
+  "bookBulkReasonUnchanged": "already has this value",
+  "bookBulkReasonInvalid": "value cannot be used",
+  "bookViewNotes": "Notes",
+  "@bookViewNotes": {
+    "description": "Segment of the book view-switcher: every day note of the household, newest first."
+  },
+  "dayNoteCreate": "Create",
+  "@dayNoteCreate": {
+    "description": "Button of the Notes view that opens the day note form."
+  },
+  "dayNoteAddToDay": "Add note",
+  "@dayNoteAddToDay": {
+    "description": "Item of the menu of a calendar day: opens the day note form on that day."
+  },
+  "dayNoteDayMenuLabel": "Day {day}",
+  "@dayNoteDayMenuLabel": {
+    "description": "Title of the menu of a calendar day.",
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "dayNoteFormTitleNew": "New note",
+  "@dayNoteFormTitleNew": {
+    "description": "Title of the day note form (S15) for a new note."
+  },
+  "dayNoteFormTitleEdit": "Edit note",
+  "@dayNoteFormTitleEdit": {
+    "description": "Title of the day note form (S15) for an existing note."
+  },
+  "dayNoteDateLabel": "Day",
+  "@dayNoteDateLabel": {
+    "description": "Label of the day field of S15."
+  },
+  "dayNoteTextLabel": "Note",
+  "@dayNoteTextLabel": {
+    "description": "Label of the text field of S15."
+  },
+  "dayNoteColorLabel": "Colour",
+  "@dayNoteColorLabel": {
+    "description": "Label of the colour row of S15."
+  },
+  "dayNoteColorNone": "No colour",
+  "@dayNoteColorNone": {
+    "description": "The option of S15 for a note without a colour."
+  },
+  "dayNoteColorChart1": "Violet",
+  "@dayNoteColorChart1": {
+    "description": "Name of the first note colour."
+  },
+  "dayNoteColorChart3": "Blue",
+  "@dayNoteColorChart3": {
+    "description": "Name of the second note colour."
+  },
+  "dayNoteColorChart5": "Cyan",
+  "@dayNoteColorChart5": {
+    "description": "Name of the third note colour."
+  },
+  "dayNoteColorChart6": "Indigo",
+  "@dayNoteColorChart6": {
+    "description": "Name of the fourth note colour."
+  },
+  "dayNoteColorChart7": "Magenta",
+  "@dayNoteColorChart7": {
+    "description": "Name of the fifth note colour."
+  },
+  "dayNoteColorChart8": "Pink",
+  "@dayNoteColorChart8": {
+    "description": "Name of the sixth note colour."
+  },
+  "dayNoteTextRequired": "Enter the note",
+  "@dayNoteTextRequired": {
+    "description": "Error of the text field of S15 when it is blank."
+  },
+  "dayNoteTextTooLong": "At most {max} characters",
+  "@dayNoteTextTooLong": {
+    "description": "Error of the text field of S15 when it is too long.",
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "dayNoteDeleteTitle": "Delete this note?",
+  "@dayNoteDeleteTitle": {
+    "description": "Title of the confirmation before a day note is deleted."
+  },
+  "dayNoteDeleteBody": "This note will be removed from the book.",
+  "@dayNoteDeleteBody": {
+    "description": "Body of the confirmation before a day note is deleted."
+  },
+  "dayNoteGoneTitle": "This note is gone",
+  "@dayNoteGoneTitle": {
+    "description": "Title of S15 when the note does not exist any more."
+  },
+  "dayNoteGoneBody": "The note was deleted.",
+  "@dayNoteGoneBody": {
+    "description": "Body of S15 when the note does not exist any more."
+  },
+  "dayNoteCardSpoken": "Note: {text}",
+  "@dayNoteCardSpoken": {
+    "description": "What a screen reader says for a day note card.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "dayNoteCardEditHint": "Tap to edit the note",
+  "@dayNoteCardEditHint": {
+    "description": "Hint of a day note card for a member who may edit it."
+  },
+  "dayNoteCalendarSpoken": "{label}, has a note",
+  "@dayNoteCalendarSpoken": {
+    "description": "A calendar day read out, with a note on it.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "dayNoteCalendarIconLabel": "Has a note",
+  "@dayNoteCalendarIconLabel": {
+    "description": "Label of the note icon in a calendar cell."
+  },
+  "dayNotesEmptyTitle": "No notes yet",
+  "@dayNotesEmptyTitle": {
+    "description": "Title of the Notes view with no note."
+  },
+  "dayNotesEmptyBody": "Note why a day was unusual, such as “Mum’s birthday”.",
+  "@dayNotesEmptyBody": {
+    "description": "Body of the Notes view with no note."
+  },
+  "dayNotesNoMatch": "No notes match.",
+  "@dayNotesNoMatch": {
+    "description": "The Notes view while searching with no match."
+  },
+  "recordPhotos": "Photos",
+  "@recordPhotos": {
+    "description": "The photo chip of the record form with no photo."
+  },
+  "recordPhotosCount": "Photos · {count}",
+  "@recordPhotosCount": {
+    "description": "The photo chip of the record form with count photos.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSourceTitle": "Add a receipt photo",
+  "@photoSourceTitle": {
+    "description": "Title of the sheet that asks where the photo comes from."
+  },
+  "photoSourceCamera": "Take a photo",
+  "@photoSourceCamera": {
+    "description": "Option of the photo sheet: open the camera."
+  },
+  "photoSourceGallery": "Choose from the gallery",
+  "@photoSourceGallery": {
+    "description": "Option of the photo sheet: pick several photos."
+  },
+  "photoReadFailed": "This photo could not be read.",
+  "@photoReadFailed": {
+    "description": "Snackbar when a picked file cannot be compressed as a photo."
+  },
+  "photoThumbLabel": "Receipt photo {index} of {total}",
+  "@photoThumbLabel": {
+    "description": "Screen reader label of a photo thumbnail; opens the viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoRemove": "Remove photo {index}",
+  "@photoRemove": {
+    "description": "Screen reader label of the round button that removes a photo from the record form.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoPending": "Waiting to upload",
+  "@photoPending": {
+    "description": "Label of a photo that is not uploaded yet."
+  },
+  "photoFailed": "Not uploaded",
+  "@photoFailed": {
+    "description": "Label of a photo whose upload failed."
+  },
+  "photoRetry": "Retry",
+  "@photoRetry": {
+    "description": "Button on a photo whose upload failed: upload it again."
+  },
+  "photoRetrySpoken": "Retry the upload of photo {index}",
+  "@photoRetrySpoken": {
+    "description": "Screen reader label of the retry button of a photo.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoLoadFailed": "The photo cannot be shown. Check the connection.",
+  "@photoLoadFailed": {
+    "description": "Shown in place of a photo whose file cannot be read."
+  },
+  "photoViewerPosition": "Photo {index} of {total}",
+  "@photoViewerPosition": {
+    "description": "The position in the full-screen photo viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoViewerPrevious": "Previous",
+  "@photoViewerPrevious": {
+    "description": "Button of the photo viewer: the photo before."
+  },
+  "photoViewerNext": "Next",
+  "@photoViewerNext": {
+    "description": "Button of the photo viewer: the photo after."
+  },
+  "photoViewerSave": "Save to device",
+  "@photoViewerSave": {
+    "description": "Button of the photo viewer: save the photo on the device."
+  },
+  "photoViewerClose": "Close",
+  "@photoViewerClose": {
+    "description": "Button of the photo viewer: close it."
+  },
+  "photoSaved": "Photo saved to the device.",
+  "@photoSaved": {
+    "description": "Snackbar after a photo is saved on the device."
+  },
+  "photoSaveFailed": "The photo could not be saved.",
+  "@photoSaveFailed": {
+    "description": "Snackbar when saving a photo on the device fails."
+  },
+  "detailPhotosTitle": "Receipt photos",
+  "@detailPhotosTitle": {
+    "description": "Heading of the photos of a transaction on S12."
+  },
+  "shortcutsMenuItem": "Keyboard shortcuts",
+  "@shortcutsMenuItem": {
+    "description": "Item of the sidebar account menu that opens the shortcut list."
+  },
+  "shortcutsTitle": "Keyboard shortcuts",
+  "@shortcutsTitle": {
+    "description": "Title of the dialog that lists the keyboard shortcuts."
+  },
+  "skipToTable": "Skip to the Transactions table",
+  "@skipToTable": {
+    "description": "Skip link, the first Tab stop of the expanded layout."
+  },
+  "shortcutsRowTab": "First Tab stop: skip to the Transactions table",
+  "@shortcutsRowTab": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowMove": "Previous or next row of the table",
+  "@shortcutsRowMove": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowEnds": "First or last row",
+  "@shortcutsRowEnds": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowPage": "Back or forward 10 rows",
+  "@shortcutsRowPage": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSelect": "Choose or unchoose the row",
+  "@shortcutsRowSelect": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowOpen": "Open the transaction details",
+  "@shortcutsRowOpen": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowBar": "From the table to the action bar while rows are chosen",
+  "@shortcutsRowBar": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowClear": "Clear the selection",
+  "@shortcutsRowClear": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowNew": "New transaction",
+  "@shortcutsRowNew": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSearch": "Go to the search field",
+  "@shortcutsRowSearch": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSave": "Save in the record form (multi-line note: new line)",
+  "@shortcutsRowSave": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSaveAny": "Save from any field of the record form",
+  "@shortcutsRowSaveAny": {
+    "description": "Shortcut list row."
+  }
 }

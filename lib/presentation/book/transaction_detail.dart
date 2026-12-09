@@ -22,6 +22,7 @@ import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/attachments/transaction_photos.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -72,6 +73,12 @@ class TransactionDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) => DestinationPage(
     destination: tab,
     title: AppLocalizations.of(context).transactionDetailTitle,
+    actions: [
+      TransactionDetailActions(
+        transactionId: transactionId,
+        onClose: (result) => context.pop(result),
+      ),
+    ],
     body: (context, padding) => TransactionDetailView(
       transactionId: transactionId,
       padding: padding,
@@ -91,14 +98,10 @@ class TransactionDetailScreen extends StatelessWidget {
 ///   as one node "label, value": for an income or an expense the category,
 ///   the account, the date and time, the note and the tags; for a transfer
 ///   the source, the destination, the fee, the date and time, the note
-///   and the tags; then who created it and who edited it last, with when;
-/// - "Sửa" (S11 editing it, [openEditForm]) and "Xoá" only for a member who
-///   may record transactions and may change this one
-///   ([canChangeTransaction]); a viewer has neither. "Xoá" asks "Xoá Giao
-///   dịch này?" ("Huỷ" first and focused), soft-deletes it (a transfer
-///   with its fee), closes S12 with [TransactionDetailResult.deleted] and
-///   says "Đã chuyển Giao dịch vào Thùng rác."; a failure shows in a
-///   snackbar and S12 stays;
+///   and the tags; then who created it, with when (who edited it last is in
+///   "Lịch sử sửa");
+/// - "Sửa" and "Xoá" are not here but in the top bar
+///   ([TransactionDetailActions]);
 /// - for a transfer with a private fund the user may not change (Story
 ///   6.3), a line saying why instead: "Giao dịch có Quỹ riêng của `tên` —
 ///   chỉ `tên` hoặc người tạo sửa được" for another member's fund (the
@@ -149,17 +152,8 @@ class TransactionDetailView extends ConsumerStatefulWidget {
 }
 
 class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
-  final FocusNode _editFocus = FocusNode(debugLabel: 'TransactionDetail edit');
-  bool _deleting = false;
-
   /// The IDs [_markSeen] was asked for, so each is asked once while lost.
   final Set<String> _seenAsked = {};
-
-  @override
-  void dispose() {
-    _editFocus.dispose();
-    super.dispose();
-  }
 
   void _close(TransactionDetailResult? result) {
     final onClose = widget.onClose;
@@ -244,76 +238,6 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
             content: Text(failureMessage(l10n, error)),
           ),
         );
-    }
-  }
-
-  Future<void> _delete(BookEntry entry) async {
-    if (_deleting) return;
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final transaction = entry.transaction;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => ConfirmDialog(
-        title: l10n.transactionDeleteTitle,
-        body: transaction is Transfer && entry.fee != null
-            ? l10n.transactionDeleteBodyWithFee
-            : l10n.transactionDeleteBody,
-        actions: [
-          TextButton(
-            key: const ValueKey('transaction-delete-cancel'),
-            autofocus: true,
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            key: const ValueKey('transaction-delete-confirm'),
-            style: TextButton.styleFrom(foregroundColor: colors.error),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final useCases = ref.read(transactionUseCasesProvider);
-    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
-    final stored = snapshot?.transaction(transaction.id);
-    final Result<void, Failure> result;
-    setState(() => _deleting = true);
-    if (useCases == null || snapshot == null || stored == null) {
-      result = const Err(NotFoundFailure());
-    } else if (stored is Transfer) {
-      result = await useCases.deleteTransfer(
-        snapshot: snapshot,
-        transfer: stored,
-      );
-    } else {
-      result = await useCases.delete(snapshot: snapshot, transaction: stored);
-    }
-    if (!mounted) return;
-    setState(() => _deleting = false);
-    switch (result) {
-      case Ok():
-        _close(TransactionDetailResult.deleted);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              key: const ValueKey('transaction-deleted-snackbar'),
-              content: Text(l10n.transactionDeletedSnackbar),
-            ),
-          );
-      case Err(:final error):
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              key: const ValueKey('transaction-delete-failed-snackbar'),
-              content: Text(failureMessage(l10n, error)),
-            ),
-          );
     }
   }
 
@@ -504,10 +428,6 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
         label: l10n.transactionDetailCreatedBy,
         value: by(transaction.createdBy, transaction.createdAt),
       ),
-      _DetailField(
-        label: l10n.transactionDetailEditedBy,
-        value: by(transaction.updatedBy, transaction.editedAt),
-      ),
     ];
     return SingleChildScrollView(
       key: const ValueKey('transaction-detail'),
@@ -562,6 +482,14 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
             if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
             field,
           ],
+          if (snapshot.attachmentsOf(transaction.id) case final photos
+              when photos.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            TransactionPhotos(
+              key: const ValueKey('transaction-detail-photos'),
+              photos: photos,
+            ),
+          ],
           if (installment != null) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             KeyedSubtree(
@@ -596,48 +524,24 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               ),
             ),
           ],
-          if (canChange || repinTo.isNotEmpty) ...[
+          if ((canChange && canAttachInstallment(snapshot, transaction.id)) ||
+              (transaction is Transfer && repinTo.isNotEmpty)) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(
               spacing: AppSpacing.spaceSm,
               runSpacing: AppSpacing.spaceSm,
               children: [
                 if (canChange) ...[
-                  OutlinedButton.icon(
-                    key: const ValueKey('transaction-detail-edit'),
-                    focusNode: _editFocus,
-                    onPressed: _deleting
-                        ? null
-                        : () => unawaited(
-                            openEditForm(
-                              context,
-                              transactionId: transaction.id,
-                              returnFocus: _editFocus,
-                            ),
-                          ),
-                    icon: const Icon(Symbols.edit_rounded),
-                    label: Text(l10n.transactionDetailEdit),
-                  ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('transaction-detail-delete'),
-                    onPressed: _deleting
-                        ? null
-                        : () => unawaited(_delete(entry)),
-                    icon: const Icon(Symbols.delete_rounded),
-                    label: Text(l10n.commonDelete),
-                  ),
                   if (canAttachInstallment(snapshot, transaction.id))
                     OutlinedButton.icon(
                       key: const ValueKey('transaction-detail-add-installment'),
-                      onPressed: _deleting
-                          ? null
-                          : () => unawaited(
-                              attachInstallmentFlow(
-                                context,
-                                ref,
-                                transactionId: transaction.id,
-                              ),
-                            ),
+                      onPressed: () => unawaited(
+                        attachInstallmentFlow(
+                          context,
+                          ref,
+                          transactionId: transaction.id,
+                        ),
+                      ),
                       icon: const Icon(Symbols.calendar_month_rounded),
                       label: Text(l10n.installmentAttach),
                     ),
@@ -645,11 +549,8 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                 if (transaction is Transfer && repinTo.isNotEmpty)
                   OutlinedButton.icon(
                     key: const ValueKey('transaction-detail-repin'),
-                    onPressed: _deleting
-                        ? null
-                        : () => unawaited(
-                            _repin(transaction, repinTo, pinnedFundId),
-                          ),
+                    onPressed: () =>
+                        unawaited(_repin(transaction, repinTo, pinnedFundId)),
                     icon: const Icon(Symbols.lock_rounded),
                     label: Text(l10n.transactionDetailRepin),
                   ),
@@ -658,6 +559,197 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The buttons of the top bar of S12 (Story 4.17, UX-DR438): "Sửa Giao
+/// dịch" (`edit`, S11 editing it, [openEditForm]) then "Xoá Giao dịch"
+/// (`delete`), as icon buttons with a tooltip and a screen reader label; "Sao
+/// chép Giao dịch" (`content_copy`, Story 11.1) comes first and opens a menu
+/// "Giữ ngày gốc" / "Lấy hôm nay" ([openCopyForm]).
+///
+/// Only for a member who may record transactions: "Sửa" and "Xoá" only when
+/// they may change this one too ([canChangeTransaction]); "Sao chép" even
+/// when they may not (another member's private fund), but never for a
+/// transfer fee or a balance adjustment. A viewer gets nothing, not even a
+/// gap, and a change of role shows at once.
+/// "Xoá" asks "Xoá Giao dịch này?" ("Huỷ" first and focused), soft-deletes it
+/// (a transfer with its fee), calls [onClose] with
+/// [TransactionDetailResult.deleted] and says "Đã chuyển Giao dịch vào Thùng
+/// rác."; a failure shows in a snackbar and S12 stays.
+class TransactionDetailActions extends ConsumerStatefulWidget {
+  /// Creates the buttons of transaction [transactionId]; [onClose] closes
+  /// S12 with a result.
+  const new({super.key, required this.transactionId, required this.onClose});
+
+  /// The ID of the transaction shown.
+  final String transactionId;
+
+  /// Closes S12 with a result.
+  final void Function(TransactionDetailResult? result) onClose;
+
+  @override
+  ConsumerState<TransactionDetailActions> createState() =>
+      _TransactionDetailActionsState();
+}
+
+class _TransactionDetailActionsState
+    extends ConsumerState<TransactionDetailActions> {
+  final FocusNode _editFocus = FocusNode(debugLabel: 'TransactionDetail edit');
+  bool _deleting = false;
+
+  @override
+  void dispose() {
+    _editFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete(BookEntry entry) async {
+    if (_deleting) return;
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final transaction = entry.transaction;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.transactionDeleteTitle,
+        body: transaction is Transfer && entry.fee != null
+            ? l10n.transactionDeleteBodyWithFee
+            : l10n.transactionDeleteBody,
+        actions: [
+          TextButton(
+            key: const ValueKey('transaction-delete-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('transaction-delete-confirm'),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final useCases = ref.read(transactionUseCasesProvider);
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    final stored = snapshot?.transaction(transaction.id);
+    final Result<void, Failure> result;
+    setState(() => _deleting = true);
+    if (useCases == null || snapshot == null || stored == null) {
+      result = const Err(NotFoundFailure());
+    } else if (stored is Transfer) {
+      result = await useCases.deleteTransfer(
+        snapshot: snapshot,
+        transfer: stored,
+      );
+    } else {
+      result = await useCases.delete(snapshot: snapshot, transaction: stored);
+    }
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    switch (result) {
+      case Ok():
+        widget.onClose(TransactionDetailResult.deleted);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('transaction-deleted-snackbar'),
+              content: Text(l10n.transactionDeletedSnackbar),
+            ),
+          );
+      case Err(:final error):
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('transaction-delete-failed-snackbar'),
+              content: Text(failureMessage(l10n, error)),
+            ),
+          );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ledgerState = ref.watch(ledgerStateProvider);
+    final uid = ref.watch(ledgerScopeProvider)?.uid;
+    final canRecord =
+        shownHouseholdOf(ref.watch(currentHouseholdProvider))
+            ?.can(HouseholdPermission.recordTransactions) ??
+        false;
+    if (isLedgerLoading(ledgerState) || !canRecord || uid == null) {
+      return const SizedBox.shrink();
+    }
+    final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
+    final entry = bookEntryOf(snapshot, widget.transactionId);
+    if (entry == null) return const SizedBox.shrink();
+    final canChange = canChangeTransaction(entry.transaction, uid);
+    // A fee and a balance adjustment are never copied (Story 11.1).
+    final canCopy = switch (entry.transaction.origin) {
+      TransactionOrigin.fee || TransactionOrigin.adjustment => false,
+      _ => true,
+    };
+    if (!canChange && !canCopy) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (canCopy)
+          PopupMenuButton<bool>(
+            key: const ValueKey('transaction-detail-copy'),
+            tooltip: l10n.transactionDetailCopy,
+            enabled: !_deleting,
+            icon: const Icon(Symbols.content_copy_rounded),
+            onSelected: (keepDate) => unawaited(
+              openCopyForm(
+                context,
+                transactionId: entry.transaction.id,
+                keepDate: keepDate,
+              ),
+            ),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey('transaction-copy-keep-date'),
+                value: true,
+                child: Text(l10n.transactionCopyKeepDate),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('transaction-copy-today'),
+                value: false,
+                child: Text(l10n.transactionCopyToday),
+              ),
+            ],
+          ),
+        if (canChange) ...[
+          IconButton(
+            key: const ValueKey('transaction-detail-edit'),
+            focusNode: _editFocus,
+            tooltip: l10n.transactionDetailEdit,
+            onPressed: _deleting
+                ? null
+                : () => unawaited(
+                    openEditForm(
+                      context,
+                      transactionId: entry.transaction.id,
+                      returnFocus: _editFocus,
+                    ),
+                  ),
+            icon: const Icon(Symbols.edit_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('transaction-detail-delete'),
+            tooltip: l10n.transactionDetailDelete,
+            onPressed: _deleting ? null : () => unawaited(_delete(entry)),
+            icon: const Icon(Symbols.delete_rounded),
+          ),
+        ],
+      ],
     );
   }
 }

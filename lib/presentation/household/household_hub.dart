@@ -4,16 +4,15 @@ import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// The rows of the household hub (S20), in the order of UX-DR121:
-/// Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục ·
-/// Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt.
+/// The rows of the household and settings hub (S20), in the order of
+/// UX-DR121: Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch ·
+/// Giao dịch định kỳ · Thùng rác · Cài đặt. Money accounts and funds are in
+/// the Accounts tab.
 ///
 /// Every item has a screen now.
 const List<AppDestination> householdHubItems = [
   AppDestination.householdMembers,
   AppDestination.householdSettings,
-  AppDestination.moneyAccounts,
-  AppDestination.funds,
   AppDestination.categories,
   AppDestination.templates,
   AppDestination.recurring,
@@ -25,9 +24,9 @@ const List<AppDestination> householdHubItems = [
 Widget householdHubBody(BuildContext context, EdgeInsets padding) =>
     HouseholdHub(padding: padding);
 
-/// S20, the household tab on a phone: one [HubLinkRow] per item of
-/// [householdHubItems]. On expanded windows the sidebar lists the same
-/// screens.
+/// S20, "Hộ và Cài đặt", opened from the ⚙ button (or the sidebar item on
+/// expanded windows): one [HubLinkRow] (`settings-row`) per item of
+/// [householdHubItems].
 class HouseholdHub extends StatelessWidget {
   /// Creates the hub, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});

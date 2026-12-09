@@ -8,7 +8,8 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/carry_over_row.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/book/day_group.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
@@ -67,7 +68,7 @@ void main() {
     await pumpBook(tester, ledger: _ledger(), size: tallCompactSize);
     expect(_row, findsNothing);
     expect(
-      tester.widget<PeriodCard>(find.byType(PeriodCard)).carryOver,
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).carryOver,
       isNull,
     );
     expect(find.text(_vnd(4604700)), findsOneWidget);
@@ -98,8 +99,13 @@ void main() {
         find.descendant(of: _row, matching: find.byType(InkWell)),
         findsNothing,
       );
-      final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+      final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
       expect(card.carryOver, 600000);
+      // Outside the day blocks, above the first one (Story 4.13).
+      expect(
+        find.descendant(of: find.byType(DayGroup), matching: _row),
+        findsNothing,
+      );
       expect(card.income, 5000000);
       expect(card.expense, 395300);
       expect(find.text(_vnd(5204700)), findsOneWidget, reason: view);

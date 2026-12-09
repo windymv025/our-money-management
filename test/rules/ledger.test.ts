@@ -207,6 +207,24 @@ function newBudget(id: string, uid: string, extra: Record<string, unknown> = {})
   };
 }
 
+/** A day note the role-table households have. */
+const DAY_NOTE = 'note-1';
+
+/** A new day note for 5 December 2026 as the app creates it. */
+function newDayNote(id: string, uid: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    occurred_on: '2026-12-05',
+    text: 'Sinh nhật mẹ',
+    color: 'chart-3',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
 /** A template the role-table households have. */
 const TEMPLATE = 'tpl-1';
 
@@ -402,6 +420,9 @@ describe('ledger role table (Story 3.2)', () => {
     await admin
       .doc(`households/${hid}/budgets/${BUDGET}`)
       .set({ ...newBudget(BUDGET, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
+    await admin
+      .doc(`households/${hid}/day_notes/${DAY_NOTE}`)
+      .set({ ...newDayNote(DAY_NOTE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
   };
   /** Seeds a fund and a transaction in every member's private zone, without the zone document. */
   const seedZoneFunds = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -716,6 +737,35 @@ describe('ledger role table (Story 3.2)', () => {
       seed,
     ],
     ['delete-budget-for-real', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/budgets/${BUDGET}`).delete(), seed],
+    // Day notes (Story 11.3): every member reads; the owner and unlocked
+    // editors write, any note (the seeded one is another member's).
+    ['get-day-note', READERS, ({ db, hid }) => db.doc(`households/${hid}/day_notes/${DAY_NOTE}`).get(), seed],
+    ['list-day-notes', READERS, ({ db, hid }) => db.collection(`households/${hid}/day_notes`).get(), seed],
+    [
+      'create-day-note',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/day_notes/note-new`).set(newDayNote('note-new', uid)),
+      seed,
+    ],
+    [
+      'update-day-note',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/day_notes/${DAY_NOTE}`)
+          .set({ text: 'Đổi nội dung', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-day-note',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/day_notes/${DAY_NOTE}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    ['delete-day-note-for-real', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/day_notes/${DAY_NOTE}`).delete(), seed],
     // Transaction templates (Story 3.14), written like transactions; the
     // seeded template is another member's, so any recorder edits any one.
     ['get-template', READERS, ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).get(), seed],
@@ -4350,5 +4400,298 @@ describe('budgets (Story 10.1)', () => {
     const hid = await household('budget-zone');
     const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
     await assertFails(dbOf(OWNER).doc(`${zone}/budgets/b-new`).set(newBudget('b-new', OWNER)));
+  });
+});
+
+describe('day notes (Story 11.3)', () => {
+  const notePath = (hid: string, id = DAY_NOTE): string => `households/${hid}/day_notes/${id}`;
+  const seedNote = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(notePath(hid)).set({
+      ...newDayNote(DAY_NOTE, OWNER),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
+
+  it('the owner and an unlocked editor create a note; a viewer, a locked editor and an outsider cannot', async () => {
+    const hid = await household('note-create');
+    await assertSucceeds(dbOf(OWNER).doc(notePath(hid, 'n-owner')).set(newDayNote('n-owner', OWNER)));
+    await assertSucceeds(dbOf(EDITOR).doc(notePath(hid, 'n-editor')).set(newDayNote('n-editor', EDITOR)));
+    for (const uid of [ROLE_UIDS.viewer, ROLE_UIDS.locked_editor, ROLE_UIDS.outsider]) {
+      await assertFails(dbOf(uid).doc(notePath(hid, `n-${uid}`)).set(newDayNote(`n-${uid}`, uid)));
+    }
+  });
+
+  it('refuses a bad day, text or colour', async () => {
+    const hid = await household('note-shape');
+    const db = dbOf(OWNER);
+    let count = 0;
+    const attempt = (extra: Record<string, unknown>) => {
+      const id = `n-${count++}`;
+      return db.doc(notePath(hid, id)).set(newDayNote(id, OWNER, extra));
+    };
+    await assertFails(attempt({ occurred_on: null }));
+    await assertFails(attempt({ occurred_on: '2026-13-01' }));
+    await assertFails(attempt({ occurred_on: '2026-12-32' }));
+    await assertFails(attempt({ occurred_on: '2026-12' }));
+    await assertFails(attempt({ occurred_on: 20261205 }));
+    await assertFails(attempt({ text: '' }));
+    await assertFails(attempt({ text: '   ' }));
+    await assertFails(attempt({ text: ' \n\t ' }));
+    await assertFails(attempt({ text: null }));
+    await assertFails(attempt({ text: 5 }));
+    await assertFails(attempt({ text: 'a'.repeat(1001) }));
+    await assertFails(attempt({ color: 'chart-2' }));
+    await assertFails(attempt({ color: 'red' }));
+    await assertFails(attempt({ color: 7 }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(attempt({ text: 'a'.repeat(1000) }));
+    await assertSucceeds(attempt({ color: null }));
+    await assertSucceeds(attempt({}));
+  });
+
+  it('every active member reads notes; an outsider does not', async () => {
+    const hid = await household('note-read', seedNote);
+    for (const uid of [OWNER, EDITOR, VIEWER]) {
+      await assertSucceeds(dbOf(uid).doc(notePath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/day_notes`).get());
+    }
+    await assertFails(dbOf(OUTSIDER).doc(notePath(hid)).get());
+    await assertFails(dbOf(OUTSIDER).collection(`households/${hid}/day_notes`).get());
+  });
+
+  it('an editor edits a note with a later edit; an older edit, a bad text and a viewer are refused', async () => {
+    const hid = await household('note-update', seedNote);
+    await assertSucceeds(
+      dbOf(EDITOR).doc(notePath(hid)).set({ text: 'Đổi', color: null, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(EDITOR)
+        .doc(notePath(hid))
+        .set({ text: 'Cũ', ...stamp('update', EDITOR, { editedAt: ago(DAY) }) }, { merge: true }),
+    );
+    await assertFails(dbOf(EDITOR).doc(notePath(hid)).set({ text: ' ', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(
+      dbOf(VIEWER).doc(notePath(hid)).set({ text: 'Đổi', ...stamp('update', VIEWER) }, { merge: true }),
+    );
+  });
+
+  it('a recorder soft-deletes a note; nobody deletes one for real; a deleted one takes no edits', async () => {
+    const hid = await household('note-delete', seedNote);
+    await assertFails(dbOf(OWNER).doc(notePath(hid)).delete());
+    await assertFails(
+      dbOf(VIEWER).doc(notePath(hid)).set({ deleted_at: ago(0), ...stamp('delete', VIEWER) }, { merge: true }),
+    );
+    await assertSucceeds(
+      dbOf(EDITOR).doc(notePath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(OWNER)
+        .doc(notePath(hid))
+        .set({ text: 'Sau xoá', ...stamp('update', OWNER, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+  });
+
+  it('day notes live in the shared book only: no private zone path takes one', async () => {
+    const hid = await household('note-zone');
+    const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
+    await assertFails(dbOf(OWNER).doc(`${zone}/day_notes/n-new`).set(newDayNote('n-new', OWNER)));
+  });
+});
+
+/** A new receipt photo document as the app creates it, in the zone `membershipId` (`null`: the shared book). */
+function newAttachment(
+  hid: string,
+  id: string,
+  uid: string,
+  membershipId: string | null,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const path =
+    membershipId === null
+      ? `households/${hid}/attachments/${id}.jpg`
+      : `households/${hid}/private/${membershipId}/attachments/${id}.jpg`;
+  return {
+    id,
+    transaction_id: 'tx-photo',
+    status: 'pending_upload',
+    path,
+    source_path: null,
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
+describe('receipt photos (Story 11.4)', () => {
+  const sharedPath = (hid: string, id = 'att-1'): string => `households/${hid}/attachments/${id}`;
+  const zonePath = (hid: string, uid: string, id = 'att-1'): string =>
+    `households/${hid}/private/${membershipIdOf(uid)}/attachments/${id}`;
+  const seedShared = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(sharedPath(hid)).set({
+      ...newAttachment(hid, 'att-1', OWNER, null),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
+  const seedZone = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(zonePath(hid, EDITOR)).set({
+      ...newAttachment(hid, 'att-1', EDITOR, membershipIdOf(EDITOR)),
+      created_at: ago(DAY),
+      ...stored('create', EDITOR),
+    });
+  };
+
+  it('every member reads the shared photos; an outsider does not', async () => {
+    const hid = await household('att-read', seedShared);
+    for (const uid of [OWNER, EDITOR, VIEWER]) {
+      await assertSucceeds(dbOf(uid).doc(sharedPath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/attachments`).get());
+    }
+    await assertFails(dbOf(OUTSIDER).doc(sharedPath(hid)).get());
+    await assertFails(dbOf(OUTSIDER).collection(`households/${hid}/attachments`).get());
+  });
+
+  it('the owner and an unlocked editor create a shared photo; a viewer, a locked editor and an outsider cannot', async () => {
+    const hid = await household('att-create');
+    await assertSucceeds(dbOf(OWNER).doc(sharedPath(hid, 'a-owner')).set(newAttachment(hid, 'a-owner', OWNER, null)));
+    await assertSucceeds(
+      dbOf(EDITOR).doc(sharedPath(hid, 'a-editor')).set(newAttachment(hid, 'a-editor', EDITOR, null)),
+    );
+    for (const uid of [VIEWER, ROLE_UIDS.locked_editor, OUTSIDER]) {
+      await assertFails(dbOf(uid).doc(sharedPath(hid, `a-${uid}`)).set(newAttachment(hid, `a-${uid}`, uid, null)));
+    }
+  });
+
+  it('refuses a photo with a bad shape, path or status', async () => {
+    const hid = await household('att-shape');
+    const db = dbOf(OWNER);
+    let count = 0;
+    const attempt = (extra: Record<string, unknown>) => {
+      const id = `a-${count++}`;
+      return db.doc(sharedPath(hid, id)).set(newAttachment(hid, id, OWNER, null, extra));
+    };
+    await assertFails(attempt({ transaction_id: null }));
+    await assertFails(attempt({ transaction_id: 'a/b' }));
+    await assertFails(attempt({ status: 'uploaded' }));
+    await assertFails(attempt({ status: 'done' }));
+    await assertFails(attempt({ path: 'households/other/attachments/x.jpg' }));
+    await assertFails(attempt({ path: null }));
+    await assertFails(attempt({ source_path: 'households/x/attachments/y.jpg' }));
+    await assertFails(attempt({ status: 'pending_move', source_path: null }));
+    await assertFails(attempt({ status: 'pending_move', source_path: 'households/other/attachments/y.jpg' }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(
+      attempt({ status: 'pending_move', source_path: `households/${hid}/private/m/attachments/z.jpg` }),
+    );
+    await assertSucceeds(attempt({}));
+  });
+
+  it('a photo goes uploaded once; its transaction and path stay; no way back', async () => {
+    const hid = await household('att-update', seedShared);
+    const db = dbOf(EDITOR);
+    await assertFails(
+      db.doc(sharedPath(hid)).set({ transaction_id: 'other', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      db
+        .doc(sharedPath(hid))
+        .set({ path: `households/${hid}/attachments/x.jpg`, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(db.doc(sharedPath(hid)).set({ status: 'bogus', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(
+      dbOf(VIEWER).doc(sharedPath(hid)).set({ status: 'uploaded', ...stamp('update', VIEWER) }, { merge: true }),
+    );
+    await assertSucceeds(
+      db.doc(sharedPath(hid)).set({ status: 'uploaded', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      db
+        .doc(sharedPath(hid))
+        .set({ status: 'pending_upload', ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+  });
+
+  it('a recorder soft-deletes a photo; nobody deletes one for real', async () => {
+    const hid = await household('att-delete', seedShared);
+    await assertFails(dbOf(OWNER).doc(sharedPath(hid)).delete());
+    await assertFails(
+      dbOf(VIEWER).doc(sharedPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', VIEWER) }, { merge: true }),
+    );
+    await assertSucceeds(
+      dbOf(EDITOR).doc(sharedPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }),
+    );
+  });
+
+  it('only the holder of a private zone reads and writes its photos, the owner included', async () => {
+    const hid = await household('att-zone', seedZone);
+    const collection = `households/${hid}/private/${membershipIdOf(EDITOR)}/attachments`;
+    await assertSucceeds(dbOf(EDITOR).doc(zonePath(hid, EDITOR)).get());
+    await assertSucceeds(dbOf(EDITOR).collection(collection).get());
+    await assertFails(dbOf(OWNER).doc(zonePath(hid, EDITOR)).get());
+    await assertFails(dbOf(OWNER).collection(collection).get());
+    await assertFails(dbOf(OUTSIDER).doc(zonePath(hid, EDITOR)).get());
+    await assertSucceeds(
+      dbOf(EDITOR)
+        .doc(zonePath(hid, EDITOR, 'a-new'))
+        .set(newAttachment(hid, 'a-new', EDITOR, membershipIdOf(EDITOR))),
+    );
+    await assertFails(
+      dbOf(OWNER)
+        .doc(zonePath(hid, EDITOR, 'a-owner'))
+        .set(newAttachment(hid, 'a-owner', OWNER, membershipIdOf(EDITOR))),
+    );
+    // A path of another zone is refused.
+    await assertFails(
+      dbOf(EDITOR).doc(zonePath(hid, EDITOR, 'a-bad')).set(newAttachment(hid, 'a-bad', EDITOR, null)),
+    );
+    await assertSucceeds(
+      dbOf(EDITOR).doc(zonePath(hid, EDITOR)).set({ status: 'uploaded', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(OWNER).doc(zonePath(hid, EDITOR)).set({ status: 'uploaded', ...stamp('update', OWNER) }, { merge: true }),
+    );
+    await assertFails(dbOf(EDITOR).doc(zonePath(hid, EDITOR)).delete());
+  });
+
+  it('a transaction with many photos is one batch within the lookup limit, in either zone', async () => {
+    const hid = await household('att-batch');
+    const db = dbOf(EDITOR);
+    const shared = db.batch();
+    shared.set(db.doc(`households/${hid}/transactions/tx-photo`), newExpense('tx-photo', EDITOR, ACCOUNT_A));
+    for (let i = 0; i < 12; i += 1) {
+      shared.set(db.doc(sharedPath(hid, `b-${i}`)), newAttachment(hid, `b-${i}`, EDITOR, null));
+    }
+    await assertSucceeds(shared.commit());
+
+    const zone = db.batch();
+    zone.set(db.doc(`households/${hid}/private/${membershipIdOf(EDITOR)}/accounts/${FUND}`), {
+      ...newAccount(FUND, EDITOR),
+    });
+    await assertSucceeds(zone.commit());
+    const own = db.batch();
+    own.set(
+      db.doc(`households/${hid}/private/${membershipIdOf(EDITOR)}/transactions/tx-own`),
+      newExpense('tx-own', EDITOR, FUND),
+    );
+    for (let i = 0; i < 12; i += 1) {
+      own.set(db.doc(zonePath(hid, EDITOR, `z-${i}`)), newAttachment(hid, `z-${i}`, EDITOR, membershipIdOf(EDITOR)));
+    }
+    await assertSucceeds(own.commit());
+  });
+
+  it('a viewer or a locked editor cannot write in their own private zone', async () => {
+    const hid = await household('att-zone-ro');
+    for (const uid of [VIEWER, ROLE_UIDS.locked_editor]) {
+      await assertFails(
+        dbOf(uid).doc(zonePath(hid, uid, 'a-new')).set(newAttachment(hid, 'a-new', uid, membershipIdOf(uid))),
+      );
+    }
   });
 });

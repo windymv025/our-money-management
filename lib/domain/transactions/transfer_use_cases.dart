@@ -4,6 +4,7 @@
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
@@ -55,7 +56,16 @@ final class TransferDraft {
     this.toAmount,
     this.mainCurrency,
     this.rates = const {},
+    this.origin = TransactionOrigin.normal,
+    this.attachments = AttachmentEdit.none,
   });
+
+  /// The receipt photos this save attaches and removes (Story 11.4).
+  final AttachmentEdit attachments;
+
+  /// Where the transfer comes from: `normal`, or `copy` for a copy of
+  /// another one (Story 11.1).
+  final TransactionOrigin origin;
 
   /// What the destination receives, above zero, when its account has another
   /// currency than the source (Story 7.9); `null` when both have the same.
@@ -337,6 +347,7 @@ final class RecordTransfer {
       fxToMain: stored.fxToMain,
       toAmount: stored.toAmount,
       toFxToMain: stored.toFxToMain,
+      origin: draft.origin,
     ) as Transfer;
     final fee = draft.fee;
     final feeExpense = fee == null ? null : _feeExpense(transfer, fee);
@@ -349,6 +360,7 @@ final class RecordTransfer {
         TransactionChange.create(transfer),
         companions: [
           if (feeExpense != null) TransactionChange.create(feeExpense),
+          ...attachmentChangesOf(snapshot, transfer.id, draft.attachments),
         ],
       ),
     ]);
@@ -511,7 +523,16 @@ final class UpdateTransfer {
                 overTombstone: snapshot.movedTransactionIds.contains(after.id),
               )
             : TransactionChange.update(before: before, after: after),
-        companions: [?feeChange, ?sideChange],
+        companions: [
+          ?feeChange,
+          ?sideChange,
+          ...attachmentChangesOf(
+            snapshot,
+            after.id,
+            draft.attachments,
+            moves: moves,
+          ),
+        ],
       ),
     ]);
     return switch (result) {

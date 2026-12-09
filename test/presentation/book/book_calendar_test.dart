@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +13,7 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
-import 'package:our_money/presentation/home/period_card.dart';
-import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import '../../support/book_harness.dart';
@@ -64,11 +65,7 @@ Future<void> _pumpCalendar(
 
 /// Taps [finder] once it is in view.
 Future<void> _tapInView(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    100,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.scrollUntilVisible(finder, 100, scrollable: bookScrollable);
   // In the middle of the view, never under the top bar.
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
@@ -93,7 +90,7 @@ void main() {
     await _pumpCalendar(tester);
 
     expect(find.byKey(const ValueKey('book-calendar')), findsOneWidget);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
     // Every day of the period has its cell; 02–04/11 and 05–06/12 none.
     for (
@@ -104,7 +101,7 @@ void main() {
       await tester.scrollUntilVisible(
         _cell(day),
         100,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: bookScrollable,
       );
       expect(_cell(day), findsOneWidget, reason: day.iso);
     }
@@ -131,7 +128,7 @@ void main() {
     await tester.scrollUntilVisible(
       _cell(today),
       -100,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     final income = _inCell(today, find.text('+5.000.000'));
     final expense = _inCell(today, find.text('−395.300'));
@@ -193,7 +190,7 @@ void main() {
     await tester.scrollUntilVisible(
       _cell(bookToday),
       100,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_cell(bookToday)),
@@ -233,7 +230,7 @@ void main() {
     await tester.scrollUntilVisible(
       _cell(bookToday),
       100,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_cell(bookToday)).label,
@@ -252,11 +249,7 @@ void main() {
   testWidgets('an empty cell takes the keyboard focus', (tester) async {
     await _pumpCalendar(tester);
     final empty = _cell(CalendarDay(2026, 11, 25));
-    await tester.scrollUntilVisible(
-      empty,
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.scrollUntilVisible(empty, 100, scrollable: bookScrollable);
 
     Focus.of(
       tester.element(find.descendant(of: empty, matching: find.byType(Column))),
@@ -279,11 +272,14 @@ void main() {
     );
     expect(container.read(bookSelectionProvider).mode, BookViewMode.day);
     final yesterday = find.byKey(ValueKey('book-day-${bookYesterday.iso}'));
-    final barBottom = tester.getBottomLeft(find.byType(AppTopBar)).dy;
+    // The pinned header (under the top bar) is above the list.
+    final headerBottom = tester
+        .getBottomLeft(find.byKey(const ValueKey('book-toolbar')))
+        .dy;
     expect(yesterday, findsOneWidget);
-    // At the top of the list, just below the top bar, not under it.
-    expect(_top(tester, yesterday), greaterThanOrEqualTo(barBottom));
-    expect(_top(tester, yesterday), lessThan(barBottom + 100));
+    // At the top of the list, just below the pinned header, not under it.
+    expect(_top(tester, yesterday), greaterThanOrEqualTo(headerBottom));
+    expect(_top(tester, yesterday), lessThan(headerBottom + 100));
     expect(bookRow('tx-yesterday'), findsOneWidget);
 
     // Scrolling up shows today, the Period card and the switcher on
@@ -301,10 +297,10 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data,
       '05/11/2026 – 04/12/2026',
     );
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(find.byKey(ValueKey('book-day-${bookToday.iso}')), findsOneWidget);
     expect(
-      _top(tester, find.byType(PeriodCard)),
+      _top(tester, find.byType(SummaryStrip)),
       lessThan(_top(tester, find.byKey(ValueKey('book-day-${bookToday.iso}')))),
     );
     semantics.dispose();
@@ -312,7 +308,8 @@ void main() {
 
   testWidgets('an empty day opens at the older day nearest to it; a day '
       'before every group, at the end of the list', (tester) async {
-    await _pumpCalendar(tester);
+    // A short window: the lean rows leave nothing to scroll in a tall one.
+    await _pumpCalendar(tester, size: const Size(360, 520));
 
     await _tapInView(tester, _cell(CalendarDay(2026, 11, 15)));
 
@@ -338,8 +335,8 @@ void main() {
     expect(lastRow, findsOneWidget);
     final bottom = tester.getBottomLeft(lastRow).dy;
     expect(bottom, lessThanOrEqualTo(800));
-    // Scrolled down: the Period card is out of view.
-    expect(find.byType(PeriodCard).hitTestable(), findsNothing);
+    // Scrolled down: the strip stays pinned at the top.
+    expect(find.byType(SummaryStrip).hitTestable(), findsOneWidget);
   });
 
   testWidgets('a new view from the switcher, "Ngày" again or a new range '
@@ -365,7 +362,7 @@ void main() {
     expect(container.read(bookSelectionProvider).focusDay, isNull);
     await tester.tap(find.byKey(const ValueKey('book-view-day')));
     await tester.pumpAndSettle();
-    expect(find.byType(PeriodCard).hitTestable(), findsOneWidget);
+    expect(find.byType(SummaryStrip).hitTestable(), findsOneWidget);
 
     // "Ngày" again, on the day list opened at a day.
     await tester.tap(find.byKey(const ValueKey('book-view-calendar')));
@@ -400,7 +397,7 @@ void main() {
       final segment = find.byKey(ValueKey('book-view-$name'));
       await tester.ensureVisible(segment);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+      await tester.drag(bookScrollable, const Offset(0, 5000));
       await tester.pumpAndSettle();
       await tester.tap(segment);
       await tester.pumpAndSettle();
@@ -409,7 +406,7 @@ void main() {
         summary ? findsOneWidget : findsNothing,
         reason: name,
       );
-      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(find.byType(SummaryStrip), findsOneWidget);
       expect(find.byType(BookPeriodSelector), findsOneWidget);
     }
   });
@@ -421,7 +418,7 @@ void main() {
     await tester.scrollUntilVisible(
       _cell(bookToday),
       100,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(_inCell(bookToday, find.text('−395.300')), findsOneWidget);
     expect(_inCell(bookToday, find.text('+5.000.000')), findsNothing);
@@ -439,12 +436,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Tuần 05/11/2026 – 08/11/2026'),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     await tester.scrollUntilVisible(
       _cell(bookToday),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     for (final text in [
       vi.homePeriodIncome,
@@ -514,4 +511,15 @@ void main() {
     expect(find.byType(BookViewSwitcher), findsNothing);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
   });
+  testWidgets('S13 "Lịch" compact light golden: the strip over the grid', (
+    tester,
+  ) async {
+    await _pumpCalendar(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_calendar_compact.png',
+      ),
+    );
+  }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
 }

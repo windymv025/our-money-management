@@ -5,6 +5,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -218,6 +219,23 @@ final class BookFilter {
       }
       return true;
     };
+  }
+
+  /// Whether any condition besides the query is set: day notes never meet
+  /// accounts, categories, tags, creators, kinds or days, so they are hidden.
+  bool get hidesDayNotes => BookFilterField.values.any(isSet);
+
+  /// Whether a day note meets the filter (Story 11.3): never when a
+  /// condition besides the query is set ([hidesDayNotes]); otherwise the
+  /// trimmed query, compared with the text without case or diacritics
+  /// ([foldForSearch]), is held by it, and an empty query keeps every note.
+  ///
+  /// The query is folded once, here.
+  bool Function(DayNote note) dayNoteMatcher() {
+    if (hidesDayNotes) return (_) => false;
+    final needle = foldForSearch(query.trim()).text;
+    return (note) =>
+        needle.isEmpty || foldForSearch(note.text).text.contains(needle);
   }
 
   @override

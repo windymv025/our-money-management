@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -14,7 +16,9 @@ import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -1333,6 +1337,196 @@ void main() {
       expect(channelPath(_scope, channel), 'households/h1/budgets');
       expect(channelCollection(channel), 'budgets');
       expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('day notes (Story 11.3)', () {
+    const channel = LedgerChannel.sharedDayNotes;
+
+    RawLedgerDoc noteDoc(
+      String id, {
+      required int micros,
+      String text = 'Sinh nhật mẹ',
+      String? color = 'chart-3',
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        DayNoteDto.fromNote(
+          DayNote(
+            id: id,
+            occurredOn: '2026-12-05',
+            text: text,
+            color: color,
+            editedAt: _edited,
+          ),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads notes with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([noteDoc('N', micros: 100)]));
+      final note = feed.state.dayNotes['N']!;
+      expect(note.text, 'Sinh nhật mẹ');
+      expect(note.color, 'chart-3');
+      expect(note.occurredOn, '2026-12-05');
+      expect(note.createdBy, 'u1');
+      expect(feed.state.dayNoteStamps['N'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([
+          noteDoc('N', micros: 200, text: 'Đổi', color: null, writeId: 'w2'),
+        ]),
+      );
+      expect(feed.state.dayNotes['N']!.text, 'Đổi');
+      expect(feed.state.dayNotes['N']!.color, isNull);
+      expect(feed.state.dayNoteStamps['N'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable note is left out, reported with the collection only, '
+        'and removes a known one', () async {
+      feed
+        ..apply(channel, _server([noteDoc('N', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('N', {
+              'id': 'N',
+              'text': '   ',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.dayNotes, isEmpty);
+      expect(feed.state.dayNoteStamps, isEmpty);
+      expect('${reporter.recorded.single.error}', 'LedgerReadError(day_notes)');
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/day_notes');
+      expect(channelCollection(channel), 'day_notes');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('receipt photos (Story 11.4)', () {
+    RawLedgerDoc photoDoc(
+      String id, {
+      required int micros,
+      AttachmentStatus status = AttachmentStatus.pendingUpload,
+      String? sourcePath,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        AttachmentDto.fromAttachment(
+          Attachment(
+            id: id,
+            transactionId: 'T',
+            status: status,
+            path: 'households/h1/attachments/$id.jpg',
+            sourcePath: sourcePath,
+            editedAt: _edited,
+          ),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads shared photos without a zone and private ones with the '
+        'zone of the member', () {
+      feed
+        ..apply(
+          LedgerChannel.sharedAttachments,
+          _server([photoDoc('S', micros: 100)]),
+        )
+        ..apply(
+          LedgerChannel.privateAttachments,
+          _server([photoDoc('P', micros: 100)]),
+        );
+      final shared = feed.state.attachments['S']!;
+      expect(shared.membershipId, isNull);
+      expect(shared.transactionId, 'T');
+      expect(shared.status, AttachmentStatus.pendingUpload);
+      expect(shared.createdBy, 'u1');
+      expect(feed.state.attachments['P']!.membershipId, 'm1');
+      expect(feed.state.attachmentStamps['S'], EntryStamp('w1', _edited));
+    });
+
+    test('a later version replaces one: uploaded, with no source', () {
+      const channel = LedgerChannel.sharedAttachments;
+      feed.apply(
+        channel,
+        _server([
+          photoDoc(
+            'S',
+            micros: 100,
+            status: AttachmentStatus.pendingMove,
+            sourcePath: 'households/h1/private/m1/attachments/x.jpg',
+          ),
+        ]),
+      );
+      expect(
+        feed.state.attachments['S']!.sourcePath,
+        'households/h1/private/m1/attachments/x.jpg',
+      );
+      feed.apply(
+        channel,
+        _server([
+          photoDoc(
+            'S',
+            micros: 200,
+            status: AttachmentStatus.uploaded,
+            writeId: 'w2',
+          ),
+        ]),
+      );
+      expect(feed.state.attachments['S']!.status, AttachmentStatus.uploaded);
+      expect(feed.state.attachments['S']!.sourcePath, isNull);
+      expect(feed.state.attachmentStamps['S'], EntryStamp('w2', _edited));
+    });
+
+    test('an unreadable photo is left out and reported with the collection '
+        'only', () async {
+      const channel = LedgerChannel.sharedAttachments;
+      feed
+        ..apply(channel, _server([photoDoc('S', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('S', {
+              'id': 'S',
+              'status': 'bogus',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.attachments, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(attachments)',
+      );
+    });
+
+    test('the channel paths are in each zone', () {
+      expect(
+        channelPath(_scope, LedgerChannel.sharedAttachments),
+        'households/h1/attachments',
+      );
+      expect(
+        channelPath(_scope, LedgerChannel.privateAttachments),
+        'households/h1/private/m1/attachments',
+      );
+      expect(LedgerChannel.sharedAttachments.isPrivate, isFalse);
+      expect(LedgerChannel.privateAttachments.isPrivate, isTrue);
     });
   });
 }

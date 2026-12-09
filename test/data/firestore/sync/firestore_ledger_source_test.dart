@@ -374,6 +374,9 @@ void main() {
         'recurring_rules',
         'installment_plans',
         'budgets',
+        'day_notes',
+        'attachments',
+        'attachments',
         'private',
       ]),
     );

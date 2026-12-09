@@ -9,12 +9,14 @@ import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
@@ -45,7 +47,7 @@ void main() {
   });
 
   testWidgets('an expense: the category, the note, "Ví • Lan • 20:05", the '
-      'amount in expense-text, at least 64 tall', (tester) async {
+      'amount in expense-text, at least 56 tall', (tester) async {
     await pumpBook(tester);
 
     expect(_inRow('tx-chi', find.text('Ăn uống › Đi chợ')), findsOneWidget);
@@ -71,7 +73,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(TransactionRow).first).height,
-      greaterThanOrEqualTo(transactionRowMinHeight),
+      greaterThanOrEqualTo(TransactionRowTokens.minHeight),
     );
     expect(_inRow('tx-chi', find.byType(CategoryIcon)), findsOneWidget);
     expect(_inRow('tx-chi', find.text('Đ')), findsOneWidget);
@@ -389,6 +391,131 @@ void main() {
     expect(
       tester.widget<Text>(_inRow('long', find.text(note))).maxLines,
       isNull,
+    );
+  });
+
+  testWidgets('two tiers in a block: the category · note and the amount on '
+      'one line, the meta under it, no card of its own (Story 4.13)', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+
+    final title = tester.getRect(
+      _inRow('tx-chi', find.text('Ăn uống › Đi chợ')),
+    );
+    final note = tester.getRect(_inRow('tx-chi', find.text('Chợ')));
+    final meta = tester.getRect(
+      _inRow('tx-chi', find.text('Ví • Lan • 20:05')),
+    );
+    final amount = tester.getRect(
+      _inRow('tx-chi', find.byType(MoneyText)).first,
+    );
+    // Tier 1: the name, " · ", the note and the amount side by side.
+    expect(note.center.dy, moreOrLessEquals(title.center.dy, epsilon: 4));
+    expect(note.left, greaterThan(title.right));
+    expect(amount.top, lessThan(meta.top));
+    expect(amount.left, greaterThan(note.left));
+    expect(find.text(' · '), findsWidgets);
+    // Tier 2 is under tier 1.
+    expect(meta.top, greaterThanOrEqualTo(title.bottom - 1));
+    // The round icon: 36.
+    final icon = tester.getSize(_inRow('tx-chi', find.byType(CategoryIcon)));
+    expect(icon, const Size.square(TransactionRowTokens.leadingIconSize));
+    // The row has no background, corners or shadow: the block has them.
+    for (final box in tester.widgetList<DecoratedBox>(
+      find.descendant(
+        of: bookRow('tx-chi'),
+        matching: find.byType(DecoratedBox),
+      ),
+    )) {
+      final decoration = box.decoration;
+      if (decoration is BoxDecoration &&
+          decoration.shape == BoxShape.rectangle) {
+        expect(decoration.boxShadow, isNull);
+        expect(decoration.borderRadius, isNull);
+        expect(decoration.color, isNull);
+      }
+    }
+    // The block: a surface-container-lowest, rounded.md box with the shadow.
+    final block = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(DayGroup),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final decoration = block.decoration as BoxDecoration;
+    expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
+    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.md));
+    expect(decoration.boxShadow, isNotEmpty);
+  });
+
+  testWidgets('from 130% the note has a line of its own, two lines at '
+      'most; at 200% all its lines (Story 4.13)', (tester) async {
+    const note =
+        'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà '
+        'và thêm bánh kẹo cho các cháu, nước ngọt, sữa chua, hoa quả';
+    final ledger = TestLedger(
+      bookLedger([
+        expense(
+          'long',
+          amount: vnd(1000),
+          categoryId: bookFoodId,
+          account: owned(bookWalletId),
+          occurredOn: bookToday,
+          occurredAt: localAt(bookToday, 8),
+          note: note,
+        ),
+      ]),
+    );
+    await pumpBook(tester, ledger: ledger, textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    final text = _inRow('long', find.text(note));
+    expect(
+      tester.widget<Text>(text).maxLines,
+      TransactionRowTokens.noteOwnLineMaxLines,
+    );
+    final title = _inRow('long', find.text('Ăn uống'));
+    expect(
+      tester.getTopLeft(text).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(title).dy - 1),
+    );
+    expect(
+      tester.getTopLeft(text).dx,
+      moreOrLessEquals(tester.getTopLeft(title).dx, epsilon: 0.5),
+    );
+
+    await pumpBook(tester, ledger: ledger, textScale: 2);
+    expect(tester.takeException(), isNull);
+    await scrollBookTo(tester, bookRow('long'));
+    expect(
+      tester.widget<Text>(_inRow('long', find.text(note))).maxLines,
+      isNull,
+    );
+    // The amount is not cut: it stays inside the row.
+    final amount = tester.getRect(_inRow('long', find.byType(MoneyText)).first);
+    expect(amount.right, lessThanOrEqualTo(360));
+    expect(amount.left, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('a refused change: the 4px error edge inside the row, inside '
+      'the block (Story 4.13)', (tester) async {
+    await pumpBook(tester);
+    final edge = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: bookRow('tx-chi'),
+        matching: find.byKey(const ValueKey('sync-row-edge')),
+      ),
+    );
+    // Not refused: no edge; the same widgets are there for the focus.
+    expect(
+      ((edge.decoration as BoxDecoration).border! as Border).left,
+      BorderSide.none,
+    );
+    expect(
+      find.ancestor(of: bookRow('tx-chi'), matching: find.byType(DayGroup)),
+      findsOneWidget,
     );
   });
 

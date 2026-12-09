@@ -31,6 +31,31 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+/// The buttons of S29 for the top bar (`DestinationPage.actions`, Story
+/// 4.18): "+" ("Tạo Quỹ", S25 with the fund type) for the owner
+/// (manage_accounts_and_categories) and for editors (manage_own_private_funds,
+/// who create private funds only); nothing for viewers.
+class FundsActions extends ConsumerWidget {
+  /// Creates the buttons.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    final canCreate =
+        (current?.can(HouseholdPermission.manageAccountsAndCategories) ??
+            false) ||
+        (current?.can(HouseholdPermission.manageOwnPrivateFunds) ?? false);
+    if (!canCreate) return const SizedBox.shrink();
+    return IconButton(
+      key: const ValueKey('funds-create'),
+      tooltip: AppLocalizations.of(context).fundCreate,
+      icon: const Icon(Symbols.add_rounded),
+      onPressed: () => unawaited(context.push(AppRoutes.newFund)),
+    );
+  }
+}
+
 /// The content of S29, for `DestinationPage(body:)`.
 Widget fundsBody(BuildContext context, EdgeInsets padding) =>
     FundsBody(padding: padding);
@@ -42,7 +67,8 @@ Widget fundsBody(BuildContext context, EdgeInsets padding) =>
 /// collapsed "Đã lưu trữ (N)" section at the end. A fund is a money account
 /// of type fund; archiving it is hiding it ([fundLayout]).
 ///
-/// "Tạo Quỹ" (S25 with the fund type) shows for the owner
+/// "Tạo Quỹ" (S25 with the fund type), the "+" of [FundsActions] on the top
+/// bar and, with no fund, the button of the empty state, shows for the owner
 /// (manage_accounts_and_categories) and for editors
 /// (manage_own_private_funds), who create private funds only. A card opens
 /// S25 to edit, and an archived card has "Bỏ lưu trữ", when the user
@@ -183,17 +209,6 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (canCreate) ...[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
-                onPressed: _openNew,
-                icon: const Icon(Symbols.add_rounded),
-                label: Text(l10n.fundCreate),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
           AccountTotalLine(total: layout.total, language: language),
           const SizedBox(height: AppSpacing.spaceSm),
           if (layout.active.isEmpty)

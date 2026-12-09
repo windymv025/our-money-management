@@ -140,6 +140,7 @@ class AmountInput extends StatefulWidget {
     this.autofocus = false,
     this.onTap,
     this.onSubmitted,
+    this.onTab,
     this.label,
   });
 
@@ -168,6 +169,10 @@ class AmountInput extends StatefulWidget {
 
   /// Called when Enter is pressed on a hardware keyboard.
   final VoidCallback? onSubmitted;
+
+  /// Called when Tab is pressed on a hardware keyboard; the focus then moves
+  /// on as usual.
+  final VoidCallback? onTab;
 
   @override
   State<AmountInput> createState() => _AmountInputState();
@@ -265,6 +270,12 @@ class _AmountInputState extends State<AmountInput> {
       // Holding Enter submits once, not once per repeat.
       if (event is KeyDownEvent) widget.onSubmitted?.call();
       return KeyEventResult.handled;
+    }
+    if (logicalKey == LogicalKeyboardKey.tab) {
+      if (event is KeyDownEvent && !keyboard.isShiftPressed) {
+        widget.onTab?.call();
+      }
+      return KeyEventResult.ignored;
     }
     // The numpad decimal key types `.` whatever the language, so it is the
     // decimal mark even in Vietnamese, where `.` is a thousands separator.

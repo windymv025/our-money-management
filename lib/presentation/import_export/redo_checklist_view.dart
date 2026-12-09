@@ -27,17 +27,19 @@ String redoItemLabel(AppLocalizations l10n, RedoItem item) => switch (item) {
 };
 
 /// The screen that [item] opens: the money accounts (S25, S27), the
-/// recurring transactions (S32), the templates (S31) or the reports (the
-/// budget tab opens there); `null` for a feature that has no screen yet.
+/// recurring transactions (S32), the templates (S31), the reports (the
+/// budget tab opens there) or the book (the Notes view opens there); `null`
+/// for a feature that has no screen yet.
 String? redoItemRoute(RedoItem item) => switch (item) {
   RedoItem.cardSettings ||
   RedoItem.includeInTotal ||
   RedoItem.transferAsExpense ||
-  RedoItem.installments => AppRoutes.moneyAccounts,
+  RedoItem.installments => AppRoutes.accounts,
   RedoItem.recurring => AppRoutes.recurring,
   RedoItem.templates => AppRoutes.templates,
   RedoItem.budgets => AppRoutes.reports,
-  RedoItem.dayNotes || RedoItem.photos => null,
+  RedoItem.dayNotes => AppRoutes.book,
+  RedoItem.photos => null,
 };
 
 /// The list of what a Money Manager import could not bring, on the end
@@ -114,6 +116,12 @@ class RedoChecklistView extends ConsumerWidget {
                   ref
                       .read(reportsPrimaryProvider.notifier)
                       .select(ReportsPrimaryTab.budget);
+                  context.go(route);
+                } else if (item == RedoItem.dayNotes) {
+                  // The book opens on its Notes view.
+                  ref
+                      .read(bookSelectionProvider.notifier)
+                      .selectMode(BookViewMode.notes);
                   context.go(route);
                 } else {
                   unawaited(context.push<void>(route));

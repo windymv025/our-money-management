@@ -46,28 +46,6 @@ String reportRangeKindLabel(AppLocalizations l10n, ReportRangeKind kind) =>
       ReportRangeKind.custom => l10n.bookRangeCustom,
     };
 
-/// The line under the range of [view]: "Kỳ bắt đầu ngày 5" for a period,
-/// "Tuần", "Năm 2026", or "Tuỳ chọn" ([reportRangeCaption]).
-String bookRangeCaption(AppLocalizations l10n, BookView view) =>
-    reportRangeCaption(l10n, view.kind, view.range, view.periodStartDay);
-
-/// The line under a range of [kind] ([range], periods from day
-/// [periodStartDay]): "Kỳ bắt đầu ngày 5" for a period, "Tuần", "Năm 2026"
-/// (the year of its first day), or "Tuỳ chọn".
-String reportRangeCaption(
-  AppLocalizations l10n,
-  ReportRangeKind kind,
-  DayRange range,
-  int periodStartDay,
-) => switch (kind) {
-  ReportRangeKind.week => l10n.bookRangeWeek,
-  ReportRangeKind.period => l10n.bookRangeCaptionPeriod(periodStartDay),
-  ReportRangeKind.year => l10n.bookRangeCaptionYear(
-    '${yearOf(range.first, startDay: periodStartDay)}',
-  ),
-  ReportRangeKind.custom => l10n.bookRangeCustom,
-};
-
 String _day(CalendarDay day, AppLanguage language) =>
     formatDay(day.year, day.month, day.day, language);
 
@@ -76,23 +54,27 @@ String _day(CalendarDay day, AppLanguage language) =>
 /// [BookSelection.selectKind], [BookSelection.selectCustom]), with the keys
 /// `book-period-…` and `book-range-<kind>`.
 ///
-/// In the "Tháng" view the range is always a year ("Năm 2026" under it):
+/// In the "Tháng" view the range is always a year:
 /// ‹ and › go year by year ("Năm trước", "Năm sau"), and the range is not
 /// a button, read "{kind}, {range}" ("Năm, 05/01/2026 – 04/01/2027"),
 /// except on an expanded window, which has no switcher: there it opens the
 /// sheet, whose choice goes back to "Ngày".
 class BookPeriodSelector extends ConsumerWidget {
-  /// Creates the selector of [view].
-  const new({super.key, required this.view});
+  /// Creates the selector of [view]; [dense] is for the pinned header.
+  const new({super.key, required this.view, this.dense = false});
 
   /// The book shown.
   final BookView view;
+
+  /// Whether it leaves out its outer padding and the calendar icon, so it
+  /// fits a row of the pinned header (`book-toolbar`) beside two buttons.
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ReportRangeSelector(
     range: view.range,
     kind: view.kind,
-    caption: bookRangeCaption(AppLocalizations.of(context), view),
+    periodStartDay: view.periodStartDay,
     today: view.today,
     // "Tháng" always shows a year: ‹ and › go year by year, and the range
     // is not a button. An expanded window has no switcher: there the range
@@ -101,6 +83,7 @@ class BookPeriodSelector extends ConsumerWidget {
         view.mode == BookViewMode.month &&
         windowClassOf(context) != WindowClass.expanded,
     keyPrefix: 'book',
+    dense: dense,
     onStep: (step) =>
         ref.read(bookSelectionProvider.notifier).step(step, shown: view),
     onKind: (kind) =>
@@ -112,10 +95,11 @@ class BookPeriodSelector extends ConsumerWidget {
 
 /// DESIGN `period-selector` (UX-DR187, UX-DR188) of the book and of the
 /// reports: `‹ range ›` on `surface-container-low`. The [range]
-/// ("05/11/2026 – 04/12/2026", with a calendar icon and [caption] under it,
-/// such as "Kỳ bắt đầu ngày 5") is a button read "{kind}, {range}. Đổi
-/// khoảng" that opens the sheet "Khoảng báo cáo" (Tuần · Tháng (Kỳ) · Năm ·
-/// Tuỳ chọn, [kind] checked with its range under it): another kind goes to
+/// ("05/11/2026 – 04/12/2026", with a calendar icon, and no line under it
+/// since Story 4.13) is a button read "{kind}, {range}. Đổi khoảng" that
+/// opens the sheet "Khoảng báo cáo" (Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn,
+/// [kind] checked with its range under it, "Tháng (Kỳ)" with "Kỳ bắt đầu
+/// ngày [periodStartDay]" under it): another kind goes to
 /// [onKind]; "Tuỳ chọn" opens the date range picker (from the range shown,
 /// [today] marked), whose days go to [onCustom]. Closing either changes
 /// nothing. ‹ and › call [onStep] with −1 and 1, with a tooltip that names
@@ -124,7 +108,7 @@ class BookPeriodSelector extends ConsumerWidget {
 /// With [byYear] the range is not a button, read "{kind}, {range}".
 ///
 /// Its keys start with [keyPrefix]: `<prefix>-period-range`,
-/// `<prefix>-period-caption`, `<prefix>-period-label`,
+/// `<prefix>-period-label`,
 /// `<prefix>-period-previous`, `<prefix>-period-next`, and the rows of the
 /// sheet `<prefix>-range-<kind>`.
 class ReportRangeSelector extends ConsumerWidget {
@@ -133,14 +117,18 @@ class ReportRangeSelector extends ConsumerWidget {
     super.key,
     required this.range,
     required this.kind,
-    required this.caption,
+    required this.periodStartDay,
     required this.today,
     required this.keyPrefix,
     required this.onStep,
     required this.onKind,
     required this.onCustom,
     this.byYear = false,
+    this.dense = false,
   });
+
+  /// Whether the selector has no outer padding and no calendar icon.
+  final bool dense;
 
   /// The days shown.
   final DayRange range;
@@ -148,8 +136,9 @@ class ReportRangeSelector extends ConsumerWidget {
   /// The kind of [range].
   final ReportRangeKind kind;
 
-  /// The line under the range ([reportRangeCaption]).
-  final String caption;
+  /// The day of the month periods start on: the line under "Tháng (Kỳ)" in
+  /// the sheet.
+  final int periodStartDay;
 
   /// Today, on the device's calendar.
   final CalendarDay today;
@@ -184,40 +173,31 @@ class ReportRangeSelector extends ConsumerWidget {
           vertical: AppSpacing.spaceXs,
           horizontal: AppSpacing.spaceXs,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!dense) ...[
                 Icon(
                   Symbols.calendar_today_rounded,
                   size: 18,
                   color: colors.primary,
                 ),
                 const SizedBox(width: AppSpacing.spaceXs),
-                Flexible(
-                  child: Text(
-                    rangeText,
-                    key: ValueKey('$keyPrefix-period-range'),
-                    textAlign: TextAlign.center,
-                    style: AppTypography.labelLg.copyWith(
-                      color: colors.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+              ],
+              Flexible(
+                child: Text(
+                  rangeText,
+                  key: ValueKey('$keyPrefix-period-range'),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.labelLg.copyWith(
+                    color: colors.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-              ],
-            ),
-            Text(
-              caption,
-              key: ValueKey('$keyPrefix-period-caption'),
-              textAlign: TextAlign.center,
-              style: AppTypography.labelMd.copyWith(
-                color: colors.onSurfaceVariant,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -227,7 +207,7 @@ class ReportRangeSelector extends ConsumerWidget {
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceXs),
+        padding: EdgeInsets.all(dense ? 0 : AppSpacing.spaceXs),
         child: Row(
           children: [
             IconButton(
@@ -298,6 +278,7 @@ class ReportRangeSelector extends ConsumerWidget {
       builder: (_) => BookRangeSheet(
         selected: kind,
         range: bookRangeText(l10n, language, range),
+        periodCaption: l10n.bookRangeCaptionPeriod(periodStartDay),
         keyPrefix: keyPrefix,
       ),
     );
@@ -350,6 +331,7 @@ class BookRangeSheet extends StatelessWidget {
     super.key,
     required this.selected,
     required this.range,
+    required this.periodCaption,
     this.keyPrefix = 'book',
   });
 
@@ -358,6 +340,9 @@ class BookRangeSheet extends StatelessWidget {
 
   /// The range shown, as the user reads it.
   final String range;
+
+  /// The line under "Tháng (Kỳ)": "Kỳ bắt đầu ngày 5".
+  final String periodCaption;
 
   /// The start of the keys of the rows.
   final String keyPrefix;
@@ -374,7 +359,12 @@ class BookRangeSheet extends StatelessWidget {
             SettingsChoiceRow(
               key: ValueKey('$keyPrefix-range-${kind.name}'),
               label: reportRangeKindLabel(l10n, kind),
-              subtitle: kind == selected ? range : null,
+              subtitle: switch (kind) {
+                ReportRangeKind.period when kind == selected =>
+                  '$range · $periodCaption',
+                ReportRangeKind.period => periodCaption,
+                _ => kind == selected ? range : null,
+              },
               selected: kind == selected,
               onSelected: () => Navigator.of(context).pop(kind),
               onReselected: () => Navigator.of(context).pop(kind),

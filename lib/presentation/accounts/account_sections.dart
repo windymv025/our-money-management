@@ -32,17 +32,21 @@ int accountColumnsOf(BuildContext context) => switch (windowClassOf(context)) {
   WindowClass.expanded => 3,
 };
 
-/// [cards] in rows of [accountColumnsOf] cards (1, 2 or 3 columns).
+/// [cards] in rows of [columns] cards, or of [accountColumnsOf] cards (1, 2
+/// or 3 columns) without it.
 class AccountCardGrid extends StatelessWidget {
   /// Creates the grid of [cards].
-  const new({super.key, required this.cards});
+  const new({super.key, required this.cards, this.columns});
 
   /// The cards, in order.
   final List<Widget> cards;
 
+  /// How many cards sit side by side, or `null` for [accountColumnsOf].
+  final int? columns;
+
   @override
   Widget build(BuildContext context) {
-    final columns = accountColumnsOf(context);
+    final columns = this.columns ?? accountColumnsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

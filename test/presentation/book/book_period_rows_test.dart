@@ -12,7 +12,7 @@ import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import '../../support/book_harness.dart';
@@ -84,10 +84,6 @@ String _range(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data!;
 
 /// The line under the range.
-String _caption(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey('book-period-caption')))
-    .data!;
-
 /// The book of a household with periods from day 5 and weeks from
 /// [weekStartDay], on the view [view] ("week" or "month").
 Future<void> _pumpView(
@@ -118,7 +114,7 @@ Future<void> _switchTo(WidgetTester tester, String view) async {
   final segment = find.byKey(ValueKey('book-view-$view'));
   await tester.ensureVisible(segment);
   await tester.pumpAndSettle();
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+  await tester.drag(bookScrollable, const Offset(0, 5000));
   await tester.pumpAndSettle();
   await tester.tap(segment);
   await tester.pumpAndSettle();
@@ -128,7 +124,7 @@ Future<void> _switchTo(WidgetTester tester, String view) async {
 /// scrolling through the whole view.
 Future<List<String>> _rowsInOrder(WidgetTester tester) async {
   final seen = <String, double>{};
-  final scrollable = find.byType(Scrollable).first;
+  final scrollable = bookScrollable;
   void collect() {
     for (final element
         in find
@@ -167,11 +163,7 @@ Future<List<String>> _rowsInOrder(WidgetTester tester) async {
 
 /// Taps [finder] once it is in the middle of the view (clear of the bars).
 Future<void> _tapInView(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    150,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.scrollUntilVisible(finder, 150, scrollable: bookScrollable);
   await tester.pumpAndSettle();
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
@@ -181,6 +173,9 @@ Future<void> _tapInView(WidgetTester tester, Finder finder) async {
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(BookBody)));
+
+/// Since Story 4.13 there is no line under the range of the selector.
+final Finder _noCaption = find.byKey(const ValueKey('book-period-caption'));
 
 void main() {
   late AppLocalizations vi;
@@ -195,11 +190,11 @@ void main() {
     await _pumpView(tester);
 
     expect(_weeks, findsOneWidget);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
     expect(find.byType(BookViewSwitcher), findsOneWidget);
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+    final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
     expect(card.income, 10000000);
     expect(card.expense, 395300 + 10000 + 10000 + 392000);
 
@@ -242,7 +237,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 5),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(_inRow(_row(11, 5), find.text('05/11/2026 – 08/11/2026')), findsOne);
     expect(_inRow(_row(11, 5), find.text('0$_nbsp₫')), findsNWidgets(3));
@@ -259,7 +254,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 5),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(_inRow(_row(11, 5), find.text('05/11/2026 – 07/11/2026')), findsOne);
     expect(_inRow(_row(11, 8), find.text('08/11/2026 – 14/11/2026')), findsOne);
@@ -278,18 +273,18 @@ void main() {
 
     expect(_months, findsOneWidget);
     expect(_range(tester), '05/01/2026 – 04/01/2027');
-    expect(_caption(tester), 'Năm 2026');
+    expect(_noCaption, findsNothing);
     // Not a period of today: "Còn lại", no "Ngày x/y".
     expect(
       find.descendant(
-        of: find.byType(PeriodCard),
+        of: find.byType(SummaryStrip),
         matching: find.text(vi.bookRemaining),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.byType(PeriodCard),
+        of: find.byType(SummaryStrip),
         matching: find.textContaining('Ngày '),
       ),
       findsNothing,
@@ -319,7 +314,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_range(tester), '05/01/2025 – 04/01/2026');
-    expect(_caption(tester), 'Năm 2025');
+    expect(_noCaption, findsNothing);
     final before = await _rowsInOrder(tester);
     expect(before, hasLength(12));
     expect(before.first, '2025-12-05');
@@ -383,7 +378,7 @@ void main() {
     expect(_weeks, findsNothing);
     expect(find.byKey(const ValueKey('book-list')), findsOneWidget);
     expect(_range(tester), '16/11/2026 – 22/11/2026');
-    expect(_caption(tester), vi.bookRangeWeek);
+    expect(_noCaption, findsNothing);
     final choice = _container(tester).read(bookSelectionProvider);
     expect(choice.mode, BookViewMode.day);
     expect(choice.kind, ReportRangeKind.week);
@@ -405,7 +400,7 @@ void main() {
     await _tapInView(tester, _row(11, 5));
 
     expect(_range(tester), '05/11/2026 – 08/11/2026');
-    expect(_caption(tester), vi.bookRangeCustom);
+    expect(_noCaption, findsNothing);
     final choice = _container(tester).read(bookSelectionProvider);
     expect(choice.mode, BookViewMode.day);
     expect(choice.kind, ReportRangeKind.custom);
@@ -420,7 +415,7 @@ void main() {
     await _tapInView(tester, _row(10, 5));
 
     expect(_range(tester), '05/10/2026 – 04/11/2026');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 5');
+    expect(_noCaption, findsNothing);
     final choice = _container(tester).read(bookSelectionProvider);
     expect(choice.mode, BookViewMode.day);
     expect(choice.kind, ReportRangeKind.period);
@@ -434,7 +429,7 @@ void main() {
     expect(_weeks, findsNothing);
     expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
     expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
-    final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+    final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
     expect(card.income, 0);
     expect(card.expense, 0);
   });
@@ -450,7 +445,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 16),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 16)),
@@ -470,7 +465,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 30),
       -150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 30)).label,
@@ -498,7 +493,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 16),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 16)).label,
@@ -512,7 +507,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 30),
       -150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 30)).label,
@@ -536,11 +531,7 @@ void main() {
       await _pumpView(tester, textScale: scale);
 
       final week = _row(11, 23);
-      await tester.scrollUntilVisible(
-        week,
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.scrollUntilVisible(week, 150, scrollable: bookScrollable);
       expect(tester.takeException(), isNull);
       // One line each: "Thu +5.000.000 ₫" above "Chi −405.300 ₫".
       final income = _inRow(week, find.textContaining('+5.000.000$_nbsp₫'));
@@ -594,7 +585,7 @@ void main() {
     expect(find.byType(BookPeriodRows), findsNothing);
     expect(find.byType(BookViewSwitcher), findsNothing);
     expect(_range(tester), '05/01/2026 – 04/01/2027');
-    expect(_caption(tester), 'Năm 2026');
+    expect(_noCaption, findsNothing);
     await tester.tap(find.byKey(const ValueKey('book-period-previous')));
     await tester.pumpAndSettle();
     expect(_range(tester), '05/01/2025 – 04/01/2026');
@@ -625,7 +616,7 @@ void main() {
     expect(_range(tester), '05/01/2025 – 04/01/2026');
     await _switchTo(tester, 'day');
     expect(_range(tester), '10/11/2025 – 12/11/2025');
-    expect(_caption(tester), vi.bookRangeCustom);
+    expect(_noCaption, findsNothing);
 
     selection.selectCustom(
       DayRange(CalendarDay(2028, 2, 29), CalendarDay(2028, 3, 1)),
@@ -657,7 +648,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 7),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 7)).label,

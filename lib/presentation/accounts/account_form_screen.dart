@@ -299,7 +299,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       context.pop();
     } else {
       context.go(
-        _type == AccountType.fund ? AppRoutes.funds : AppRoutes.moneyAccounts,
+        _type == AccountType.fund ? AppRoutes.funds : AppRoutes.accounts,
       );
     }
   }
@@ -569,7 +569,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         context.go(
           account.type == AccountType.fund
               ? AppRoutes.funds
-              : AppRoutes.moneyAccounts,
+              : AppRoutes.accounts,
         );
       case Err(:final error):
         messenger

@@ -88,12 +88,14 @@ void main() {
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
-      // The heading of the Period card on Home.
-      final title = tester.renderObject<RenderParagraph>(find.text('Kỳ này'));
+      // The heading of the Period card on Home: its first line.
+      final title = tester.renderObject<RenderParagraph>(
+        find.byKey(const ValueKey('period-card-eyebrow')),
+      );
       expect(title.text.style!.fontFamily, appFontFamily);
       expect(
         title.text.style!.fontSize,
-        typographyTokens['headline-sm']!.fontSize,
+        typographyTokens['label-md']!.fontSize,
       );
     });
   });

@@ -13,6 +13,7 @@ import 'package:our_money/presentation/reports/category_chart.dart'
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// Height of the painted lines of the net worth chart.
 const double netWorthChartHeight = 120;
@@ -23,15 +24,29 @@ const double netWorthLineWidth = 2;
 /// Diameter of the point drawn for each period.
 const double netWorthPointSize = 6;
 
-/// The `net-worth-chart` of S24 (UX-DR, Story 7.6): on
-/// `surface-container-lowest`, the title "Tài sản ròng", a text summary
-/// (today's net worth and its change from the end of the previous period),
-/// one line per figure over [points] (net worth solid in `primary`, assets
-/// solid and debt dashed in `chart-line`, a 6px point per period, no y
+/// Fewest periods of data the chart needs; with fewer, only the summary row
+/// shows (DESIGN `net-worth-chart` `minPeriodsForChart`).
+const int netWorthMinPeriodsForChart = 3;
+
+/// Minimum height of the summary row (DESIGN `net-worth-chart`
+/// `summaryRowMinHeight`).
+const double netWorthSummaryRowMinHeight = 56;
+
+/// The `net-worth-chart` of S24 (UX-DR, Story 7.6, Story 4.18): on
+/// `surface-container-lowest`, a one-line summary row "Tài sản ròng X ·
+/// tăng/giảm Y so với Kỳ trước" with a chevron; while [open], under it a text
+/// summary (today's net worth and its change from the end of the previous
+/// period), one line per figure over [points] (net worth solid in `primary`,
+/// assets solid and debt dashed in `chart-line`, a 6px point per period, no y
 /// labels), a legend with today's three values, the scope note and "Xem
 /// dạng bảng". The lines are left out of the screen reader tree; the table
 /// holds the same figures, a row per period, each one item for screen
 /// readers.
+///
+/// It starts collapsed to the summary row; a tap, Enter or Space on the row
+/// calls [onToggle] and the owner of the state passes the new [open]. With
+/// fewer than [netWorthMinPeriodsForChart] points there is only the row, no
+/// chevron, and it says that three periods are needed.
 ///
 /// [points] are oldest first, at least one.
 class NetWorthChart extends StatefulWidget {
@@ -41,7 +56,15 @@ class NetWorthChart extends StatefulWidget {
     required this.points,
     required this.currency,
     required this.language,
+    required this.open,
+    required this.onToggle,
   });
+
+  /// Whether the chart is open under the summary row.
+  final bool open;
+
+  /// Called when the summary row is activated.
+  final VoidCallback onToggle;
 
   /// One point per period, oldest first.
   final List<NetWorthPoint> points;
@@ -90,116 +113,197 @@ class _NetWorthChartState extends State<NetWorthChart> {
       _spoken(l10n, today.net),
       _spoken(l10n, (change ?? 0).abs()),
     );
+    final rowSummary = l10n.netWorthRowSummary(
+      trend,
+      _money(today.net),
+      _money((change ?? 0).abs()),
+    );
+    final spokenRow = l10n.netWorthRowSummary(
+      trend,
+      _spoken(l10n, today.net),
+      _spoken(l10n, (change ?? 0).abs()),
+    );
+    final needsPeriods = l10n.netWorthNeedsPeriods(netWorthMinPeriodsForChart);
+    final canOpen = points.length >= netWorthMinPeriodsForChart;
+    final showChart = canOpen && widget.open;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.lg));
+    final rowContent = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: netWorthSummaryRowMinHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceMd,
+          vertical: AppSpacing.spaceSm,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                rowSummary,
+                key: const ValueKey('net-worth-row-summary'),
+                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+              ),
+            ),
+            if (canOpen) ...[
+              const SizedBox(width: AppSpacing.spaceSm),
+              Icon(
+                showChart
+                    ? Symbols.expand_less_rounded
+                    : Symbols.expand_more_rounded,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final summaryRow = canOpen
+        ? Semantics(
+            container: true,
+            button: true,
+            label: spokenRow,
+            value: showChart
+                ? l10n.netWorthChartOpened
+                : l10n.netWorthChartCollapsed,
+            excludeSemantics: true,
+            onTap: widget.onToggle,
+            child: Material(
+              type: MaterialType.transparency,
+              child: FocusRing(
+                borderRadius: radius,
+                child: InkWell(
+                  key: const ValueKey('net-worth-row'),
+                  onTap: widget.onToggle,
+                  borderRadius: radius,
+                  child: rowContent,
+                ),
+              ),
+            ),
+          )
+        : Semantics(
+            container: true,
+            label: '$spokenRow, $needsPeriods',
+            excludeSemantics: true,
+            child: KeyedSubtree(
+              key: const ValueKey('net-worth-row'),
+              child: rowContent,
+            ),
+          );
     return DecoratedBox(
       key: const ValueKey('net-worth-chart'),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        borderRadius: radius,
         boxShadow: context.appElevation.level1,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                l10n.netWorthTitle,
-                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          summaryRow,
+          if (showChart)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.spaceMd,
+                0,
+                AppSpacing.spaceMd,
+                AppSpacing.spaceMd,
               ),
-            ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            Semantics(
-              container: true,
-              label: spokenSummary,
-              excludeSemantics: true,
-              child: Text(
-                summary,
-                key: const ValueKey('net-worth-summary'),
-                style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSmMd),
-            if (_table)
-              _Table(
-                points: points,
-                money: _money,
-                spoken: (minor) => _spoken(l10n, minor),
-                stacked: reportsTextStacked(context),
-              )
-            else ...[
-              ExcludeSemantics(
-                child: SizedBox(
-                  key: const ValueKey('net-worth-lines'),
-                  height: netWorthChartHeight,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _LinesPainter(
-                      points: points,
-                      netColor: colors.primary,
-                      lineColor: colors.chartLine,
-                      baselineColor: colors.outlineVariant,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    container: true,
+                    label: spokenSummary,
+                    excludeSemantics: true,
+                    child: Text(
+                      summary,
+                      key: const ValueKey('net-worth-summary'),
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurface,
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.spaceSm),
-              _Legend(
-                entries: [
-                  (
-                    key: 'net',
-                    label: l10n.netWorthLegendNet,
-                    value: _money(today.net),
-                    spoken: _spoken(l10n, today.net),
-                    color: colors.primary,
-                    dashed: false,
+                  const SizedBox(height: AppSpacing.spaceSmMd),
+                  if (_table)
+                    _Table(
+                      points: points,
+                      money: _money,
+                      spoken: (minor) => _spoken(l10n, minor),
+                      stacked: reportsTextStacked(context),
+                    )
+                  else ...[
+                    ExcludeSemantics(
+                      child: SizedBox(
+                        key: const ValueKey('net-worth-lines'),
+                        height: netWorthChartHeight,
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: _LinesPainter(
+                            points: points,
+                            netColor: colors.primary,
+                            lineColor: colors.chartLine,
+                            baselineColor: colors.outlineVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    _Legend(
+                      entries: [
+                        (
+                          key: 'net',
+                          label: l10n.netWorthLegendNet,
+                          value: _money(today.net),
+                          spoken: _spoken(l10n, today.net),
+                          color: colors.primary,
+                          dashed: false,
+                        ),
+                        (
+                          key: 'assets',
+                          label: l10n.netWorthLegendAssets,
+                          value: _money(today.assets),
+                          spoken: _spoken(l10n, today.assets),
+                          color: colors.chartLine,
+                          dashed: false,
+                        ),
+                        (
+                          key: 'debt',
+                          label: l10n.netWorthLegendDebt,
+                          value: _money(today.debt),
+                          spoken: _spoken(l10n, today.debt),
+                          color: colors.chartLine,
+                          dashed: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  Text(
+                    l10n.netWorthScopeNote,
+                    key: const ValueKey('net-worth-scope'),
+                    style: AppTypography.bodySm.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
-                  (
-                    key: 'assets',
-                    label: l10n.netWorthLegendAssets,
-                    value: _money(today.assets),
-                    spoken: _spoken(l10n, today.assets),
-                    color: colors.chartLine,
-                    dashed: false,
-                  ),
-                  (
-                    key: 'debt',
-                    label: l10n.netWorthLegendDebt,
-                    value: _money(today.debt),
-                    spoken: _spoken(l10n, today.debt),
-                    color: colors.chartLine,
-                    dashed: true,
+                  const SizedBox(height: AppSpacing.spaceXs),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('net-worth-toggle'),
+                      onPressed: () => setState(() => _table = !_table),
+                      icon: Icon(
+                        _table
+                            ? Symbols.bar_chart_rounded
+                            : Symbols.table_chart_rounded,
+                      ),
+                      label: Text(
+                        _table ? l10n.reportsShowChart : l10n.reportsShowTable,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ],
-            const SizedBox(height: AppSpacing.spaceSm),
-            Text(
-              l10n.netWorthScopeNote,
-              key: const ValueKey('net-worth-scope'),
-              style: AppTypography.bodySm.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
             ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: const ValueKey('net-worth-toggle'),
-                onPressed: () => setState(() => _table = !_table),
-                icon: Icon(
-                  _table
-                      ? Symbols.bar_chart_rounded
-                      : Symbols.table_chart_rounded,
-                ),
-                label: Text(
-                  _table ? l10n.reportsShowChart : l10n.reportsShowTable,
-                ),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

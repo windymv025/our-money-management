@@ -382,7 +382,9 @@ class _TrashRowState extends ConsumerState<TrashRow> {
         boxShadow: context.appElevation.level1Row,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: transactionRowMinHeight),
+        constraints: const BoxConstraints(
+          minHeight: TransactionRowTokens.minHeight,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.spaceMd),
           child: Column(

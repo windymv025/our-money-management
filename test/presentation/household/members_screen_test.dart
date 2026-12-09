@@ -26,6 +26,7 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/services/connectivity_service.dart';
 
 import '../../support/book_harness.dart' show TestLedger;
@@ -230,6 +231,20 @@ void main() {
       final members = FakeMembersRepository();
       await pumpMembers(tester, members: members);
 
+      // The button is on the top bar; with no pending invite the empty
+      // state has one too, and the content has no other.
+      expect(find.byKey(const ValueKey('members-invite')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.byKey(const ValueKey('members-invite')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('invites-empty-create')),
+        findsOneWidget,
+      );
       expect(find.text(vi.inviteCreateAction), findsOneWidget);
       expect(find.text(vi.pendingInvitesHeading), findsOneWidget);
       expect(find.text(vi.pendingInvitesEmpty), findsOneWidget);
@@ -256,6 +271,11 @@ void main() {
 
         expect(find.text('Lan'), findsOneWidget);
         expect(find.text(vi.inviteCreateAction), findsNothing);
+        expect(find.byKey(const ValueKey('members-invite')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('invites-empty-create')),
+          findsNothing,
+        );
         expect(find.text(vi.pendingInvitesHeading), findsNothing);
         expect(find.text(vi.inviteRevokeAction), findsNothing);
         expect(members.inviteListens, isEmpty);
@@ -1753,7 +1773,7 @@ void main() {
     );
     expect(find.byType(AppSidebarNav), findsOneWidget);
     expect(find.text('Minh (Bạn)'), findsOneWidget);
-    expect(find.text(vi.inviteCreateAction), findsOneWidget);
+    expect(find.byKey(const ValueKey('members-invite')), findsOneWidget);
     expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
   });
 
@@ -1775,7 +1795,11 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text(l10n.inviteCreateAction));
+      // The top bar button stays inside the window.
+      final invite = find.byKey(const ValueKey('members-invite'));
+      final screen = tester.getRect(find.byType(Scaffold).first);
+      expect(screen.contains(tester.getCenter(invite)), isTrue);
+      await tester.tap(invite);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(inSheet(find.text(l10n.roleEditor)));

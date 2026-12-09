@@ -1,8 +1,10 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -12,10 +14,12 @@ import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/fx.dart';
@@ -215,10 +219,14 @@ final class LedgerWritePlanner {
     // fee was added, and a refused edit keeps the fee as a losing version.
     final editsPrimary = operation.primary.op != WriteOp.create;
     for (final change in operation.changes) {
-      final result = _resolveChange(
-        change,
-        historyForCreate: editsPrimary && !identical(change, operation.primary),
-      );
+      final result =
+          change is AttachmentChange && !identical(change, operation.primary)
+          ? _resolveAttachmentCompanion(change, changes.first)
+          : _resolveChange(
+              change,
+              historyForCreate:
+                  editsPrimary && !identical(change, operation.primary),
+            );
       switch (result) {
         case Err(:final error):
           return Err(error);
@@ -249,6 +257,29 @@ final class LedgerWritePlanner {
   /// subcategories deleted or restored with a category (Story 3.18).
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
+    // The receipt photos of a transaction (Story 11.4): any number, created
+    // or removed with a created, updated or moved transaction; the rest of
+    // the companions are checked as if they were alone.
+    final photos = operation.companions.whereType<AttachmentChange>().toList();
+    if (photos.isNotEmpty) {
+      final main = operation.primary;
+      if (main is! TransactionChange ||
+          (main.op != WriteOp.create &&
+              main.op != WriteOp.update &&
+              main.op != WriteOp.moveIn) ||
+          photos.any(
+            (photo) =>
+                photo.op == WriteOp.update ||
+                photo.op == WriteOp.restore ||
+                photo.after.transactionId != main.id,
+          )) {
+        return false;
+      }
+      final rest = operation.companions
+          .where((companion) => companion is! AttachmentChange)
+          .toList();
+      return _validCompanions(LedgerOperation(main, companions: rest));
+    }
     final primary = operation.primary;
     // The installment plan of a new expense (Story 7.3), or the plan an
     // expense gets, changes or settles early with the expense written
@@ -343,6 +374,8 @@ final class LedgerWritePlanner {
       RecurringRuleChange() => _resolveRuleChange(change),
       InstallmentPlanChange() => _resolvePlanChange(change),
       BudgetChange() => _resolveBudgetChange(change),
+      DayNoteChange() => _resolveDayNoteChange(change),
+      AttachmentChange() => _resolveAttachmentChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
     };
@@ -600,6 +633,110 @@ final class LedgerWritePlanner {
         key: '$budgetsCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// A day note lives in the shared book only (Story 11.3): it must be valid
+  /// (a delete does not check, as the stored note is what goes). The app
+  /// creates, updates and soft-deletes notes; there is no restore. An update
+  /// never changes the ID. The rules read no other document.
+  Result<_ResolvedChange, Failure> _resolveDayNoteChange(DayNoteChange change) {
+    final after = change.after;
+    final before = change.before;
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op != WriteOp.delete) {
+      if (validateDayNote(after) case Err(:final error)) return Err(error);
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$dayNotesCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// A receipt photo written alone (Story 11.4): the upload service marks a
+  /// stored photo uploaded (`update`, which keeps the transaction, the path
+  /// and the zone), or a photo is removed (`delete`). The zone is the one
+  /// the photo names: the shared book or the writer's own private zone
+  /// ([PermissionDeniedFailure] for another member's). A restore is refused.
+  /// The rules read no other document.
+  Result<_ResolvedChange, Failure> _resolveAttachmentChange(
+    AttachmentChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null &&
+        (before.id != after.id ||
+            before.transactionId != after.transactionId ||
+            before.path != after.path ||
+            before.membershipId != after.membershipId)) {
+      return const Err(InvalidDataFailure());
+    }
+    final zone = after.membershipId;
+    if (zone != null && zone != membershipId) {
+      return const Err(PermissionDeniedFailure());
+    }
+    if (change.op != WriteOp.delete) {
+      if (validateAttachment(after) case Err(:final error)) return Err(error);
+    }
+    if (change.op != WriteOp.create && after.path.isEmpty) {
+      return const Err(InvalidDataFailure());
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$attachmentsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: zone, accountId: after.id),
+      ),
+    );
+  }
+
+  /// A receipt photo that goes with the transaction [primary] of its
+  /// operation (Story 11.4). A new photo is created in the zone the
+  /// transaction is written to; a photo removed names the zone the
+  /// transaction is stored in, or, for a move, the zone it leaves. The rules
+  /// read the same documents as for the transaction, which a batch reads
+  /// once, so it adds no lookups.
+  Result<_ResolvedChange, Failure> _resolveAttachmentCompanion(
+    AttachmentChange change,
+    _ResolvedChange primary,
+  ) {
+    final after = change.after;
+    final moves = primary.change.op == WriteOp.moveIn;
+    final String? zone;
+    switch (change.op) {
+      case WriteOp.create:
+        zone = primary.placement.zone;
+        if (validateAttachment(after) case Err(:final error)) return Err(error);
+      case WriteOp.delete:
+        zone = moves ? primary.beforePlacement?.zone : primary.placement.zone;
+        if (after.membershipId != zone || after.path.isEmpty) {
+          return const Err(InvalidDataFailure());
+        }
+      case _:
+        return const Err(InvalidDataFailure());
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$attachmentsCollection/${after.id}',
+        documentLookups: const [0],
+        placement: _Placement(zone: zone, accountId: after.id),
       ),
     );
   }
@@ -1047,6 +1184,10 @@ final class LedgerWritePlanner {
             changes.add(_writeRule(change, resolved, stamp, writes));
           case final BudgetChange change:
             changes.add(_writeBudget(change, stamp, writes));
+          case final AttachmentChange change:
+            changes.add(_writeAttachment(change, resolved, stamp, writes));
+          case final DayNoteChange change:
+            changes.add(_writeDayNote(change, stamp, writes));
           case final InstallmentPlanChange change:
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
@@ -1469,6 +1610,86 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return BudgetChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `day_notes` write of [change]: a create sets the whole document, an
+  /// update merges the whole DTO, and a delete changes only `deleted_at` and
+  /// the protocol fields. Day notes have no edit history.
+  DayNoteChange _writeDayNote(
+    DayNoteChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.stamped(
+      createdBy: change.op == WriteOp.create
+          ? uid
+          : (change.before?.createdBy ?? change.after.createdBy),
+      editedAt: editedAt,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, dayNotesCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => DayNoteDto.fromNote(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => DayNoteDto.fromNote(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return DayNoteChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `attachments` write of [change], in the zone resolved: a create
+  /// sets the whole document, with the zone's path and the writer as
+  /// creator; an update merges the whole DTO; a delete changes only
+  /// `deleted_at` and the protocol fields. Photos have no edit history.
+  AttachmentChange _writeAttachment(
+    AttachmentChange change,
+    _ResolvedChange resolved,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final zone = resolved.placement.zone;
+    final creates = change.op == WriteOp.create;
+    final stamped = change.after.copyWith(
+      path: creates
+          ? attachmentStoragePath(householdId, zone, change.after.id)
+          : change.after.path,
+      membershipId: zone,
+      setZone: true,
+      createdBy: creates ? uid : (change.before ?? change.after).createdBy,
+      editedAt: editedAt,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+      clearDeletedAt: change.op != WriteOp.delete,
+    );
+    final data = switch (change.op) {
+      WriteOp.create => AttachmentDto.fromAttachment(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => AttachmentDto.fromAttachment(
+        stamped,
+        stamp: stamp,
+      ).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(
+        path: _path(zone, attachmentsCollection, stamped.id),
+        data: data,
+        merge: !creates,
+      ),
+    );
+    return AttachmentChange(change.op, before: change.before, after: stamped);
   }
 
   /// The `installment_plans` write of [change]: as for a category, a create

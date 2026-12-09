@@ -13,6 +13,7 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
@@ -30,7 +31,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
 
-const String _path = '/household/accounts';
+const String _path = '/accounts';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -42,6 +43,14 @@ String _money(int minor, [String currency = 'VND']) =>
 Finder _card(String id) => find.byKey(ValueKey('account-card-$id'));
 
 Finder _header(String key) => find.byKey(ValueKey('account-group-header-$key'));
+
+/// Opens the ⋮ menu of the top bar and taps the item [text].
+Future<void> _menuItem(WidgetTester tester, String text) async {
+  await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
 
 /// Seeds the household of most tests: "Ngân hàng" (Techcombank 1.000.000,
 /// Vietcombank 500.000), "Tiền mặt" (Ví 200.000), an empty group "Trống",
@@ -158,8 +167,9 @@ void main() {
     expect(find.byType(MoneyAccountsBody), findsOneWidget);
     expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
     // Total: 1.000.000 + 500.000 + 200.000 + 300.000 (hidden counts); the
-    // net worth chart shows it twice more, as net worth and as assets.
-    expect(find.text(_money(2000000)), findsNWidgets(3));
+    // net worth chart is a one-line row, so the figure is a text of its own
+    // only here.
+    expect(find.text(_money(2000000)), findsOneWidget);
     expect(find.text('Ngân hàng'), findsOneWidget);
     expect(find.text(_money(1500000)), findsOneWidget);
     expect(_card('T'), findsOneWidget);
@@ -334,9 +344,8 @@ void main() {
       find.semantics.byLabel(RegExp('Vay.*âm 500.000 đồng', dotAll: true)),
       findsOneWidget,
     );
-    // The total line and the group header, and the chart's summary and net
-    // worth legend.
-    expect(find.semantics.byLabel(RegExp('âm 300.000 đồng')), findsNWidgets(4));
+    // The total line, the group header and the chart's summary row.
+    expect(find.semantics.byLabel(RegExp('âm 300.000 đồng')), findsNWidgets(3));
     expect(find.semantics.byLabel(RegExp('₫')), findsNothing);
     handle.dispose();
   });
@@ -360,15 +369,26 @@ void main() {
     testWidgets('has the buttons; a card opens S26, which opens S25 to '
         'edit it', (tester) async {
       final router = await _pump(tester, _seeded());
-      expect(find.text(vi.homeCreateMoneyAccount), findsOneWidget);
+      // "+" and ⋮ are on the top bar; no big buttons in the content.
+      expect(
+        find.byKey(const ValueKey('money-accounts-create')),
+        findsOneWidget,
+      );
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byTooltip(vi.homeCreateMoneyAccount), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
+      await tester.pumpAndSettle();
       expect(find.text(vi.accountGroupCreate), findsOneWidget);
       expect(find.text(vi.moneyAccountsReorder), findsOneWidget);
+      await tester.tapAt(const Offset(5, 400));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(_card('T'));
       await tester.pumpAndSettle();
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts/T');
+      expect(currentPath(router), '/accounts/T');
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.byType(AccountFormScreen), findsNothing);
 
@@ -392,7 +412,7 @@ void main() {
       await tester.ensureVisible(_card('M'));
       await tester.tap(_card('M'));
       await tester.pumpAndSettle();
-      expect(currentPath(router), startsWith('/household/accounts/'));
+      expect(currentPath(router), startsWith('/accounts/'));
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.text(vi.accountTagHidden), findsOneWidget);
     });
@@ -401,7 +421,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, _seeded());
-      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
       await tester.pumpAndSettle();
       expect(find.byType(AccountFormScreen), findsOneWidget);
       expect(
@@ -450,8 +470,7 @@ void main() {
       final server = _seeded();
       await _pump(tester, server);
 
-      await tester.tap(find.text(vi.accountGroupCreate));
-      await tester.pumpAndSettle();
+      await _menuItem(tester, vi.accountGroupCreate);
       await tester.tap(find.text(vi.commonSave));
       await tester.pumpAndSettle();
       expect(find.text(vi.accountGroupNameEmpty), findsOneWidget);
@@ -541,8 +560,7 @@ void main() {
     ) async {
       final server = _seeded();
       await _pump(tester, server);
-      await tester.tap(find.text(vi.moneyAccountsReorder));
-      await tester.pumpAndSettle();
+      await _menuItem(tester, vi.moneyAccountsReorder);
 
       // Drag Vietcombank above Techcombank by its handle.
       final handle = find
@@ -585,8 +603,7 @@ void main() {
       final writes = <String>[];
       server.changes.listen(writes.add);
 
-      await tester.tap(find.text(vi.moneyAccountsReorder));
-      await tester.pumpAndSettle();
+      await _menuItem(tester, vi.moneyAccountsReorder);
       expect(find.text(vi.moneyAccountsReorderDone), findsOneWidget);
       expect(find.byIcon(Symbols.drag_handle_rounded), findsWidgets);
       // The hidden account cannot move.
@@ -660,6 +677,8 @@ void main() {
         'without "Điều chỉnh số dư" or "Sửa", no empty group', (tester) async {
       final router = await _pump(tester, _seeded(), role: role);
       expect(_card('T'), findsOneWidget);
+      expect(find.byKey(const ValueKey('money-accounts-create')), findsNothing);
+      expect(find.byKey(const ValueKey('money-accounts-menu')), findsNothing);
       expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
       expect(find.text(vi.accountGroupCreate), findsNothing);
       expect(find.text(vi.moneyAccountsReorder), findsNothing);
@@ -668,7 +687,7 @@ void main() {
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountFormScreen), findsNothing);
-      expect(currentPath(router), '/household/accounts/T');
+      expect(currentPath(router), '/accounts/T');
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('account-detail-adjust')), findsNothing);
       expect(find.byKey(const ValueKey('account-detail-edit')), findsNothing);
@@ -833,8 +852,18 @@ void main() {
     for (final locale in AppLocalizations.supportedLocales) {
       await _pump(tester, _seeded(), textScale: 2, locale: locale);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byType(OutlinedButton).last);
-      await tester.pumpAndSettle();
+      // "+" and ⋮ stay inside the window at 200%.
+      final screen = tester.getRect(find.byType(Scaffold).first);
+      for (final key in ['money-accounts-create', 'money-accounts-menu']) {
+        final button = tester.getRect(find.byKey(ValueKey(key)));
+        expect(screen.contains(button.center), isTrue, reason: key);
+        expect(button.right, lessThanOrEqualTo(screen.right));
+      }
+      await _menuItem(
+        tester,
+        AppLocalizations.of(tester.element(find.byType(MoneyAccountsBody)))
+            .moneyAccountsReorder,
+      );
       expect(tester.takeException(), isNull);
     }
   });
@@ -852,52 +881,156 @@ void main() {
     expect(accountGroupHeaderMinHeight, AppSpacing.minTouchTarget);
   });
 
-  testWidgets('the net worth chart is first, counts debt, and has a table', (
+  group('the net worth chart', () {
+    /// Two accounts, one in debt, and a transaction two periods back, so
+    /// there are three periods of data.
+    MemoryLedgerServer threePeriods() {
+      final server = MemoryLedgerServer();
+      seedGroup(server, accountGroup('G', name: 'Nhóm'));
+      seedAccount(
+        server,
+        account('A', name: 'Ví', groupId: 'G', initialBalance: vnd(10000000)),
+      );
+      seedAccount(
+        server,
+        account(
+          'L',
+          name: 'Vay',
+          type: AccountType.loan,
+          groupId: 'G',
+          initialBalance: vnd(-50000000),
+        ),
+      );
+      seedTransaction(
+        server,
+        income(
+          'old',
+          amount: vnd(1000),
+          account: owned('A'),
+          occurredOn: CalendarDay(2026, 9, 10),
+        ),
+      );
+      return server;
+    }
+
+    final row = find.byKey(const ValueKey('net-worth-row'));
+
+    testWidgets('is one summary row first; a tap opens the chart in place, '
+        'with the legend and a table', (tester) async {
+      await _pump(tester, threePeriods());
+
+      final chart = find.byKey(const ValueKey('net-worth-chart'));
+      expect(chart, findsOneWidget);
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
+      expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
+      expect(
+        find.textContaining('${vi.netWorthTitle} ${_money(-39999000)}'),
+        findsOneWidget,
+      );
+      // Above the group headings, and the buttons are not in the content.
+      expect(
+        tester.getTopLeft(chart).dy,
+        lessThan(tester.getTopLeft(find.text(vi.moneyAccountsTotal)).dy),
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      Finder legend(String key, int minor) => find.descendant(
+        of: find.byKey(ValueKey('net-worth-legend-$key')),
+        matching: find.text(_money(minor)),
+      );
+      expect(legend('net', -39999000), findsOneWidget);
+      expect(legend('assets', 10001000), findsOneWidget);
+      expect(legend('debt', 50000000), findsOneWidget);
+      expect(find.text(vi.netWorthScopeNote), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('net-worth-toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('net-worth-table')),
+          matching: find.text(_money(-39999000)),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('stays open for the session when the user comes back', (
+      tester,
+    ) async {
+      final router = await _pump(tester, threePeriods());
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
+
+      router.go('/accounts/A');
+      await tester.pumpAndSettle();
+      router.go(_path);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
+    });
+
+    testWidgets('with fewer than 3 periods there is only the row', (
+      tester,
+    ) async {
+      await _pump(tester, _seeded());
+      expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOne);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('net-worth-chart')),
+          matching: find.byIcon(Symbols.expand_more_rounded),
+        ),
+        findsNothing,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
+    });
+  });
+
+  testWidgets('at 360 x 800 the first group heading is not below y = 290 (the '
+      'Tài khoản · Quỹ segments of Story 4.19 sit above it), '
+      'and the hidden group and the deleted entry stay at the end', (
     tester,
   ) async {
-    final server = MemoryLedgerServer();
-    seedGroup(server, accountGroup('G', name: 'Nhóm'));
-    seedAccount(
-      server,
-      account('A', name: 'Ví', groupId: 'G', initialBalance: vnd(10000000)),
+    final server = _seeded();
+    seedAccount(server, account('X', deletedAt: DateTime.utc(2026, 11, 2)));
+    await _pump(tester, server);
+    expect(tester.getTopLeft(_header('bank')).dy, lessThanOrEqualTo(290));
+    final deleted = find.byKey(const ValueKey('deleted-accounts-entry'));
+    await tester.scrollUntilVisible(
+      deleted,
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
-    seedAccount(
+    expect(
+      tester.getTopLeft(deleted).dy,
+      greaterThan(tester.getTopLeft(_header(hiddenSectionKey)).dy),
+    );
+  });
+
+  testWidgets('S24 with the chart open, compact light golden', (tester) async {
+    final server = _seeded();
+    seedTransaction(
       server,
-      account(
-        'L',
-        name: 'Vay',
-        type: AccountType.loan,
-        groupId: 'G',
-        initialBalance: vnd(-50000000),
+      income(
+        'old',
+        amount: vnd(1000),
+        account: owned('T'),
+        occurredOn: CalendarDay(2026, 9, 10),
       ),
     );
     await _pump(tester, server);
-
-    final chart = find.byKey(const ValueKey('net-worth-chart'));
-    expect(chart, findsOneWidget);
-    expect(
-      tester.getTopLeft(chart).dy,
-      lessThan(tester.getTopLeft(find.text(vi.homeCreateMoneyAccount)).dy),
-    );
-    Finder legend(String key, int minor) => find.descendant(
-      of: find.byKey(ValueKey('net-worth-legend-$key')),
-      matching: find.text(_money(minor)),
-    );
-    expect(legend('net', -40000000), findsOneWidget);
-    expect(legend('assets', 10000000), findsOneWidget);
-    expect(legend('debt', 50000000), findsOneWidget);
-    expect(find.text(vi.netWorthScopeNote), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('net-worth-toggle')));
+    await tester.tap(find.byKey(const ValueKey('net-worth-row')));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('net-worth-table')),
-        matching: find.text(_money(-40000000)),
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/'
+        'money_accounts_chart_open_compact.png',
       ),
-      findsOneWidget,
     );
-  });
+  }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
 
   testWidgets('S24 compact light golden', (tester) async {
     await _pump(tester, _seeded());
