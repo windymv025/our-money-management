@@ -7530,5 +7530,65 @@
   "detailPhotosTitle": "Ảnh hoá đơn",
   "@detailPhotosTitle": {
     "description": "Heading of the photos of a transaction on S12."
+  },
+  "shortcutsMenuItem": "Phím tắt",
+  "@shortcutsMenuItem": {
+    "description": "Item of the sidebar account menu that opens the shortcut list."
+  },
+  "shortcutsTitle": "Phím tắt",
+  "@shortcutsTitle": {
+    "description": "Title of the dialog that lists the keyboard shortcuts."
+  },
+  "skipToTable": "Bỏ qua tới bảng Giao dịch",
+  "@skipToTable": {
+    "description": "Skip link, the first Tab stop of the expanded layout."
+  },
+  "shortcutsRowTab": "Tab đầu tiên: bỏ qua tới bảng Giao dịch",
+  "@shortcutsRowTab": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowMove": "Sang hàng trước hoặc sau trong bảng",
+  "@shortcutsRowMove": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowEnds": "Tới hàng đầu hoặc hàng cuối",
+  "@shortcutsRowEnds": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowPage": "Lùi hoặc tiến 10 hàng",
+  "@shortcutsRowPage": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSelect": "Chọn hoặc bỏ chọn hàng",
+  "@shortcutsRowSelect": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowOpen": "Mở chi tiết Giao dịch",
+  "@shortcutsRowOpen": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowBar": "Từ bảng tới thanh thao tác khi đang chọn",
+  "@shortcutsRowBar": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowClear": "Bỏ chọn tất cả",
+  "@shortcutsRowClear": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowNew": "Giao dịch mới",
+  "@shortcutsRowNew": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSearch": "Tới ô tìm",
+  "@shortcutsRowSearch": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSave": "Lưu trong form ghi (ô ghi chú nhiều dòng: xuống dòng)",
+  "@shortcutsRowSave": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSaveAny": "Lưu từ mọi trường của form ghi",
+  "@shortcutsRowSaveAny": {
+    "description": "Shortcut list row."
   }
 }

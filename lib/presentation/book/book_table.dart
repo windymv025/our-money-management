@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart'
-    show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
+    show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
@@ -22,6 +22,7 @@ import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -185,11 +186,13 @@ class _BookTableState extends ConsumerState<BookTable> {
   String? _selectedId;
   bool _focused = false;
   bool _opening = false;
+  late final KeyboardHub _hub = ref.read(keyboardHubProvider);
 
   @override
   void initState() {
     super.initState();
     _tableFocus.addListener(_onFocusChange);
+    _hub.registerTable(_tableFocus, _focusRowOf);
   }
 
   /// The selected row shows the focus only while the table itself has it,
@@ -201,6 +204,7 @@ class _BookTableState extends ConsumerState<BookTable> {
 
   @override
   void dispose() {
+    _hub.unregisterTable(_tableFocus);
     _tableFocus.removeListener(_onFocusChange);
     _vertical.dispose();
     _tableFocus.dispose();
@@ -214,6 +218,29 @@ class _BookTableState extends ConsumerState<BookTable> {
   void _select(int index) {
     _selected = index;
     _selectedId = _entries[index].transaction.id;
+  }
+
+  /// Moves the focus to the row of [id], once the ledger has brought it in
+  /// (the row a record form just saved); `false` while the table is not the
+  /// one on show.
+  bool _focusRowOf(String id) {
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return false;
+    unawaited(_focusNewRow(id));
+    return true;
+  }
+
+  Future<void> _focusNewRow(String id) async {
+    for (var attempt = 0; attempt < 30 && mounted; attempt++) {
+      final index = _indexById[id];
+      if (index != null) {
+        setState(() => _select(index));
+        _tableFocus.requestFocus();
+        await _reveal(index);
+        return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted) _tableFocus.requestFocus();
   }
 
   Future<void> _open(int index) async {
@@ -272,6 +299,15 @@ class _BookTableState extends ConsumerState<BookTable> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    // Shift+Tab goes on to the action bar of the selection, which sits
+    // after the table in the page but is the nearest control back.
+    if (key == LogicalKeyboardKey.tab &&
+        HardwareKeyboard.instance.isShiftPressed &&
+        ref.read(rowSelectionProvider.select((s) => s.active))) {
+      return _hub.focusBatchBar()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.space) {
       if (event is! KeyDownEvent) return KeyEventResult.ignored;
       return _toggle(_selected)

@@ -22,6 +22,7 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -312,6 +313,7 @@ class _BatchActionBarState extends ConsumerState<BatchActionBar> {
                 children: [
                   IconButton(
                     key: const ValueKey('batch-exit'),
+                    focusNode: ref.read(keyboardHubProvider).batchBarFocus,
                     tooltip: l10n.bookSelectionExit,
                     onPressed: () =>
                         ref.read(rowSelectionProvider.notifier).exit(),

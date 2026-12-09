@@ -12,6 +12,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -42,7 +43,9 @@ Future<void> openRecordForm(
   CalendarDay? date,
   String? accountId,
 }) async {
-  if (windowClassOf(context) == WindowClass.expanded) {
+  final expanded = windowClassOf(context) == WindowClass.expanded;
+  final hub = _hubOf(context, expanded);
+  if (expanded) {
     await showDialog<void>(
       context: context,
       builder: (_) => RecordFormPanel(
@@ -66,6 +69,26 @@ Future<void> openRecordForm(
       ),
     );
   }
+  _returnFocus(hub, returnFocus);
+}
+
+/// The hub of the app for a form opened in a panel (Story 11.5), with the
+/// row saved last forgotten; `null` for a full-screen form.
+KeyboardHub? _hubOf(BuildContext context, bool expanded) {
+  if (!expanded) return null;
+  final hub = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(keyboardHubProvider)..savedTransactionId = null;
+  return hub;
+}
+
+/// Gives the focus back once a form closed: to the row the panel just saved,
+/// when the table shows it, otherwise to [returnFocus].
+void _returnFocus(KeyboardHub? hub, FocusNode? returnFocus) {
+  final saved = hub?.savedTransactionId;
+  if (hub != null) hub.savedTransactionId = null;
+  if (saved != null && hub!.focusRow(saved)) return;
   if (returnFocus != null && returnFocus.context != null) {
     returnFocus.requestFocus();
   }
@@ -108,7 +131,9 @@ Future<void> openCopyForm(
   required bool keepDate,
   FocusNode? returnFocus,
 }) async {
-  if (windowClassOf(context) == WindowClass.expanded) {
+  final expanded = windowClassOf(context) == WindowClass.expanded;
+  final hub = _hubOf(context, expanded);
+  if (expanded) {
     await showDialog<void>(
       context: context,
       builder: (_) => RecordFormPanel(
@@ -126,9 +151,7 @@ Future<void> openCopyForm(
       ),
     );
   }
-  if (returnFocus != null && returnFocus.context != null) {
-    returnFocus.requestFocus();
-  }
+  _returnFocus(hub, returnFocus);
 }
 
 /// DESIGN `record-form-panel` as a dialog (S11 opened on an expanded

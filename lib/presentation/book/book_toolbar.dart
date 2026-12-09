@@ -11,6 +11,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -68,9 +69,31 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
   final FocusNode _filterButton = FocusNode(debugLabel: 'book-filter-button');
   bool _searchOpen = false;
   bool _autofocus = false;
+  late final KeyboardHub _hub = ref.read(keyboardHubProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _hub.registerOpenSearch(_openSearchByKey);
+  }
+
+  /// `/` where the search field is not always there: opens it (compact and
+  /// medium windows, in the views that can be searched).
+  bool _openSearchByKey() {
+    // The book stays built under another tab: `/` is not for it then.
+    if (!mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        !widget.filterable ||
+        windowClassOf(context) == WindowClass.expanded) {
+      return false;
+    }
+    _openSearch();
+    return true;
+  }
 
   @override
   void dispose() {
+    _hub.unregisterOpenSearch(_openSearchByKey);
     _searchButton.dispose();
     _filterButton.dispose();
     super.dispose();

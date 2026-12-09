@@ -59,6 +59,7 @@ import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -1907,8 +1908,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     }
     if (!mounted) return;
     switch (result) {
-      case Ok():
-        _saved(money);
+      case Ok(:final value):
+        _saved(money, value.id);
       case Err(:final error):
         setState(() {
           _busy = false;
@@ -1919,7 +1920,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Closes the form after a save and says so: the amount when online, that
   /// it waits to sync when offline.
-  void _saved(Money money) {
+  void _saved(Money money, String transactionId) {
+    // The row that takes the focus once the panel closes (Story 11.5).
+    if (widget.panel) {
+      ref.read(keyboardHubProvider).savedTransactionId = transactionId;
+    }
     final l10n = AppLocalizations.of(context);
     final language = ref.read(appLanguageProvider);
     final spoken = amountSpokenLabel(
@@ -2025,20 +2030,59 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               unawaited(_close()),
+          // Ctrl/Cmd+Enter saves from every field (Story 11.5).
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              unawaited(_save()),
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
+              unawaited(_save()),
         },
-        child: widget.panel
-            ? _PanelFrame(
-                title: title,
-                onClose: () => unawaited(_close()),
-                child: body,
-              )
-            : FullScreenPage(
-                title: title,
-                onClose: () => unawaited(_close()),
-                child: body,
-              ),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onEnterKey,
+          child: widget.panel
+              ? _PanelFrame(
+                  title: title,
+                  onClose: () => unawaited(_close()),
+                  child: body,
+                )
+              : FullScreenPage(
+                  title: title,
+                  onClose: () => unawaited(_close()),
+                  child: body,
+                ),
+        ),
       ),
     );
+  }
+
+  /// Enter saves from a single-line field (the amount field does so by
+  /// itself); in the multi-line note it is a new line, on a button or chip it
+  /// is theirs, and it stays the text's while a word is being composed.
+  KeyEventResult _onEnterKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final field = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null || field.widget.maxLines != 1) {
+      return KeyEventResult.ignored;
+    }
+    final composing = field.textEditingValue.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(_save());
+    return KeyEventResult.handled;
   }
 
   /// What the collapsed "Trả góp" says: the months, or "Không trả góp".

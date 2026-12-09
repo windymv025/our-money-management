@@ -51,7 +51,11 @@ class AppSidebarNav extends StatelessWidget {
     this.household,
     this.onRecord,
     this.recordFocusNode,
+    this.onShowShortcuts,
   });
+
+  /// Called by "Phím tắt" in the account menu; `null` hides the item.
+  final VoidCallback? onShowShortcuts;
 
   /// The household switcher and role chip shown under the app name, or
   /// `null` for none (while the household loads).
@@ -183,6 +187,7 @@ class AppSidebarNav extends StatelessWidget {
                       pendingCount: pendingCount,
                       account: account,
                       onSignOut: onSignOut,
+                      onShowShortcuts: onShowShortcuts,
                     ),
                   ],
                 ),
@@ -293,7 +298,11 @@ class SidebarFooter extends StatelessWidget {
     required this.pendingCount,
     required this.account,
     this.onSignOut,
+    this.onShowShortcuts,
   });
+
+  /// Called by "Phím tắt" in the account menu; `null` hides the item.
+  final VoidCallback? onShowShortcuts;
 
   /// Number of changes waiting to sync.
   final int pendingCount;
@@ -381,7 +390,10 @@ class SidebarFooter extends StatelessWidget {
                       ),
                     ),
                     if (onSignOut case final signOut?)
-                      _AccountMenuButton(onSignOut: signOut),
+                      _AccountMenuButton(
+                        onSignOut: signOut,
+                        onShowShortcuts: onShowShortcuts,
+                      ),
                   ],
                 ),
               ),
@@ -396,9 +408,10 @@ class SidebarFooter extends StatelessWidget {
 /// labelled "Menu tài khoản" (also its tooltip). It opens the account menu,
 /// whose one item is "Đăng xuất".
 class _AccountMenuButton extends StatelessWidget {
-  const new({required this.onSignOut});
+  const new({required this.onSignOut, this.onShowShortcuts});
 
   final VoidCallback onSignOut;
+  final VoidCallback? onShowShortcuts;
 
   @override
   Widget build(BuildContext context) {
@@ -407,6 +420,19 @@ class _AccountMenuButton extends StatelessWidget {
     const shape = CircleBorder();
     return MenuAnchor(
       menuChildren: [
+        if (onShowShortcuts case final showShortcuts?)
+          MenuItemButton(
+            key: const ValueKey('account-menu-shortcuts'),
+            leadingIcon: Icon(
+              Symbols.keyboard_rounded,
+              color: colors.onSurfaceVariant,
+            ),
+            onPressed: showShortcuts,
+            child: Text(
+              l10n.shortcutsMenuItem,
+              style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+            ),
+          ),
         MenuItemButton(
           leadingIcon: Icon(
             Symbols.logout_rounded,

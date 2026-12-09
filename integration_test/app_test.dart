@@ -139,6 +139,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -1055,6 +1056,11 @@ void main() {
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
     // upload), S12 shows them and opens the viewer; it ends on the hub.
     await _receiptPhotos(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.5: the keyboard on an expanded window: the skip link, `N`,
+    // `/` and Esc; it ends on the hub.
+    await _desktopKeyboard(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
@@ -5131,6 +5137,7 @@ Future<void> _book(
   // 5. S14 on an expanded window: Tab into the table, Enter, Escape.
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
   final tableFocus = Focus.of(
@@ -6714,6 +6721,7 @@ Future<void> _bookFilter(
   final account = snapshot().account(accountId)!;
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
   // "Bộ lọc" opens a popover with a row for each field.
@@ -10710,6 +10718,58 @@ Future<void> _receiptPhotos(
   expect(find.byKey(const ValueKey('photo-viewer')), findsNothing);
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.5: on an expanded window the first Tab on the book is the skip
+/// link "Bỏ qua tới bảng Giao dịch" and Enter moves into the table; `N` opens
+/// S11 and Esc closes it; `/` moves to the search field.
+Future<void> _desktopKeyboard(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  final tableFocus = Focus.of(
+    tester.element(find.byKey(const ValueKey('book-table'))),
+  );
+
+  // 1. The first Tab is the skip link; Enter goes into the table.
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.skipToTable), findsOneWidget);
+  await takeScreenshot(binding, tester, '29g-keyboard-skip-link');
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(tableFocus.hasPrimaryFocus, isTrue);
+
+  // 2. `N` opens a new transaction; Esc closes the empty form.
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+  await _pumpUntilFound(tester, find.byType(RecordFormPanel));
+  await takeScreenshot(binding, tester, '29h-keyboard-new-transaction');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
+  expect(find.byType(RecordFormPanel), findsNothing);
+
+  // 3. `/` moves to the search field.
+  await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+  await tester.pumpAndSettle();
+  expect(
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>(),
+    isNotNull,
+  );
+
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

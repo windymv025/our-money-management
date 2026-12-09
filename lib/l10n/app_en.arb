@@ -2201,5 +2201,65 @@
   "detailPhotosTitle": "Receipt photos",
   "@detailPhotosTitle": {
     "description": "Heading of the photos of a transaction on S12."
+  },
+  "shortcutsMenuItem": "Keyboard shortcuts",
+  "@shortcutsMenuItem": {
+    "description": "Item of the sidebar account menu that opens the shortcut list."
+  },
+  "shortcutsTitle": "Keyboard shortcuts",
+  "@shortcutsTitle": {
+    "description": "Title of the dialog that lists the keyboard shortcuts."
+  },
+  "skipToTable": "Skip to the Transactions table",
+  "@skipToTable": {
+    "description": "Skip link, the first Tab stop of the expanded layout."
+  },
+  "shortcutsRowTab": "First Tab stop: skip to the Transactions table",
+  "@shortcutsRowTab": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowMove": "Previous or next row of the table",
+  "@shortcutsRowMove": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowEnds": "First or last row",
+  "@shortcutsRowEnds": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowPage": "Back or forward 10 rows",
+  "@shortcutsRowPage": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSelect": "Choose or unchoose the row",
+  "@shortcutsRowSelect": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowOpen": "Open the transaction details",
+  "@shortcutsRowOpen": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowBar": "From the table to the action bar while rows are chosen",
+  "@shortcutsRowBar": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowClear": "Clear the selection",
+  "@shortcutsRowClear": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowNew": "New transaction",
+  "@shortcutsRowNew": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSearch": "Go to the search field",
+  "@shortcutsRowSearch": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSave": "Save in the record form (multi-line note: new line)",
+  "@shortcutsRowSave": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSaveAny": "Save from any field of the record form",
+  "@shortcutsRowSaveAny": {
+    "description": "Shortcut list row."
   }
 }
