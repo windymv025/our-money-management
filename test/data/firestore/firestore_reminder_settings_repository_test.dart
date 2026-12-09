@@ -75,6 +75,27 @@ void main() {
       );
     });
 
+    test('announcements_enabled: a bool is read, anything else is not set', () {
+      expect(
+        reminderSettingsFrom(const {announcementsEnabledField: false})
+            .announcementsEnabled,
+        isFalse,
+      );
+      expect(
+        reminderSettingsFrom(const {announcementsEnabledField: true})
+            .announcementsEnabled,
+        isTrue,
+      );
+      for (final value in <Object?>['no', 0, null]) {
+        final settings = reminderSettingsFrom({
+          announcementsEnabledField: value,
+        });
+        expect(settings.announcementsEnabled, isNull);
+        expect(settings.announcementsOn, isTrue);
+      }
+      expect(ReminderSettings.off.announcementsOn, isTrue);
+    });
+
     test('an invalid time reads as 20:00, a non-true flag as off', () {
       final settings = reminderSettingsFrom(const {
         reminderEnabledField: 'yes',
@@ -137,6 +158,25 @@ void main() {
           reminderMinuteField: 15,
         });
         expect(t.doc.writes.single.$2?.merge, isTrue);
+      },
+    );
+
+    test(
+      'merges announcements_enabled only when it is set (Story 12.9)',
+      () async {
+        final t = setUp();
+        await t.repository.save(
+          'u1',
+          'device-1',
+          const ReminderSettings(announcementsEnabled: false),
+        );
+        expect(t.doc.writes.single.$1, {
+          reminderEnabledField: false,
+          reminderHourField: 20,
+          reminderMinuteField: 0,
+          announcementsEnabledField: false,
+        });
+        expect(announcementsEnabledField, 'announcements_enabled');
       },
     );
 

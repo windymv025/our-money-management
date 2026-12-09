@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
@@ -332,7 +333,8 @@ class FakeAuthService implements AuthService {
 /// online. With [ledger], the open household's ledger syncs on it; the
 /// record drafts are kept in [recordDrafts] (by default in memory). The
 /// user's own account is [account] (by default a [FakeAccountRepository]
-/// without the tombstone).
+/// without the tombstone). [overrides] are applied last, for a provider
+/// no parameter covers.
 Widget appWithAuth(
   AuthService auth, {
   AccountRepository? account,
@@ -370,6 +372,7 @@ Widget appWithAuth(
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
+  List<Override> overrides = const [],
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
   overrides: [
@@ -446,6 +449,7 @@ Widget appWithAuth(
       runningAppVersionProvider.overrideWithValue(runningVersion),
     if (appUpdateLauncher != null)
       appUpdateLauncherProvider.overrideWithValue(appUpdateLauncher),
+    ...overrides,
   ],
   child: child,
 );

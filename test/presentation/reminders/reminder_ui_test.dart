@@ -504,7 +504,11 @@ void main() {
     testWidgets('turning it off drops the token from the browser and the '
         'document', (tester) async {
       scheduler = web();
-      repository.seed(testUser.uid, _deviceId, onWithToken);
+      repository.seed(
+        testUser.uid,
+        _deviceId,
+        onWithToken.copyWith(announcementsEnabled: false),
+      );
       await pump(tester, location: _settingsPath);
       scheduler.cancels = 0;
       repository.tokenClears = 0;
@@ -516,6 +520,22 @@ void main() {
       expect(repository.tokenClears, greaterThan(0));
       expect(repository.saves.single.settings.enabled, isFalse);
       expect(repository.saves.single.settings.pushToken, isNull);
+    });
+
+    testWidgets('turning it off keeps the token while the notifications from '
+        'OurMoney are on (Story 12.9)', (tester) async {
+      scheduler = web();
+      repository.seed(testUser.uid, _deviceId, onWithToken);
+      await pump(tester, location: _settingsPath);
+      scheduler.cancels = 0;
+      repository.tokenClears = 0;
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(scheduler.cancels, 0);
+      expect(repository.tokenClears, 0);
+      expect(repository.saves.single.settings.enabled, isFalse);
     });
 
     testWidgets('changing the time keeps the token and saves the time', (
@@ -568,12 +588,26 @@ void main() {
       repository.seed(
         testUser.uid,
         _deviceId,
-        const ReminderSettings(pushToken: 'tok-1'),
+        const ReminderSettings(pushToken: 'tok-1', announcementsEnabled: false),
       );
       await pump(tester, location: _settingsPath);
       await tester.pumpAndSettle();
       expect(repository.tokenClears, greaterThan(0));
       expect(scheduler.cancels, greaterThan(0));
+    });
+
+    testWidgets('a reminder that is off keeps the token while the '
+        'notifications from OurMoney are on (Story 12.9)', (tester) async {
+      scheduler = web();
+      repository.seed(
+        testUser.uid,
+        _deviceId,
+        const ReminderSettings(pushToken: 'tok-1'),
+      );
+      await pump(tester, location: _settingsPath);
+      await tester.pumpAndSettle();
+      expect(repository.tokenClears, 0);
+      expect(scheduler.cancels, 0);
     });
 
     testWidgets('a reminder that is off and has no token touches nothing', (

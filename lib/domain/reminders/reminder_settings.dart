@@ -51,6 +51,7 @@ final class ReminderSettings {
     this.time = ReminderTime.defaultTime,
     this.pushToken,
     this.timeZone,
+    this.announcementsEnabled,
   });
 
   /// The settings of a device that never turned the reminder on.
@@ -70,17 +71,28 @@ final class ReminderSettings {
   /// unknown.
   final String? timeZone;
 
+  /// Web only (Story 12.9): whether this browser gets the notifications from
+  /// OurMoney (`announcements_enabled`). `null` when the device never set it,
+  /// which counts as on; it is written only when set.
+  final bool? announcementsEnabled;
+
+  /// Whether this browser gets the notifications from OurMoney: on unless
+  /// the user turned it off.
+  bool get announcementsOn => announcementsEnabled != false;
+
   /// These settings with the given fields replaced.
   ReminderSettings copyWith({
     bool? enabled,
     ReminderTime? time,
     String? pushToken,
     String? timeZone,
+    bool? announcementsEnabled,
   }) => ReminderSettings(
     enabled: enabled ?? this.enabled,
     time: time ?? this.time,
     pushToken: pushToken ?? this.pushToken,
     timeZone: timeZone ?? this.timeZone,
+    announcementsEnabled: announcementsEnabled ?? this.announcementsEnabled,
   );
 
   @override
@@ -89,10 +101,12 @@ final class ReminderSettings {
       other.enabled == enabled &&
       other.time == time &&
       other.pushToken == pushToken &&
-      other.timeZone == timeZone;
+      other.timeZone == timeZone &&
+      other.announcementsEnabled == announcementsEnabled;
 
   @override
-  int get hashCode => Object.hash(enabled, time, pushToken, timeZone);
+  int get hashCode =>
+      Object.hash(enabled, time, pushToken, timeZone, announcementsEnabled);
 
   @override
   String toString() => 'ReminderSettings($enabled, $time)';

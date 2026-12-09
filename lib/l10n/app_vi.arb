@@ -7922,5 +7922,69 @@
   "quickTileManualClose": "Đã hiểu",
   "@quickTileManualClose": {
     "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
+  },
+  "announcementHeading": "Thông báo",
+  "@announcementHeading": {
+    "description": "Settings: group heading of the notifications from OurMoney."
+  },
+  "announcementRowLabel": "Thông báo từ OurMoney",
+  "@announcementRowLabel": {
+    "description": "Settings: switch for the push notifications from OurMoney (news and offers)."
+  },
+  "announcementRowHelper": "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn.",
+  "@announcementRowHelper": {
+    "description": "Settings: helper of the OurMoney news switch."
+  },
+  "announcementPermissionNeeded": "Cần cho phép thông báo để nhận tin từ OurMoney",
+  "@announcementPermissionNeeded": {
+    "description": "Settings: shown under the switch while the notification permission is missing."
+  },
+  "announcementPermissionExplain": "OurMoney cần quyền thông báo để gửi tin mới và ưu đãi. Thông báo không chứa dữ liệu sổ của bạn.",
+  "@announcementPermissionExplain": {
+    "description": "Settings: explanation shown before the system asks for the notification permission."
+  },
+  "announcementPermissionLater": "Để sau",
+  "@announcementPermissionLater": {
+    "description": "Settings: button that skips asking for the notification permission."
+  },
+  "announcementPermissionContinue": "Tiếp tục",
+  "@announcementPermissionContinue": {
+    "description": "Settings: button that goes on to the system permission dialog."
+  },
+  "announcementChannelName": "Thông báo chung",
+  "@announcementChannelName": {
+    "description": "Name of the Android notification channel of the announcements from OurMoney."
+  },
+  "announcementBannerSemantics": "Thông báo từ OurMoney. {title}. {body}",
+  "@announcementBannerSemantics": {
+    "description": "What a screen reader says for the announcement banner on Home.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementDismiss": "Ẩn thông báo",
+  "@announcementDismiss": {
+    "description": "Label of the close button of the announcement banner on Home."
+  },
+  "announcementNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi thông báo cho app đã thêm vào màn hình chính. Hãy thêm OurMoney vào màn hình chính và mở từ đó. Banner ở Home vẫn hiện.",
+  "@announcementNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off in an iPhone Safari tab."
+  },
+  "announcementUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo đẩy. Trên iPhone cần iOS 16.4 trở lên. Banner ở Home vẫn hiện.",
+  "@announcementUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off when the browser cannot receive Web Push."
+  },
+  "announcementDeniedHelper": "Thông báo đang bị chặn với OurMoney. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@announcementDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission for the OurMoney news."
+  },
+  "announcementDeniedWebHelper": "Thông báo đang bị chặn với OurMoney trong trình duyệt. Hãy cho phép trong cài đặt trang của trình duyệt, rồi quay lại để bật.",
+  "@announcementDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
   }
 }

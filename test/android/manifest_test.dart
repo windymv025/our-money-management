@@ -44,4 +44,23 @@ void main() {
   test('Crashlytics still collects nothing until consent', () {
     expect(metaData('firebase_crashlytics_collection_enabled'), 'false');
   });
+
+  test(
+    'announcements from Firebase Console land in the announcements channel',
+    () {
+      expect(
+        metaData(
+          'com.google.firebase.messaging.default_notification_channel_id',
+        ),
+        'announcements',
+      );
+      expect(
+        RegExp(
+          r'default_notification_icon"\s+'
+          'android:resource="@drawable/ic_stat_notification"',
+        ).hasMatch(manifest),
+        isTrue,
+      );
+    },
+  );
 }

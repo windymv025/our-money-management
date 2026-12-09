@@ -13,6 +13,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/announcements/announcement_section.dart';
 import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_setup_screen.dart';
 import 'package:our_money/presentation/auth/delete_account_flow.dart';
@@ -109,6 +110,7 @@ class _SettingsContent extends ConsumerWidget {
               const ReminderSection(),
               const QuickNotificationSection(),
               const QuickTileSection(),
+              const AnnouncementSection(),
               SettingsGroupHeading(l10n.settingsDisplayHeading),
               SettingsRow(
                 key: const ValueKey('settings-language'),

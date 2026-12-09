@@ -14,7 +14,7 @@ const WORKER = readFileSync(new URL('../../web/push/sw.js', import.meta.url), 'u
 
 interface Shown {
   readonly title: string;
-  readonly options: { body?: string; tag?: string };
+  readonly options: { body?: string; tag?: string; data?: { announcement_id?: string; route?: unknown } };
 }
 
 interface Harness {
@@ -151,6 +151,86 @@ describe('web/push/sw.js', () => {
     await fire(worker, 'notificationclick', {
       notification: { close: () => {}, data: { location: 'https://evil.test/' } },
     });
+    assert.deepEqual(worker.opened, [`${ORIGIN}/transaction/new/expense?source=reminder`]);
+  });
+});
+
+describe('web/push/sw.js announcements (Story 12.9)', () => {
+  const click = async (worker: Harness, data: unknown): Promise<void> =>
+    fire(worker, 'notificationclick', { notification: { close: () => {}, data } });
+
+  it('shows an announcement composed in Firebase Console and keeps its id and route for the tap', async () => {
+    const worker = load();
+    await fire(
+      worker,
+      'push',
+      pushOf({
+        notification: { title: 'Tin mới', body: 'Có bản cập nhật' },
+        data: { announcement_id: 'news_1', route: '/book' },
+      }),
+    );
+    assert.equal(worker.shown.length, 1);
+    assert.equal(worker.shown[0]?.title, 'Tin mới');
+    assert.equal(worker.shown[0]?.options.body, 'Có bản cập nhật');
+    assert.equal(worker.shown[0]?.options.tag, 'announcement-news_1');
+    assert.equal(JSON.stringify(worker.shown[0]?.options.data), '{"announcement_id":"news_1","route":"/book"}');
+  });
+
+  it('opens an allowed route of the app on the same origin', async () => {
+    for (const route of ['/home', '/book', '/reports', '/accounts']) {
+      const worker = load();
+      await click(worker, { announcement_id: 'a1', route });
+      assert.deepEqual(worker.opened, [`${ORIGIN}${route}`]);
+    }
+  });
+
+  it('opens Home for a missing route and for any route that is not allowed', async () => {
+    const bad: unknown[] = [
+      undefined,
+      7,
+      '',
+      'book',
+      '/x',
+      '/book/extra',
+      '/book?x=1',
+      '/book?',
+      '/home#frag',
+      'https://evil.test/book',
+      '//evil.test/book',
+      '/\\evil.test',
+      '/%62ook',
+      '/transaction/new/expense',
+      'javascript:alert(1)',
+    ];
+    for (const route of bad) {
+      const worker = load();
+      await click(worker, { announcement_id: 'a1', route });
+      assert.deepEqual(worker.opened, [`${ORIGIN}/home`], `route ${String(route)}`);
+    }
+  });
+
+  it('opens Home for /plan until the paid-plan screen exists, valid offering or not', async () => {
+    for (const route of ['/plan', '/plan?offering=flash_1', '/plan?offering=a b', '/plan?other=1']) {
+      const worker = load();
+      await click(worker, { announcement_id: 'a1', route });
+      assert.deepEqual(worker.opened, [`${ORIGIN}/home`], `route ${route}`);
+    }
+  });
+
+  it('ignores an announcement id that is not [a-z0-9_-]{1,40}', async () => {
+    for (const id of ['Sale', 'a b', '<b>', 'a'.repeat(41), '']) {
+      const worker = load();
+      await fire(worker, 'push', pushOf({ data: { title: 't', body: 'b', announcement_id: id, route: '/book' } }));
+      assert.equal(worker.shown[0]?.options.tag, 'daily-reminder', `id ${id}`);
+      assert.equal(worker.shown[0]?.options.data, undefined);
+      await click(worker, { announcement_id: id, route: '/book' });
+      assert.deepEqual(worker.opened, [`${ORIGIN}/transaction/new/expense?source=reminder`]);
+    }
+  });
+
+  it('never lets a route move a reminder, which has no announcement id', async () => {
+    const worker = load();
+    await click(worker, { route: '/book' });
     assert.deepEqual(worker.opened, [`${ORIGIN}/transaction/new/expense?source=reminder`]);
   });
 });

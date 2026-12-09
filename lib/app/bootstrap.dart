@@ -10,6 +10,7 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_announcement_stores.dart';
 import 'package:our_money/data/device/shared_preferences_app_lock_repository.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
@@ -40,7 +41,9 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
+import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/announcement_messaging.dart';
 import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
@@ -63,6 +66,8 @@ import 'package:our_money/services/impl/notifications/flutter_local_notification
 import 'package:our_money/services/impl/notifications/local_reminder_scheduler.dart';
 import 'package:our_money/services/impl/notifications/method_channel_quick_notification.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
+import 'package:our_money/services/impl/push/firebase_announcement_messaging.dart';
+import 'package:our_money/services/impl/push/functions_announcement_topic_command.dart';
 import 'package:our_money/services/impl/push/web_reminder_scheduler.dart';
 import 'package:our_money/services/impl/secure_window/method_channel_secure_window.dart';
 import 'package:our_money/services/impl/shortcuts/quick_actions_app_shortcuts.dart';
@@ -175,6 +180,11 @@ const String _webPushVapidKey = String.fromEnvironment('WEB_PUSH_VAPID_KEY');
 /// chosen when compiling (not by [isWeb]): in a browser it asks whether it
 /// runs in a Safari tab on an iPhone; elsewhere S5 never shows.
 ///
+/// The announcements from OurMoney (Story 12.9) subscribe the Android device
+/// to its topic through [announcements], by default `firebase_messaging` on
+/// Android and none elsewhere; the web uses the `setAnnouncementTopic`
+/// Command.
+///
 /// Remote Config values (`min_app_version`, switches, plan limits) come from
 /// [featureFlags], by default Firebase Remote Config on a real project and
 /// the bundled defaults alone on the Emulator, created after the backend is
@@ -205,6 +215,7 @@ void bootstrap(
   QuickRecordSurface? quickRecord,
   QuickNotification? quickNotification,
   AppShortcuts? shortcuts,
+  AnnouncementMessaging? announcements,
   void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
@@ -374,6 +385,23 @@ void bootstrap(
                   (!isWeb && defaultTargetPlatform == TargetPlatform.android
                       ? const MethodChannelQuickNotification()
                       : const NoQuickNotification()),
+            ),
+            announcementMessagingProvider.overrideWithValue(
+              announcements ??
+                  (!isWeb && defaultTargetPlatform == TargetPlatform.android
+                      ? FirebaseAnnouncementMessaging()
+                      : const NoAnnouncementMessaging()),
+            ),
+            announcementTopicCommandProvider.overrideWithValue(
+              isWeb
+                  ? FunctionsAnnouncementTopicCommand()
+                  : const NoAnnouncementTopicCommand(),
+            ),
+            dismissedAnnouncementStoreProvider.overrideWithValue(
+              SharedPreferencesDismissedAnnouncementStore(),
+            ),
+            announcementPreferenceStoreProvider.overrideWithValue(
+              SharedPreferencesAnnouncementPreferenceStore(),
             ),
             deviceIdStoreProvider.overrideWithValue(
               SharedPreferencesDeviceIdStore(),

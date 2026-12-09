@@ -5,6 +5,7 @@ import 'package:our_money/app/quick_record_entry.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_gate.dart';
 import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/auth/signed_out_elsewhere.dart';
@@ -90,7 +91,8 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// (Story 12.5); [quickNotificationReconcilerProvider] keeps the ongoing
 /// quick-record notification shown or removed (Story 12.6) and
 /// [appShortcutsSyncProvider] sets or removes the shortcuts of the app icon
-/// (Story 12.8).
+/// (Story 12.8). [announcementTopicSyncProvider] keeps this device in its
+/// announcement topic (Story 12.9).
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -121,6 +123,7 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(recurringGeneratorProvider, (_, _) {})
       ..listen(attachmentUploaderProvider, (_, _) {})
       ..listen(reminderReconcilerProvider, (_, _) {})
+      ..listen(announcementTopicSyncProvider, (_, _) {})
       ..listen(quickRecordEntryProvider, (_, _) {})
       ..listen(quickNotificationReconcilerProvider, (_, _) {})
       ..listen(quickRecordWidgetSyncProvider, (_, _) {})

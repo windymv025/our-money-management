@@ -2593,5 +2593,69 @@
   "quickTileManualClose": "Got it",
   "@quickTileManualClose": {
     "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
+  },
+  "announcementHeading": "Notifications",
+  "@announcementHeading": {
+    "description": "Settings: group heading of the notifications from OurMoney."
+  },
+  "announcementRowLabel": "News from OurMoney",
+  "@announcementRowLabel": {
+    "description": "Settings: switch for the push notifications from OurMoney (news and offers)."
+  },
+  "announcementRowHelper": "News and offers from OurMoney. They never contain your ledger data.",
+  "@announcementRowHelper": {
+    "description": "Settings: helper of the OurMoney news switch."
+  },
+  "announcementPermissionNeeded": "Allow notifications to get news from OurMoney",
+  "@announcementPermissionNeeded": {
+    "description": "Settings: shown under the switch while the notification permission is missing."
+  },
+  "announcementPermissionExplain": "OurMoney needs the notification permission to send news and offers. Notifications never contain your ledger data.",
+  "@announcementPermissionExplain": {
+    "description": "Settings: explanation shown before the system asks for the notification permission."
+  },
+  "announcementPermissionLater": "Not now",
+  "@announcementPermissionLater": {
+    "description": "Settings: button that skips asking for the notification permission."
+  },
+  "announcementPermissionContinue": "Continue",
+  "@announcementPermissionContinue": {
+    "description": "Settings: button that goes on to the system permission dialog."
+  },
+  "announcementChannelName": "Announcements",
+  "@announcementChannelName": {
+    "description": "Name of the Android notification channel of the announcements from OurMoney."
+  },
+  "announcementBannerSemantics": "News from OurMoney. {title}. {body}",
+  "@announcementBannerSemantics": {
+    "description": "What a screen reader says for the announcement banner on Home.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementDismiss": "Dismiss announcement",
+  "@announcementDismiss": {
+    "description": "Label of the close button of the announcement banner on Home."
+  },
+  "announcementNeedsHomeScreenHelper": "Safari on iPhone sends notifications only to apps added to the Home Screen. Add OurMoney to the Home Screen and open it from there. The banner on Home still shows.",
+  "@announcementNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off in an iPhone Safari tab."
+  },
+  "announcementUnsupportedBrowserHelper": "This browser cannot receive push notifications. On iPhone it needs iOS 16.4 or later. The banner on Home still shows.",
+  "@announcementUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off when the browser cannot receive Web Push."
+  },
+  "announcementDeniedHelper": "Notifications are blocked for OurMoney. Allow them in your phone's system settings, then come back to turn this on.",
+  "@announcementDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission for the OurMoney news."
+  },
+  "announcementDeniedWebHelper": "Notifications are blocked for OurMoney in your browser. Allow them in the browser's site settings, then come back to turn this on.",
+  "@announcementDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
   }
 }

@@ -72,8 +72,14 @@ void reminderReconciler(Ref ref) {
   final signedIn = auth.value != null;
   final available = ref.watch(reminderAvailableProvider);
   if (signedIn && available == null) return;
+  // The web token stays while the notifications from OurMoney need it too
+  // (Story 12.9): a viewer, who has no reminder, keeps it for them.
+  final announcementsNeedToken =
+      signedIn &&
+      scheduler.mode == ReminderMode.webPush &&
+      (ref.watch(reminderSettingsProvider).value?.announcementsOn ?? true);
   if (!signedIn || available != true) {
-    unawaited(scheduler.cancel());
+    if (!announcementsNeedToken) unawaited(scheduler.cancel());
     return;
   }
   final language = ref.watch(appLanguageProvider);
@@ -82,6 +88,8 @@ void reminderReconciler(Ref ref) {
   final repository = ref.watch(reminderSettingsRepositoryProvider);
   final uid = ref.watch(authStateProvider).value?.uid;
   if (!settings.enabled) {
+    // The token stays while the notifications from OurMoney need it.
+    if (announcementsNeedToken) return;
     // On the web a token left in the document is removed with the browser's.
     if (scheduler.mode != ReminderMode.webPush || settings.pushToken != null) {
       unawaited(scheduler.cancel());
@@ -202,9 +210,18 @@ class ReminderController extends _$ReminderController {
         ),
       );
     }
-    await scheduler.cancel();
-    final saved = await _save(ReminderSettings(time: current.time));
-    if (current.pushToken != null) await _clearToken();
+    // On the web the token stays while the notifications from OurMoney need
+    // it too (Story 12.9).
+    final keepToken =
+        scheduler.mode == ReminderMode.webPush && current.announcementsOn;
+    if (!keepToken) await scheduler.cancel();
+    final saved = await _save(
+      ReminderSettings(
+        time: current.time,
+        announcementsEnabled: current.announcementsEnabled,
+      ),
+    );
+    if (current.pushToken != null && !keepToken) await _clearToken();
     return saved;
   }
 

@@ -253,10 +253,13 @@ service cloud.firestore {
       // 23) and `reminder_minute` (a whole number 0 to 59) always, and on the
       // web (Story 12.3) `push_token` (the Web Push token of the browser, a
       // string of 1 to 4096 characters) and `time_zone` (its IANA time zone,
-      // a string of 1 to 64 characters) when it has them. The rules check
+      // a string of 1 to 64 characters) when it has them, and
+      // `announcements_enabled` (a bool, Story 12.9: whether this browser
+      // gets the notifications from OurMoney). The rules check
       // only ownership and shape (AD-6); the rest of the document (the day
-      // `sendDueReminders` last sent, Story 12.3) is the server's, so an
-      // update may change only these five. Only that user reads and writes
+      // `sendDueReminders` last sent, Story 12.3, and the topic
+      // `setAnnouncementTopic` set, Story 12.9) is the server's, so an
+      // update may change only these six. Only that user reads and writes
       // it, never once the account is deleted; nobody lists or deletes it
       // from a client. Removing `push_token` (sign-out, reminder off) is an
       // update that leaves the other fields as they are.
@@ -272,7 +275,7 @@ service cloud.firestore {
 
         function writableKeys() {
           return ['reminder_enabled', 'reminder_hour', 'reminder_minute',
-            'push_token', 'time_zone'];
+            'push_token', 'time_zone', 'announcements_enabled'];
         }
 
         function validReminder(data) {
@@ -288,7 +291,9 @@ service cloud.firestore {
             && (!('time_zone' in data)
               || (data.time_zone is string
                 && data.time_zone.size() >= 1
-                && data.time_zone.size() <= 64));
+                && data.time_zone.size() <= 64))
+            && (!('announcements_enabled' in data)
+              || data.announcements_enabled is bool);
         }
 
         allow get: if isOwner();

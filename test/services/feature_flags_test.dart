@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/announcements/announcement.dart';
 import 'package:our_money/services/feature_flags.dart';
 
 /// The raw strings of [featureFlagDefaults], as Remote Config gives them.
@@ -9,8 +10,8 @@ Map<String, String> _rawDefaults() => {
 
 void main() {
   group('featureFlagDefaults', () {
-    test('has the 17 keys, in snake_case', () {
-      expect(featureFlagDefaults, hasLength(17));
+    test('has the 28 keys, in snake_case', () {
+      expect(featureFlagDefaults, hasLength(28));
       for (final key in featureFlagDefaults.keys) {
         expect(key, matches(RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')));
       }
@@ -25,8 +26,32 @@ void main() {
           for (final plan in Plan.values)
             for (final limit in PlanLimit.values)
               FeatureFlagKeys.planLimit(plan, limit),
+          ...AnnouncementKeys.all,
         ]),
       );
+    });
+
+    test('the announcement keys default to no banner for everyone', () {
+      for (final key in AnnouncementKeys.all) {
+        expect(
+          featureFlagDefaults[key],
+          key == AnnouncementKeys.audience ? 'all' : '',
+        );
+      }
+      final values = FeatureFlagValues.defaults;
+      expect(values.announcementValues, hasLength(AnnouncementKeys.all.length));
+      expect(values.invalidKeys, isEmpty);
+    });
+
+    test('announcement values are read as text, trimmed', () {
+      final values = FeatureFlagValues.fromRaw(const {
+        AnnouncementKeys.id: ' sale_1 ',
+        AnnouncementKeys.titleVi: 'Khuyến mãi',
+      });
+      expect(values.announcementValues[AnnouncementKeys.id], 'sale_1');
+      expect(values.announcementValues[AnnouncementKeys.titleVi], 'Khuyến mãi');
+      expect(values.announcementValues[AnnouncementKeys.audience], 'all');
+      expect(values, isNot(FeatureFlagValues.defaults));
     });
 
     test('every value is a String, bool or int', () {

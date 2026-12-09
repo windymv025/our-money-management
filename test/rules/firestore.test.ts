@@ -863,6 +863,35 @@ describe('users/{uid}/devices (Stories 12.2, 12.3)', () => {
     await assertSucceeds(ref.set(reminder({ push_token: 'x'.repeat(4096), time_zone: 'UTC' })));
   });
 
+  it('the owner sets announcements_enabled, a bool, and never the server topic field', async () => {
+    const ref = devicesOf('u-dev6').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ announcements_enabled: false })));
+    await assertSucceeds(ref.set(reminder({ announcements_enabled: true }), { merge: true }));
+    await assertSucceeds(ref.update({ announcements_enabled: false }));
+    await assertFails(ref.update({ announcements_enabled: 'no' }));
+    await assertFails(ref.update({ announcements_enabled: null }));
+    await assertFails(devicesOf('u-dev6').doc(OTHER_DEVICE).set(reminder({ announcements_enabled: 1 })));
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin
+        .firestore()
+        .doc(`users/u-dev6/devices/${DEVICE}`)
+        .set(reminder({ announcement_topic: 'announcements_vi' }));
+    });
+    await assertSucceeds(ref.update({ announcements_enabled: true }));
+    await assertFails(ref.update({ announcement_topic: 'announcements_en' }));
+    await assertFails(ref.update({ announcement_topic: deleteField() }));
+    await assertFails(devicesOf('u-dev6').doc(OTHER_DEVICE).set(reminder({ announcement_topic: 'x' })));
+  });
+
+  it('refuses another user for announcements_enabled', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/u-dev7/devices/${DEVICE}`).set(reminder());
+    });
+    await assertFails(
+      devicesOf('u-dev7', 'someone-else').doc(DEVICE).update({ announcements_enabled: false }),
+    );
+  });
+
   it('refuses a token update on a device that has no document', async () => {
     const ref = devicesOf('u-dev5').doc(DEVICE);
     await assertFails(ref.update({ push_token: 'tok' }));

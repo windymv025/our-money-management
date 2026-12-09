@@ -13,7 +13,8 @@ abstract interface class ReminderSettingsRepository {
 
   /// Saves [settings]: `reminder_enabled`, `reminder_hour` and
   /// `reminder_minute`, and `push_token` and `time_zone` when the settings
-  /// have them (Story 12.3). Offline, the write waits in the queue. Fails
+  /// have them (Story 12.3), and `announcements_enabled` when it is set
+  /// (Story 12.9). Offline, the write waits in the queue. Fails
   /// with [SyncRejectedFailure] when the server refuses it. Never throws.
   Future<Result<void, Failure>> save(
     String uid,

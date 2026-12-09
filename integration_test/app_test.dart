@@ -94,6 +94,7 @@ import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -170,6 +171,7 @@ import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
+import 'package:our_money/services/announcement_messaging.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
@@ -291,6 +293,7 @@ void main() {
     // window.ourMoneyUpdate).
     final remoteConfig = _RemoteConfig();
     addTearDown(remoteConfig.close);
+    final announcementMessaging = _FakeAnnouncementMessaging();
     var updateLaunches = 0;
 
     // The real browser service runs here: headless Chrome is not Safari on
@@ -437,6 +440,10 @@ void main() {
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
+          // Story 12.9: no FCM on the Emulator; the test plays the taps.
+          announcementMessagingProvider.overrideWithValue(
+            announcementMessaging,
+          ),
           // On web the real launcher runs (updateWebApp, then
           // window.ourMoneyUpdate, stubbed below); on Android it would open
           // Google Play, so it only counts.
@@ -1286,6 +1293,16 @@ void main() {
     // PIN, then the lock off again for the rest of the run.
     await _appLock(tester, binding, l10n);
 
+    // Story 12.9: the announcement banner on Home from Remote Config, its
+    // button and ✕, and a tap on a push; then back to S34.
+    await _announcements(
+      tester,
+      binding,
+      l10n,
+      remoteConfig,
+      announcementMessaging,
+    );
+
     // English: the whole app changes at once, without signing in again,
     // and the choice reaches users/{uid} on the Emulator.
     await _chooseSetting(
@@ -1512,7 +1529,107 @@ class _RemoteConfig implements FeatureFlags {
     _changes.add(_current);
   }
 
+  /// Publishes the announcement keys of [values] (Story 12.9), as Vuong
+  /// does in the console.
+  void setAnnouncement(Map<String, String> values) {
+    _current = FeatureFlagValues.fromRaw(values);
+    _changes.add(_current);
+  }
+
   Future<void> close() => _changes.close();
+}
+
+/// [AnnouncementMessaging] for the Emulator run: no FCM; [tap] plays a tap
+/// on an announcement notification.
+class _FakeAnnouncementMessaging implements AnnouncementMessaging {
+  final StreamController<AnnouncementTap> _taps = StreamController.broadcast();
+
+  void tap(AnnouncementTap tap) => _taps.add(tap);
+
+  @override
+  bool get isSupported => false;
+
+  @override
+  Future<bool> subscribe(String topic) async => false;
+
+  @override
+  Future<bool> unsubscribe(String topic) async => false;
+
+  @override
+  Future<void> prepare({required String channelName}) async {}
+
+  @override
+  Stream<AnnouncementTap> get taps => _taps.stream;
+
+  @override
+  Future<AnnouncementTap?> takeLaunchTap() async => null;
+}
+
+/// Story 12.9 (FR-61): a valid announcement in Remote Config shows the banner
+/// on Home; its button opens the Sổ, back on Home the banner is still there,
+/// ✕ hides it for good (the ID is kept on the device), a tap on a push with
+/// `route=/plan?offering=flash_test` opens Home (there is no plan screen
+/// yet), and an announcement taken out of Remote Config leaves nothing. It
+/// ends back on S34.
+Future<void> _announcements(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _RemoteConfig remoteConfig,
+  _FakeAnnouncementMessaging messaging,
+) async {
+  const banner = ValueKey('announcement-banner');
+  const values = {
+    'announcement_id': 'e2e_news',
+    'announcement_title_vi': 'Có tin mới từ OurMoney',
+    'announcement_body_vi': 'Mở Sổ để xem thay đổi mới.',
+    'announcement_cta_label_vi': 'Mở Sổ',
+    'announcement_route': '/book',
+  };
+  await _openTab(tester, l10n, AppDestination.home);
+  expect(find.byKey(banner), findsNothing);
+
+  remoteConfig.setAnnouncement(values);
+  await _pumpUntilFound(tester, find.byKey(banner));
+  expect(find.text(values['announcement_title_vi']!), findsOneWidget);
+  await takeScreenshot(binding, tester, '11a-announcement-banner');
+
+  await _tap(tester, find.byKey(const ValueKey('announcement-banner-cta')));
+  expect(_routerOf(tester).state.uri.path, AppRoutes.book);
+  await _openTab(tester, l10n, AppDestination.home);
+  expect(find.byKey(banner), findsOneWidget);
+
+  await _tap(tester, find.byKey(const ValueKey('announcement-banner-dismiss')));
+  expect(find.byKey(banner), findsNothing);
+  await takeScreenshot(binding, tester, '11b-announcement-dismissed');
+  // Kept on the device, and the same announcement does not come back.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  expect(
+    await container.read(dismissedAnnouncementStoreProvider).read(),
+    contains('e2e_news'),
+  );
+  remoteConfig.setAnnouncement(values);
+  await tester.pumpAndSettle();
+  expect(find.byKey(banner), findsNothing);
+
+  // A tap on a push for the flash sale: Home, as there is no plan screen.
+  _routerOf(tester).go(AppRoutes.book);
+  await tester.pumpAndSettle();
+  messaging.tap(
+    const AnnouncementTap(id: 'flash_test', route: '/plan?offering=flash_test'),
+  );
+  await tester.pumpAndSettle();
+  expect(_routerOf(tester).state.uri.path, AppRoutes.home);
+
+  remoteConfig.setAnnouncement(const {});
+  await tester.pumpAndSettle();
+  expect(find.byKey(banner), findsNothing);
+
+  // Back to S34 for the rest of the run.
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
 }
 
 /// Story 12.1 (FR-2): turns the app lock on from S34 with a PIN and the

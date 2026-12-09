@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +100,7 @@ Future<GoRouter> pumpAuthApp(
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
+  List<Override> overrides = const [],
   String? location,
   Locale locale = fallbackLocale,
   Size size = const Size(360, 800),
@@ -155,6 +157,7 @@ Future<GoRouter> pumpAuthApp(
       flavor: flavor,
       isWeb: isWeb,
       withInviteOrigin: withInviteOrigin,
+      overrides: overrides,
       child: longText
           ? const OurMoneyApp(
               localizationsDelegates: LongTextLocalizations.delegates,

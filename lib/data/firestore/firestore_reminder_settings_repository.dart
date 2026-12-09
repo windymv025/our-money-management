@@ -29,6 +29,10 @@ const String pushTokenField = 'push_token';
 /// device (web only, Story 12.3).
 const String timeZoneField = 'time_zone';
 
+/// Field of `users/{uid}/devices/{deviceId}`: whether this browser gets the
+/// notifications from OurMoney (web only, Story 12.9).
+const String announcementsEnabledField = 'announcements_enabled';
+
 /// The [ReminderSettings] in the data of a device document (`null` when it
 /// does not exist). A missing or invalid field reads as its default.
 ReminderSettings reminderSettingsFrom(Map<String, Object?>? data) {
@@ -43,6 +47,10 @@ ReminderSettings reminderSettingsFrom(Map<String, Object?>? data) {
         ReminderTime.defaultTime,
     pushToken: _text(data[pushTokenField]),
     timeZone: _text(data[timeZoneField]),
+    announcementsEnabled: switch (data[announcementsEnabledField]) {
+      final bool value => value,
+      _ => null,
+    },
   );
 }
 
@@ -102,6 +110,8 @@ class FirestoreReminderSettingsRepository
         reminderMinuteField: settings.time.minute,
         if (settings.pushToken != null) pushTokenField: settings.pushToken,
         if (settings.timeZone != null) timeZoneField: settings.timeZone,
+        if (settings.announcementsEnabled != null)
+          announcementsEnabledField: settings.announcementsEnabled,
       }, SetOptions(merge: true));
       return const Ok(null);
     } on FirebaseException catch (error) {
