@@ -23,6 +23,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/quick_record_location.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
@@ -35,6 +36,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -72,6 +74,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
+import 'package:our_money/domain/reminders/reminder_settings.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -185,8 +188,14 @@ import 'package:our_money/services/impl/home_screen_hint/browser_home_screen_hin
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 
+import 'support/fake_app_shortcuts.dart';
 import 'support/fake_photo_picker.dart';
+import 'support/fake_quick_notification.dart';
+import 'support/fake_quick_record_surface.dart';
+import 'support/fake_reminder_scheduler.dart';
 import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
@@ -294,6 +303,21 @@ void main() {
     final remoteConfig = _RemoteConfig();
     addTearDown(remoteConfig.close);
     final announcementMessaging = _FakeAnnouncementMessaging();
+    // Stories 12.2 to 12.8: no notification, widget store, tile or shortcut
+    // on the Emulator; the fakes play the system. The web has a Web Push
+    // reminder and nothing of the Android surfaces.
+    final reminderScheduler = FakeReminderScheduler(
+      reminderMode: kIsWeb ? ReminderMode.webPush : ReminderMode.local,
+      registration: kIsWeb
+          ? const PushRegistration(
+              token: 'e2e-web-push-token',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            )
+          : null,
+    );
+    final quickNotification = FakeQuickNotification(supported: !kIsWeb);
+    final quickSurface = _AndroidOnlySurface();
+    final appShortcuts = FakeAppShortcuts();
     var updateLaunches = 0;
 
     // The real browser service runs here: headless Chrome is not Safari on
@@ -440,6 +464,13 @@ void main() {
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
+          reminderSchedulerProvider.overrideWithValue(reminderScheduler),
+          reminderSettingsRepositoryProvider.overrideWithValue(
+            FirestoreReminderSettingsRepository(reporter: reporter),
+          ),
+          quickNotificationProvider.overrideWithValue(quickNotification),
+          quickRecordSurfaceProvider.overrideWithValue(quickSurface),
+          appShortcutsProvider.overrideWithValue(appShortcuts),
           // Story 12.9: no FCM on the Emulator; the test plays the taps.
           announcementMessagingProvider.overrideWithValue(
             announcementMessaging,
@@ -1303,6 +1334,18 @@ void main() {
       announcementMessaging,
     );
 
+    // Stories 12.2 to 12.8: the reminder, the ongoing notification and the
+    // Quick Settings tile on S34, and every way into the quick record form.
+    await _quickRecord(
+      tester,
+      binding,
+      l10n,
+      reminderScheduler: reminderScheduler,
+      quickNotification: quickNotification,
+      surface: quickSurface,
+      shortcuts: appShortcuts,
+    );
+
     // English: the whole app changes at once, without signing in again,
     // and the choice reaches users/{uid} on the Emulator.
     await _chooseSetting(
@@ -1565,6 +1608,222 @@ class _FakeAnnouncementMessaging implements AnnouncementMessaging {
   Future<AnnouncementTap?> takeLaunchTap() async => null;
 }
 
+/// [FakeQuickRecordSurface] for the run: the widgets, the notification and the
+/// tile are Android only, so the web has none.
+class _AndroidOnlySurface extends FakeQuickRecordSurface {
+  @override
+  bool get isSupported => !kIsWeb;
+}
+
+/// Stories 12.2 to 12.8 (FR-24, FR-25): "Nhắc ghi sổ" on S34 (on, the time,
+/// off, and a refused permission), then on Android "Thông báo ghi nhanh"
+/// (on, off, blocked by the system) and "Thêm ô vào Cài đặt nhanh"; then
+/// every way into the expense, income and transfer form from outside the
+/// app (the reminder, a widget, the notification, the tile, a shortcut, and
+/// the installed web app) goes through the router's gate to S11. It ends back
+/// on S34.
+Future<void> _quickRecord(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required FakeReminderScheduler reminderScheduler,
+  required FakeQuickNotification quickNotification,
+  required FakeQuickRecordSurface surface,
+  required FakeAppShortcuts shortcuts,
+}) async {
+  final reminder = find.byKey(const ValueKey('settings-reminder'));
+  final reminderTime = find.byKey(const ValueKey('settings-reminder-time'));
+  final notification = find.byKey(
+    const ValueKey('settings-quick-notification'),
+  );
+  final tile = find.byKey(const ValueKey('settings-quick-tile'));
+  await _pumpUntilFound(tester, reminder);
+
+  // 1. The reminder is off; the switch turns it on with the default time,
+  // scheduled with the expense form as its target.
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+  expect(reminderTime, findsNothing);
+  await takeScreenshot(binding, tester, '11c-reminder-off');
+  await _tap(tester, reminder);
+  await _pumpUntilFound(tester, reminderTime);
+  expect(_rowSwitchOn(tester, reminder), isTrue);
+  expect(reminderScheduler.active, isNotNull);
+  expect(reminderScheduler.active!.location, reminderRecordLocation);
+  expect(reminderScheduler.active!.time, ReminderTime.defaultTime);
+  if (kIsWeb) {
+    // Web Push: the server needs the token of this browser.
+    await _pumpUntil(tester, () => reminderScheduler.registrations > 0);
+    expect(find.text(l10n.reminderWebHelper), findsOneWidget);
+  }
+  await takeScreenshot(binding, tester, '11d-reminder-on');
+
+  // 2. "Giờ nhắc" opens the time picker; OK keeps the time.
+  await _tap(tester, reminderTime);
+  final ok = find.text(
+    MaterialLocalizations.of(tester.element(find.byType(SettingsScreen)))
+        .okButtonLabel,
+  );
+  await _pumpUntilFound(tester, ok);
+  await takeScreenshot(binding, tester, '11e-reminder-time-picker');
+  await _tap(tester, ok);
+  expect(reminderTime, findsOneWidget);
+
+  // 3. A tap on the reminder opens the expense form.
+  reminderScheduler.tap(reminderRecordLocation);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(_routerOf(tester).state.uri.path, '/transaction/new/expense');
+  expect(_routerOf(tester).state.uri.queryParameters['source'], 'reminder');
+  await takeScreenshot(binding, tester, '11f-reminder-opens-form');
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+
+  // 4. Off cancels the scheduled reminder. On the web the browser keeps its
+  // token while the notifications from OurMoney need it (Story 12.9).
+  await _tap(tester, reminder);
+  if (!kIsWeb) await _pumpUntil(tester, () => reminderScheduler.active == null);
+  await _pumpUntil(tester, () => reminderTime.evaluate().isEmpty);
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+
+  // 5. The system refuses the permission: the switch stays off and a line
+  // says how to allow it.
+  reminderScheduler
+    ..permission = false
+    ..grantsOnRequest = false;
+  await _tap(tester, reminder);
+  await _pumpUntilFound(
+    tester,
+    find.text(
+      kIsWeb ? l10n.reminderDeniedWebHelper : l10n.reminderDeniedHelper,
+    ),
+  );
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+  if (!kIsWeb) expect(reminderScheduler.active, isNull);
+  await takeScreenshot(binding, tester, '11g-reminder-denied');
+  reminderScheduler
+    ..permission = true
+    ..grantsOnRequest = true;
+
+  // 6. Android only: the ongoing notification and the tile.
+  if (kIsWeb) {
+    expect(notification, findsNothing);
+    expect(tile, findsNothing);
+  } else {
+    await _pumpUntilFound(tester, notification);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+    await _tap(tester, notification);
+    await _pumpUntil(tester, () => quickNotification.shown != null);
+    expect(_rowSwitchOn(tester, notification), isTrue);
+    await takeScreenshot(binding, tester, '11h-quick-notification-on');
+    await _tap(tester, notification);
+    await _pumpUntil(tester, () => quickNotification.shown == null);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+
+    // Blocked by the system: off, a line and the button to the settings.
+    quickNotification.allowed = false;
+    await _tap(tester, notification);
+    final openSettings = find.byKey(
+      const ValueKey('settings-quick-notification-open-settings'),
+    );
+    await _pumpUntilFound(tester, openSettings);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+    expect(find.text(l10n.quickNotificationDeniedHelper), findsOneWidget);
+    await takeScreenshot(binding, tester, '11i-quick-notification-denied');
+    await _tap(tester, openSettings);
+    expect(quickNotification.settingsOpened, 1);
+    quickNotification.allowed = true;
+
+    // The tile: the system dialog adds it; an old Android says how by hand.
+    final manual = find.byKey(const ValueKey('settings-quick-tile-manual'));
+    await _tap(tester, tile);
+    expect(surface.addTileRequests, 1);
+    expect(manual, findsNothing);
+    surface.addTileOutcome = QuickTileAddOutcome.needsManual;
+    await _tap(tester, tile);
+    await _pumpUntilFound(tester, manual);
+    expect(surface.addTileRequests, 2);
+    await takeScreenshot(binding, tester, '11j-quick-tile-manual');
+    await _tap(tester, find.text(l10n.quickTileManualClose));
+    expect(manual, findsNothing);
+  }
+
+  // 7. Every surface outside the app opens the form of its kind.
+  Future<void> opensForm(
+    String name,
+    void Function() play,
+    String path,
+    String source,
+  ) async {
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    play();
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    final uri = _routerOf(tester).state.uri;
+    expect(uri.path, path, reason: name);
+    expect(uri.queryParameters['source'], source, reason: name);
+    await takeScreenshot(binding, tester, '11k-opens-form-$name');
+  }
+
+  if (kIsWeb) {
+    // The installed web app: the manifest shortcuts open the income form.
+    await opensForm(
+      'pwa',
+      () => _routerOf(tester).go('/transaction/new/income?source=pwa'),
+      '/transaction/new/income',
+      pwaRecordSource,
+    );
+  } else {
+    await opensForm(
+      'widget',
+      () => surface.tap(widgetRecordLocation('income')),
+      '/transaction/new/income',
+      widgetRecordSource,
+    );
+    await opensForm(
+      'notification',
+      () => surface.tap(notificationRecordLocation('transfer')),
+      '/transaction/new/transfer',
+      notificationRecordSource,
+    );
+    await opensForm(
+      'tile',
+      () => surface.tap(tileRecordLocation),
+      '/transaction/new/expense',
+      tileRecordSource,
+    );
+    await opensForm(
+      'shortcut',
+      () => shortcuts.tap(shortcutRecordLocation('income')),
+      '/transaction/new/income',
+      shortcutRecordSource,
+    );
+    // A location the gate does not know opens Home, never a screen.
+    _routerOf(tester).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    surface.tap('/settings?x=1');
+    await _pumpUntil(
+      tester,
+      () => _routerOf(tester).state.uri.path == AppRoutes.home,
+    );
+    expect(find.byType(RecordFormScreen), findsNothing);
+  }
+
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+}
+
+/// Leaves the app and comes back as Android does, through every state in
+/// order (the framework refuses a jump from resumed to hidden).
+void _leaveAndReturn(IntegrationTestWidgetsFlutterBinding binding) {
+  const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(binding.handleAppLifecycleStateChanged);
+}
+
 /// Story 12.9 (FR-61): a valid announcement in Remote Config shows the banner
 /// on Home; its button opens the Sổ, back on Home the banner is still there,
 /// ✕ hides it for good (the ID is kept on the device), a tap on a push with
@@ -1679,12 +1938,7 @@ Future<void> _appLock(
   expect(lockScreen, findsNothing);
 
   // 2. Leaving the app and coming back: S6 covers every screen.
-  binding
-    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  _leaveAndReturn(binding);
   await _pumpUntilFound(tester, lockScreen);
   expect(find.byType(SettingsScreen), findsNothing);
   await takeScreenshot(binding, tester, '11b-app-lock-s6');
@@ -9187,12 +9441,7 @@ Future<void> _templates(
     await appLock.enable('4821', timeout: AppLockTimeout.immediately),
     isTrue,
   );
-  binding
-    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  _leaveAndReturn(binding);
   final lockScreen = find.byKey(const ValueKey('lock-screen'));
   await _pumpUntilFound(tester, lockScreen);
   expect(chip, findsNothing);
