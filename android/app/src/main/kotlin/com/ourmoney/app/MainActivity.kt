@@ -43,9 +43,21 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                 }
+                "writePeriodTotals" -> {
+                    val json = call.arguments as? String
+                    if (json == null) {
+                        result.error("bad_arguments", "A JSON string is expected", null)
+                    } else {
+                        PeriodTotalsStore.write(applicationContext, json)
+                        PeriodTotalsWidgetProvider.refreshAll(applicationContext)
+                        result.success(null)
+                    }
+                }
                 "clear" -> {
                     QuickRecordStore.clear(applicationContext)
                     QuickRecordWidgetProvider.refreshAll(applicationContext)
+                    PeriodTotalsStore.clear(applicationContext)
+                    PeriodTotalsWidgetProvider.refreshAll(applicationContext)
                     result.success(null)
                 }
                 "takeLaunchLocation" -> {

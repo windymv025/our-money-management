@@ -15,7 +15,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'quick_record_widget_sync.g.dart';
 
-QuickRecordWidgetPalette _palette(FlexScheme scheme, Brightness brightness) {
+/// The colours of [scheme] in [brightness], for a widget store.
+QuickRecordWidgetPalette widgetPalette(
+  FlexScheme scheme,
+  Brightness brightness,
+) {
   final colors = colorSchemeFor(scheme, brightness);
   return QuickRecordWidgetPalette(
     primary: colors.primary.toARGB32(),
@@ -41,8 +45,8 @@ QuickRecordWidgetData quickRecordWidgetData({
     appName: l10n.appTitle,
     viewOnly: l10n.widgetViewOnly,
     canRecord: canRecord,
-    light: _palette(scheme, Brightness.light),
-    dark: _palette(scheme, Brightness.dark),
+    light: widgetPalette(scheme, Brightness.light),
+    dark: widgetPalette(scheme, Brightness.dark),
     expense: canRecord
         ? QuickRecordWidgetButton(
             text: l10n.widgetExpenseText,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 
@@ -36,6 +37,18 @@ class MethodChannelQuickRecordSurface implements QuickRecordSurface {
   Future<void> write(QuickRecordWidgetData data) async {
     try {
       await _channel.invokeMethod<void>('write', data.toJsonString());
+    } on Object {
+      // No native side: no widget to update.
+    }
+  }
+
+  @override
+  Future<void> writePeriodTotals(PeriodTotalsWidgetData data) async {
+    try {
+      await _channel.invokeMethod<void>(
+        'writePeriodTotals',
+        data.toJsonString(),
+      );
     } on Object {
       // No native side: no widget to update.
     }

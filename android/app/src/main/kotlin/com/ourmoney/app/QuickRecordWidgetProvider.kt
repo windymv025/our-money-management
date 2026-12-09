@@ -39,7 +39,7 @@ object QuickRecordStore {
     }
 }
 
-private class Palette(
+internal class Palette(
     val primary: Int,
     val onPrimary: Int,
     val outline: Int,

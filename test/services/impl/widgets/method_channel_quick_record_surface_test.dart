@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/impl/widgets/method_channel_quick_record_surface.dart';
 
@@ -51,6 +52,24 @@ void main() {
     expect(calls.single.arguments, _data.toJsonString());
   });
 
+  test('writePeriodTotals hands the JSON to the native side', () async {
+    final surface = MethodChannelQuickRecordSurface(channel: _channel);
+    const totals = PeriodTotalsWidgetData(
+      appName: 'OurMoney',
+      note: 'Mở khoá để xem',
+      period: 'Kỳ này',
+      incomeLabel: 'Thu',
+      expenseLabel: 'Chi',
+      remainingLabel: 'Còn lại',
+      description: 'Mở khoá để xem',
+      light: _palette,
+      dark: _palette,
+    );
+    await surface.writePeriodTotals(totals);
+    expect(calls.single.method, 'writePeriodTotals');
+    expect(calls.single.arguments, totals.toJsonString());
+  });
+
   test('clear asks the native side to empty the store', () async {
     final surface = MethodChannelQuickRecordSurface(channel: _channel);
     await surface.clear();
@@ -96,6 +115,19 @@ void main() {
     fail = true;
     await surface.write(_data);
     await surface.clear();
+    await surface.writePeriodTotals(
+      const PeriodTotalsWidgetData(
+        appName: 'OurMoney',
+        note: '',
+        period: '',
+        incomeLabel: '',
+        expenseLabel: '',
+        remainingLabel: '',
+        description: '',
+        light: _palette,
+        dark: _palette,
+      ),
+    );
     expect(await surface.takeLaunchLocation(), isNull);
   });
 }

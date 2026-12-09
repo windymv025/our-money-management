@@ -2531,5 +2531,19 @@
         "type": "String"
       }
     }
+  },
+  "widgetTotalsPeriod": "This Period · {range}",
+  "@widgetTotalsPeriod": {
+    "description": "The Period line of the Period totals widget.",
+    "placeholders": {"range": {"type": "String"}}
+  },
+  "widgetTotalsLocked": "Unlock to view",
+  "@widgetTotalsLocked": {
+    "description": "Shown by the Period totals widget, instead of the figures, while the app lock is on."
+  },
+  "widgetTotalsDescription": "Income this Period {income}, expense this Period {expense}, remaining {remaining}",
+  "@widgetTotalsDescription": {
+    "description": "Screen reader sentence of the Period totals widget.",
+    "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
   }
 }

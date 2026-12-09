@@ -16,6 +16,7 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 import 'package:our_money/presentation/update/update_required_gate.dart';
+import 'package:our_money/presentation/widgets/period_totals_widget_sync.dart';
 import 'package:our_money/presentation/widgets/quick_record_widget_sync.dart';
 
 /// The language shown when neither the user nor the device names one the
@@ -82,7 +83,9 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// [reminderReconcilerProvider] keeps the daily reminder scheduled (Story
 /// 12.2) and [quickRecordEntryProvider] opens the record form for the taps on
 /// it, through the router's gates; [quickRecordWidgetSyncProvider] keeps the
-/// store of the Android quick-record widget up to date (Story 12.4).
+/// store of the Android quick-record widget up to date (Story 12.4) and
+/// [periodTotalsWidgetSyncProvider] that of the Period totals widget
+/// (Story 12.5).
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -114,7 +117,8 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(attachmentUploaderProvider, (_, _) {})
       ..listen(reminderReconcilerProvider, (_, _) {})
       ..listen(quickRecordEntryProvider, (_, _) {})
-      ..listen(quickRecordWidgetSyncProvider, (_, _) {});
+      ..listen(quickRecordWidgetSyncProvider, (_, _) {})
+      ..listen(periodTotalsWidgetSyncProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final colorTheme = ref.watch(appColorThemeProvider);

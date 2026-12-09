@@ -7860,5 +7860,19 @@
         "type": "String"
       }
     }
+  },
+  "widgetTotalsPeriod": "Kỳ này · {range}",
+  "@widgetTotalsPeriod": {
+    "description": "The Period line of the Period totals widget.",
+    "placeholders": {"range": {"type": "String"}}
+  },
+  "widgetTotalsLocked": "Mở khoá để xem",
+  "@widgetTotalsLocked": {
+    "description": "Shown by the Period totals widget, instead of the figures, while the app lock is on."
+  },
+  "widgetTotalsDescription": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@widgetTotalsDescription": {
+    "description": "Screen reader sentence of the Period totals widget.",
+    "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
   }
 }

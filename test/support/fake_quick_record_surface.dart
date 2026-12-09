@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:our_money/domain/widgets/period_totals_widget_data.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 
@@ -19,6 +20,12 @@ class FakeQuickRecordSurface implements QuickRecordSurface {
   /// Every [write], in order.
   final List<QuickRecordWidgetData> writes = [];
 
+  /// The store of the Period totals widget now: `null` when empty.
+  PeriodTotalsWidgetData? storedTotals;
+
+  /// Every [writePeriodTotals], in order.
+  final List<PeriodTotalsWidgetData> totalsWrites = [];
+
   /// How many times [clear] was called.
   int clears = 0;
 
@@ -34,9 +41,16 @@ class FakeQuickRecordSurface implements QuickRecordSurface {
   }
 
   @override
+  Future<void> writePeriodTotals(PeriodTotalsWidgetData data) async {
+    totalsWrites.add(data);
+    storedTotals = data;
+  }
+
+  @override
   Future<void> clear() async {
     clears++;
     stored = null;
+    storedTotals = null;
   }
 
   @override

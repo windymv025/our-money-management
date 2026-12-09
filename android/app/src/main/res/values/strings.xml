@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_quick_record_description">Ghi nhanh Chi, Thu, Chuyển khoản và Mẫu từ màn hình chính</string>
+    <string name="widget_period_totals_description">Thu, Chi và Còn lại của Kỳ hiện tại trên màn hình chính</string>
 </resources>
