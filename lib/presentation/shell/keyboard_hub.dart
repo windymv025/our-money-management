@@ -172,7 +172,7 @@ class KeyboardShortcutsLayer extends ConsumerWidget {
   /// Called by `N`, or `null` for no such shortcut.
   final VoidCallback? onNewTransaction;
 
-  KeyEventResult _onKey(WidgetRef ref, KeyEvent event) {
+  KeyEventResult _onKey(BuildContext context, WidgetRef ref, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
     // The first Tab, with nothing focused yet, starts at the skip link: the
@@ -188,6 +188,11 @@ class KeyboardShortcutsLayer extends ConsumerWidget {
         keyboard.isAltPressed ||
         keyboard.isMetaPressed ||
         focusIsInTextField()) {
+      return KeyEventResult.ignored;
+    }
+    // A form or dialog above the shell owns the keys: `N` must not open a
+    // second form over an unsaved one.
+    if (ModalRoute.of(context)?.isCurrent == false) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -208,7 +213,7 @@ class KeyboardShortcutsLayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Focus(
     skipTraversal: true,
-    onKeyEvent: (_, event) => _onKey(ref, event),
+    onKeyEvent: (_, event) => _onKey(context, ref, event),
     child: child,
   );
 }

@@ -427,8 +427,9 @@ bool _sameList(List<String> a, List<String> b) {
 
 /// Writes bulk changes (Story 11.2): the transactions a [BulkPlan] changes
 /// in one write through the `LedgerWriter`, each with its own edit history
-/// entry; the writer splits them into batches that fit the rules. A failure
-/// writes nothing.
+/// entry; the writer splits them into batches that fit the rules. The
+/// batches are committed one by one, so a refusal of a later batch leaves the
+/// earlier ones written; the result then reports the failure.
 final class BulkEditTransactions {
   /// Creates the use case writing through [_writer] for the signed-in user
   /// [_uid] (when known; without it every transaction is skipped).
