@@ -429,7 +429,9 @@ service cloud.firestore {
       // them, one known field at a time, with `server_updated_at`. `display`
       // has no document until the owner first changes it, so the owner may
       // also create it, with only its known field. No client deletes a
-      // settings document.
+      // settings document. An update may change `server_updated_at` alone:
+      // that is Firestore sending again a write the server already applied
+      // (its answer was lost), which must not be refused (AD-12).
       match /settings/{settingId} {
         allow get, list: if isActiveMember(hid);
 
@@ -464,7 +466,6 @@ service cloud.firestore {
             || (settingId == 'display'
               && changedKeys()
                 .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
-              && changedKeys().hasAny(['subcategories_enabled', 'carry_over_enabled'])
               && (!('subcategories_enabled' in request.resource.data)
                 || request.resource.data.subcategories_enabled is bool)
               && (!('carry_over_enabled' in request.resource.data)

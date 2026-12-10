@@ -1539,6 +1539,18 @@ describe('households/{hid}/settings/display (Story 3.6)', () => {
     await assertSucceeds(display(owner, hid).update(value(false)));
   });
 
+  it('accepts the same write sent again once the server applied it (AD-12)', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    // The resend changes only `server_updated_at`.
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(false), { merge: true }));
+    }
+    await assertFails(display(owner, hid).set({ subcategories_enabled: false }, { merge: true }));
+  });
+
   it('an editor or a viewer neither creates nor changes it', async () => {
     const hid = await freshHousehold();
     for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
