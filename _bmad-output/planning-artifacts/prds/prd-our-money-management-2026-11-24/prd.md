@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -467,6 +467,7 @@ Thành viên có thể xem sổ theo nhiều cách, tìm theo ghi chú, lọc th
 - Mỗi Người dùng chọn màn mở đầu của sổ: Ngày hoặc Lịch. `[ASSUMPTION: theo từng Người dùng]`
 - Mỗi Người dùng đổi được màu hiển thị Thu và Chi (mặc định theo thiết kế). (Theo Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
 - Mỗi Người dùng chọn được chủ đề màu của app trong Cài đặt; mặc định là chủ đề navy deepBlue. Có 5 chủ đề miễn phí (deepBlue, bigStone, money, indigoM3, sakura); các chủ đề còn lại cần Gói trả phí (§5). Trước khi bán Gói trả phí (P3), các chủ đề trả phí hiện khoá với nhãn "sắp có". Chủ đề không đổi màu Thu/Chi và không đổi chế độ sáng/tối. (Quyết định của chủ sản phẩm, 05/12/2026; không có trong Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
+- Mỗi Người dùng chọn được kiểu màu icon Danh mục trong Cài đặt: theo Danh mục (mặc định; màu theo nhóm của icon, Danh mục không lưu màu), theo loại Giao dịch (Chi, Thu, Chuyển khoản), hoặc đơn sắc. Lựa chọn theo từng Người dùng, đồng bộ giữa các thiết bị của người đó, không đổi màn của Thành viên khác; có ở mọi Gói. (Quyết định của chủ sản phẩm, 10/12/2026; Money Manager dùng emoji cho từng Danh mục, đây là cách vẽ riêng của OurMoney.)
 - Tìm kiếm theo ghi chú cũng tìm trong Ghi chú theo ngày (FR-55).
 - Lọc nhiều điều kiện cùng lúc lấy những Giao dịch thoả tất cả điều kiện; danh sách kết quả hiện tổng Thu và tổng Chi của kết quả (cùng quy tắc Chuyển khoản như trên) và chọn được tất cả kết quả để sửa hàng loạt (FR-52). `[ASSUMPTION]`
 - Tìm kiếm và lọc không trả về Thu/Chi trong Quỹ riêng của người khác, và không lọc được theo Quỹ riêng của người khác (FR-13).

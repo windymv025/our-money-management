@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#08090c;font-family:'Be Vietnam Pro',sans-serif;padding:24px;width:1560px;color:#e8ebf0}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+h2{font-size:17px;font-weight:500;margin:0 0 12px}
+.note{color:#9aa1ad;font-size:14px;margin:0 0 18px}
+.ms{font-family:'Material Symbols Rounded';font-size:22px;line-height:1;font-variation-settings:'wght' 400,'FILL' 1}
+.grid3{display:grid;grid-template-columns:430px 560px 500px;gap:20px}
+.panel{border-radius:20px;padding:16px}
+.fam{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:10px;padding:6px 0}
+.ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.fn{font-size:14px}.fx{font-size:12px;color:#9aa1ad}
+.cg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;text-align:center}
+.row{display:flex;align-items:center;gap:12px;padding:9px 12px}
+.t{font-size:15px;font-weight:500}.s{font-size:12.5px;margin-top:2px}
+.amt{margin-left:auto;font-size:15px;font-weight:500}
+.opt{border:1px solid #2f3540;border-radius:14px;padding:10px 12px;margin-top:10px;display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+.radio{width:18px;height:18px;border-radius:50%;border:2px solid #8a919c;margin-top:2px;box-sizing:border-box}
+.on{border-color:#a8c8ff;background:radial-gradient(#a8c8ff 0 4px,transparent 5px)}
+.prev{display:flex;gap:8px;margin-top:8px}
+.prev .ic{width:32px;height:32px}.prev .ms{font-size:18px}
+.lbl{font-size:12px;color:#9aa1ad;margin:14px 0 6px}
+</style></head><body>
+<h1>Phương án A — bảng màu icon danh mục</h1>
+<p class="note">9 nhóm màu cùng độ sáng và độ đậm (dịu, không chói) · xanh lá chỉ dùng cho Thu · không có đỏ (đỏ để dành cho số tiền Chi) · Chuyển khoản và "Khác" màu xám xanh</p>
+<div class="grid3">
+<div class="panel" style="background:#1b2029"><h2>Nhóm màu (tối · sáng)</h2><div id="fams"></div></div>
+<div>
+<div class="panel" style="background:#1b2029"><h2>Danh mục trong bộ chọn (tối)</h2><div class="cg" id="cats"></div></div>
+<div class="panel" style="background:#f6f8fb;color:#1a1f27;margin-top:16px"><h2>Sổ (sáng)</h2><div id="listL"></div></div>
+</div>
+<div>
+<div class="panel" style="background:#1b2029"><h2>Sổ (tối)</h2><div id="listD"></div></div>
+<div class="panel" style="background:#13161b;margin-top:16px">
+<h2>Cài đặt › Hiển thị › Màu icon danh mục</h2>
+<div id="opts"></div>
+</div>
+</div>
+</div>
+<script>
+const F={
+ amber:{n:'Cam',use:'Ăn uống, cà phê, đi chợ',d:'#E9B46F',l:'#99600F'},
+ sand:{n:'Nâu cát',use:'Mua sắm, gia đình, quà tặng',d:'#D9AC8E',l:'#8A5434'},
+ teal:{n:'Xanh ngọc',use:'Nhà cửa, điện nước, hoá đơn',d:'#6FCABE',l:'#11786C'},
+ sky:{n:'Xanh trời',use:'Đi lại, xăng xe, gửi xe',d:'#7FBFE4',l:'#1D6E9E'},
+ indigo:{n:'Chàm',use:'Giáo dục, công việc, con cái',d:'#9CADF2',l:'#3D56C4'},
+ violet:{n:'Tím',use:'Giải trí, văn hoá, du lịch',d:'#BBA6EC',l:'#6646C2'},
+ pink:{n:'Hồng',use:'Sức khoẻ, làm đẹp, thể thao',d:'#E6A3C9',l:'#A33D7A'},
+ green:{n:'Xanh lá (chỉ Thu)',use:'Lương, thưởng, lãi, thu khác',d:'#7FD6A2',l:'#167A45'},
+ slate:{n:'Xám xanh',use:'Chuyển khoản, Khác, chưa có icon',d:'#B0B8C6',l:'#55606F'},
+};
+const bgD=c=>c+'29', bgL=c=>c+'1f';
+const ic=(c,i,bg,sz)=>`<div class="ic" style="background:${bg};color:${c}"><span class="ms">${i}</span></div>`;
+const icons={amber:'restaurant',sand:'shopping_bag',teal:'home',sky:'directions_car',indigo:'school',violet:'theater_comedy',pink:'favorite',green:'payments',slate:'sync_alt'};
+document.getElementById('fams').innerHTML=Object.entries(F).map(([k,f])=>`<div class="fam">${ic(f.d,icons[k],bgD(f.d))}<div><div class="fn">${f.n}</div><div class="fx">${f.use}</div></div><div class="ic" style="background:#f6f8fb"><div class="ic" style="background:${bgL(f.l)};color:${f.l}"><span class="ms">${icons[k]}</span></div></div></div>`).join('');
+const cats=[['Ăn uống','restaurant','amber'],['Cà phê','local_cafe','amber'],['Đi chợ','shopping_basket','amber'],['Mua sắm','shopping_bag','sand'],
+['Gia đình','family_restroom','sand'],['Quà tặng','redeem','sand'],['Nhà cửa','home','teal'],['Điện nước','bolt','teal'],
+['Đi lại','directions_car','sky'],['Xăng xe','local_gas_station','sky'],['Giáo dục','school','indigo'],['Con cái','child_care','indigo'],
+['Giải trí','theater_comedy','violet'],['Du lịch','flight','violet'],['Sức khoẻ','favorite','pink'],['Làm đẹp','spa','pink'],
+['Lương','payments','green'],['Thưởng','military_tech','green'],['Phí','receipt_long','slate'],['Khác','more_horiz','slate']];
+document.getElementById('cats').innerHTML=cats.map(([n,i,k])=>`<div class="cell">${ic(F[k].d,i,bgD(F[k].d))}<span>${n}</span></div>`).join('');
+const rows=[['Ăn uống','restaurant','amber','Tiền mặt • Vương • 09:26','−20.000 ₫','e'],['Giải trí','theater_comedy','violet','Tiền mặt • Vương • 09:53','−54.000 ₫','e'],
+['Lương','payments','green','Vietcombank • Vương • 09:37','+100.000 ₫','i'],['Xăng xe','local_gas_station','sky','MoMo • Vương • 08:10','−120.000 ₫','e'],
+['Sức khoẻ','favorite','pink','Tiền mặt • Vương • 07:40','−350.000 ₫','e'],['Chuyển khoản','sync_alt','slate','Tiền mặt → MoMo','500.000 ₫','t']];
+const list=(dark)=>rows.map(([n,i,k,m,a,t],j)=>{const c=dark?F[k].d:F[k].l;const bg=dark?bgD(c):bgL(c);
+ const ac=t==='e'?(dark?'#FDA4AF':'#BE123C'):t==='i'?(dark?'#6EE7B7':'#047857'):(dark?'#e6e9ee':'#1a1f27');
+ return `${j?`<div style="height:1px;margin-left:64px;background:${dark?'#2b313c':'#e3e7ee'}"></div>`:''}<div class="row">${ic(c,i,bg)}<div><div class="t">${n}</div><div class="s" style="color:${dark?'#aeb4bf':'#5b6472'}">${m}</div></div><div class="amt" style="color:${ac}">${a}</div></div>`}).join('');
+document.getElementById('listD').innerHTML=list(true);
+document.getElementById('listL').innerHTML=list(false);
+const pv=[['restaurant','amber','e'],['directions_car','sky','e'],['theater_comedy','violet','e'],['payments','green','i'],['sync_alt','slate','t']];
+const kindC={e:'#FB7185',i:'#34D399',t:'#A8C8FF'};
+const opts=[['Theo danh mục','Mặc định. Mỗi danh mục một màu theo icon',true,x=>[F[x[1]].d,bgD(F[x[1]].d)]],
+['Theo loại giao dịch','Chi đỏ, Thu xanh lá, Chuyển khoản xanh dương',false,x=>[kindC[x[2]],kindC[x[2]]+'29']],
+['Đơn sắc','Không màu, icon trắng trên nền xám',false,x=>['#eef1f5','#323947']]];
+document.getElementById('opts').innerHTML=opts.map(([t,d,on,f])=>`<div class="opt" style="${on?'border-color:#a8c8ff;background:#1a2433':''}"><div class="radio ${on?'on':''}"></div><div><div style="font-size:15px">${t}${on?' <span style="font-size:11.5px;color:#a8c8ff;border:1px solid #3d5a85;border-radius:6px;padding:1px 6px;margin-left:6px">Mặc định</span>':''}</div><div class="fx">${d}</div><div class="prev">${pv.map(x=>{const [c,bg]=f(x);return `<div class="ic" style="background:${bg};color:${c}"><span class="ms">${x[0]}</span></div>`}).join('')}</div></div></div>`).join('');
+</script>
+</body></html>
