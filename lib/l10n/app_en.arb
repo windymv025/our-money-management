@@ -2668,5 +2668,8 @@
   "incomeExpenseColorsPairBlueOrange": "Income blue, Expense orange",
   "incomeExpenseColorsReset": "Restore default",
   "settingsBookOpeningViewRow": "Book opening view",
-  "settingsWidgetOpacityRow": "Widget transparency"
+  "settingsWidgetOpacityRow": "Widget transparency",
+  "settingsClearNoteSuggestionsRow": "Clear note suggestions",
+  "settingsClearNoteSuggestionsMessage": "This only clears your own note suggestions. Notes on transactions and other members' suggestions are not deleted. The Note field will suggest again from the notes you use afterwards.",
+  "settingsClearNoteSuggestionsConfirm": "Clear suggestions"
 }

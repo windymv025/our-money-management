@@ -281,6 +281,16 @@ class _SettingsContent extends ConsumerWidget {
                   ),
                 ),
               ),
+              SettingsRow(
+                key: const ValueKey('settings-clear-note-suggestions'),
+                label: l10n.settingsClearNoteSuggestionsRow,
+                onTap: () => unawaited(
+                  _confirmClearNoteSuggestions(
+                    context,
+                    clear: controller.clearNoteSuggestions,
+                  ),
+                ),
+              ),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
               const _DataSection(),
@@ -444,6 +454,36 @@ Future<void> _pick<T>(
   );
   if (chosen == null || chosen == selected || !context.mounted) return;
   await showSaveFailure(context, apply(chosen));
+}
+
+/// Asks before clearing the user's own note suggestions; on confirm runs
+/// [clear] and shows a snackbar when it fails.
+Future<void> _confirmClearNoteSuggestions(
+  BuildContext context, {
+  required Future<Failure?> Function() clear,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.settingsClearNoteSuggestionsRow),
+      content: Text(l10n.settingsClearNoteSuggestionsMessage),
+      actions: [
+        TextButton(
+          key: const ValueKey('clear-note-suggestions-cancel'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(
+          key: const ValueKey('clear-note-suggestions-confirm'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.settingsClearNoteSuggestionsConfirm),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  await showSaveFailure(context, clear());
 }
 
 /// Opens the Income and Expense colour pairs; when another pair than

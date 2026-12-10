@@ -22,8 +22,10 @@ const String noteSuggestionTaskName = 'note_suggestions';
 /// ledger channel and never runs twice at once on the device. A run writes
 /// [harvestNoteSuggestions] only while the ledger is loaded and once the
 /// stored suggestions came from the server at least once since the
-/// harvester started (a session opened offline does not harvest until it
-/// is online, so two devices rarely create the same suggestion). What a run
+/// harvester started, and the cut-off of the last clearing is known
+/// (Story 13.4: notes edited at or before it are not harvested). A session
+/// opened offline does not harvest until it is online, so two devices
+/// rarely create the same suggestion. What a run
 /// saved counts as stored at once, so the next run does not write it again.
 final class NoteSuggestionHarvester {
   /// Creates the harvester of user `uid` in household `householdId` and
@@ -40,6 +42,9 @@ final class NoteSuggestionHarvester {
     _storedSubscription = _repository
         .watch(_uid, _householdId)
         .listen(_onStored, onError: (Object _, StackTrace _) {});
+    _clearedSubscription = _repository
+        .watchClearedAt(_uid)
+        .listen(_onClearedAt, onError: (Object _, StackTrace _) {});
     _ledgerSubscription = _store.watch().listen(
       (_) => _schedule(),
       onError: (Object _, StackTrace _) {},
@@ -55,9 +60,12 @@ final class NoteSuggestionHarvester {
   final Duration _delay;
 
   late final StreamSubscription<StoredNoteSuggestions> _storedSubscription;
+  late final StreamSubscription<DateTime?> _clearedSubscription;
   late final StreamSubscription<LedgerState> _ledgerSubscription;
   Timer? _timer;
   List<NoteSuggestion>? _stored;
+  DateTime? _clearedAt;
+  bool _clearedSeen = false;
   bool _serverSeen = false;
   bool _running = false;
   bool _again = false;
@@ -67,6 +75,13 @@ final class NoteSuggestionHarvester {
     if (_disposed) return;
     _stored = stored.items;
     if (stored.fromServer) _serverSeen = true;
+    _schedule();
+  }
+
+  void _onClearedAt(DateTime? clearedAt) {
+    if (_disposed) return;
+    _clearedAt = clearedAt?.toUtc();
+    _clearedSeen = true;
     _schedule();
   }
 
@@ -105,7 +120,7 @@ final class NoteSuggestionHarvester {
   }
 
   Future<void> _harvest() async {
-    if (_disposed || !_serverSeen) return;
+    if (_disposed || !_serverSeen || !_clearedSeen) return;
     final stored = _stored;
     final ledger = _store.current;
     if (stored == null || !ledger.loaded) return;
@@ -114,6 +129,7 @@ final class NoteSuggestionHarvester {
       stored: stored,
       householdId: _householdId,
       newId: _newId,
+      clearedAt: _clearedAt,
     );
     if (writes.isEmpty) return;
     final saved = await _repository.save(_uid, writes);
@@ -145,6 +161,7 @@ final class NoteSuggestionHarvester {
     try {
       await Future.wait([
         _storedSubscription.cancel(),
+        _clearedSubscription.cancel(),
         _ledgerSubscription.cancel(),
       ]);
     } on Object {

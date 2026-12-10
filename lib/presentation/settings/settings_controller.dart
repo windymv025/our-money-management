@@ -46,6 +46,23 @@ class SettingsController extends _$SettingsController {
   Future<Failure?> setWidgetOpacity(int percent) =>
       _save((repository, uid) => repository.saveWidgetOpacity(uid, percent));
 
+  /// Clears the signed-in user's note suggestions (Story 13.4): only their
+  /// own, never notes on transactions. [now] is the cut-off the harvester
+  /// respects.
+  Future<Failure?> clearNoteSuggestions({DateTime? now}) async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return null;
+    final result = await ref
+        .read(noteSuggestionRepositoryProvider)
+        .clear(uid, (now ?? DateTime.now()).toUtc());
+    final failure = switch (result) {
+      Ok() => null,
+      Err(:final error) => error,
+    };
+    if (ref.mounted) state = failure;
+    return failure;
+  }
+
   /// Saves the text size in percent; `null` follows the system text size.
   Future<Failure?> setTextScale(int? percent) =>
       _save((repository, uid) => repository.saveTextScale(uid, percent));

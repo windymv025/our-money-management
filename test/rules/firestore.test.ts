@@ -497,6 +497,31 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('note_suggestions_cleared_at (Story 13.4)', () => {
+    it('the owner can create it and move it', async () => {
+      await assertSucceeds(userDoc('u-nsc-create').set({ note_suggestions_cleared_at: Timestamp.now() }, { merge: true }));
+      await seedUser('u-nsc', { locale: 'vi' });
+      const ref = userDoc('u-nsc');
+      await assertSucceeds(ref.set({ note_suggestions_cleared_at: Timestamp.fromMillis(1) }, { merge: true }));
+      await assertSucceeds(ref.update({ note_suggestions_cleared_at: Timestamp.now() }));
+    });
+
+    it('refuses a value that is not a timestamp, and removing it', async () => {
+      await seedUser('u-nsc-invalid', { note_suggestions_cleared_at: Timestamp.fromMillis(1) });
+      for (const value of ['2026-12-11', 1_700_000_000_000, null, true]) {
+        await assertFails(userDoc('u-nsc-invalid').set({ note_suggestions_cleared_at: value }, { merge: true }));
+      }
+      await assertFails(userDoc('u-nsc-invalid').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-nsc-victim', { locale: 'vi' });
+      const at = { note_suggestions_cleared_at: Timestamp.now() };
+      await assertFails(userDoc('u-nsc-victim', 'someone-else').set(at, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-nsc-victim').set(at, { merge: true }));
+    });
+  });
+
   describe('widget_opacity (Story 13.3)', () => {
     it('the owner can create it and change it between the allowed levels', async () => {
       await assertSucceeds(userDoc('u-wo-create').set({ widget_opacity: 80 }, { merge: true }));
@@ -756,7 +781,7 @@ describe('users/{uid}/clock/now (Story 3.12)', () => {
 // The note suggestions of one user (Story 3.15):
 // `users/{uid}/note_suggestions/{id}` holding exactly `id`, `household_id`,
 // `text` and `last_used_at`, listed only with a `limit` of at most 500,
-// never deleted by a client.
+// deleted only by the owner (Story 13.4).
 describe('users/{uid}/note_suggestions (Story 3.15)', () => {
   const HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa01';
   const OTHER_HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa02';
@@ -910,10 +935,19 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     }
   });
 
-  it('nobody deletes one from a client, not even the owner', async () => {
+  it('only the owner deletes one (Story 13.4)', async () => {
     const id = await seedSuggestion('u-ns-delete');
-    await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
     await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+    await assertFails(signedOut().firestore().doc(`users/u-ns-delete/note_suggestions/${id}`).delete());
+    await assertSucceeds(suggestionsOf('u-ns-delete').doc(id).delete());
+  });
+
+  it('the owner deletes a batch of them (Story 13.4)', async () => {
+    const ids = [await seedSuggestion('u-ns-clear'), await seedSuggestion('u-ns-clear')];
+    const db = testEnv.authenticatedContext('u-ns-clear').firestore();
+    const batch = db.batch();
+    for (const id of ids) batch.delete(db.doc(`users/u-ns-clear/note_suggestions/${id}`));
+    await assertSucceeds(batch.commit());
   });
 });
 
@@ -1111,6 +1145,10 @@ describe('a deleted account (Story 5.4)', () => {
   it('refuses writing the clock', async () => {
     await assertFails(gone().doc(`users/${GONE}/clock/now`).set({ at: serverTimestamp() }));
     await assertFails(gone().doc(`users/${GONE}/clock/now`).update({ at: serverTimestamp() }));
+  });
+
+  it('refuses deleting a note suggestion', async () => {
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).delete());
   });
 
   it('refuses writing a note suggestion, new or stored', async () => {

@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 
 import '../../support/fake_auth_service.dart';
@@ -12,6 +14,7 @@ import '../../support/fake_user_settings_repository.dart';
 Future<ProviderContainer> _container(
   FakeUserSettingsRepository settings, {
   bool signedIn = true,
+  MemoryNoteSuggestionRepository? suggestions,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -19,6 +22,8 @@ Future<ProviderContainer> _container(
         (ref) => Stream.value(signedIn ? testUser : null),
       ),
       userSettingsRepositoryProvider.overrideWithValue(settings),
+      if (suggestions != null)
+        noteSuggestionRepositoryProvider.overrideWithValue(suggestions),
     ],
   );
   addTearDown(container.dispose);
@@ -30,6 +35,69 @@ Future<ProviderContainer> _container(
 }
 
 void main() {
+  group('clearNoteSuggestions', () {
+    test('clears the signed-in user only, with the cut-off', () async {
+      final suggestions = MemoryNoteSuggestionRepository()
+        ..seed(testUser.uid, [
+          NoteSuggestion(
+            id: 'a',
+            householdId: 'h',
+            text: 'Đi chợ',
+            lastUsedAt: DateTime.utc(2026, 12),
+          ),
+        ])
+        ..seed('someone-else', [
+          NoteSuggestion(
+            id: 'b',
+            householdId: 'h',
+            text: 'Của người khác',
+            lastUsedAt: DateTime.utc(2026, 12),
+          ),
+        ]);
+      final container = await _container(
+        FakeUserSettingsRepository(),
+        suggestions: suggestions,
+      );
+      final at = DateTime.utc(2026, 12, 11, 9);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .clearNoteSuggestions(now: at);
+
+      expect(failure, isNull);
+      expect(suggestions.clears.single, (uid: testUser.uid, at: at));
+      expect(suggestions.storedOf(testUser.uid), isEmpty);
+      expect(suggestions.storedOf('someone-else'), hasLength(1));
+    });
+
+    test('does nothing while signed out', () async {
+      final suggestions = MemoryNoteSuggestionRepository();
+      final container = await _container(
+        FakeUserSettingsRepository(),
+        signedIn: false,
+        suggestions: suggestions,
+      );
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .clearNoteSuggestions();
+      expect(failure, isNull);
+      expect(suggestions.clears, isEmpty);
+    });
+
+    test('returns the failure when the write cannot be queued', () async {
+      final suggestions = MemoryNoteSuggestionRepository()
+        ..failSaves = const SyncRejectedFailure();
+      final container = await _container(
+        FakeUserSettingsRepository(),
+        suggestions: suggestions,
+      );
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .clearNoteSuggestions();
+      expect(failure, isA<SyncRejectedFailure>());
+    });
+  });
+
   group('setIncomeExpenseColors', () {
     test('saves the id for the signed-in user', () async {
       final settings = FakeUserSettingsRepository();

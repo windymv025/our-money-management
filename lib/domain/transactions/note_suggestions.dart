@@ -240,6 +240,8 @@ bool _isWordCharacter(String character) => _wordCharacter.hasMatch(character);
 /// - Per [noteSuggestionKey]: the trimmed note and the `editedAt` of the
 ///   transaction edited last; only the [noteSuggestionLoadLimit] keys used
 ///   last count.
+/// - With [clearedAt] (Story 13.4), transactions edited at or before it
+///   are left out: the user cleared the suggestions after them.
 /// - A key not in [stored] gives a new suggestion with the ID [newId]
 ///   returns; a key in [stored] used since gives that suggestion (same
 ///   `id`) with the new text and time; any other key gives nothing.
@@ -251,6 +253,7 @@ List<NoteSuggestion> harvestNoteSuggestions({
   required Iterable<NoteSuggestion> stored,
   required String householdId,
   required String Function() newId,
+  DateTime? clearedAt,
 }) {
   final used = <String, ({String text, DateTime at})>{};
   for (final transaction in snapshot.transactions) {
@@ -258,6 +261,7 @@ List<NoteSuggestion> harvestNoteSuggestions({
     if (text.isEmpty || text.length > noteSuggestionMaxLength) continue;
     if (!ledgerVisibility(transaction, snapshot).isShown) continue;
     final at = transaction.editedAt.toUtc();
+    if (clearedAt != null && !at.isAfter(clearedAt)) continue;
     final key = noteSuggestionKey(text);
     final kept = used[key];
     if (kept == null ||

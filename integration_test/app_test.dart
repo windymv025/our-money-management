@@ -1450,6 +1450,24 @@ void main() {
       await _expectServerSetting(uid, widgetOpacityField, 80);
     }
 
+    // Clear note suggestions (Story 13.4): the confirm dialog, then the
+    // cut-off lands on the user's document.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
+    await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
+    await tester.pumpAndSettle();
+    final cleared = await FirebaseFirestore.instance
+        .collection(usersCollection)
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
+    expect(cleared.data()?[noteSuggestionsClearedAtField], isA<Timestamp>());
+
     // Own text size, 200% from the choices: on every screen.
     await _chooseSetting(
       tester,

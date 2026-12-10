@@ -231,12 +231,23 @@ void main() {
       Iterable<Transaction> transactions, {
       Iterable<NoteSuggestion> stored = const [],
       Iterable<Account> accounts = const [],
+      DateTime? clearedAt,
     }) => harvestNoteSuggestions(
+      clearedAt: clearedAt,
       snapshot: LedgerSnapshot(transactions: transactions, accounts: accounts),
       stored: stored,
       householdId: _hid,
       newId: newId,
     );
+
+    test('leaves out notes edited at or before the clearing cut-off', () {
+      final writes = harvest([
+        _noted('t1', 'Cũ', minute: 1),
+        _noted('t2', 'Đúng lúc', minute: 2),
+        _noted('t3', 'Mới', minute: 3),
+      ], clearedAt: _noted('x', 'x', minute: 2).editedAt);
+      expect(writes.map((s) => s.text), ['Mới']);
+    });
 
     test('writes a new suggestion per note the user sees', () {
       final writes = harvest([

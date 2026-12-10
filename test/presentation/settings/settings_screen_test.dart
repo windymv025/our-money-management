@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -101,7 +104,9 @@ Future<void> _pumpSettings(
   Locale locale = const Locale('vi'),
   RecordingErrorReporter? reporter,
   QuickRecordSurface? quickRecord,
+  List<Override> overrides = const [],
 }) => pumpAuthApp(
+  overrides: overrides,
   tester,
   auth: FakeAuthService.signedIn(),
   settings: settings,
@@ -461,6 +466,36 @@ void main() {
       expect(settings.calls.single.method, FakeSettingsMethod.widgetOpacity);
       expect(settings.calls.single.value, 80);
       expect(settings.settings?.widgetOpacityPercent, 80);
+    });
+
+    testWidgets('clearing note suggestions asks first and clears on confirm', (
+      tester,
+    ) async {
+      final suggestions = MemoryNoteSuggestionRepository();
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        overrides: [
+          noteSuggestionRepositoryProvider.overrideWithValue(suggestions),
+        ],
+      );
+      const key = ValueKey('settings-clear-note-suggestions');
+      expect(find.text(vi.settingsClearNoteSuggestionsRow), findsOneWidget);
+
+      await _open(tester, key);
+      expect(find.text(vi.settingsClearNoteSuggestionsMessage), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('clear-note-suggestions-cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(suggestions.clears, isEmpty);
+
+      await _open(tester, key);
+      await tester.tap(
+        find.byKey(const ValueKey('clear-note-suggestions-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(suggestions.clears.single.uid, testUser.uid);
     });
 
     testWidgets('the widget opacity offers only levels that keep contrast', (

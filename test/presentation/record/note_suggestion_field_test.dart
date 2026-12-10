@@ -400,4 +400,11 @@ final class _FailingRepository implements NoteSuggestionRepository {
     String uid,
     List<NoteSuggestion> suggestions,
   ) async => const Ok(null);
+
+  @override
+  Stream<DateTime?> watchClearedAt(String uid) => Stream.value(null);
+
+  @override
+  Future<Result<void, Failure>> clear(String uid, DateTime at) async =>
+      const Ok(null);
 }

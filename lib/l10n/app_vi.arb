@@ -8030,5 +8030,17 @@
   "settingsWidgetOpacityRow": "Độ trong suốt widget",
   "@settingsWidgetOpacityRow": {
     "description": "Settings screen, under Display (Android app only): row that opens the choice of how transparent the home-screen widgets are; also the title of that choice."
+  },
+  "settingsClearNoteSuggestionsRow": "Xoá gợi ý ghi chú",
+  "@settingsClearNoteSuggestionsRow": {
+    "description": "Settings screen, under Display: row that opens the confirmation to clear the user's note suggestions; also the title of that dialog."
+  },
+  "settingsClearNoteSuggestionsMessage": "Việc này chỉ xoá các gợi ý ghi chú của riêng bạn. Ghi chú trên các giao dịch và gợi ý của thành viên khác không bị xoá. Ô Ghi chú sẽ gợi ý lại từ các ghi chú bạn dùng sau đó.",
+  "@settingsClearNoteSuggestionsMessage": {
+    "description": "Body of the confirmation to clear the user's note suggestions: only their own suggestions go, never notes on transactions."
+  },
+  "settingsClearNoteSuggestionsConfirm": "Xoá gợi ý",
+  "@settingsClearNoteSuggestionsConfirm": {
+    "description": "Confirm button of the dialog that clears the user's note suggestions."
   }
 }

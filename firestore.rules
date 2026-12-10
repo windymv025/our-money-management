@@ -140,7 +140,10 @@ service cloud.firestore {
     // `calendar`, never removed; the app shows `day` for a value it does not
     // know) and `widget_opacity` (Story 13.3: the opacity of the Android
     // widget background in percent, an int from 80 to 100 in steps of 10,
-    // never removed; the app shows 100 for a value it does not know).
+    // never removed; the app shows 100 for a value it does not know) and
+    // `note_suggestions_cleared_at` (Story 13.4: when the user cleared their
+    // note suggestions, a timestamp, never removed; the harvester ignores
+    // transactions edited at or before it).
     // The client writes
     // them directly, one field at a time with a merge, offline-first; no
     // Command, because they are not ledger data. The rules check only
@@ -149,7 +152,7 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these eight fields, each to a valid value. Other fields
+    // change only these nine fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -176,7 +179,7 @@ service cloud.firestore {
       function settingKeys() {
         return ['locale', 'theme_mode', 'text_scale_percent',
           'last_household_id', 'theme_scheme', 'income_expense_colors',
-          'book_opening_view', 'widget_opacity'];
+          'book_opening_view', 'widget_opacity', 'note_suggestions_cleared_at'];
       }
 
       function validValue(key, value) {
@@ -197,7 +200,8 @@ service cloud.firestore {
           || (key == 'book_opening_view' && value is string
             && value in ['day', 'calendar'])
           || (key == 'widget_opacity' && value is int
-            && value in [80, 90, 100]);
+            && value in [80, 90, 100])
+          || (key == 'note_suggestions_cleared_at' && value is timestamp);
       }
 
       // `key` is absent from `data`, or holds a valid value.
@@ -221,7 +225,8 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'theme_scheme')
         && absentOrValid(request.resource.data, 'income_expense_colors')
         && absentOrValid(request.resource.data, 'book_opening_view')
-        && absentOrValid(request.resource.data, 'widget_opacity');
+        && absentOrValid(request.resource.data, 'widget_opacity')
+        && absentOrValid(request.resource.data, 'note_suggestions_cleared_at');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -250,7 +255,10 @@ service cloud.firestore {
           request.resource.data, 'book_opening_view')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'widget_opacity');
+          request.resource.data, 'widget_opacity')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'note_suggestions_cleared_at');
 
       // The server clock (Story 3.12, AD-20): the outbox writes
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
@@ -352,8 +360,8 @@ service cloud.firestore {
       // (a timestamp). The client writes whole documents (`set`, no merge).
       // Only that user reads and writes them, never once the account is
       // deleted; a list needs a `limit` of at most 500. `id` and
-      // `household_id` never change. No client deletes
-      // one (the reset comes with Story 13.4); `leaveHousehold`,
+      // `household_id` never change. The owner may delete
+      // their own (Story 13.4, "Xoá gợi ý ghi chú"); `leaveHousehold`,
       // `removeMember` and `deleteHousehold` delete the suggestions of the
       // household on the server, `deleteAccount` all of the user's.
       match /note_suggestions/{suggestionId} {
@@ -386,7 +394,7 @@ service cloud.firestore {
         allow update: if validNoteSuggestion()
           && request.resource.data.id == resource.data.id
           && request.resource.data.household_id == resource.data.household_id;
-        allow delete: if false;
+        allow delete: if isOwner() && notDeleted();
       }
     }
 
