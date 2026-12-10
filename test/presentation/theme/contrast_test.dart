@@ -248,4 +248,31 @@ void main() {
       }
     }
   });
+
+  // The text of the announcement banner (`announcement-banner`, Story 12.9)
+  // sits on `surface-container-low`: the title in `on-surface`, the body in
+  // `on-surface-variant`, the button and the icon in `primary`.
+  group('announcement-banner text, in every free colour theme', () {
+    for (final theme in colorThemes.where((theme) => !theme.paid)) {
+      for (final brightness in Brightness.values) {
+        test('${theme.name}, ${brightness.name}', () {
+          final built = buildAppTheme(brightness, colorTheme: theme.scheme);
+          final colors = built.extension<AppColors>()!;
+          for (final foreground in [
+            colors.onSurface,
+            colors.onSurfaceVariant,
+            colors.primary,
+          ]) {
+            expect(
+              contrastRatio(foreground, colors.surfaceContainerLow),
+              greaterThanOrEqualTo(4.5),
+            );
+          }
+          // The border only frames the card: 3:1 for a boundary is not
+          // asked of a card with its own fill; the ✕ in on-surface-variant
+          // is covered above.
+        });
+      }
+    }
+  });
 }

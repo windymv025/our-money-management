@@ -3,6 +3,13 @@
     <!-- No cloud backup or device transfer of app data (AD-15): the Firestore
          cache holds financial data. allowBackup covers Android 11 and lower,
          dataExtractionRules Android 12 and higher. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- The daily reminder (Story 12.2): a local notification, asked for at
+         run time on Android 13 and higher. It is scheduled inexact, so no
+         exact alarm permission; the boot permission lets the plugin schedule
+         it again after a restart. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -33,6 +40,74 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The quick-record widget (Story 12.4): reads the store the app
+             writes and opens the activity with a location. -->
+        <receiver
+            android:name=".QuickRecordWidgetProvider"
+            android:label="@string/app_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_record_widget_info" />
+        </receiver>
+        <!-- The Period totals widget (Story 12.5): reads the store the app
+             writes and opens the app at Home. It never writes the ledger. -->
+        <receiver
+            android:name=".PeriodTotalsWidgetProvider"
+            android:label="@string/app_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/period_totals_widget_info" />
+        </receiver>
+        <!-- The quick-record notification (Story 12.6): posts it again after a
+             restart or an update from the store the app wrote. -->
+        <receiver
+            android:name=".QuickNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        <!-- The Quick Settings tile "Ghi Chi" (Story 12.7): reads the store the
+             app writes and opens the activity with a location. The system
+             binds it (BIND_QUICK_SETTINGS_TILE), so it is exported. -->
+        <service
+            android:name=".QuickTileService"
+            android:label="@string/quick_tile_label"
+            android:icon="@drawable/ic_tile_record"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <!-- flutter_local_notifications: shows the scheduled reminder, brings
+             it back after a restart or an update, and handles its button. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
         <!-- Crashlytics collects nothing until the user consents (AD-17);
              ErrorReporter.setCollectionEnabled(true) turns it on. -->
         <meta-data
@@ -53,6 +128,16 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <!-- Announcements from Firebase Console (Story 12.9, AD-29): a message
+             that arrives while the app is in the background lands in the
+             channel `announcements` that the app makes at start, and uses the
+             small icon the reminder uses. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="announcements" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notification" />
         <!-- Firebase is initialized from Dart with the options of the flavor,
              or of project demo-ourmoney for the Emulator, so the default app
              must not be created at process start from google-services.json. -->

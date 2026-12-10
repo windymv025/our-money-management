@@ -6,12 +6,16 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/announcements/announcement_section.dart';
+import 'package:our_money/presentation/applock/app_lock_controller.dart';
+import 'package:our_money/presentation/applock/app_lock_setup_screen.dart';
 import 'package:our_money/presentation/auth/delete_account_flow.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
@@ -19,6 +23,9 @@ import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/quick_notification/quick_notification_section.dart';
+import 'package:our_money/presentation/quick_tile/quick_tile_section.dart';
+import 'package:our_money/presentation/reminders/reminder_section.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
@@ -99,6 +106,11 @@ class _SettingsContent extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const _SecuritySection(),
+              const ReminderSection(),
+              const QuickNotificationSection(),
+              const QuickTileSection(),
+              const AnnouncementSection(),
               SettingsGroupHeading(l10n.settingsDisplayHeading),
               SettingsRow(
                 key: const ValueKey('settings-language'),
@@ -251,6 +263,90 @@ class _SettingsContent extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// "Bảo mật" (Story 12.1, FR-2): the switch "Khoá app bằng PIN"
+/// (`settings-app-lock`), which opens the setup or asks for the PIN before
+/// turning the lock off; while it is on, "Hỏi lại PIN"
+/// (`settings-lock-timeout`) and, where the device has them,
+/// "Mở khoá bằng sinh trắc"
+/// (`settings-lock-biometric`). The lock belongs to this device only.
+class _SecuritySection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final config = ref.watch(appLockControllerProvider.select((s) => s.config));
+    final controller = ref.read(appLockControllerProvider.notifier);
+    final biometricAvailable =
+        ref.watch(biometricAvailableProvider).value ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsGroupHeading(l10n.appLockHeading),
+        SettingsRow(
+          key: const ValueKey('settings-app-lock'),
+          label: l10n.appLockRowLabel,
+          helper: l10n.appLockRowHelper,
+          switchValue: config != null,
+          onSwitchChanged: (on) => unawaited(
+            on ? showAppLockSetup(context) : showAppLockDisable(context),
+          ),
+        ),
+        if (config != null) ...[
+          SettingsRow(
+            key: const ValueKey('settings-lock-timeout'),
+            label: l10n.appLockTimeoutLabel,
+            value: appLockTimeoutLabel(l10n, config.timeout),
+            onTap: () => unawaited(
+              _pick<AppLockTimeout>(
+                context,
+                title: l10n.appLockTimeoutLabel,
+                choices: [
+                  for (final timeout in AppLockTimeout.values)
+                    SettingsChoice(
+                      value: timeout,
+                      label: appLockTimeoutLabel(l10n, timeout),
+                    ),
+                ],
+                selected: config.timeout,
+                apply: (timeout) async {
+                  final saved = await controller.setTimeout(timeout);
+                  return saved ? null : const SyncRejectedFailure();
+                },
+              ),
+            ),
+          ),
+          if (biometricAvailable)
+            SettingsRow(
+              key: const ValueKey('settings-lock-biometric'),
+              label: l10n.appLockBiometricLabel,
+              helper: l10n.appLockBiometricHelper,
+              switchValue: config.biometric,
+              onSwitchChanged: (on) => unawaited(
+                _setBiometric(context, controller, l10n, enabled: on),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _setBiometric(
+    BuildContext context,
+    AppLockController controller,
+    AppLocalizations l10n, {
+    required bool enabled,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final done = await controller.setBiometric(enabled: enabled);
+    if (!done) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.appLockBiometricFailed)),
+      );
+    }
   }
 }
 

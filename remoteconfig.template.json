@@ -118,6 +118,83 @@
       },
       "description": "AI Ultra Plus plan: AI assistant turns per day; -1 is no limit. Read only, not applied before P3.",
       "valueType": "NUMBER"
+    },
+    "announcement_id": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "ID of the announcement banner on Home ([a-z0-9_-], 1 to 40). Empty means no banner. Use the same ID in the push campaign (custom data announcement_id).",
+      "valueType": "STRING"
+    },
+    "announcement_title_vi": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner title, Vietnamese, plain text, at most 60 characters.",
+      "valueType": "STRING"
+    },
+    "announcement_title_en": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner title, English, plain text, at most 60 characters. Empty uses the Vietnamese one.",
+      "valueType": "STRING"
+    },
+    "announcement_body_vi": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner body, Vietnamese, plain text, at most 160 characters.",
+      "valueType": "STRING"
+    },
+    "announcement_body_en": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner body, English, plain text, at most 160 characters. Empty uses the Vietnamese one.",
+      "valueType": "STRING"
+    },
+    "announcement_cta_label_vi": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner button label, Vietnamese, at most 24 characters. Empty means no button.",
+      "valueType": "STRING"
+    },
+    "announcement_cta_label_en": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Banner button label, English, at most 24 characters. Empty uses the Vietnamese one.",
+      "valueType": "STRING"
+    },
+    "announcement_route": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Where the button leads: /home, /book, /reports, /accounts or /plan (optionally /plan?offering=<id>). Anything else hides the button.",
+      "valueType": "STRING"
+    },
+    "announcement_start": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "First moment the banner shows, ISO 8601 with a time zone (2026-12-20T00:00:00+07:00). Empty means no limit.",
+      "valueType": "STRING"
+    },
+    "announcement_end": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Moment the banner stops showing, ISO 8601 with a time zone. Empty means no limit.",
+      "valueType": "STRING"
+    },
+    "announcement_audience": {
+      "defaultValue": {
+        "value": "all"
+      },
+      "description": "Who sees the banner: all, free (Free plan) or paid (paid plan; nobody before P3).",
+      "valueType": "STRING"
     }
   }
 }

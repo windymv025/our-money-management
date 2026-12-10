@@ -22,6 +22,7 @@ String? _redirect(
   AsyncValue<String?> household = _inHousehold,
   String? pending,
   bool? signingOut,
+  bool? canRecord = true,
 }) => signingOut == null
     ? authRedirect(
         auth: auth,
@@ -29,6 +30,7 @@ String? _redirect(
         household: household,
         location: Uri.parse(location),
         pendingInviteCode: pending,
+        canRecord: canRecord,
       )
     : authRedirect(
         auth: auth,
@@ -37,6 +39,7 @@ String? _redirect(
         location: Uri.parse(location),
         pendingInviteCode: pending,
         signingOut: signingOut,
+        canRecord: canRecord,
       );
 
 const String _code = 'ABCDEFGH23456789JKMNPQRSTVWX';
@@ -744,6 +747,80 @@ void main() {
           reason: 'no household $location',
         );
       }
+    });
+  });
+
+  group('the record form and the role (Story 12.2)', () {
+    const signedIn = AsyncData<AuthUser?>(_user);
+    const form = '/transaction/new/expense?source=reminder';
+
+    test('a user who may record stays on S11', () {
+      expect(_redirect(signedIn, form), isNull);
+      expect(_redirect(signedIn, '/transaction/new/income'), isNull);
+    });
+
+    test('a viewer or locked Recorder goes Home', () {
+      for (final location in [
+        form,
+        '/transaction/new/transfer',
+        '/transaction/new/expense?template=t1',
+      ]) {
+        expect(
+          _redirect(signedIn, location, canRecord: false),
+          AppRoutes.home,
+          reason: location,
+        );
+      }
+    });
+
+    test('the other routes are open to a viewer', () {
+      expect(_redirect(signedIn, '/home', canRecord: false), isNull);
+      expect(
+        _redirect(signedIn, '/transaction/edit/abc', canRecord: false),
+        isNull,
+      );
+    });
+
+    test('an unknown role waits on the splash screen, keeping the form', () {
+      final target = _redirect(signedIn, form, canRecord: null);
+      final uri = Uri.parse(target!);
+      expect(uri.path, AppRoutes.splash);
+      expect(uri.queryParameters[AppRoutes.fromParameter], form);
+      // On the splash screen with that `from`, it stays: no redirect loop.
+      expect(_redirect(signedIn, target, canRecord: null), isNull);
+    });
+
+    test('from the splash screen the known role opens or refuses the form', () {
+      final splash = '/?from=${Uri.encodeQueryComponent(form)}';
+      expect(_redirect(signedIn, splash), form);
+      expect(_redirect(signedIn, splash, canRecord: false), form);
+      expect(_redirect(signedIn, form, canRecord: false), AppRoutes.home);
+    });
+
+    test('sign-in, consent and household gates come first', () {
+      expect(
+        _redirect(const AsyncData<AuthUser?>(null), form),
+        AppRoutes.signIn,
+      );
+      expect(
+        _redirect(signedIn, form, consent: const AsyncData(null)),
+        isNotNull,
+      );
+      expect(
+        Uri.parse(
+          _redirect(
+            signedIn,
+            form,
+            canRecord: false,
+            consent: const AsyncLoading(),
+          )!,
+        ).path,
+        AppRoutes.splash,
+      );
+      expect(
+        _redirect(signedIn, form, household: const AsyncData(null)),
+        AppRoutes.createHousehold,
+      );
     });
   });
 }

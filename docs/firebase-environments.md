@@ -67,9 +67,31 @@ Web build settings come from dart-defines, never from the repo:
   request.
 - `SENTRY_DSN`: Sentry project for web error reports. Without it, web error
   reports are dropped (a warning is logged).
+- `WEB_PUSH_VAPID_KEY`: the public Web Push key pair of the project (Firebase
+  console › Project settings › Cloud Messaging › Web Push certificates,
+  "Generate key pair"). It is a public key, not a secret. Without it the web
+  build has no bookkeeping reminder (Story 12.3): the Settings row is hidden.
 
-CI reads them from the repository variables `RECAPTCHA_SITE_KEY_DEV` and
-`SENTRY_DSN_WEB`.
+CI reads the first two from the repository variables `RECAPTCHA_SITE_KEY_DEV`
+and `SENTRY_DSN_WEB`. A repository variable `WEB_PUSH_VAPID_KEY_DEV` for the
+third, and its `--dart-define` in the web build steps of the workflows, are
+added by hand (a story session never edits `.github/`); until then CI web
+builds have no reminder row.
+
+### Web reminder (Story 12.3)
+
+The web bookkeeping reminder is a Web Push. `sendDueReminders` (a scheduled
+function, `asia-southeast1`, every 5 minutes) reads
+`users/{uid}/devices/{deviceId}` where `reminder_enabled` is true, and sends a
+data-only message through Firebase Cloud Messaging to the `push_token` of each
+device whose time (in its `time_zone`) has come within the last 30 minutes and
+that was not sent today (`reminder_last_sent_on`). The worker
+`web/push/sw.js` (scope `/push/`, apart from the app shell worker of Story
+1.9) shows it and opens the expense form on tap. Deploying it needs the Cloud
+Scheduler API on the project (the Blaze plan has it; `firebase deploy --only
+functions` enables it) and the Rules and indexes
+(`--only firestore:rules,firestore:indexes`): the collection group query on
+`devices.reminder_enabled` needs the field override in `firestore.indexes.json`.
 
 ## Running the Emulator
 

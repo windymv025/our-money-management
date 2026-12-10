@@ -13,4 +13,19 @@ class FakeAnalyticsService implements AnalyticsService {
   Future<void> setCollectionEnabled({required bool enabled}) async {
     changes.add(enabled);
   }
+
+  /// Every announcement event logged, in order, with its parameters.
+  final List<({AnnouncementEvent event, Map<String, Object> parameters})>
+  announcementEvents = [];
+
+  @override
+  Future<void> logAnnouncementEvent(
+    AnnouncementEvent event, {
+    required String announcementId,
+  }) async {
+    announcementEvents.add((
+      event: event,
+      parameters: {announcementIdParameter: announcementId},
+    ));
+  }
 }

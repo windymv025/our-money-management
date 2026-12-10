@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-09-2026 08:32
+last_updated: 12-10-2026 03:36
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -162,16 +162,16 @@ development_status:
   11-5-thao-tác-bàn-phím-trên-máy-tính: done
   epic-11-retrospective: optional
 
-  epic-12: backlog
-  12-1-khoá-app-bằng-pin-hoặc-sinh-trắc: backlog
-  12-2-nhắc-ghi-sổ-hằng-ngày-trên-android: backlog
-  12-3-nhắc-ghi-sổ-trên-bản-web: backlog
-  12-4-widget-android-ghi-nhanh: backlog
-  12-5-widget-android-tổng-kỳ: backlog
-  12-6-thông-báo-ghi-nhanh-trên-thanh-thông-báo-android: backlog
-  12-7-ô-cài-đặt-nhanh-ghi-chi-trên-android: backlog
-  12-8-lối-tắt-ghi-nhanh-trên-biểu-tượng-app-android-và-bản-web: backlog
-  12-9-thông-báo-chung-từ-ourmoney-đẩy-và-trong-app: backlog
+  epic-12: in-progress
+  12-1-khoá-app-bằng-pin-hoặc-sinh-trắc: done
+  12-2-nhắc-ghi-sổ-hằng-ngày-trên-android: done
+  12-3-nhắc-ghi-sổ-trên-bản-web: done
+  12-4-widget-android-ghi-nhanh: done
+  12-5-widget-android-tổng-kỳ: done
+  12-6-thông-báo-ghi-nhanh-trên-thanh-thông-báo-android: done
+  12-7-ô-cài-đặt-nhanh-ghi-chi-trên-android: done
+  12-8-lối-tắt-ghi-nhanh-trên-biểu-tượng-app-android-và-bản-web: done
+  12-9-thông-báo-chung-từ-ourmoney-đẩy-và-trong-app: done
   epic-12-retrospective: optional
 
   epic-13: backlog

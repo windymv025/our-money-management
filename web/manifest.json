@@ -10,6 +10,34 @@
     "theme_color": "#0F766E",
     "lang": "vi",
     "prefer_related_applications": false,
+    "shortcuts": [
+        {
+            "name": "Ghi Chi",
+            "short_name": "Ghi Chi",
+            "url": "/transaction/new/expense?source=pwa",
+            "icons": [
+                {
+                    "src": "icons/shortcut-expense-96.png",
+                    "sizes": "96x96",
+                    "type": "image/png",
+                    "purpose": "any"
+                }
+            ]
+        },
+        {
+            "name": "Ghi Thu",
+            "short_name": "Ghi Thu",
+            "url": "/transaction/new/income?source=pwa",
+            "icons": [
+                {
+                    "src": "icons/shortcut-income-96.png",
+                    "sizes": "96x96",
+                    "type": "image/png",
+                    "purpose": "any"
+                }
+            ]
+        }
+    ],
     "icons": [
         {
             "src": "icons/Icon-192.png",

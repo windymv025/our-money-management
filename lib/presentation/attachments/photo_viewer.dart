@@ -34,6 +34,10 @@ Future<void> showPhotoViewer(
 /// "Trước" / "Sau" between photos, the position "Ảnh 2 trên 5", "Lưu về máy"
 /// and "Đóng". Pinch to zoom. A photo that cannot be read says so (offline
 /// and not opened before); everything has a screen-reader label.
+///
+/// The viewer has its own [ScaffoldMessenger]: a snackbar of the screen
+/// below, such as "Đã lưu" of the record form that saved the photos, would
+/// otherwise show over "Trước" / "Sau" until it hides.
 class PhotoViewerScreen extends ConsumerStatefulWidget {
   /// Creates the viewer of [photos], showing the one at [initialIndex].
   const new({required this.photos, this.initialIndex = 0, super.key});
@@ -54,6 +58,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   );
   late int _index = widget.initialIndex;
   bool _saving = false;
+  final GlobalKey<ScaffoldMessengerState> _messenger = GlobalKey();
 
   @override
   void dispose() {
@@ -74,7 +79,6 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     if (_saving) return;
     final photo = widget.photos[_index];
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     var saved = false;
     try {
@@ -95,8 +99,8 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     }
     if (!mounted) return;
     setState(() => _saving = false);
-    messenger
-      ..hideCurrentSnackBar()
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           key: const ValueKey('photo-viewer-snackbar'),
@@ -110,102 +114,107 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     final l10n = AppLocalizations.of(context);
     final total = widget.photos.length;
     final position = l10n.photoViewerPosition(_index + 1, total);
-    return Scaffold(
-      key: const ValueKey('photo-viewer'),
-      backgroundColor: context.appColors.scrim,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-              ),
-              child: Row(
-                children: [
-                  Semantics(
-                    button: true,
-                    label: l10n.photoViewerClose,
-                    excludeSemantics: true,
-                    child: IconButton(
-                      key: const ValueKey('photo-viewer-close'),
-                      tooltip: l10n.photoViewerClose,
-                      color: _viewerFore,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Symbols.close_rounded),
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: Scaffold(
+        key: const ValueKey('photo-viewer'),
+        backgroundColor: context.appColors.scrim,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceSm,
+                ),
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: l10n.photoViewerClose,
+                      excludeSemantics: true,
+                      child: IconButton(
+                        key: const ValueKey('photo-viewer-close'),
+                        tooltip: l10n.photoViewerClose,
+                        color: _viewerFore,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Symbols.close_rounded),
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  Semantics(
-                    liveRegion: true,
-                    container: true,
-                    label: position,
-                    excludeSemantics: true,
-                    child: Text(
-                      position,
-                      key: const ValueKey('photo-viewer-position'),
-                      style: AppTypography.labelLg.copyWith(color: _viewerFore),
+                    const Spacer(),
+                    Semantics(
+                      liveRegion: true,
+                      container: true,
+                      label: position,
+                      excludeSemantics: true,
+                      child: Text(
+                        position,
+                        key: const ValueKey('photo-viewer-position'),
+                        style: AppTypography.labelLg.copyWith(
+                          color: _viewerFore,
+                        ),
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    key: const ValueKey('photo-viewer-save'),
-                    onPressed: _saving ? null : () => unawaited(_save()),
-                    style: TextButton.styleFrom(foregroundColor: _viewerFore),
-                    icon: const Icon(Symbols.download_rounded),
-                    label: Text(l10n.photoViewerSave),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PageView.builder(
-                key: const ValueKey('photo-viewer-pages'),
-                controller: _pages,
-                itemCount: total,
-                onPageChanged: (index) => setState(() => _index = index),
-                itemBuilder: (context, index) => _ViewerPage(
-                  photo: widget.photos[index],
-                  index: index,
-                  total: total,
+                    const Spacer(),
+                    TextButton.icon(
+                      key: const ValueKey('photo-viewer-save'),
+                      onPressed: _saving ? null : () => unawaited(_save()),
+                      style: TextButton.styleFrom(foregroundColor: _viewerFore),
+                      icon: const Icon(Symbols.download_rounded),
+                      label: Text(l10n.photoViewerSave),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.spaceSm),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton.icon(
-                    key: const ValueKey('photo-viewer-previous'),
-                    onPressed: _index > 0
-                        ? () => unawaited(_go(_index - 1))
-                        : null,
-                    style: TextButton.styleFrom(
-                      foregroundColor: _viewerFore,
-                      disabledForegroundColor: _viewerDim,
-                      minimumSize: const Size(48, 48),
-                    ),
-                    icon: const Icon(Symbols.chevron_left_rounded),
-                    label: Text(l10n.photoViewerPrevious),
+              Expanded(
+                child: PageView.builder(
+                  key: const ValueKey('photo-viewer-pages'),
+                  controller: _pages,
+                  itemCount: total,
+                  onPageChanged: (index) => setState(() => _index = index),
+                  itemBuilder: (context, index) => _ViewerPage(
+                    photo: widget.photos[index],
+                    index: index,
+                    total: total,
                   ),
-                  TextButton.icon(
-                    key: const ValueKey('photo-viewer-next'),
-                    onPressed: _index < total - 1
-                        ? () => unawaited(_go(_index + 1))
-                        : null,
-                    style: TextButton.styleFrom(
-                      foregroundColor: _viewerFore,
-                      disabledForegroundColor: _viewerDim,
-                      minimumSize: const Size(48, 48),
-                    ),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Symbols.chevron_right_rounded),
-                    label: Text(l10n.photoViewerNext),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.spaceSm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      key: const ValueKey('photo-viewer-previous'),
+                      onPressed: _index > 0
+                          ? () => unawaited(_go(_index - 1))
+                          : null,
+                      style: TextButton.styleFrom(
+                        foregroundColor: _viewerFore,
+                        disabledForegroundColor: _viewerDim,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Symbols.chevron_left_rounded),
+                      label: Text(l10n.photoViewerPrevious),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('photo-viewer-next'),
+                      onPressed: _index < total - 1
+                          ? () => unawaited(_go(_index + 1))
+                          : null,
+                      style: TextButton.styleFrom(
+                        foregroundColor: _viewerFore,
+                        disabledForegroundColor: _viewerDim,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Symbols.chevron_right_rounded),
+                      label: Text(l10n.photoViewerNext),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

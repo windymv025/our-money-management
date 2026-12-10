@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,11 +7,14 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -18,12 +22,18 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:our_money/services/secure_window.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_error_reporter.dart';
@@ -78,9 +88,19 @@ Future<GoRouter> pumpAuthApp(
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
   RecordDraftRepository? recordDrafts,
+  AppLockConfig? appLock,
+  BiometricAuthenticator? biometrics,
+  SecureWindow? secureWindow,
+  AppLockRepository? appLockRepository,
+  ReminderScheduler? reminders,
+  QuickRecordSurface? quickRecord,
+  QuickNotification? quickNotification,
+  AppShortcuts? shortcuts,
+  ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
+  List<Override> overrides = const [],
   String? location,
   Locale locale = fallbackLocale,
   Size size = const Size(360, 800),
@@ -125,9 +145,19 @@ Future<GoRouter> pumpAuthApp(
       connectivity: connectivity,
       ledger: ledger,
       recordDrafts: recordDrafts,
+      appLock: appLock,
+      biometrics: biometrics,
+      secureWindow: secureWindow,
+      appLockRepository: appLockRepository,
+      reminders: reminders,
+      quickRecord: quickRecord,
+      quickNotification: quickNotification,
+      shortcuts: shortcuts,
+      reminderSettings: reminderSettings,
       flavor: flavor,
       isWeb: isWeb,
       withInviteOrigin: withInviteOrigin,
+      overrides: overrides,
       child: longText
           ? const OurMoneyApp(
               localizationsDelegates: LongTextLocalizations.delegates,

@@ -1,18 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/quick_record_entry.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/announcements/announcement_controller.dart';
+import 'package:our_money/presentation/applock/app_lock_gate.dart';
 import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/auth/signed_out_elsewhere.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/household/role_change_snackbar.dart';
+import 'package:our_money/presentation/quick_notification/quick_notification_controller.dart';
+import 'package:our_money/presentation/reminders/reminder_controller.dart';
+import 'package:our_money/presentation/shortcuts/app_shortcuts_sync.dart';
 import 'package:our_money/presentation/sync/connectivity_announcer.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 import 'package:our_money/presentation/update/update_required_gate.dart';
+import 'package:our_money/presentation/widgets/period_totals_widget_sync.dart';
+import 'package:our_money/presentation/widgets/quick_record_widget_sync.dart';
 
 /// The language shown when neither the user nor the device names one the
 /// app has (FR-43).
@@ -73,6 +81,18 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// [signedOutElsewhereProvider] reloads the page when another tab signed
 /// out. [accountDeletionControllerProvider] continues a deletion of the
 /// signed-in account that stopped, then clears the device (Story 5.4).
+/// While the app lock is locked, [AppLockGate] covers everything with S6
+/// (Story 12.1), the forms below it kept.
+/// [reminderReconcilerProvider] keeps the daily reminder scheduled (Story
+/// 12.2) and [quickRecordEntryProvider] opens the record form for the taps on
+/// it, through the router's gates; [quickRecordWidgetSyncProvider] keeps the
+/// store of the Android quick-record widget up to date (Story 12.4) and
+/// [periodTotalsWidgetSyncProvider] that of the Period totals widget
+/// (Story 12.5); [quickNotificationReconcilerProvider] keeps the ongoing
+/// quick-record notification shown or removed (Story 12.6) and
+/// [appShortcutsSyncProvider] sets or removes the shortcuts of the app icon
+/// (Story 12.8). [announcementTopicSyncProvider] keeps this device in its
+/// announcement topic (Story 12.9).
 /// While a household is open, its [ledgerStoreProvider] syncs the
 /// ledger and [noteSuggestionHarvesterProvider] keeps the user's note
 /// suggestions up to date, and while someone is signed in
@@ -101,7 +121,14 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(noteSuggestionHarvesterProvider, (_, _) {})
       ..listen(privateTransferPinnerProvider, (_, _) {})
       ..listen(recurringGeneratorProvider, (_, _) {})
-      ..listen(attachmentUploaderProvider, (_, _) {});
+      ..listen(attachmentUploaderProvider, (_, _) {})
+      ..listen(reminderReconcilerProvider, (_, _) {})
+      ..listen(announcementTopicSyncProvider, (_, _) {})
+      ..listen(quickRecordEntryProvider, (_, _) {})
+      ..listen(quickNotificationReconcilerProvider, (_, _) {})
+      ..listen(quickRecordWidgetSyncProvider, (_, _) {})
+      ..listen(appShortcutsSyncProvider, (_, _) {})
+      ..listen(periodTotalsWidgetSyncProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final colorTheme = ref.watch(appColorThemeProvider);
@@ -123,10 +150,14 @@ class OurMoneyApp extends ConsumerWidget {
       themeMode: themeModeOf(theme),
       builder: (context, child) => applyTextScale(
         context,
-        RoleChangeSnackbar(
-          child: ConnectivityAnnouncer(
-            child: UpdateRequiredGate(
-              child: HouseholdExitGate(child: child ?? const SizedBox.shrink()),
+        AppLockGate(
+          child: RoleChangeSnackbar(
+            child: ConnectivityAnnouncer(
+              child: UpdateRequiredGate(
+                child: HouseholdExitGate(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ),

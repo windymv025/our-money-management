@@ -7,8 +7,40 @@
 /// Analytics, so its implementation does nothing.
 ///
 /// Events never carry amounts, notes, or account, category or fund names
-/// (AD-15). No event is logged yet.
+/// (AD-15). The only events so far are the four of the announcements
+/// ([AnnouncementEvent]), each with the `announcement_id` and nothing else.
 abstract interface class AnalyticsService {
   /// Turns collection on or off. Never throws.
   Future<void> setCollectionEnabled({required bool enabled});
+
+  /// Logs [event] for the announcement [announcementId]: the one parameter
+  /// `announcement_id`. Does nothing while collection is off (the SDK drops
+  /// it), and on web. Never throws.
+  Future<void> logAnnouncementEvent(
+    AnnouncementEvent event, {
+    required String announcementId,
+  });
 }
+
+/// The events about an announcement (Story 12.9, FR-61).
+enum AnnouncementEvent {
+  /// The banner showed (once per ID per session).
+  bannerShown('announcement_banner_shown'),
+
+  /// The user hid the banner.
+  bannerDismissed('announcement_banner_dismissed'),
+
+  /// The user tapped the banner's button.
+  ctaTapped('announcement_cta_tapped'),
+
+  /// The user opened the app from the push.
+  pushOpened('announcement_push_opened');
+
+  new(this.eventName);
+
+  /// The Analytics event name.
+  final String eventName;
+}
+
+/// The one parameter of an announcement event.
+const String announcementIdParameter = 'announcement_id';
