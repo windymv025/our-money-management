@@ -2657,5 +2657,14 @@
   "announcementDeniedWebHelper": "Notifications are blocked for OurMoney in your browser. Allow them in the browser's site settings, then come back to turn this on.",
   "@announcementDeniedWebHelper": {
     "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
-  }
+  },
+  "settingsIncomeExpenseColorsRow": "Income/Expense colors",
+  "incomeExpenseColorsTitle": "Income/Expense colors",
+  "incomeExpenseColorsDefaultLabel": "Default",
+  "incomeExpenseColorsPairGreenRed": "Income green, Expense red",
+  "incomeExpenseColorsPairBlueRed": "Income blue, Expense red",
+  "incomeExpenseColorsPairRedGreen": "Income red, Expense green",
+  "incomeExpenseColorsPairTealOrange": "Income teal, Expense orange",
+  "incomeExpenseColorsPairBlueOrange": "Income blue, Expense orange",
+  "incomeExpenseColorsReset": "Restore default"
 }

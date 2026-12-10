@@ -7986,5 +7986,41 @@
   "announcementDeniedWebHelper": "Thông báo đang bị chặn với OurMoney trong trình duyệt. Hãy cho phép trong cài đặt trang của trình duyệt, rồi quay lại để bật.",
   "@announcementDeniedWebHelper": {
     "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
+  },
+  "settingsIncomeExpenseColorsRow": "Màu Thu/Chi",
+  "@settingsIncomeExpenseColorsRow": {
+    "description": "Settings screen, under Display: row that opens the Income/Expense colour pairs; the value is the name of the pair in use."
+  },
+  "incomeExpenseColorsTitle": "Màu Thu/Chi",
+  "@incomeExpenseColorsTitle": {
+    "description": "Title of the sheet where the user picks a pair of Income and Expense colours."
+  },
+  "incomeExpenseColorsDefaultLabel": "Mặc định",
+  "@incomeExpenseColorsDefaultLabel": {
+    "description": "Marks the default pair of Income and Expense colours."
+  },
+  "incomeExpenseColorsPairGreenRed": "Thu xanh lá, Chi đỏ",
+  "@incomeExpenseColorsPairGreenRed": {
+    "description": "Name of the Income/Expense colour pair: green Income, red Expense (default)."
+  },
+  "incomeExpenseColorsPairBlueRed": "Thu xanh dương, Chi đỏ",
+  "@incomeExpenseColorsPairBlueRed": {
+    "description": "Name of the Income/Expense colour pair: blue Income, red Expense."
+  },
+  "incomeExpenseColorsPairRedGreen": "Thu đỏ, Chi xanh lá",
+  "@incomeExpenseColorsPairRedGreen": {
+    "description": "Name of the Income/Expense colour pair: red Income, green Expense."
+  },
+  "incomeExpenseColorsPairTealOrange": "Thu xanh ngọc, Chi cam",
+  "@incomeExpenseColorsPairTealOrange": {
+    "description": "Name of the Income/Expense colour pair: teal Income, orange Expense."
+  },
+  "incomeExpenseColorsPairBlueOrange": "Thu xanh dương, Chi cam",
+  "@incomeExpenseColorsPairBlueOrange": {
+    "description": "Name of the Income/Expense colour pair: blue Income, orange Expense."
+  },
+  "incomeExpenseColorsReset": "Khôi phục mặc định",
+  "@incomeExpenseColorsReset": {
+    "description": "Action in the Income/Expense colours sheet that goes back to the default pair."
   }
 }

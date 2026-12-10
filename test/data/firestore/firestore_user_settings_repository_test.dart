@@ -113,6 +113,32 @@ void main() {
       expect(userSettingsFrom(const {'locale': 'en'}).themeScheme, isNull);
     });
 
+    test('reads the Income and Expense colours as stored, unknown ids '
+        'included', () {
+      expect(
+        userSettingsFrom(const {'income_expense_colors': 'blue_red'})
+            .incomeExpenseColors,
+        'blue_red',
+      );
+      expect(
+        userSettingsFrom(const {'income_expense_colors': 'zzz'})
+            .incomeExpenseColors,
+        'zzz',
+      );
+      for (final value in <Object?>['', null, 1, true]) {
+        expect(
+          userSettingsFrom({'income_expense_colors': value})
+              .incomeExpenseColors,
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).incomeExpenseColors,
+        isNull,
+      );
+    });
+
     test('an unknown value falls back for that field only', () {
       expect(
         userSettingsFrom(const {
@@ -140,6 +166,7 @@ void main() {
     expect(textScalePercentField, 'text_scale_percent');
     expect(lastHouseholdIdField, 'last_household_id');
     expect(themeSchemeField, 'theme_scheme');
+    expect(incomeExpenseColorsField, 'income_expense_colors');
   });
 
   group('saving', () {
@@ -158,6 +185,7 @@ void main() {
         '019a0000-0000-7000-8000-000000000001',
       );
       await repository.saveThemeScheme('u1', 'bigStone');
+      await repository.saveIncomeExpenseColors('u1', 'blue_red');
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -168,6 +196,7 @@ void main() {
         {'text_scale_percent': null},
         {'last_household_id': '019a0000-0000-7000-8000-000000000001'},
         {'theme_scheme': 'bigStone'},
+        {'income_expense_colors': 'blue_red'},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);

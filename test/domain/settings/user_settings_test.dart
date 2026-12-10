@@ -139,4 +139,25 @@ void main() {
     expect(const UserSettings(themeScheme: 'oldTheme').themeScheme, 'oldTheme');
     expect('$bigStone', 'UserSettings(null, system, null, bigStone)');
   });
+
+  test('the Income and Expense colours are kept as stored and part of the '
+      'value', () {
+    const blueRed = UserSettings(incomeExpenseColors: 'blue_red');
+    expect(UserSettings.defaults.incomeExpenseColors, isNull);
+    expect(blueRed, const UserSettings(incomeExpenseColors: 'blue_red'));
+    expect(
+      blueRed.hashCode,
+      const UserSettings(incomeExpenseColors: 'blue_red').hashCode,
+    );
+    expect(blueRed, isNot(UserSettings.defaults));
+    expect(
+      blueRed,
+      isNot(const UserSettings(incomeExpenseColors: 'red_green')),
+    );
+    expect(
+      const UserSettings(incomeExpenseColors: 'zzz').incomeExpenseColors,
+      'zzz',
+    );
+    expect('$blueRed', 'UserSettings(null, system, null, blue_red)');
+  });
 }

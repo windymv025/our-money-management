@@ -94,6 +94,7 @@ final class UserSettings {
     this.textScalePercent,
     this.lastHouseholdId,
     this.themeScheme,
+    this.incomeExpenseColors,
   });
 
   /// Settings that follow the device in everything.
@@ -119,6 +120,12 @@ final class UserSettings {
   /// to a theme when it builds the theme, never rewrites it.
   final String? themeScheme;
 
+  /// The id of the Income and Expense colour pair the user chose
+  /// (`income_expense_colors`), as stored, or `null` when none was chosen
+  /// (the default pair shows). Kept as stored, even when unknown: the app
+  /// maps it to a pair when it builds the theme, never rewrites it.
+  final String? incomeExpenseColors;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
@@ -126,7 +133,8 @@ final class UserSettings {
       other.theme == theme &&
       other.textScalePercent == textScalePercent &&
       other.lastHouseholdId == lastHouseholdId &&
-      other.themeScheme == themeScheme;
+      other.themeScheme == themeScheme &&
+      other.incomeExpenseColors == incomeExpenseColors;
 
   @override
   int get hashCode => Object.hash(
@@ -135,11 +143,13 @@ final class UserSettings {
     textScalePercent,
     lastHouseholdId,
     themeScheme,
+    incomeExpenseColors,
   );
 
   @override
   String toString() =>
       'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent'
       '${lastHouseholdId == null ? '' : ', $lastHouseholdId'}'
-      '${themeScheme == null ? '' : ', $themeScheme'})';
+      '${themeScheme == null ? '' : ', $themeScheme'}'
+      '${incomeExpenseColors == null ? '' : ', $incomeExpenseColors'})';
 }

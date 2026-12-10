@@ -29,6 +29,10 @@ const String lastHouseholdIdField = 'last_household_id';
 /// to 32 characters).
 const String themeSchemeField = 'theme_scheme';
 
+/// Field of `users/{uid}`: the id of the chosen Income and Expense colour pair
+/// (`green_red`, `blue_red`, `red_green`, `teal_orange` or `blue_orange`).
+const String incomeExpenseColorsField = 'income_expense_colors';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -56,6 +60,7 @@ final class SaveSettingsFailedError implements Exception {
 UserSettings userSettingsFrom(Map<String, Object?>? data) {
   final lastHouseholdId = data?[lastHouseholdIdField];
   final themeScheme = data?[themeSchemeField];
+  final incomeExpenseColors = data?[incomeExpenseColorsField];
   return UserSettings(
     language: AppLanguage.fromCode(data?[localeField]),
     theme: ThemePreference.fromWire(data?[themeModeField]),
@@ -65,6 +70,10 @@ UserSettings userSettingsFrom(Map<String, Object?>? data) {
         : null,
     themeScheme: themeScheme is String && themeScheme.isNotEmpty
         ? themeScheme
+        : null,
+    incomeExpenseColors:
+        incomeExpenseColors is String && incomeExpenseColors.isNotEmpty
+        ? incomeExpenseColors
         : null,
   );
 }
@@ -127,6 +136,12 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
       _save(uid, themeSchemeField, name);
+
+  @override
+  Future<Result<void, Failure>> saveIncomeExpenseColors(
+    String uid,
+    String id,
+  ) => _save(uid, incomeExpenseColorsField, id);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(

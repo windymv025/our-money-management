@@ -32,6 +32,10 @@ abstract interface class UserSettingsRepository {
   /// characters). Same contract as [saveLanguage].
   Future<Result<void, Failure>> saveThemeScheme(String uid, String name);
 
+  /// Saves the id of the Income and Expense colour pair of [uid]
+  /// (`income_expense_colors`). Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveIncomeExpenseColors(String uid, String id);
+
   /// Saves [householdId] as the household [uid] used last
   /// (`last_household_id`), read when a session starts. Same contract as
   /// [saveLanguage].

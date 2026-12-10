@@ -29,6 +29,38 @@ Future<ProviderContainer> _container(
 }
 
 void main() {
+  group('setIncomeExpenseColors', () {
+    test('saves the id for the signed-in user', () async {
+      final settings = FakeUserSettingsRepository();
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setIncomeExpenseColors('red_green');
+
+      expect(failure, isNull);
+      expect(settings.calls.single, (
+        method: FakeSettingsMethod.incomeExpenseColors,
+        uid: testUser.uid,
+        value: 'red_green',
+      ));
+      expect(settings.settings?.incomeExpenseColors, 'red_green');
+    });
+
+    test('returns the failure when the server refuses it', () async {
+      final settings = FakeUserSettingsRepository()
+        ..resultFor = (_) => const Err(SyncRejectedFailure());
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setIncomeExpenseColors('blue_red');
+
+      expect(failure, const SyncRejectedFailure());
+      expect(settings.settings?.incomeExpenseColors, isNull);
+    });
+  });
+
   group('setThemeScheme', () {
     test('saves the name for the signed-in user', () async {
       final settings = FakeUserSettingsRepository();

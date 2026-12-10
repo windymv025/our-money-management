@@ -27,6 +27,7 @@ import 'package:our_money/presentation/quick_notification/quick_notification_sec
 import 'package:our_money/presentation/quick_tile/quick_tile_section.dart';
 import 'package:our_money/presentation/reminders/reminder_section.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
+import 'package:our_money/presentation/settings/income_expense_colors_sheet.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/settings/withdraw_consent_sheet.dart';
@@ -91,6 +92,7 @@ class _SettingsContent extends ConsumerWidget {
       currentUserSettingsProvider.select((s) => s.textScalePercent),
     );
     final colorThemeInUse = ref.watch(appColorThemeProvider);
+    final incomeExpensePair = ref.watch(appIncomeExpensePairProvider);
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -174,6 +176,19 @@ class _SettingsContent extends ConsumerWidget {
                 name: colorThemeNameOf(
                   l10n,
                   colorThemeNamed(colorThemeInUse.name) ?? colorThemes.first,
+                ),
+              ),
+              SettingsRow(
+                key: const ValueKey('settings-income-expense-colors'),
+                label: l10n.settingsIncomeExpenseColorsRow,
+                value: incomeExpensePairNameOf(l10n, incomeExpensePair),
+                trailingIcon: Symbols.chevron_right_rounded,
+                onTap: () => unawaited(
+                  _pickIncomeExpenseColors(
+                    context,
+                    selectedId: incomeExpensePair.id,
+                    apply: controller.setIncomeExpenseColors,
+                  ),
                 ),
               ),
               SettingsRow(
@@ -370,6 +385,22 @@ Future<void> _pick<T>(
     selected: selected,
   );
   if (chosen == null || chosen == selected || !context.mounted) return;
+  await showSaveFailure(context, apply(chosen));
+}
+
+/// Opens the Income and Expense colour pairs; when another pair than
+/// [selectedId] is chosen (or the default is restored), runs [apply] at once
+/// and shows a snackbar when the server refuses it.
+Future<void> _pickIncomeExpenseColors(
+  BuildContext context, {
+  required String selectedId,
+  required Future<Failure?> Function(String id) apply,
+}) async {
+  final chosen = await showIncomeExpenseColorsSheet(
+    context,
+    selectedId: selectedId,
+  );
+  if (chosen == null || chosen == selectedId || !context.mounted) return;
   await showSaveFailure(context, apply(chosen));
 }
 

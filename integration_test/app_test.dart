@@ -1401,6 +1401,32 @@ void main() {
     await _tap(tester, find.byType(BackButton));
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
+    // Income/Expense colours (Story 13.1): the pair applies at once, changes
+    // the amount colours and reaches users/{uid}.
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('settings-income-expense-colors')),
+    );
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    await takeScreenshot(binding, tester, '12d-income-expense-colors');
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    final redGreen = incomeExpensePairNamed('red_green')!;
+    await _pumpUntil(
+      tester,
+      () =>
+          Theme.of(tester.element(find.byType(SettingsScreen)))
+              .extension<AppColors>()!
+              .incomeText ==
+          redGreen.dark.incomeText,
+    );
+    await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
+
     // Own text size, 200% from the choices: on every screen.
     await _chooseSetting(
       tester,

@@ -67,16 +67,19 @@ extension AppThemeContext on BuildContext {
 /// [platform] defaults to the current platform, as in [ThemeData].
 /// [colorTheme] is the scheme the brand and surface colours come from
 /// ([defaultColorScheme], deepBlue, by default); the meaning tokens do not
-/// change with it.
+/// change with it. [incomeExpensePair] sets the four Income and Expense
+/// tokens (the default pair is the DESIGN tokens).
 ThemeData buildAppTheme(
   Brightness brightness, {
   TargetPlatform? platform,
   FlexScheme colorTheme = defaultColorScheme,
+  IncomeExpensePair? incomeExpensePair,
 }) {
   final dark = brightness == Brightness.dark;
-  final colors = (dark ? AppColors.dark : AppColors.light).withColorScheme(
-    colorSchemeFor(colorTheme, brightness),
-  );
+  final pair = incomeExpensePair ?? defaultIncomeExpensePair;
+  final colors = (dark ? AppColors.dark : AppColors.light)
+      .withColorScheme(colorSchemeFor(colorTheme, brightness))
+      .withIncomeExpenseTones(dark ? pair.dark : pair.light);
   final elevation = dark ? AppElevation.dark : AppElevation.light;
   return ThemeData(
     useMaterial3: true,

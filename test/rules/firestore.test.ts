@@ -449,6 +449,54 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('income_expense_colors (Story 13.1)', () => {
+    const IDS = ['green_red', 'blue_red', 'red_green', 'teal_orange', 'blue_orange'];
+
+    it('the owner can create it and change it between the known ids', async () => {
+      await assertSucceeds(userDoc('u-iec-create').set({ income_expense_colors: 'blue_red' }, { merge: true }));
+      await seedUser('u-iec', { locale: 'vi' });
+      const ref = userDoc('u-iec');
+      for (const income_expense_colors of IDS) {
+        await assertSucceeds(ref.set({ income_expense_colors }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ income_expense_colors: 'red_green' }));
+    });
+
+    it('refuses an unknown id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { income_expense_colors: '' },
+        { income_expense_colors: 'zzz' },
+        { income_expense_colors: 'GREEN_RED' },
+        { income_expense_colors: 'green_red ' },
+        { income_expense_colors: null },
+        { income_expense_colors: 1 },
+        { income_expense_colors: true },
+        { income_expense_colors: ['green_red'] },
+      ];
+      await seedUser('u-iec-invalid', { income_expense_colors: 'green_red' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-iec-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-iec-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-iec-remove', { locale: 'vi', income_expense_colors: 'blue_orange' });
+      await assertFails(userDoc('u-iec-remove').set({ locale: 'vi' }));
+    });
+
+    it('keeps theme_scheme and the other settings working next to it', async () => {
+      await seedUser('u-iec-next', { theme_scheme: 'money', income_expense_colors: 'teal_orange' });
+      await assertSucceeds(userDoc('u-iec-next').set({ theme_scheme: 'sakura' }, { merge: true }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-iec-victim', { income_expense_colors: 'green_red' });
+      await assertFails(userDoc('u-iec-victim', 'someone-else').set({ income_expense_colors: 'red_green' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-iec-victim').set({ income_expense_colors: 'red_green' }, { merge: true }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';

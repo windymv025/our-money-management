@@ -33,6 +33,11 @@ class SettingsController extends _$SettingsController {
   Future<Failure?> setThemeScheme(String name) =>
       _save((repository, uid) => repository.saveThemeScheme(uid, name));
 
+  /// Saves the Income and Expense colour pair by its id
+  /// (`income_expense_colors`).
+  Future<Failure?> setIncomeExpenseColors(String id) =>
+      _save((repository, uid) => repository.saveIncomeExpenseColors(uid, id));
+
   /// Saves the text size in percent; `null` follows the system text size.
   Future<Failure?> setTextScale(int? percent) =>
       _save((repository, uid) => repository.saveTextScale(uid, percent));

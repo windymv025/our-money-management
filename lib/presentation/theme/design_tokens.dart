@@ -118,6 +118,157 @@ const Map<String, Color> darkColorTokens = {
   'chart-line-dark': Color(0xFFF5F3FF),
 };
 
+/// The four Income and Expense colours of one mode (Story 13.1): the icon
+/// tones (`income`, `expense`) and the text tones (`income-text`,
+/// `expense-text`).
+@immutable
+class IncomeExpenseTones {
+  /// Creates the tones.
+  const new({
+    required this.income,
+    required this.incomeText,
+    required this.expense,
+    required this.expenseText,
+  });
+
+  /// `income`: icons, dots and tints.
+  final Color income;
+
+  /// `income-text`: amount text.
+  final Color incomeText;
+
+  /// `expense`: icons, dots and tints.
+  final Color expense;
+
+  /// `expense-text`: amount text.
+  final Color expenseText;
+
+  /// The tones keyed by the base token name.
+  Map<String, Color> get tokens => {
+    'income': income,
+    'income-text': incomeText,
+    'expense': expense,
+    'expense-text': expenseText,
+  };
+}
+
+/// One pair of Income and Expense colours the user can choose (Story 13.1).
+@immutable
+class IncomeExpensePair {
+  /// Creates a pair.
+  const new({required this.id, required this.light, required this.dark});
+
+  /// The id stored in `users/{uid}.income_expense_colors`.
+  final String id;
+
+  /// The tones in light mode.
+  final IncomeExpenseTones light;
+
+  /// The tones in dark mode.
+  final IncomeExpenseTones dark;
+}
+
+/// The id of the default pair: green Income, red Expense, the DESIGN tokens.
+const String defaultIncomeExpensePairId = 'green_red';
+
+/// The pairs the user can choose, the default first. The default pair is the
+/// DESIGN tokens (`design_tokens_test` checks it); the others are tuned so
+/// text tones reach 4.5:1 and icon tones 3:1 on `surface` and
+/// `surface-container-lowest` in every colour theme (`contrast_test`).
+const List<IncomeExpensePair> incomeExpensePairs = [
+  IncomeExpensePair(
+    id: defaultIncomeExpensePairId,
+    light: IncomeExpenseTones(
+      income: Color(0xFF10B981),
+      incomeText: Color(0xFF047857),
+      expense: Color(0xFFF43F5E),
+      expenseText: Color(0xFFBE123C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF34D399),
+      incomeText: Color(0xFF6EE7B7),
+      expense: Color(0xFFFB7185),
+      expenseText: Color(0xFFFDA4AF),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'blue_red',
+    light: IncomeExpenseTones(
+      income: Color(0xFF2563EB),
+      incomeText: Color(0xFF1D4ED8),
+      expense: Color(0xFFE11D48),
+      expenseText: Color(0xFFBE123C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF60A5FA),
+      incomeText: Color(0xFF93C5FD),
+      expense: Color(0xFFFB7185),
+      expenseText: Color(0xFFFDA4AF),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'red_green',
+    light: IncomeExpenseTones(
+      income: Color(0xFFE11D48),
+      incomeText: Color(0xFFBE123C),
+      expense: Color(0xFF059669),
+      expenseText: Color(0xFF047857),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFFFB7185),
+      incomeText: Color(0xFFFDA4AF),
+      expense: Color(0xFF34D399),
+      expenseText: Color(0xFF6EE7B7),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'teal_orange',
+    light: IncomeExpenseTones(
+      income: Color(0xFF0D9488),
+      incomeText: Color(0xFF0F766E),
+      expense: Color(0xFFEA580C),
+      expenseText: Color(0xFFC2410C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF2DD4BF),
+      incomeText: Color(0xFF5EEAD4),
+      expense: Color(0xFFFB923C),
+      expenseText: Color(0xFFFDBA74),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'blue_orange',
+    light: IncomeExpenseTones(
+      income: Color(0xFF2563EB),
+      incomeText: Color(0xFF1D4ED8),
+      expense: Color(0xFFEA580C),
+      expenseText: Color(0xFFC2410C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF60A5FA),
+      incomeText: Color(0xFF93C5FD),
+      expense: Color(0xFFFB923C),
+      expenseText: Color(0xFFFDBA74),
+    ),
+  ),
+];
+
+/// The default pair, the first of [incomeExpensePairs].
+IncomeExpensePair get defaultIncomeExpensePair => incomeExpensePairs.first;
+
+/// The pair with [id], or `null` when there is none.
+IncomeExpensePair? incomeExpensePairNamed(String? id) {
+  for (final pair in incomeExpensePairs) {
+    if (pair.id == id) return pair;
+  }
+  return null;
+}
+
+/// The pair to show for the stored [id]: the default for a missing or unknown
+/// one. The stored value is never changed.
+IncomeExpensePair resolveIncomeExpensePair(String? id) =>
+    incomeExpensePairNamed(id) ?? defaultIncomeExpensePair;
+
 /// Suffix of the dark-mode twin of a colour or elevation token.
 const String darkTokenSuffix = '-dark';
 

@@ -19,6 +19,9 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveThemeScheme].
   themeScheme,
 
+  /// [UserSettingsRepository.saveIncomeExpenseColors].
+  incomeExpenseColors,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -138,6 +141,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       textScalePercent: s.textScalePercent,
       lastHouseholdId: s.lastHouseholdId,
       themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
     ),
   );
 
@@ -151,6 +155,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: s.textScalePercent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
         ),
       );
 
@@ -164,6 +169,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: percent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
         ),
       );
 
@@ -177,8 +183,25 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: s.textScalePercent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: name,
+          incomeExpenseColors: s.incomeExpenseColors,
         ),
       );
+
+  @override
+  Future<Result<void, Failure>> saveIncomeExpenseColors(
+    String uid,
+    String id,
+  ) => _save(
+    (method: FakeSettingsMethod.incomeExpenseColors, uid: uid, value: id),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
+      incomeExpenseColors: id,
+    ),
+  );
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(
@@ -192,6 +215,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       textScalePercent: s.textScalePercent,
       lastHouseholdId: householdId,
       themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
     ),
   );
 

@@ -132,6 +132,7 @@ class OurMoneyApp extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final colorTheme = ref.watch(appColorThemeProvider);
+    final incomeExpensePair = ref.watch(appIncomeExpensePairProvider);
     final textScalePercent = ref.watch(
       currentUserSettingsProvider.select((s) => s.textScalePercent),
     );
@@ -141,8 +142,16 @@ class OurMoneyApp extends ConsumerWidget {
       locale: Locale(language.code),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: localizationsDelegates,
-      theme: buildAppTheme(Brightness.light, colorTheme: colorTheme),
-      darkTheme: buildAppTheme(Brightness.dark, colorTheme: colorTheme),
+      theme: buildAppTheme(
+        Brightness.light,
+        colorTheme: colorTheme,
+        incomeExpensePair: incomeExpensePair,
+      ),
+      darkTheme: buildAppTheme(
+        Brightness.dark,
+        colorTheme: colorTheme,
+        incomeExpensePair: incomeExpensePair,
+      ),
       // The colours fade to the new theme; no fade under reduced motion.
       themeAnimationDuration: _reduceMotion(context)
           ? Duration.zero

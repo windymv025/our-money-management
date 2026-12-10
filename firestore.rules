@@ -132,7 +132,11 @@ service cloud.firestore {
     // the user used last, never null and never removed) and `theme_scheme`
     // (Story 1.11: the `FlexScheme` name of the colour theme, a string of 1
     // to 32 characters, never removed; the app shows the default theme for a
-    // name it does not know). The client writes
+    // name it does not know) and `income_expense_colors` (Story 13.1: the id of
+    // the chosen Income and Expense colour pair, one of `green_red`,
+    // `blue_red`, `red_green`, `teal_orange` and `blue_orange`, never
+    // removed; the app shows the default pair for an id it does not know).
+    // The client writes
     // them directly, one field at a time with a merge, offline-first; no
     // Command, because they are not ledger data. The rules check only
     // ownership and shape (AD-6): `last_household_id` is not checked against
@@ -140,7 +144,7 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these five fields, each to a valid value. Other fields
+    // change only these six fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -166,7 +170,7 @@ service cloud.firestore {
 
       function settingKeys() {
         return ['locale', 'theme_mode', 'text_scale_percent',
-          'last_household_id', 'theme_scheme'];
+          'last_household_id', 'theme_scheme', 'income_expense_colors'];
       }
 
       function validValue(key, value) {
@@ -180,7 +184,10 @@ service cloud.firestore {
             && value.matches(
               '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'))
           || (key == 'theme_scheme' && value is string
-            && value.size() >= 1 && value.size() <= 32);
+            && value.size() >= 1 && value.size() <= 32)
+          || (key == 'income_expense_colors' && value is string
+            && value in ['green_red', 'blue_red', 'red_green', 'teal_orange',
+              'blue_orange']);
       }
 
       // `key` is absent from `data`, or holds a valid value.
@@ -201,7 +208,8 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'theme_mode')
         && absentOrValid(request.resource.data, 'text_scale_percent')
         && absentOrValid(request.resource.data, 'last_household_id')
-        && absentOrValid(request.resource.data, 'theme_scheme');
+        && absentOrValid(request.resource.data, 'theme_scheme')
+        && absentOrValid(request.resource.data, 'income_expense_colors');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -221,7 +229,10 @@ service cloud.firestore {
           request.resource.data, 'last_household_id')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'theme_scheme');
+          request.resource.data, 'theme_scheme')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'income_expense_colors');
 
       // The server clock (Story 3.12, AD-20): the outbox writes
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
