@@ -70,11 +70,11 @@ void main() {
           final surface = Color(palette.surface);
           for (final backdrop in const [Color(0xFF000000), Color(0xFFFFFFFF)]) {
             final background = _over(backdrop, surface, below);
-            for (final text in [
-              Color(palette.onSurface),
-              Color(palette.primary),
-            ]) {
-              if (contrastRatio(text, background) < 4.5) fails = true;
+            if (contrastRatio(Color(palette.onSurface), background) <
+                    _textRatio ||
+                contrastRatio(Color(palette.primary), background) <
+                    _primaryRatio) {
+              fails = true;
             }
           }
         }
