@@ -83,6 +83,26 @@ int? textScalePercentFrom(Object? value) {
   return percent;
 }
 
+/// The view the Sổ tab opens on the first time in a session.
+enum BookOpeningView {
+  /// "Ngày", the default.
+  day,
+
+  /// "Lịch".
+  calendar;
+
+  /// The value stored in `users/{uid}.book_opening_view`.
+  String get wireName => name;
+
+  /// The view stored as [value]; [day] when it is missing or unknown.
+  static BookOpeningView fromWire(Object? value) {
+    for (final view in values) {
+      if (view.wireName == value) return view;
+    }
+    return day;
+  }
+}
+
 /// The settings of one user, kept in `users/{uid}` and shared by all their
 /// devices (FR-43, FR-44, NFR-11), with the household they used last.
 @immutable
@@ -95,6 +115,7 @@ final class UserSettings {
     this.lastHouseholdId,
     this.themeScheme,
     this.incomeExpenseColors,
+    this.bookOpeningView = BookOpeningView.day,
   });
 
   /// Settings that follow the device in everything.
@@ -126,6 +147,10 @@ final class UserSettings {
   /// maps it to a pair when it builds the theme, never rewrites it.
   final String? incomeExpenseColors;
 
+  /// The view the Sổ tab opens on (`book_opening_view`); [BookOpeningView.day]
+  /// when none was chosen or the stored value is unknown.
+  final BookOpeningView bookOpeningView;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
@@ -134,7 +159,8 @@ final class UserSettings {
       other.textScalePercent == textScalePercent &&
       other.lastHouseholdId == lastHouseholdId &&
       other.themeScheme == themeScheme &&
-      other.incomeExpenseColors == incomeExpenseColors;
+      other.incomeExpenseColors == incomeExpenseColors &&
+      other.bookOpeningView == bookOpeningView;
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +170,7 @@ final class UserSettings {
     lastHouseholdId,
     themeScheme,
     incomeExpenseColors,
+    bookOpeningView,
   );
 
   @override
@@ -151,5 +178,7 @@ final class UserSettings {
       'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent'
       '${lastHouseholdId == null ? '' : ', $lastHouseholdId'}'
       '${themeScheme == null ? '' : ', $themeScheme'}'
-      '${incomeExpenseColors == null ? '' : ', $incomeExpenseColors'})';
+      '${incomeExpenseColors == null ? '' : ', $incomeExpenseColors'}'
+      '${bookOpeningView == BookOpeningView.day ? '' : ', '
+                '${bookOpeningView.name}'})';
 }

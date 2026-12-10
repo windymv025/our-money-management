@@ -22,6 +22,9 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveIncomeExpenseColors].
   incomeExpenseColors,
 
+  /// [UserSettingsRepository.saveBookOpeningView].
+  bookOpeningView,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -142,6 +145,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       lastHouseholdId: s.lastHouseholdId,
       themeScheme: s.themeScheme,
       incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: s.bookOpeningView,
     ),
   );
 
@@ -156,6 +160,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
           incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
         ),
       );
 
@@ -170,6 +175,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
           incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
         ),
       );
 
@@ -184,6 +190,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: name,
           incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
         ),
       );
 
@@ -200,6 +207,24 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       lastHouseholdId: s.lastHouseholdId,
       themeScheme: s.themeScheme,
       incomeExpenseColors: id,
+      bookOpeningView: s.bookOpeningView,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => _save(
+    (method: FakeSettingsMethod.bookOpeningView, uid: uid, value: view),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: view,
     ),
   );
 
@@ -216,6 +241,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       lastHouseholdId: householdId,
       themeScheme: s.themeScheme,
       incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: s.bookOpeningView,
     ),
   );
 

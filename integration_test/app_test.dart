@@ -1427,6 +1427,14 @@ void main() {
     );
     await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
 
+    // Opening view of the Sổ (Story 13.2): reaches users/{uid}.
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-book-opening-view'),
+      l10nEn.bookViewCalendar,
+    );
+    await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
+
     // Own text size, 200% from the choices: on every screen.
     await _chooseSetting(
       tester,

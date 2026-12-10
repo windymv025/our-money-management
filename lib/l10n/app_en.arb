@@ -2666,5 +2666,6 @@
   "incomeExpenseColorsPairRedGreen": "Income red, Expense green",
   "incomeExpenseColorsPairTealOrange": "Income teal, Expense orange",
   "incomeExpenseColorsPairBlueOrange": "Income blue, Expense orange",
-  "incomeExpenseColorsReset": "Restore default"
+  "incomeExpenseColorsReset": "Restore default",
+  "settingsBookOpeningViewRow": "Book opening view"
 }

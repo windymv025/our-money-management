@@ -160,4 +160,25 @@ void main() {
     );
     expect('$blueRed', 'UserSettings(null, system, null, blue_red)');
   });
+
+  test('the opening view of the book falls back to day and is part of the '
+      'value', () {
+    expect(UserSettings.defaults.bookOpeningView, BookOpeningView.day);
+    expect(BookOpeningView.fromWire('calendar'), BookOpeningView.calendar);
+    expect(BookOpeningView.fromWire('day'), BookOpeningView.day);
+    for (final value in <Object?>['zzz', '', null, 1, 'Calendar']) {
+      expect(BookOpeningView.fromWire(value), BookOpeningView.day);
+    }
+    const calendar = UserSettings(bookOpeningView: BookOpeningView.calendar);
+    expect(
+      calendar,
+      const UserSettings(bookOpeningView: BookOpeningView.calendar),
+    );
+    expect(
+      calendar.hashCode,
+      const UserSettings(bookOpeningView: BookOpeningView.calendar).hashCode,
+    );
+    expect(calendar, isNot(UserSettings.defaults));
+    expect('$calendar', 'UserSettings(null, system, null, calendar)');
+  });
 }

@@ -497,6 +497,47 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('book_opening_view (Story 13.2)', () => {
+    it('the owner can create it and change it between day and calendar', async () => {
+      await assertSucceeds(userDoc('u-bov-create').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await seedUser('u-bov', { locale: 'vi' });
+      const ref = userDoc('u-bov');
+      await assertSucceeds(ref.set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertSucceeds(ref.set({ book_opening_view: 'day' }, { merge: true }));
+      await assertSucceeds(ref.update({ book_opening_view: 'calendar' }));
+    });
+
+    it('refuses another id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { book_opening_view: '' },
+        { book_opening_view: 'week' },
+        { book_opening_view: 'zzz' },
+        { book_opening_view: 'Day' },
+        { book_opening_view: 'day ' },
+        { book_opening_view: null },
+        { book_opening_view: 1 },
+        { book_opening_view: true },
+        { book_opening_view: ['day'] },
+      ];
+      await seedUser('u-bov-invalid', { book_opening_view: 'day' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-bov-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-bov-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-bov-remove', { locale: 'vi', book_opening_view: 'calendar' });
+      await assertFails(userDoc('u-bov-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-bov-victim', { book_opening_view: 'day' });
+      await assertFails(userDoc('u-bov-victim', 'someone-else').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-bov-victim').set({ book_opening_view: 'calendar' }, { merge: true }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';

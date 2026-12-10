@@ -139,6 +139,26 @@ void main() {
       );
     });
 
+    test('reads the opening view of the book, day for a missing or unknown '
+        'value', () {
+      expect(
+        userSettingsFrom(const {'book_opening_view': 'calendar'})
+            .bookOpeningView,
+        BookOpeningView.calendar,
+      );
+      for (final value in <Object?>['zzz', '', null, 1, true]) {
+        expect(
+          userSettingsFrom({'book_opening_view': value}).bookOpeningView,
+          BookOpeningView.day,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).bookOpeningView,
+        BookOpeningView.day,
+      );
+    });
+
     test('an unknown value falls back for that field only', () {
       expect(
         userSettingsFrom(const {
@@ -167,6 +187,7 @@ void main() {
     expect(lastHouseholdIdField, 'last_household_id');
     expect(themeSchemeField, 'theme_scheme');
     expect(incomeExpenseColorsField, 'income_expense_colors');
+    expect(bookOpeningViewField, 'book_opening_view');
   });
 
   group('saving', () {
@@ -186,6 +207,7 @@ void main() {
       );
       await repository.saveThemeScheme('u1', 'bigStone');
       await repository.saveIncomeExpenseColors('u1', 'blue_red');
+      await repository.saveBookOpeningView('u1', BookOpeningView.calendar);
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -197,6 +219,7 @@ void main() {
         {'last_household_id': '019a0000-0000-7000-8000-000000000001'},
         {'theme_scheme': 'bigStone'},
         {'income_expense_colors': 'blue_red'},
+        {'book_opening_view': 'calendar'},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);

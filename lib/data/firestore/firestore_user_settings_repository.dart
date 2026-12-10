@@ -33,6 +33,10 @@ const String themeSchemeField = 'theme_scheme';
 /// (`green_red`, `blue_red`, `red_green`, `teal_orange` or `blue_orange`).
 const String incomeExpenseColorsField = 'income_expense_colors';
 
+/// Field of `users/{uid}`: the opening view of the Sổ tab (`day` or
+/// `calendar`).
+const String bookOpeningViewField = 'book_opening_view';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -75,6 +79,7 @@ UserSettings userSettingsFrom(Map<String, Object?>? data) {
         incomeExpenseColors is String && incomeExpenseColors.isNotEmpty
         ? incomeExpenseColors
         : null,
+    bookOpeningView: BookOpeningView.fromWire(data?[bookOpeningViewField]),
   );
 }
 
@@ -142,6 +147,12 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
     String uid,
     String id,
   ) => _save(uid, incomeExpenseColorsField, id);
+
+  @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => _save(uid, bookOpeningViewField, view.wireName);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(

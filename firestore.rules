@@ -135,7 +135,10 @@ service cloud.firestore {
     // name it does not know) and `income_expense_colors` (Story 13.1: the id of
     // the chosen Income and Expense colour pair, one of `green_red`,
     // `blue_red`, `red_green`, `teal_orange` and `blue_orange`, never
-    // removed; the app shows the default pair for an id it does not know).
+    // removed; the app shows the default pair for an id it does not know) and
+    // `book_opening_view` (Story 13.2: the view the Sổ tab opens on, `day` or
+    // `calendar`, never removed; the app shows `day` for a value it does not
+    // know).
     // The client writes
     // them directly, one field at a time with a merge, offline-first; no
     // Command, because they are not ledger data. The rules check only
@@ -144,7 +147,7 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these six fields, each to a valid value. Other fields
+    // change only these seven fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -170,7 +173,8 @@ service cloud.firestore {
 
       function settingKeys() {
         return ['locale', 'theme_mode', 'text_scale_percent',
-          'last_household_id', 'theme_scheme', 'income_expense_colors'];
+          'last_household_id', 'theme_scheme', 'income_expense_colors',
+          'book_opening_view'];
       }
 
       function validValue(key, value) {
@@ -187,7 +191,9 @@ service cloud.firestore {
             && value.size() >= 1 && value.size() <= 32)
           || (key == 'income_expense_colors' && value is string
             && value in ['green_red', 'blue_red', 'red_green', 'teal_orange',
-              'blue_orange']);
+              'blue_orange'])
+          || (key == 'book_opening_view' && value is string
+            && value in ['day', 'calendar']);
       }
 
       // `key` is absent from `data`, or holds a valid value.
@@ -209,7 +215,8 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'text_scale_percent')
         && absentOrValid(request.resource.data, 'last_household_id')
         && absentOrValid(request.resource.data, 'theme_scheme')
-        && absentOrValid(request.resource.data, 'income_expense_colors');
+        && absentOrValid(request.resource.data, 'income_expense_colors')
+        && absentOrValid(request.resource.data, 'book_opening_view');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -232,7 +239,10 @@ service cloud.firestore {
           request.resource.data, 'theme_scheme')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'income_expense_colors');
+          request.resource.data, 'income_expense_colors')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'book_opening_view');
 
       // The server clock (Story 3.12, AD-20): the outbox writes
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it

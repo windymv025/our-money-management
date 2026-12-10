@@ -38,6 +38,10 @@ class SettingsController extends _$SettingsController {
   Future<Failure?> setIncomeExpenseColors(String id) =>
       _save((repository, uid) => repository.saveIncomeExpenseColors(uid, id));
 
+  /// Saves the opening view of the Sổ tab (`book_opening_view`).
+  Future<Failure?> setBookOpeningView(BookOpeningView view) =>
+      _save((repository, uid) => repository.saveBookOpeningView(uid, view));
+
   /// Saves the text size in percent; `null` follows the system text size.
   Future<Failure?> setTextScale(int? percent) =>
       _save((repository, uid) => repository.saveTextScale(uid, percent));

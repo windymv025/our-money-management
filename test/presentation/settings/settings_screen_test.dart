@@ -54,6 +54,12 @@ class _RefusingRepository implements UserSettingsRepository {
   ) => saver.saveLanguage(uid, language);
 
   @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => saver.saveBookOpeningView(uid, view);
+
+  @override
   Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme) =>
       saver.saveTheme(uid, theme);
 
@@ -411,6 +417,23 @@ void main() {
   });
 
   group('appearance', () {
+    testWidgets('the opening view of the Sổ: Ngày by default, Lịch is saved', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+      const key = ValueKey('settings-book-opening-view');
+      expect(find.text(vi.settingsBookOpeningViewRow), findsOneWidget);
+      expect(_valueOf(tester, key), vi.bookViewDay);
+
+      await _choose(tester, key, vi.bookViewCalendar);
+
+      expect(_valueOf(tester, key), vi.bookViewCalendar);
+      expect(settings.calls.single.method, FakeSettingsMethod.bookOpeningView);
+      expect(settings.calls.single.value, BookOpeningView.calendar);
+      expect(settings.settings?.bookOpeningView, BookOpeningView.calendar);
+    });
+
     testWidgets('Sáng, Tối and Theo hệ thống change the theme', (tester) async {
       final settings = FakeUserSettingsRepository();
       await _pumpSettings(tester, settings: settings);

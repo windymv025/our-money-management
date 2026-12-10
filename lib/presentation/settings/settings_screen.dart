@@ -93,6 +93,9 @@ class _SettingsContent extends ConsumerWidget {
     );
     final colorThemeInUse = ref.watch(appColorThemeProvider);
     final incomeExpensePair = ref.watch(appIncomeExpensePairProvider);
+    final bookOpeningView = ref.watch(
+      currentUserSettingsProvider.select((s) => s.bookOpeningView),
+    );
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -188,6 +191,31 @@ class _SettingsContent extends ConsumerWidget {
                     context,
                     selectedId: incomeExpensePair.id,
                     apply: controller.setIncomeExpenseColors,
+                  ),
+                ),
+              ),
+              SettingsRow(
+                key: const ValueKey('settings-book-opening-view'),
+                label: l10n.settingsBookOpeningViewRow,
+                value: bookOpeningView == BookOpeningView.calendar
+                    ? l10n.bookViewCalendar
+                    : l10n.bookViewDay,
+                onTap: () => unawaited(
+                  _pick<BookOpeningView>(
+                    context,
+                    title: l10n.settingsBookOpeningViewRow,
+                    choices: [
+                      SettingsChoice(
+                        value: BookOpeningView.day,
+                        label: l10n.bookViewDay,
+                      ),
+                      SettingsChoice(
+                        value: BookOpeningView.calendar,
+                        label: l10n.bookViewCalendar,
+                      ),
+                    ],
+                    selected: bookOpeningView,
+                    apply: controller.setBookOpeningView,
                   ),
                 ),
               ),

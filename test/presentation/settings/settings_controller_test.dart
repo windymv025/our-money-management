@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 
 import '../../support/fake_auth_service.dart';
@@ -58,6 +59,38 @@ void main() {
 
       expect(failure, const SyncRejectedFailure());
       expect(settings.settings?.incomeExpenseColors, isNull);
+    });
+  });
+
+  group('setBookOpeningView', () {
+    test('saves the view for the signed-in user', () async {
+      final settings = FakeUserSettingsRepository();
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setBookOpeningView(BookOpeningView.calendar);
+
+      expect(failure, isNull);
+      expect(settings.calls.single, (
+        method: FakeSettingsMethod.bookOpeningView,
+        uid: testUser.uid,
+        value: BookOpeningView.calendar,
+      ));
+      expect(settings.settings?.bookOpeningView, BookOpeningView.calendar);
+    });
+
+    test('returns the failure when the server refuses it', () async {
+      final settings = FakeUserSettingsRepository()
+        ..resultFor = (_) => const Err(SyncRejectedFailure());
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setBookOpeningView(BookOpeningView.calendar);
+
+      expect(failure, const SyncRejectedFailure());
+      expect(settings.settings?.bookOpeningView, BookOpeningView.day);
     });
   });
 

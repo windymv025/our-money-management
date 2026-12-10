@@ -8022,5 +8022,9 @@
   "incomeExpenseColorsReset": "Khôi phục mặc định",
   "@incomeExpenseColorsReset": {
     "description": "Action in the Income/Expense colours sheet that goes back to the default pair."
+  },
+  "settingsBookOpeningViewRow": "Màn mở đầu của Sổ",
+  "@settingsBookOpeningViewRow": {
+    "description": "Settings screen, under Display: row that opens the choice of the view the Book tab starts on (Day or Calendar); also the title of that choice."
   }
 }
