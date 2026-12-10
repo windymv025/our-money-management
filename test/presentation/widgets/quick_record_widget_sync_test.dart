@@ -151,6 +151,20 @@ void main() {
       expect(data.dark.surface, dark.surface.toARGB32());
     });
 
+    testWidgets('carries the widget opacity and rewrites when it changes', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await pump(tester, settings: settings);
+      expect(surface.stored?.opacityPercent, 100);
+
+      settings.emit(const UserSettings(widgetOpacityPercent: 80));
+      await tester.pumpAndSettle();
+
+      expect(surface.stored?.opacityPercent, 80);
+      expect(surface.writes.last.opacityPercent, 80);
+    });
+
     testWidgets('has the words of the language of the app', (tester) async {
       await pump(tester, locale: const Locale('en'));
       final data = surface.stored!;

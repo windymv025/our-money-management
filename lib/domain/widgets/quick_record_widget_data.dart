@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template.dart';
 
 /// The most Mẫu the widget shows.
@@ -159,6 +160,7 @@ final class QuickRecordWidgetData {
     this.income,
     this.transfer,
     this.templates = const [],
+    this.opacityPercent = widgetMaxOpacityPercent,
   });
 
   /// Reads the data from [source], or `null` when it is empty or broken (the
@@ -195,6 +197,7 @@ final class QuickRecordWidgetData {
             for (final template in templates)
               ?QuickRecordWidgetButton.fromJson(template),
         ].take(quickRecordWidgetMaxTemplates).toList(growable: false),
+        opacityPercent: widgetOpacityPercentFrom(json['opacity']),
       );
     } on FormatException {
       return null;
@@ -229,6 +232,10 @@ final class QuickRecordWidgetData {
   /// The Mẫu buttons, at most [quickRecordWidgetMaxTemplates].
   final List<QuickRecordWidgetButton> templates;
 
+  /// The opacity of the widget background in percent; the buttons stay
+  /// opaque.
+  final int opacityPercent;
+
   /// The data as the JSON the widget reads.
   String toJsonString() => jsonEncode({
     'app_name': appName,
@@ -240,6 +247,7 @@ final class QuickRecordWidgetData {
     'income': income?.toJson(),
     'transfer': transfer?.toJson(),
     'templates': [for (final template in templates) template.toJson()],
+    'opacity': opacityPercent,
   });
 
   @override

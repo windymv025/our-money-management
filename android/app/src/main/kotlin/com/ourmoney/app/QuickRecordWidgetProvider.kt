@@ -111,6 +111,12 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(id, views)
         }
 
+        /** The alpha (0-255) of the widget background from the stored percent; opaque without one. */
+        private fun backgroundAlpha(data: JSONObject?): Int {
+            val percent = data?.optInt("opacity", 100) ?: 100
+            return Math.round(percent.coerceIn(0, 100) * 255 / 100f)
+        }
+
         private fun idOf(context: Context, name: String): Int =
             context.resources.getIdentifier(name, "id", context.packageName)
 
@@ -146,6 +152,7 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
             palette: Palette?,
             appName: String?,
             note: String?,
+            alpha: Int = 255,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_record)
             val name = appName ?: context.getString(R.string.app_name)
@@ -161,6 +168,7 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
                 "setColorFilter",
                 palette?.surface ?: neutralSurface(context),
             )
+            views.setInt(R.id.widget_background, "setImageAlpha", alpha)
             views.setTextColor(R.id.widget_message, palette?.onSurface ?: neutralOnSurface(context))
             views.setOnClickPendingIntent(R.id.widget_root, open(context, 0, null))
             return views
@@ -172,14 +180,21 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
             val appName = data.optString("app_name").ifEmpty { null }
             val palette = Palette.from(
                 data.optJSONObject(if (isNight(context)) "dark" else "light"),
-            ) ?: return messageViews(context, null, appName, null)
+            ) ?: return messageViews(context, null, appName, null, backgroundAlpha(data))
             if (!data.optBoolean("can_record", false)) {
-                return messageViews(context, palette, appName, data.optString("view_only"))
+                return messageViews(
+                    context,
+                    palette,
+                    appName,
+                    data.optString("view_only"),
+                    backgroundAlpha(data),
+                )
             }
             val views = RemoteViews(context.packageName, R.layout.widget_quick_record)
             views.setViewVisibility(R.id.widget_message, View.GONE)
             views.setViewVisibility(R.id.row_main, View.VISIBLE)
             views.setInt(R.id.widget_background, "setColorFilter", palette.surface)
+            views.setInt(R.id.widget_background, "setImageAlpha", backgroundAlpha(data))
             var code = 1
             for ((name, key, primary) in mainButtons) {
                 bindButton(context, views, name, data.optJSONObject(key), palette, primary, code++)

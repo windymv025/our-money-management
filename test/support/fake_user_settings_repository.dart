@@ -25,6 +25,9 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveBookOpeningView].
   bookOpeningView,
 
+  /// [UserSettingsRepository.saveWidgetOpacity].
+  widgetOpacity,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -146,6 +149,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       themeScheme: s.themeScheme,
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
 
@@ -161,6 +165,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           themeScheme: s.themeScheme,
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
         ),
       );
 
@@ -176,6 +181,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           themeScheme: s.themeScheme,
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
         ),
       );
 
@@ -191,6 +197,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           themeScheme: name,
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
         ),
       );
 
@@ -208,6 +215,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       themeScheme: s.themeScheme,
       incomeExpenseColors: id,
       bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
 
@@ -225,8 +233,25 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       themeScheme: s.themeScheme,
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: view,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
+
+  @override
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
+      _save(
+        (method: FakeSettingsMethod.widgetOpacity, uid: uid, value: percent),
+        (s) => UserSettings(
+          language: s.language,
+          theme: s.theme,
+          textScalePercent: s.textScalePercent,
+          lastHouseholdId: s.lastHouseholdId,
+          themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: percent,
+        ),
+      );
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(
@@ -242,6 +267,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       themeScheme: s.themeScheme,
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
 

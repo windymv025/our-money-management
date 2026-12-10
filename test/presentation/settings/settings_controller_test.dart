@@ -94,6 +94,38 @@ void main() {
     });
   });
 
+  group('setWidgetOpacity', () {
+    test('saves the level for the signed-in user', () async {
+      final settings = FakeUserSettingsRepository();
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setWidgetOpacity(80);
+
+      expect(failure, isNull);
+      expect(settings.calls.single, (
+        method: FakeSettingsMethod.widgetOpacity,
+        uid: testUser.uid,
+        value: 80,
+      ));
+      expect(settings.settings?.widgetOpacityPercent, 80);
+    });
+
+    test('returns the failure when the server refuses it', () async {
+      final settings = FakeUserSettingsRepository()
+        ..resultFor = (_) => const Err(SyncRejectedFailure());
+      final container = await _container(settings);
+
+      final failure = await container
+          .read(settingsControllerProvider.notifier)
+          .setWidgetOpacity(80);
+
+      expect(failure, const SyncRejectedFailure());
+      expect(settings.settings?.widgetOpacityPercent, 100);
+    });
+  });
+
   group('setThemeScheme', () {
     test('saves the name for the signed-in user', () async {
       final settings = FakeUserSettingsRepository();

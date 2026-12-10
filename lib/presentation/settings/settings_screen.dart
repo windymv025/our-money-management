@@ -96,6 +96,11 @@ class _SettingsContent extends ConsumerWidget {
     final bookOpeningView = ref.watch(
       currentUserSettingsProvider.select((s) => s.bookOpeningView),
     );
+    final widgetOpacity = ref.watch(
+      currentUserSettingsProvider.select((s) => s.widgetOpacityPercent),
+    );
+    // The widgets exist only in the Android app.
+    final showWidgetOpacity = ref.watch(quickRecordSurfaceProvider).isSupported;
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -219,6 +224,31 @@ class _SettingsContent extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (showWidgetOpacity)
+                SettingsRow(
+                  key: const ValueKey('settings-widget-opacity'),
+                  label: l10n.settingsWidgetOpacityRow,
+                  value: l10n.settingsTextSizeValue(widgetOpacity),
+                  onTap: () => unawaited(
+                    _pick<int>(
+                      context,
+                      title: l10n.settingsWidgetOpacityRow,
+                      choices: [
+                        for (
+                          var percent = widgetMaxOpacityPercent;
+                          percent >= widgetMinOpacityPercent;
+                          percent -= widgetOpacityPercentStep
+                        )
+                          SettingsChoice(
+                            value: percent,
+                            label: l10n.settingsTextSizeValue(percent),
+                          ),
+                      ],
+                      selected: widgetOpacity,
+                      apply: controller.setWidgetOpacity,
+                    ),
+                  ),
+                ),
               SettingsRow(
                 key: const ValueKey('settings-text-size'),
                 label: l10n.settingsTextSizeLabel,

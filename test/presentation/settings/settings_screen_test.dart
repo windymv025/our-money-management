@@ -23,6 +23,7 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/services/quick_record_surface.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/book_harness.dart';
@@ -32,6 +33,7 @@ import '../../support/fake_error_reporter.dart';
 import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_members_repository.dart';
+import '../../support/fake_quick_record_surface.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
 import '../../support/shell_harness.dart';
@@ -58,6 +60,10 @@ class _RefusingRepository implements UserSettingsRepository {
     String uid,
     BookOpeningView view,
   ) => saver.saveBookOpeningView(uid, view);
+
+  @override
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
+      saver.saveWidgetOpacity(uid, percent);
 
   @override
   Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme) =>
@@ -94,6 +100,7 @@ Future<void> _pumpSettings(
   double textScale = 1,
   Locale locale = const Locale('vi'),
   RecordingErrorReporter? reporter,
+  QuickRecordSurface? quickRecord,
 }) => pumpAuthApp(
   tester,
   auth: FakeAuthService.signedIn(),
@@ -104,6 +111,7 @@ Future<void> _pumpSettings(
   textScale: textScale,
   locale: locale,
   reporter: reporter,
+  quickRecord: quickRecord,
 );
 
 /// The [SettingsChoiceRow] showing [label].
@@ -432,6 +440,53 @@ void main() {
       expect(settings.calls.single.method, FakeSettingsMethod.bookOpeningView);
       expect(settings.calls.single.value, BookOpeningView.calendar);
       expect(settings.settings?.bookOpeningView, BookOpeningView.calendar);
+    });
+
+    testWidgets('the widget opacity: 100% by default, a lower level is saved', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(
+        tester,
+        settings: settings,
+        quickRecord: FakeQuickRecordSurface(),
+      );
+      const key = ValueKey('settings-widget-opacity');
+      expect(find.text(vi.settingsWidgetOpacityRow), findsOneWidget);
+      expect(_valueOf(tester, key), vi.settingsTextSizeValue(100));
+
+      await _choose(tester, key, vi.settingsTextSizeValue(80));
+
+      expect(_valueOf(tester, key), vi.settingsTextSizeValue(80));
+      expect(settings.calls.single.method, FakeSettingsMethod.widgetOpacity);
+      expect(settings.calls.single.value, 80);
+      expect(settings.settings?.widgetOpacityPercent, 80);
+    });
+
+    testWidgets('the widget opacity offers only levels that keep contrast', (
+      tester,
+    ) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        quickRecord: FakeQuickRecordSurface(),
+      );
+      await _open(tester, const ValueKey('settings-widget-opacity'));
+      for (final percent in [100, 90, 80]) {
+        expect(_row(vi.settingsTextSizeValue(percent)), findsOneWidget);
+      }
+      expect(_row(vi.settingsTextSizeValue(70)), findsNothing);
+    });
+
+    testWidgets('the widget opacity row is not there without widgets (web)', (
+      tester,
+    ) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+      expect(
+        find.byKey(const ValueKey('settings-widget-opacity')),
+        findsNothing,
+      );
+      expect(find.text(vi.settingsWidgetOpacityRow), findsNothing);
     });
 
     testWidgets('Sáng, Tối and Theo hệ thống change the theme', (tester) async {

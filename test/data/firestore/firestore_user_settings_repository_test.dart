@@ -139,6 +139,24 @@ void main() {
       );
     });
 
+    test('reads the widget opacity, 100 for a missing or unknown value', () {
+      expect(
+        userSettingsFrom(const {'widget_opacity': 80}).widgetOpacityPercent,
+        80,
+      );
+      for (final value in <Object?>[70, 0, '80', null, true, 85]) {
+        expect(
+          userSettingsFrom({'widget_opacity': value}).widgetOpacityPercent,
+          100,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).widgetOpacityPercent,
+        100,
+      );
+    });
+
     test('reads the opening view of the book, day for a missing or unknown '
         'value', () {
       expect(
@@ -188,6 +206,7 @@ void main() {
     expect(themeSchemeField, 'theme_scheme');
     expect(incomeExpenseColorsField, 'income_expense_colors');
     expect(bookOpeningViewField, 'book_opening_view');
+    expect(widgetOpacityField, 'widget_opacity');
   });
 
   group('saving', () {
@@ -208,6 +227,7 @@ void main() {
       await repository.saveThemeScheme('u1', 'bigStone');
       await repository.saveIncomeExpenseColors('u1', 'blue_red');
       await repository.saveBookOpeningView('u1', BookOpeningView.calendar);
+      await repository.saveWidgetOpacity('u1', 80);
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -220,6 +240,7 @@ void main() {
         {'theme_scheme': 'bigStone'},
         {'income_expense_colors': 'blue_red'},
         {'book_opening_view': 'calendar'},
+        {'widget_opacity': 80},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);

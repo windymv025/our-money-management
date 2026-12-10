@@ -1435,6 +1435,21 @@ void main() {
     );
     await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
 
+    // Widget transparency (Story 13.3): Android only, hidden on the web.
+    if (kIsWeb) {
+      expect(
+        find.byKey(const ValueKey('settings-widget-opacity')),
+        findsNothing,
+      );
+    } else {
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-widget-opacity'),
+        l10nEn.settingsTextSizeValue(80),
+      );
+      await _expectServerSetting(uid, widgetOpacityField, 80);
+    }
+
     // Own text size, 200% from the choices: on every screen.
     await _chooseSetting(
       tester,

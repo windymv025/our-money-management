@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/widgets/quick_record_widget_data.dart';
 
 /// The figures of the widget, already formatted for the language of the app.
@@ -76,6 +77,7 @@ final class PeriodTotalsWidgetData {
     required this.light,
     required this.dark,
     this.figures,
+    this.opacityPercent = widgetMaxOpacityPercent,
   });
 
   /// Reads the data from [source], or `null` when it is empty or broken (the
@@ -116,6 +118,7 @@ final class PeriodTotalsWidgetData {
         light: light,
         dark: dark,
         figures: PeriodTotalsFigures.fromJson(json['figures']),
+        opacityPercent: widgetOpacityPercentFrom(json['opacity']),
       );
     } on FormatException {
       return null;
@@ -153,6 +156,9 @@ final class PeriodTotalsWidgetData {
   /// The figures, or `null` while the app lock is on.
   final PeriodTotalsFigures? figures;
 
+  /// The opacity of the widget background in percent.
+  final int opacityPercent;
+
   /// The data as the JSON the widget reads.
   String toJsonString() => jsonEncode({
     'app_name': appName,
@@ -165,6 +171,7 @@ final class PeriodTotalsWidgetData {
     'light': light.toJson(),
     'dark': dark.toJson(),
     'figures': figures?.toJson(),
+    'opacity': opacityPercent,
   });
 
   @override

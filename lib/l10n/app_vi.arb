@@ -8026,5 +8026,9 @@
   "settingsBookOpeningViewRow": "Màn mở đầu của Sổ",
   "@settingsBookOpeningViewRow": {
     "description": "Settings screen, under Display: row that opens the choice of the view the Book tab starts on (Day or Calendar); also the title of that choice."
+  },
+  "settingsWidgetOpacityRow": "Độ trong suốt widget",
+  "@settingsWidgetOpacityRow": {
+    "description": "Settings screen, under Display (Android app only): row that opens the choice of how transparent the home-screen widgets are; also the title of that choice."
   }
 }

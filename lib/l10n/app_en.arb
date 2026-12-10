@@ -2667,5 +2667,6 @@
   "incomeExpenseColorsPairTealOrange": "Income teal, Expense orange",
   "incomeExpenseColorsPairBlueOrange": "Income blue, Expense orange",
   "incomeExpenseColorsReset": "Restore default",
-  "settingsBookOpeningViewRow": "Book opening view"
+  "settingsBookOpeningViewRow": "Book opening view",
+  "settingsWidgetOpacityRow": "Widget transparency"
 }

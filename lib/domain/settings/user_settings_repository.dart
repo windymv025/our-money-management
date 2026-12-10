@@ -43,6 +43,11 @@ abstract interface class UserSettingsRepository {
     BookOpeningView view,
   );
 
+  /// Saves the widget opacity in percent of [uid] (`widget_opacity`, one of
+  /// the choices of [widgetOpacityPercentFrom]). Same contract as
+  /// [saveLanguage].
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent);
+
   /// Saves [householdId] as the household [uid] used last
   /// (`last_household_id`), read when a session starts. Same contract as
   /// [saveLanguage].

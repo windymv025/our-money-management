@@ -36,6 +36,7 @@ PeriodTotalsWidgetData periodTotalsWidgetData({
   required Period period,
   required String currency,
   required ({int income, int expense})? totals,
+  int opacityPercent = widgetMaxOpacityPercent,
 }) {
   final l10n = lookupAppLocalizations(Locale(language.code));
   final range = l10n.homePeriodRange(
@@ -75,6 +76,7 @@ PeriodTotalsWidgetData periodTotalsWidgetData({
     light: widgetPalette(scheme, Brightness.light),
     dark: widgetPalette(scheme, Brightness.dark),
     figures: figures,
+    opacityPercent: opacityPercent,
   );
 }
 
@@ -105,6 +107,7 @@ class PeriodTotalsWidgetSync extends _$PeriodTotalsWidgetSync {
     }
     final language = ref.watch(appLanguageProvider);
     final scheme = ref.watch(appColorThemeProvider);
+    final opacity = ref.watch(currentUserSettingsProvider).widgetOpacityPercent;
     final lockOn = ref.watch(appLockControllerProvider).enabled;
     final today = ref.watch(appTodayProvider);
     final period = currentPeriod(
@@ -128,6 +131,7 @@ class PeriodTotalsWidgetSync extends _$PeriodTotalsWidgetSync {
       period: period,
       currency: current.mainCurrency,
       totals: totals,
+      opacityPercent: opacity,
     );
     if (data == _last) return;
     _last = data;

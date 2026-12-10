@@ -497,6 +497,51 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('widget_opacity (Story 13.3)', () => {
+    it('the owner can create it and change it between the allowed levels', async () => {
+      await assertSucceeds(userDoc('u-wo-create').set({ widget_opacity: 80 }, { merge: true }));
+      await seedUser('u-wo', { locale: 'vi' });
+      const ref = userDoc('u-wo');
+      for (const level of [80, 90, 100]) {
+        await assertSucceeds(ref.set({ widget_opacity: level }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ widget_opacity: 90 }));
+    });
+
+    it('refuses any other value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { widget_opacity: 0 },
+        { widget_opacity: 60 },
+        { widget_opacity: 70 },
+        { widget_opacity: 50 },
+        { widget_opacity: 65 },
+        { widget_opacity: 110 },
+        { widget_opacity: -10 },
+        { widget_opacity: 70.5 },
+        { widget_opacity: '70' },
+        { widget_opacity: null },
+        { widget_opacity: true },
+        { widget_opacity: [70] },
+      ];
+      await seedUser('u-wo-invalid', { widget_opacity: 100 });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-wo-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-wo-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-wo-remove', { locale: 'vi', widget_opacity: 70 });
+      await assertFails(userDoc('u-wo-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-wo-victim', { widget_opacity: 100 });
+      await assertFails(userDoc('u-wo-victim', 'someone-else').set({ widget_opacity: 70 }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-wo-victim').set({ widget_opacity: 70 }, { merge: true }));
+    });
+  });
+
   describe('book_opening_view (Story 13.2)', () => {
     it('the owner can create it and change it between day and calendar', async () => {
       await assertSucceeds(userDoc('u-bov-create').set({ book_opening_view: 'calendar' }, { merge: true }));

@@ -103,6 +103,30 @@ enum BookOpeningView {
   }
 }
 
+/// The lowest widget opacity the user can choose, in percent: below it the
+/// text on the widget background loses contrast on a bright or dark
+/// wallpaper (`widget_opacity_contrast_test.dart` proves each level).
+const int widgetMinOpacityPercent = 80;
+
+/// The widget opacity when none was chosen: opaque.
+const int widgetMaxOpacityPercent = 100;
+
+/// The step of the widget opacity choices, in percent.
+const int widgetOpacityPercentStep = 10;
+
+/// The widget opacity stored as [value]: a whole number in the closed list
+/// from [widgetMinOpacityPercent] to [widgetMaxOpacityPercent] in steps of
+/// [widgetOpacityPercentStep], otherwise [widgetMaxOpacityPercent].
+int widgetOpacityPercentFrom(Object? value) {
+  if (value is int &&
+      value >= widgetMinOpacityPercent &&
+      value <= widgetMaxOpacityPercent &&
+      (value - widgetMinOpacityPercent) % widgetOpacityPercentStep == 0) {
+    return value;
+  }
+  return widgetMaxOpacityPercent;
+}
+
 /// The settings of one user, kept in `users/{uid}` and shared by all their
 /// devices (FR-43, FR-44, NFR-11), with the household they used last.
 @immutable
@@ -116,6 +140,7 @@ final class UserSettings {
     this.themeScheme,
     this.incomeExpenseColors,
     this.bookOpeningView = BookOpeningView.day,
+    this.widgetOpacityPercent = widgetMaxOpacityPercent,
   });
 
   /// Settings that follow the device in everything.
@@ -151,6 +176,11 @@ final class UserSettings {
   /// when none was chosen or the stored value is unknown.
   final BookOpeningView bookOpeningView;
 
+  /// The opacity of the widget background in percent (`widget_opacity`);
+  /// [widgetMaxOpacityPercent] when none was chosen or the stored value is
+  /// not one of the choices.
+  final int widgetOpacityPercent;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
@@ -160,7 +190,8 @@ final class UserSettings {
       other.lastHouseholdId == lastHouseholdId &&
       other.themeScheme == themeScheme &&
       other.incomeExpenseColors == incomeExpenseColors &&
-      other.bookOpeningView == bookOpeningView;
+      other.bookOpeningView == bookOpeningView &&
+      other.widgetOpacityPercent == widgetOpacityPercent;
 
   @override
   int get hashCode => Object.hash(
@@ -171,6 +202,7 @@ final class UserSettings {
     themeScheme,
     incomeExpenseColors,
     bookOpeningView,
+    widgetOpacityPercent,
   );
 
   @override
@@ -180,5 +212,7 @@ final class UserSettings {
       '${themeScheme == null ? '' : ', $themeScheme'}'
       '${incomeExpenseColors == null ? '' : ', $incomeExpenseColors'}'
       '${bookOpeningView == BookOpeningView.day ? '' : ', '
-                '${bookOpeningView.name}'})';
+                '${bookOpeningView.name}'}'
+      '${widgetOpacityPercent == widgetMaxOpacityPercent ? '' : ', '
+                '$widgetOpacityPercent%'})';
 }

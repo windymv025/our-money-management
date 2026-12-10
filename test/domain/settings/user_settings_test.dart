@@ -181,4 +181,33 @@ void main() {
     expect(calendar, isNot(UserSettings.defaults));
     expect('$calendar', 'UserSettings(null, system, null, calendar)');
   });
+
+  test('the widget opacity is a level of the closed list, 100 otherwise', () {
+    expect(UserSettings.defaults.widgetOpacityPercent, 100);
+    expect(widgetMinOpacityPercent, 80);
+    for (final level in [80, 90, 100]) {
+      expect(widgetOpacityPercentFrom(level), level);
+    }
+    for (final value in <Object?>[
+      0,
+      70,
+      85,
+      110,
+      -80,
+      80.5,
+      '80',
+      null,
+      true,
+    ]) {
+      expect(widgetOpacityPercentFrom(value), 100, reason: '$value');
+    }
+    const clear = UserSettings(widgetOpacityPercent: 80);
+    expect(clear, const UserSettings(widgetOpacityPercent: 80));
+    expect(
+      clear.hashCode,
+      const UserSettings(widgetOpacityPercent: 80).hashCode,
+    );
+    expect(clear, isNot(UserSettings.defaults));
+    expect('$clear', 'UserSettings(null, system, null, 80%)');
+  });
 }
