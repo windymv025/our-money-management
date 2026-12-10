@@ -1434,6 +1434,7 @@ void main() {
       l10nEn.bookViewCalendar,
     );
     await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
+    await takeScreenshot(binding, tester, '12e-book-opening-view');
 
     // Widget transparency (Story 13.3): Android only, hidden on the web.
     if (kIsWeb) {
@@ -1460,6 +1461,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
+    await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
     await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
     await tester.pumpAndSettle();
     final cleared = await FirebaseFirestore.instance
