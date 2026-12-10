@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..400,0..1,0" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#08090c;font-family:'Be Vietnam Pro',sans-serif;padding:24px;width:1560px}
+h1{color:#e8ebf0;font-size:22px;font-weight:500;margin:0 0 18px}
+.wrap{display:grid;grid-template-columns:repeat(4,370px);gap:18px}
+.ms{font-family:'Material Symbols Rounded';font-size:24px;line-height:1;font-variation-settings:'wght' 300,'FILL' 0}
+.page{border-radius:22px;padding:14px 12px 16px}
+.card{border-radius:16px;padding:6px 0 4px;margin-top:12px}
+.dh{display:flex;align-items:center;gap:8px;padding:8px 14px 10px}
+.dh .d{font-size:28px;font-weight:500}
+.dh .w{font-size:12px;border-radius:6px;padding:2px 6px}
+.dh .sum{margin-left:auto;font-size:13px;display:flex;gap:10px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.ic{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.t{font-size:16px}.s{font-size:13px;margin-top:2px}
+.amt{margin-left:auto;font-size:16px;white-space:nowrap}
+.sep{height:1px;margin-left:68px}
+.tag{color:#e8ebf0;font-size:18px;font-weight:500;margin:12px 0 2px;text-align:center}
+.sub{color:#9aa1ad;font-size:13.5px;text-align:center;margin:0;line-height:1.5}
+.sumbar{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px;padding:10px 14px}
+.sumbar div{font-size:12.5px}.sumbar b{display:block;font-size:16px;font-weight:500;margin-top:2px}
+</style></head><body>
+<h1>Sổ — độ tương phản và màu icon (chế độ tối)</h1>
+<div class="wrap" id="wrap"></div>
+<script>
+const rows=[
+ {n:'Ăn uống',i:'restaurant',m:'Tiền mặt • Vương • 09:26',a:'−20.000 ₫',k:'e',hue:'#F59E0B'},
+ {n:'Giải trí',i:'movie',m:'Tiền mặt • Vương • 09:53',a:'−54.000 ₫',k:'e',hue:'#C084FC'},
+ {n:'Lương',i:'payments',m:'Vietcombank • Vương • 09:37',a:'+100.000 ₫',k:'i',hue:'#34D399'},
+ {n:'Đi lại',i:'local_gas_station',m:'MoMo • Vương • 08:10',a:'−120.000 ₫',k:'e',hue:'#38BDF8'},
+ {n:'Chuyển khoản',i:'sync_alt',m:'Tiền mặt → MoMo',a:'500.000 ₫',k:'t',hue:'#A8C8FF'},
+];
+const V={
+ cur:{label:'Hiện tại',sub:'Nền thẻ gần như trùng nền trang, chữ phụ và icon xám mờ',
+  page:'#0f1216',card:'#141820',sep:'#232833',t:'#d9dde4',s:'#8b919b',bar:'#161a21',w:'#262b33',wt:'#9aa1ab',
+  ic:r=>['#252a32','#9aa1ab',300,0], exp:'#f28b9a',inc:'#5fd3a5',tr:'#c9ced6',hw:400},
+ A:{label:'A · Màu riêng từng danh mục',sub:'Mỗi danh mục có một màu (giống emoji của Money Manager)<br>chữ trắng rõ, chữ phụ sáng hơn, thẻ tách khỏi nền',
+  page:'#0d1014',card:'#1b2029',sep:'#2b313c',t:'#f3f5f8',s:'#aeb4bf',bar:'#1b2029',w:'#2f3540',wt:'#d0d4db',
+  ic:r=>[r.hue+'2e',r.hue,400,1], exp:'#FDA4AF',inc:'#6EE7B7',tr:'#e6e9ee',hw:500},
+ B:{label:'B · Màu theo loại giao dịch',sub:'Chi = đỏ, Thu = xanh lá, Chuyển = xanh dương<br>đơn giản nhưng danh sách chi sẽ toàn màu đỏ',
+  page:'#0d1014',card:'#1b2029',sep:'#2b313c',t:'#f3f5f8',s:'#aeb4bf',bar:'#1b2029',w:'#2f3540',wt:'#d0d4db',
+  ic:r=>{const c=r.k==='e'?'#FB7185':r.k==='i'?'#34D399':'#A8C8FF';return [c+'2e',c,400,1]}, exp:'#FDA4AF',inc:'#6EE7B7',tr:'#e6e9ee',hw:500},
+ C:{label:'C · Trung tính, tương phản cao',sub:'Không thêm màu: vòng icon sáng hơn, glyph trắng,<br>màu chỉ nằm ở số tiền',
+  page:'#0d1014',card:'#1b2029',sep:'#2b313c',t:'#f3f5f8',s:'#aeb4bf',bar:'#1b2029',w:'#2f3540',wt:'#d0d4db',
+  ic:r=>['#323947','#eef1f5',400,0], exp:'#FDA4AF',inc:'#6EE7B7',tr:'#e6e9ee',hw:500},
+};
+const W=document.getElementById('wrap');
+for(const k of ['cur','A','B','C']){const v=V[k];
+ let h=`<div><div class="page" style="background:${v.page}">
+ <div class="sumbar" style="background:${v.bar}"><div style="color:${v.s}">Thu<b style="color:${v.inc}">+100.000 ₫</b></div><div style="color:${v.s}">Chi<b style="color:${v.exp}">−194.000 ₫</b></div><div style="color:${v.s}">Còn lại<b style="color:${v.exp}">−94.000 ₫</b></div></div>
+ <div class="card" style="background:${v.card}">
+ <div class="dh" style="color:${v.t}"><span class="d">10</span><span class="w" style="background:${v.w};color:${v.wt}">T5</span><span style="color:${v.s};font-size:13px">12.2026</span><span class="sum"><span style="color:${v.inc}">+100.000 ₫</span><span style="color:${v.exp}">−194.000 ₫</span></span></div>`;
+ rows.forEach((r,j)=>{const [bg,fg,wg,fill]=v.ic(r);const ac=r.k==='e'?v.exp:r.k==='i'?v.inc:v.tr;
+  if(j) h+=`<div class="sep" style="background:${v.sep}"></div>`;
+  h+=`<div class="row"><div class="ic" style="background:${bg};color:${fg}"><span class="ms" style="font-variation-settings:'wght' ${wg},'FILL' ${fill}">${r.i}</span></div>
+  <div><div class="t" style="color:${v.t};font-weight:${v.hw}">${r.n}</div><div class="s" style="color:${v.s}">${r.m}</div></div>
+  <div class="amt" style="color:${ac};font-weight:${v.hw}">${r.a}</div></div>`;});
+ h+=`</div></div><p class="tag">${v.label}</p><p class="sub">${v.sub}</p></div>`;
+ W.insertAdjacentHTML('beforeend',h);}
+</script>
+</body></html>
