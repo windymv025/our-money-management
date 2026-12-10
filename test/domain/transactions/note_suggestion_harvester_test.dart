@@ -281,6 +281,27 @@ void main() {
     });
   });
 
+  test('a failed read of the cut-off counts as no cut-off', () {
+    fakeAsync((async) {
+      start();
+      final repository = _ManualRepository()..clearedKnown = false;
+      final task = harvester(repository);
+      repository.reads.add(
+        const StoredNoteSuggestions(items: [], fromServer: true),
+      );
+      source.deliver([_noted('t1', 'Đi chợ')]);
+      async.elapse(_delay * 2);
+      expect(repository.saves, isEmpty);
+
+      repository.clearedReads.addError(StateError('denied'));
+      async.elapse(_delay);
+      expect(repository.saves, hasLength(1));
+      unawaited(task.dispose());
+      unawaited(store.dispose());
+      async.flushMicrotasks();
+    });
+  });
+
   test('waits for a server read of the stored suggestions', () {
     fakeAsync((async) {
       start();

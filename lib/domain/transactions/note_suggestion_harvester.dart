@@ -44,7 +44,13 @@ final class NoteSuggestionHarvester {
         .listen(_onStored, onError: (Object _, StackTrace _) {});
     _clearedSubscription = _repository
         .watchClearedAt(_uid)
-        .listen(_onClearedAt, onError: (Object _, StackTrace _) {});
+        // A failed read means no cut-off: harvesting must not stay off.
+        .listen(
+          _onClearedAt,
+          onError: (Object _, StackTrace _) {
+            _onClearedAt(null);
+          },
+        );
     _ledgerSubscription = _store.watch().listen(
       (_) => _schedule(),
       onError: (Object _, StackTrace _) {},
