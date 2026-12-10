@@ -8035,8 +8035,11 @@ Future<void> _deleteTestHousehold(
   final step2 = find.byKey(const ValueKey('delete-household-step-2'));
 
   // Makes the household [name] through S9 › "Tạo Hộ mới" and opens it, as
-  // its owner; returns its ID.
+  // its owner; returns its ID. S9 opens from the switcher on Home's top bar:
+  // the hub has none since the compact layout (Stories 4.13-4.19).
   Future<String> create(String name) async {
+    container().read(routerProvider).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HouseholdSwitcher));
     await _tap(tester, find.byType(HouseholdSwitcher));
     await _pumpUntilFound(
       tester,
