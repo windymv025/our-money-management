@@ -111,6 +111,19 @@ void main() {
       );
     });
 
+    testWidgets('carries the widget opacity and rewrites when it changes', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await pump(tester, settings: settings);
+      expect(surface.storedTotals?.opacityPercent, 100);
+
+      settings.emit(const UserSettings(widgetOpacityPercent: 90));
+      await tester.pumpAndSettle();
+
+      expect(surface.storedTotals?.opacityPercent, 90);
+    });
+
     testWidgets('a viewer sees the same figures', (tester) async {
       await pump(tester, role: HouseholdRole.viewer);
       expect(surface.storedTotals?.figures?.remaining, '3.800.000 ₫');

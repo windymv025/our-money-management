@@ -37,4 +37,18 @@ abstract interface class NoteSuggestionRepository {
     String uid,
     List<NoteSuggestion> suggestions,
   );
+
+  /// When [uid] last cleared their suggestions (`note_suggestions_cleared_at`
+  /// on `users/{uid}`), then every change; `null` when they never did. A
+  /// failure to read comes as a stream error.
+  Stream<DateTime?> watchClearedAt(String uid);
+
+  /// Clears every suggestion of [uid], of every household (Story 13.4):
+  /// first writes [at] as the cut-off (`note_suggestions_cleared_at`), so
+  /// the harvester does not rebuild them from older notes, then deletes the
+  /// documents.
+  ///
+  /// Never throws. Completes once the writes are queued, without waiting for
+  /// the server; [Err] when they could not be queued.
+  Future<Result<void, Failure>> clear(String uid, DateTime at);
 }

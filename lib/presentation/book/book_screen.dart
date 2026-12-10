@@ -295,6 +295,23 @@ class BookBody extends ConsumerWidget {
     }
     final language = ref.watch(appLanguageProvider);
     final expanded = windowClassOf(context) == WindowClass.expanded;
+    // The opening view of the user (Story 13.2), once per session; S14 has
+    // no view switcher.
+    final selection = ref.read(bookSelectionProvider.notifier);
+    // It waits for the settings to load, so the default is never taken for
+    // the user's choice.
+    final opening = ref.watch(
+      userSettingsProvider.select(
+        (settings) => settings.hasValue
+            ? settings.value?.bookOpeningView ?? BookOpeningView.day
+            : null,
+      ),
+    );
+    if (!expanded && opening != null && !selection.openingViewApplied) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        selection.applyOpeningView(opening);
+      });
+    }
     // Only the day list, S14 and the Notes view are searched and filtered;
     // the Notes view has no totals of transactions.
     final notesView = view.mode == BookViewMode.notes;

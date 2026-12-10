@@ -1401,6 +1401,75 @@ void main() {
     await _tap(tester, find.byType(BackButton));
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
+    // Income/Expense colours (Story 13.1): the pair applies at once, changes
+    // the amount colours and reaches users/{uid}.
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('settings-income-expense-colors')),
+    );
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    await takeScreenshot(binding, tester, '12d-income-expense-colors');
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    final redGreen = incomeExpensePairNamed('red_green')!;
+    await _pumpUntil(
+      tester,
+      () =>
+          Theme.of(tester.element(find.byType(SettingsScreen)))
+              .extension<AppColors>()!
+              .incomeText ==
+          redGreen.dark.incomeText,
+    );
+    await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
+
+    // Opening view of the Sổ (Story 13.2): reaches users/{uid}.
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-book-opening-view'),
+      l10nEn.bookViewCalendar,
+    );
+    await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
+    await takeScreenshot(binding, tester, '12e-book-opening-view');
+
+    // Widget transparency (Story 13.3): Android only, hidden on the web.
+    if (kIsWeb) {
+      expect(
+        find.byKey(const ValueKey('settings-widget-opacity')),
+        findsNothing,
+      );
+    } else {
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-widget-opacity'),
+        l10nEn.settingsTextSizeValue(80),
+      );
+      await _expectServerSetting(uid, widgetOpacityField, 80);
+    }
+
+    // Clear note suggestions (Story 13.4): the confirm dialog, then the
+    // cut-off lands on the user's document.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
+    await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
+    await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
+    await tester.pumpAndSettle();
+    final cleared = await FirebaseFirestore.instance
+        .collection(usersCollection)
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
+    expect(cleared.data()?[noteSuggestionsClearedAtField], isA<Timestamp>());
+
     // Own text size, 200% from the choices: on every screen.
     await _chooseSetting(
       tester,

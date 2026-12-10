@@ -25,6 +25,10 @@ const String noteSuggestionTextField = 'text';
 /// Field of a note suggestion: when the note was used last (a timestamp).
 const String noteSuggestionLastUsedAtField = 'last_used_at';
 
+/// Field of `users/{uid}`: when the user cleared their note suggestions
+/// (a timestamp, Story 13.4).
+const String noteSuggestionsClearedAtField = 'note_suggestions_cleared_at';
+
 /// The most writes in one `WriteBatch` (a Firestore limit).
 const int noteSuggestionBatchSize = 500;
 
@@ -189,6 +193,76 @@ class FirestoreNoteSuggestionRepository implements NoteSuggestionRepository {
         }
         // Not awaited: the commit completes only once the server took it,
         // which never happens offline.
+        unawaited(
+          batch.commit().then<void>(
+            (_) {},
+            onError: (Object error) => _report(
+              error is FirebaseException
+                  ? error.code
+                  : SaveNoteSuggestionsFailedError.unexpectedCode,
+            ),
+          ),
+        );
+      }
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      _report(error.code);
+      return const Err(SyncRejectedFailure());
+    } on Object {
+      _report(SaveNoteSuggestionsFailedError.unexpectedCode);
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
+  @override
+  Stream<DateTime?> watchClearedAt(String uid) {
+    final Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots;
+    try {
+      snapshots = _firestore.collection(usersCollection).doc(uid).snapshots();
+    } on Object catch (error, stack) {
+      return Stream.error(error, stack);
+    }
+    return snapshots.map((snapshot) {
+      final value = snapshot.data()?[noteSuggestionsClearedAtField];
+      return value is Timestamp ? value.toDate().toUtc() : null;
+    });
+  }
+
+  @override
+  Future<Result<void, Failure>> clear(String uid, DateTime at) async {
+    try {
+      final collection = _collection(uid);
+      // Every ID first, in pages: a read after the first delete would go to
+      // the server, which has not seen the queued deletes yet.
+      final refs = <DocumentReference<Map<String, dynamic>>>[];
+      DocumentSnapshot<Map<String, dynamic>>? last;
+      while (true) {
+        var query = collection
+            .orderBy(FieldPath.documentId)
+            .limit(noteSuggestionBatchSize);
+        if (last != null) query = query.startAfterDocument(last);
+        final page = await query.get();
+        refs.addAll(page.docs.map((doc) => doc.reference));
+        if (page.docs.length < noteSuggestionBatchSize) break;
+        last = page.docs.last;
+      }
+      // The cut-off goes in the first batch, so it never lands without
+      // deletes, nor the deletes without it. Batches hold at most
+      // [noteSuggestionBatchSize] writes, the cut-off included.
+      const firstSize = noteSuggestionBatchSize - 1;
+      final chunks = <List<DocumentReference<Map<String, dynamic>>>>[
+        refs.take(firstSize).toList(),
+        for (var start = firstSize; start < refs.length; start += 500)
+          refs.skip(start).take(500).toList(),
+      ];
+      for (final (index, chunk) in chunks.indexed) {
+        final batch = _firestore.batch();
+        if (index == 0) {
+          batch.set(_firestore.collection(usersCollection).doc(uid), {
+            noteSuggestionsClearedAtField: Timestamp.fromDate(at),
+          }, SetOptions(merge: true));
+        }
+        chunk.forEach(batch.delete);
         unawaited(
           batch.commit().then<void>(
             (_) {},

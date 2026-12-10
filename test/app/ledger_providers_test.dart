@@ -88,6 +88,13 @@ final class _TrackedRepository implements NoteSuggestionRepository {
     String uid,
     List<NoteSuggestion> suggestions,
   ) => inner.save(uid, suggestions);
+
+  @override
+  Stream<DateTime?> watchClearedAt(String uid) => inner.watchClearedAt(uid);
+
+  @override
+  Future<Result<void, Failure>> clear(String uid, DateTime at) =>
+      inner.clear(uid, at);
 }
 
 void main() {

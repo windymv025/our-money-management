@@ -19,6 +19,15 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveThemeScheme].
   themeScheme,
 
+  /// [UserSettingsRepository.saveIncomeExpenseColors].
+  incomeExpenseColors,
+
+  /// [UserSettingsRepository.saveBookOpeningView].
+  bookOpeningView,
+
+  /// [UserSettingsRepository.saveWidgetOpacity].
+  widgetOpacity,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -138,6 +147,9 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       textScalePercent: s.textScalePercent,
       lastHouseholdId: s.lastHouseholdId,
       themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
 
@@ -151,6 +163,9 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: s.textScalePercent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
         ),
       );
 
@@ -164,6 +179,9 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: percent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
         ),
       );
 
@@ -177,6 +195,61 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           textScalePercent: s.textScalePercent,
           lastHouseholdId: s.lastHouseholdId,
           themeScheme: name,
+          incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: s.widgetOpacityPercent,
+        ),
+      );
+
+  @override
+  Future<Result<void, Failure>> saveIncomeExpenseColors(
+    String uid,
+    String id,
+  ) => _save(
+    (method: FakeSettingsMethod.incomeExpenseColors, uid: uid, value: id),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
+      incomeExpenseColors: id,
+      bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => _save(
+    (method: FakeSettingsMethod.bookOpeningView, uid: uid, value: view),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: view,
+      widgetOpacityPercent: s.widgetOpacityPercent,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
+      _save(
+        (method: FakeSettingsMethod.widgetOpacity, uid: uid, value: percent),
+        (s) => UserSettings(
+          language: s.language,
+          theme: s.theme,
+          textScalePercent: s.textScalePercent,
+          lastHouseholdId: s.lastHouseholdId,
+          themeScheme: s.themeScheme,
+          incomeExpenseColors: s.incomeExpenseColors,
+          bookOpeningView: s.bookOpeningView,
+          widgetOpacityPercent: percent,
         ),
       );
 
@@ -192,6 +265,9 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       textScalePercent: s.textScalePercent,
       lastHouseholdId: householdId,
       themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
     ),
   );
 

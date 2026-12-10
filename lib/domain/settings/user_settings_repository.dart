@@ -32,6 +32,22 @@ abstract interface class UserSettingsRepository {
   /// characters). Same contract as [saveLanguage].
   Future<Result<void, Failure>> saveThemeScheme(String uid, String name);
 
+  /// Saves the id of the Income and Expense colour pair of [uid]
+  /// (`income_expense_colors`). Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveIncomeExpenseColors(String uid, String id);
+
+  /// Saves the opening view of the Sổ tab of [uid] (`book_opening_view`).
+  /// Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  );
+
+  /// Saves the widget opacity in percent of [uid] (`widget_opacity`, one of
+  /// the choices of [widgetOpacityPercentFrom]). Same contract as
+  /// [saveLanguage].
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent);
+
   /// Saves [householdId] as the household [uid] used last
   /// (`last_household_id`), read when a session starts. Same contract as
   /// [saveLanguage].

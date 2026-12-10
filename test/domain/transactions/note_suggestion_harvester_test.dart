@@ -55,6 +55,23 @@ final class _ManualRepository implements NoteSuggestionRepository {
       StreamController.broadcast();
   final List<List<NoteSuggestion>> saves = [];
 
+  /// The cut-off of the last clearing, sent by hand; none by default.
+  final StreamController<DateTime?> clearedReads = StreamController.broadcast();
+
+  /// Whether [watchClearedAt] answers `null` at once. When `false`, the
+  /// cut-off is unknown until the test sends it.
+  bool clearedKnown = true;
+
+  @override
+  Stream<DateTime?> watchClearedAt(String uid) async* {
+    if (clearedKnown) yield null;
+    yield* clearedReads.stream;
+  }
+
+  @override
+  Future<Result<void, Failure>> clear(String uid, DateTime at) async =>
+      const Ok(null);
+
   @override
   Stream<StoredNoteSuggestions> watch(String uid, String householdId) =>
       reads.stream;
@@ -211,6 +228,72 @@ void main() {
 
       // The ledger changes again before the store reads the write back.
       source.deliver([_noted('t1', 'Đi chợ'), _noted('t2', '')]);
+      async.elapse(_delay);
+      expect(repository.saves, hasLength(1));
+      unawaited(task.dispose());
+      unawaited(store.dispose());
+      async.flushMicrotasks();
+    });
+  });
+
+  test('does not harvest notes edited before the clearing cut-off', () {
+    fakeAsync((async) {
+      start();
+      final repository = _ManualRepository()..clearedKnown = false;
+      final task = harvester(repository);
+      async.flushMicrotasks();
+      repository.reads.add(
+        const StoredNoteSuggestions(items: [], fromServer: true),
+      );
+      repository.clearedReads.add(DateTime.utc(2026, 12, 1, 8, 5));
+      source.deliver([
+        _noted('t1', 'Cũ', minute: 1),
+        _noted('t2', 'Mới', minute: 9),
+      ]);
+      async.elapse(_delay);
+
+      expect(repository.saves, hasLength(1));
+      expect(repository.saves.single.map((s) => s.text), ['Mới']);
+      unawaited(task.dispose());
+      unawaited(store.dispose());
+      async.flushMicrotasks();
+    });
+  });
+
+  test('waits until the clearing cut-off is known', () {
+    fakeAsync((async) {
+      start();
+      final repository = _ManualRepository()..clearedKnown = false;
+      final task = harvester(repository);
+      repository.reads.add(
+        const StoredNoteSuggestions(items: [], fromServer: true),
+      );
+      source.deliver([_noted('t1', 'Đi chợ')]);
+      async.elapse(_delay * 2);
+      expect(repository.saves, isEmpty);
+
+      repository.clearedReads.add(null);
+      async.elapse(_delay);
+      expect(repository.saves, hasLength(1));
+      unawaited(task.dispose());
+      unawaited(store.dispose());
+      async.flushMicrotasks();
+    });
+  });
+
+  test('a failed read of the cut-off counts as no cut-off', () {
+    fakeAsync((async) {
+      start();
+      final repository = _ManualRepository()..clearedKnown = false;
+      final task = harvester(repository);
+      repository.reads.add(
+        const StoredNoteSuggestions(items: [], fromServer: true),
+      );
+      source.deliver([_noted('t1', 'Đi chợ')]);
+      async.elapse(_delay * 2);
+      expect(repository.saves, isEmpty);
+
+      repository.clearedReads.addError(StateError('denied'));
       async.elapse(_delay);
       expect(repository.saves, hasLength(1));
       unawaited(task.dispose());

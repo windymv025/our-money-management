@@ -77,6 +77,12 @@ class AppColors extends ThemeExtension<AppColors> {
     },
   );
 
+  /// These colours with `income`, `income-text`, `expense` and
+  /// `expense-text` taken from [tones], the chosen Income and Expense pair
+  /// for this mode (Story 13.1).
+  AppColors withIncomeExpenseTones(IncomeExpenseTones tones) =>
+      copyWith(colors: tones.tokens);
+
   /// The base token names, in DESIGN order.
   Iterable<String> get keys => _colors.keys;
 

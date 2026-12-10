@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'color_theme_provider.g.dart';
@@ -14,4 +15,12 @@ part 'color_theme_provider.g.dart';
 FlexScheme appColorTheme(Ref ref) => resolveColorTheme(
   ref.watch(currentUserSettingsProvider.select((s) => s.themeScheme)),
   paidUnlocked: ref.watch(paidThemesUnlockedProvider).value ?? false,
+);
+
+/// The Income and Expense colours the app shows: the user's
+/// `income_expense_colors`, or the default pair when none was chosen or the
+/// id is not known. The stored value is never changed here.
+@Riverpod(keepAlive: true)
+IncomeExpensePair appIncomeExpensePair(Ref ref) => resolveIncomeExpensePair(
+  ref.watch(currentUserSettingsProvider.select((s) => s.incomeExpenseColors)),
 );

@@ -41,9 +41,11 @@ QuickRecordWidgetData quickRecordWidgetData({
   required FlexScheme scheme,
   required bool canRecord,
   required List<TransactionTemplateLabel> templates,
+  int opacityPercent = widgetMaxOpacityPercent,
 }) {
   final l10n = lookupAppLocalizations(Locale(language.code));
   return QuickRecordWidgetData(
+    opacityPercent: opacityPercent,
     appName: l10n.appTitle,
     viewOnly: l10n.widgetViewOnly,
     canRecord: canRecord,
@@ -139,6 +141,7 @@ class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
     final canRecord = current.can(HouseholdPermission.recordTransactions);
     final language = ref.watch(appLanguageProvider);
     final scheme = ref.watch(appColorThemeProvider);
+    final opacity = ref.watch(currentUserSettingsProvider).widgetOpacityPercent;
     final tile = quickTileData(language: language, canRecord: canRecord);
     if (tile != _lastTile) {
       _lastTile = tile;
@@ -163,6 +166,7 @@ class QuickRecordWidgetSync extends _$QuickRecordWidgetSync {
       scheme: scheme,
       canRecord: canRecord,
       templates: templates,
+      opacityPercent: opacity,
     );
     _cleared = false;
     if (data == _last) return;

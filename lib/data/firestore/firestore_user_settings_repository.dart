@@ -29,6 +29,17 @@ const String lastHouseholdIdField = 'last_household_id';
 /// to 32 characters).
 const String themeSchemeField = 'theme_scheme';
 
+/// Field of `users/{uid}`: the id of the chosen Income and Expense colour pair
+/// (`green_red`, `blue_red`, `red_green`, `teal_orange` or `blue_orange`).
+const String incomeExpenseColorsField = 'income_expense_colors';
+
+/// Field of `users/{uid}`: the opening view of the Sổ tab (`day` or
+/// `calendar`).
+const String bookOpeningViewField = 'book_opening_view';
+
+/// Field of `users/{uid}`: the opacity of the widget background in percent.
+const String widgetOpacityField = 'widget_opacity';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -56,6 +67,7 @@ final class SaveSettingsFailedError implements Exception {
 UserSettings userSettingsFrom(Map<String, Object?>? data) {
   final lastHouseholdId = data?[lastHouseholdIdField];
   final themeScheme = data?[themeSchemeField];
+  final incomeExpenseColors = data?[incomeExpenseColorsField];
   return UserSettings(
     language: AppLanguage.fromCode(data?[localeField]),
     theme: ThemePreference.fromWire(data?[themeModeField]),
@@ -66,6 +78,12 @@ UserSettings userSettingsFrom(Map<String, Object?>? data) {
     themeScheme: themeScheme is String && themeScheme.isNotEmpty
         ? themeScheme
         : null,
+    incomeExpenseColors:
+        incomeExpenseColors is String && incomeExpenseColors.isNotEmpty
+        ? incomeExpenseColors
+        : null,
+    bookOpeningView: BookOpeningView.fromWire(data?[bookOpeningViewField]),
+    widgetOpacityPercent: widgetOpacityPercentFrom(data?[widgetOpacityField]),
   );
 }
 
@@ -127,6 +145,22 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
       _save(uid, themeSchemeField, name);
+
+  @override
+  Future<Result<void, Failure>> saveIncomeExpenseColors(
+    String uid,
+    String id,
+  ) => _save(uid, incomeExpenseColorsField, id);
+
+  @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => _save(uid, bookOpeningViewField, view.wireName);
+
+  @override
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
+      _save(uid, widgetOpacityField, percent);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(

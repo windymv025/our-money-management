@@ -59,6 +59,31 @@ void main() {
       expect(QuickRecordWidgetData.fromJsonString(data.toJsonString()), data);
     });
 
+    test('carries the opacity of the background, opaque by default', () {
+      expect(_data().opacityPercent, 100);
+      final json = _data().toJsonString();
+      expect(json, contains('"opacity":100'));
+      final clear = QuickRecordWidgetData.fromJsonString(
+        json.replaceFirst('"opacity":100', '"opacity":80'),
+      );
+      expect(clear?.opacityPercent, 80);
+      for (final bad in ['70', '85', '"x"', 'null']) {
+        final read = QuickRecordWidgetData.fromJsonString(
+          json.replaceFirst('"opacity":100', '"opacity":$bad'),
+        );
+        expect(read?.opacityPercent, 100, reason: bad);
+      }
+    });
+
+    test('a store without an opacity is read as opaque', () {
+      final without = _data().toJsonString().replaceFirst(',"opacity":100', '');
+      expect(without, isNot(contains('opacity')));
+      expect(
+        QuickRecordWidgetData.fromJsonString(without)?.opacityPercent,
+        100,
+      );
+    });
+
     test('a view-only store carries no button', () {
       final data = _data(canRecord: false);
       final read = QuickRecordWidgetData.fromJsonString(data.toJsonString());

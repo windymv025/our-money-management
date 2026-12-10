@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -23,6 +26,7 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/services/quick_record_surface.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/book_harness.dart';
@@ -32,6 +36,7 @@ import '../../support/fake_error_reporter.dart';
 import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_members_repository.dart';
+import '../../support/fake_quick_record_surface.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
 import '../../support/shell_harness.dart';
@@ -54,6 +59,16 @@ class _RefusingRepository implements UserSettingsRepository {
   ) => saver.saveLanguage(uid, language);
 
   @override
+  Future<Result<void, Failure>> saveBookOpeningView(
+    String uid,
+    BookOpeningView view,
+  ) => saver.saveBookOpeningView(uid, view);
+
+  @override
+  Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
+      saver.saveWidgetOpacity(uid, percent);
+
+  @override
   Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme) =>
       saver.saveTheme(uid, theme);
 
@@ -64,6 +79,12 @@ class _RefusingRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
       saver.saveThemeScheme(uid, name);
+
+  @override
+  Future<Result<void, Failure>> saveIncomeExpenseColors(
+    String uid,
+    String id,
+  ) => saver.saveIncomeExpenseColors(uid, id);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(
@@ -82,7 +103,10 @@ Future<void> _pumpSettings(
   double textScale = 1,
   Locale locale = const Locale('vi'),
   RecordingErrorReporter? reporter,
+  QuickRecordSurface? quickRecord,
+  List<Override> overrides = const [],
 }) => pumpAuthApp(
+  overrides: overrides,
   tester,
   auth: FakeAuthService.signedIn(),
   settings: settings,
@@ -92,6 +116,7 @@ Future<void> _pumpSettings(
   textScale: textScale,
   locale: locale,
   reporter: reporter,
+  quickRecord: quickRecord,
 );
 
 /// The [SettingsChoiceRow] showing [label].
@@ -405,6 +430,100 @@ void main() {
   });
 
   group('appearance', () {
+    testWidgets('the opening view of the Sổ: Ngày by default, Lịch is saved', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+      const key = ValueKey('settings-book-opening-view');
+      expect(find.text(vi.settingsBookOpeningViewRow), findsOneWidget);
+      expect(_valueOf(tester, key), vi.bookViewDay);
+
+      await _choose(tester, key, vi.bookViewCalendar);
+
+      expect(_valueOf(tester, key), vi.bookViewCalendar);
+      expect(settings.calls.single.method, FakeSettingsMethod.bookOpeningView);
+      expect(settings.calls.single.value, BookOpeningView.calendar);
+      expect(settings.settings?.bookOpeningView, BookOpeningView.calendar);
+    });
+
+    testWidgets('the widget opacity: 100% by default, a lower level is saved', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(
+        tester,
+        settings: settings,
+        quickRecord: FakeQuickRecordSurface(),
+      );
+      const key = ValueKey('settings-widget-opacity');
+      expect(find.text(vi.settingsWidgetOpacityRow), findsOneWidget);
+      expect(_valueOf(tester, key), vi.settingsTextSizeValue(100));
+
+      await _choose(tester, key, vi.settingsTextSizeValue(80));
+
+      expect(_valueOf(tester, key), vi.settingsTextSizeValue(80));
+      expect(settings.calls.single.method, FakeSettingsMethod.widgetOpacity);
+      expect(settings.calls.single.value, 80);
+      expect(settings.settings?.widgetOpacityPercent, 80);
+    });
+
+    testWidgets('clearing note suggestions asks first and clears on confirm', (
+      tester,
+    ) async {
+      final suggestions = MemoryNoteSuggestionRepository();
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        overrides: [
+          noteSuggestionRepositoryProvider.overrideWithValue(suggestions),
+        ],
+      );
+      const key = ValueKey('settings-clear-note-suggestions');
+      expect(find.text(vi.settingsClearNoteSuggestionsRow), findsOneWidget);
+
+      await _open(tester, key);
+      expect(find.text(vi.settingsClearNoteSuggestionsMessage), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('clear-note-suggestions-cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(suggestions.clears, isEmpty);
+
+      await _open(tester, key);
+      await tester.tap(
+        find.byKey(const ValueKey('clear-note-suggestions-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(suggestions.clears.single.uid, testUser.uid);
+    });
+
+    testWidgets('the widget opacity offers only levels that keep contrast', (
+      tester,
+    ) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        quickRecord: FakeQuickRecordSurface(),
+      );
+      await _open(tester, const ValueKey('settings-widget-opacity'));
+      for (final percent in [100, 90, 80]) {
+        expect(_row(vi.settingsTextSizeValue(percent)), findsOneWidget);
+      }
+      expect(_row(vi.settingsTextSizeValue(70)), findsNothing);
+    });
+
+    testWidgets('the widget opacity row is not there without widgets (web)', (
+      tester,
+    ) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+      expect(
+        find.byKey(const ValueKey('settings-widget-opacity')),
+        findsNothing,
+      );
+      expect(find.text(vi.settingsWidgetOpacityRow), findsNothing);
+    });
+
     testWidgets('Sáng, Tối and Theo hệ thống change the theme', (tester) async {
       final settings = FakeUserSettingsRepository();
       await _pumpSettings(tester, settings: settings);

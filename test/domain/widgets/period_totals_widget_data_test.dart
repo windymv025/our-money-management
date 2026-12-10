@@ -36,6 +36,30 @@ void main() {
       expect(PeriodTotalsWidgetData.fromJsonString(data.toJsonString()), data);
     });
 
+    test('carries the opacity of the background, opaque by default', () {
+      expect(_data().opacityPercent, 100);
+      final json = _data().toJsonString();
+      expect(json, contains('"opacity":100'));
+      expect(
+        PeriodTotalsWidgetData.fromJsonString(
+          json.replaceFirst('"opacity":100', '"opacity":90'),
+        )?.opacityPercent,
+        90,
+      );
+      expect(
+        PeriodTotalsWidgetData.fromJsonString(
+          json.replaceFirst('"opacity":100', '"opacity":55'),
+        )?.opacityPercent,
+        100,
+      );
+      expect(
+        PeriodTotalsWidgetData.fromJsonString(
+          json.replaceFirst(',"opacity":100', ''),
+        )?.opacityPercent,
+        100,
+      );
+    });
+
     test('without figures stays without figures', () {
       final read = PeriodTotalsWidgetData.fromJsonString(
         _data(figures: false).toJsonString(),

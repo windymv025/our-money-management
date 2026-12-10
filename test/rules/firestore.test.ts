@@ -449,6 +449,165 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('income_expense_colors (Story 13.1)', () => {
+    const IDS = ['green_red', 'blue_red', 'red_green', 'teal_orange', 'blue_orange'];
+
+    it('the owner can create it and change it between the known ids', async () => {
+      await assertSucceeds(userDoc('u-iec-create').set({ income_expense_colors: 'blue_red' }, { merge: true }));
+      await seedUser('u-iec', { locale: 'vi' });
+      const ref = userDoc('u-iec');
+      for (const income_expense_colors of IDS) {
+        await assertSucceeds(ref.set({ income_expense_colors }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ income_expense_colors: 'red_green' }));
+    });
+
+    it('refuses an unknown id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { income_expense_colors: '' },
+        { income_expense_colors: 'zzz' },
+        { income_expense_colors: 'GREEN_RED' },
+        { income_expense_colors: 'green_red ' },
+        { income_expense_colors: null },
+        { income_expense_colors: 1 },
+        { income_expense_colors: true },
+        { income_expense_colors: ['green_red'] },
+      ];
+      await seedUser('u-iec-invalid', { income_expense_colors: 'green_red' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-iec-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-iec-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-iec-remove', { locale: 'vi', income_expense_colors: 'blue_orange' });
+      await assertFails(userDoc('u-iec-remove').set({ locale: 'vi' }));
+    });
+
+    it('keeps theme_scheme and the other settings working next to it', async () => {
+      await seedUser('u-iec-next', { theme_scheme: 'money', income_expense_colors: 'teal_orange' });
+      await assertSucceeds(userDoc('u-iec-next').set({ theme_scheme: 'sakura' }, { merge: true }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-iec-victim', { income_expense_colors: 'green_red' });
+      await assertFails(userDoc('u-iec-victim', 'someone-else').set({ income_expense_colors: 'red_green' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-iec-victim').set({ income_expense_colors: 'red_green' }, { merge: true }));
+    });
+  });
+
+  describe('note_suggestions_cleared_at (Story 13.4)', () => {
+    it('the owner can create it and move it', async () => {
+      await assertSucceeds(userDoc('u-nsc-create').set({ note_suggestions_cleared_at: Timestamp.now() }, { merge: true }));
+      await seedUser('u-nsc', { locale: 'vi' });
+      const ref = userDoc('u-nsc');
+      await assertSucceeds(ref.set({ note_suggestions_cleared_at: Timestamp.fromMillis(1) }, { merge: true }));
+      await assertSucceeds(ref.update({ note_suggestions_cleared_at: Timestamp.now() }));
+    });
+
+    it('refuses a value that is not a timestamp, and removing it', async () => {
+      await seedUser('u-nsc-invalid', { note_suggestions_cleared_at: Timestamp.fromMillis(1) });
+      for (const value of ['2026-12-11', 1_700_000_000_000, null, true]) {
+        await assertFails(userDoc('u-nsc-invalid').set({ note_suggestions_cleared_at: value }, { merge: true }));
+      }
+      await assertFails(userDoc('u-nsc-invalid').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-nsc-victim', { locale: 'vi' });
+      const at = { note_suggestions_cleared_at: Timestamp.now() };
+      await assertFails(userDoc('u-nsc-victim', 'someone-else').set(at, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-nsc-victim').set(at, { merge: true }));
+    });
+  });
+
+  describe('widget_opacity (Story 13.3)', () => {
+    it('the owner can create it and change it between the allowed levels', async () => {
+      await assertSucceeds(userDoc('u-wo-create').set({ widget_opacity: 80 }, { merge: true }));
+      await seedUser('u-wo', { locale: 'vi' });
+      const ref = userDoc('u-wo');
+      for (const level of [80, 90, 100]) {
+        await assertSucceeds(ref.set({ widget_opacity: level }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ widget_opacity: 90 }));
+    });
+
+    it('refuses any other value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { widget_opacity: 0 },
+        { widget_opacity: 60 },
+        { widget_opacity: 70 },
+        { widget_opacity: 50 },
+        { widget_opacity: 65 },
+        { widget_opacity: 110 },
+        { widget_opacity: -10 },
+        { widget_opacity: 70.5 },
+        { widget_opacity: '70' },
+        { widget_opacity: null },
+        { widget_opacity: true },
+        { widget_opacity: [70] },
+      ];
+      await seedUser('u-wo-invalid', { widget_opacity: 100 });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-wo-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-wo-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-wo-remove', { locale: 'vi', widget_opacity: 70 });
+      await assertFails(userDoc('u-wo-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-wo-victim', { widget_opacity: 100 });
+      await assertFails(userDoc('u-wo-victim', 'someone-else').set({ widget_opacity: 70 }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-wo-victim').set({ widget_opacity: 70 }, { merge: true }));
+    });
+  });
+
+  describe('book_opening_view (Story 13.2)', () => {
+    it('the owner can create it and change it between day and calendar', async () => {
+      await assertSucceeds(userDoc('u-bov-create').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await seedUser('u-bov', { locale: 'vi' });
+      const ref = userDoc('u-bov');
+      await assertSucceeds(ref.set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertSucceeds(ref.set({ book_opening_view: 'day' }, { merge: true }));
+      await assertSucceeds(ref.update({ book_opening_view: 'calendar' }));
+    });
+
+    it('refuses another id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { book_opening_view: '' },
+        { book_opening_view: 'week' },
+        { book_opening_view: 'zzz' },
+        { book_opening_view: 'Day' },
+        { book_opening_view: 'day ' },
+        { book_opening_view: null },
+        { book_opening_view: 1 },
+        { book_opening_view: true },
+        { book_opening_view: ['day'] },
+      ];
+      await seedUser('u-bov-invalid', { book_opening_view: 'day' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-bov-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-bov-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-bov-remove', { locale: 'vi', book_opening_view: 'calendar' });
+      await assertFails(userDoc('u-bov-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-bov-victim', { book_opening_view: 'day' });
+      await assertFails(userDoc('u-bov-victim', 'someone-else').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-bov-victim').set({ book_opening_view: 'calendar' }, { merge: true }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';
@@ -622,7 +781,7 @@ describe('users/{uid}/clock/now (Story 3.12)', () => {
 // The note suggestions of one user (Story 3.15):
 // `users/{uid}/note_suggestions/{id}` holding exactly `id`, `household_id`,
 // `text` and `last_used_at`, listed only with a `limit` of at most 500,
-// never deleted by a client.
+// deleted only by the owner (Story 13.4).
 describe('users/{uid}/note_suggestions (Story 3.15)', () => {
   const HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa01';
   const OTHER_HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa02';
@@ -776,10 +935,19 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     }
   });
 
-  it('nobody deletes one from a client, not even the owner', async () => {
+  it('only the owner deletes one (Story 13.4)', async () => {
     const id = await seedSuggestion('u-ns-delete');
-    await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
     await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+    await assertFails(signedOut().firestore().doc(`users/u-ns-delete/note_suggestions/${id}`).delete());
+    await assertSucceeds(suggestionsOf('u-ns-delete').doc(id).delete());
+  });
+
+  it('the owner deletes a batch of them (Story 13.4)', async () => {
+    const ids = [await seedSuggestion('u-ns-clear'), await seedSuggestion('u-ns-clear')];
+    const db = testEnv.authenticatedContext('u-ns-clear').firestore();
+    const batch = db.batch();
+    for (const id of ids) batch.delete(db.doc(`users/u-ns-clear/note_suggestions/${id}`));
+    await assertSucceeds(batch.commit());
   });
 });
 
@@ -977,6 +1145,10 @@ describe('a deleted account (Story 5.4)', () => {
   it('refuses writing the clock', async () => {
     await assertFails(gone().doc(`users/${GONE}/clock/now`).set({ at: serverTimestamp() }));
     await assertFails(gone().doc(`users/${GONE}/clock/now`).update({ at: serverTimestamp() }));
+  });
+
+  it('refuses deleting a note suggestion', async () => {
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).delete());
   });
 
   it('refuses writing a note suggestion, new or stored', async () => {

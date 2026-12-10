@@ -84,6 +84,12 @@ class PeriodTotalsWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(id, views)
         }
 
+        /** The alpha (0-255) of the widget background from the stored percent; opaque without one. */
+        private fun backgroundAlpha(data: JSONObject?): Int {
+            val percent = data?.optInt("opacity", 100) ?: 100
+            return Math.round(percent.coerceIn(0, 100) * 255 / 100f)
+        }
+
         private fun openHome(context: Context): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -116,6 +122,7 @@ class PeriodTotalsWidgetProvider : AppWidgetProvider() {
             palette: Palette?,
             appName: String?,
             note: String?,
+            alpha: Int = 255,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_period_totals)
             val name = appName ?: context.getString(R.string.app_name)
@@ -130,6 +137,7 @@ class PeriodTotalsWidgetProvider : AppWidgetProvider() {
                 "setColorFilter",
                 palette?.surface ?: neutralSurface(context),
             )
+            views.setInt(R.id.totals_background, "setImageAlpha", alpha)
             views.setTextColor(R.id.totals_message, palette?.onSurface ?: neutralOnSurface(context))
             views.setOnClickPendingIntent(R.id.totals_root, openHome(context))
             return views
@@ -141,16 +149,18 @@ class PeriodTotalsWidgetProvider : AppWidgetProvider() {
             val appName = data.optString("app_name").ifEmpty { null }
             val palette = Palette.from(
                 data.optJSONObject(if (isNight(context)) "dark" else "light"),
-            ) ?: return messageViews(context, null, appName, null)
+            ) ?: return messageViews(context, null, appName, null, backgroundAlpha(data))
+            val alpha = backgroundAlpha(data)
             val figures = data.optJSONObject("figures")
-                ?: return messageViews(context, palette, appName, data.optString("note"))
+                ?: return messageViews(context, palette, appName, data.optString("note"), alpha)
             if (!figures.has("income") || !figures.has("expense") || !figures.has("remaining")) {
-                return messageViews(context, palette, appName, null)
+                return messageViews(context, palette, appName, null, alpha)
             }
             val views = RemoteViews(context.packageName, R.layout.widget_period_totals)
             views.setViewVisibility(R.id.totals_message, View.GONE)
             views.setViewVisibility(R.id.totals_content, View.VISIBLE)
             views.setInt(R.id.totals_background, "setColorFilter", palette.surface)
+            views.setInt(R.id.totals_background, "setImageAlpha", alpha)
             val width = manager.getAppWidgetOptions(id)
                 .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
             val narrow = width in 1 until MIN_WIDTH_FOR_COLUMNS_DP

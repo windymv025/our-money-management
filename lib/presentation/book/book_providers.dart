@@ -21,6 +21,8 @@ import 'package:our_money/domain/reports/book_days.dart'
     show recentEntries;
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/carry_over.dart';
+import 'package:our_money/domain/settings/user_settings.dart'
+    show BookOpeningView;
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -181,12 +183,28 @@ CalendarDay _addYears(CalendarDay day, int years) {
 /// household opens. Kept while the app runs, never stored.
 @Riverpod(keepAlive: true)
 class BookSelection extends _$BookSelection {
+  bool _openingViewApplied = false;
+
   @override
   BookChoice build() {
     ref.watch(
       currentHouseholdProvider.select((household) => household.value?.id),
     );
+    _openingViewApplied = false;
     return const BookChoice();
+  }
+
+  /// Whether the opening view of this session (and household) was applied.
+  bool get openingViewApplied => _openingViewApplied;
+
+  /// Starts the book on [view] (Story 13.2), once per session and household:
+  /// only while the choice is still the untouched default, so a switch the
+  /// user made is never overridden.
+  void applyOpeningView(BookOpeningView view) {
+    if (_openingViewApplied) return;
+    _openingViewApplied = true;
+    if (state != const BookChoice()) return;
+    if (view == BookOpeningView.calendar) selectMode(BookViewMode.calendar);
   }
 
   /// Shows the range as [mode]; the day list starts at its top.
