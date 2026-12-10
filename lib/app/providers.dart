@@ -9,13 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
+import 'package:our_money/data/memory/memory_app_lock_repository.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/attachments/attachment_uploader.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
@@ -41,6 +45,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
@@ -60,9 +65,11 @@ import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/attachment_storage.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
@@ -74,6 +81,7 @@ import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
 import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
 import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
 import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
+import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/pending_photo_store.dart';
@@ -81,6 +89,10 @@ import 'package:our_money/services/photo_compressor.dart';
 import 'package:our_money/services/photo_picker.dart';
 import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:our_money/services/secure_window.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -784,10 +796,26 @@ Stream<bool> isOnline(Ref ref) =>
 LocalDataRepository localDataRepository(Ref ref) =>
     throw UnimplementedError('localDataRepositoryProvider must be overridden.');
 
-/// The app's single [PushService]: [NoopPushService] until push
-/// notifications exist (Story 12.3).
+/// The app's single [PushService] (Story 12.3): removes this browser's Web
+/// Push token, from the reminder settings of this device and from the
+/// browser. Nothing to remove where the reminder is not Web Push.
 @Riverpod(keepAlive: true)
-PushService pushService(Ref ref) => const NoopPushService();
+PushService pushService(Ref ref) => DevicePushService(
+  scheduler: ref.watch(reminderSchedulerProvider),
+  clearStoredToken: () async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    final id = await ref.read(deviceIdStoreProvider).read();
+    // No token in the document: nothing to remove (and no document to
+    // update, which the rules refuse).
+    final saved = await ref
+        .read(reminderSettingsRepositoryProvider)
+        .watch(uid, id)
+        .first;
+    if (saved.pushToken == null) return;
+    await ref.read(reminderSettingsRepositoryProvider).clearPushToken(uid, id);
+  },
+);
 
 /// Reloads the web page; does nothing on other platforms.
 typedef PageReloader = void Function();
@@ -818,6 +846,62 @@ AppRestarter appRestarter(Ref ref) =>
 @Riverpod(keepAlive: true)
 HomeScreenHintService homeScreenHintService(Ref ref) =>
     const NoHomeScreenHintService();
+
+/// Where the device keeps the app lock (FR-2, Story 12.1): in memory by
+/// default; `bootstrap` overrides it with `shared_preferences`. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+AppLockRepository appLockRepository(Ref ref) => MemoryAppLockRepository();
+
+/// The app lock read from the device before the app runs, so the first frame
+/// is already covered: `null` (no lock) by default; `bootstrap` overrides it.
+@Riverpod(keepAlive: true)
+AppLockConfig? initialAppLock(Ref ref) => null;
+
+/// The device's biometrics, for the app lock: none by default; `bootstrap`
+/// overrides it. Tests override it.
+@Riverpod(keepAlive: true)
+BiometricAuthenticator biometricAuthenticator(Ref ref) =>
+    const NoBiometricAuthenticator();
+
+/// The Android window protection of the app lock (`FLAG_SECURE`): none by
+/// default; `bootstrap` overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+SecureWindow secureWindow(Ref ref) => const NoSecureWindow();
+
+/// The daily reminder of this device (Story 12.2): no local reminders by
+/// default (web, tests); `bootstrap` overrides it on Android. Tests override
+/// it.
+@Riverpod(keepAlive: true)
+ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
+
+/// The surface outside the app that starts a quick record, the Android widget
+/// (Story 12.4): none by default; `bootstrap` overrides it on Android. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+QuickRecordSurface quickRecordSurface(Ref ref) => const NoQuickRecordSurface();
+
+/// The shortcuts of the app icon (Story 12.8): none by default; `bootstrap`
+/// overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+AppShortcuts appShortcuts(Ref ref) => const NoAppShortcuts();
+
+/// The ongoing quick-record notification (Story 12.6): none by default;
+/// `bootstrap` overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+QuickNotification quickNotification(Ref ref) => const NoQuickNotification();
+
+/// Where the reminder of this user on this device is kept
+/// (`users/{uid}/devices/{deviceId}`): in memory by default; `bootstrap`
+/// overrides it with the Firestore adapter. Tests override it.
+@Riverpod(keepAlive: true)
+ReminderSettingsRepository reminderSettingsRepository(Ref ref) =>
+    MemoryReminderSettingsRepository();
+
+/// Where this device keeps its ID (a UUID v7): a fixed one by default;
+/// `bootstrap` overrides it with `shared_preferences`. Tests override it.
+@Riverpod(keepAlive: true)
+DeviceIdStore deviceIdStore(Ref ref) => const MemoryDeviceIdStore();
 
 /// The app's single [FeatureFlags]: [BundledFeatureFlags] (the bundled
 /// defaults) unless `bootstrap` overrides it with Remote Config. Tests

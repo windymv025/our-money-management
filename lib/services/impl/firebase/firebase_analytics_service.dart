@@ -27,6 +27,22 @@ class FirebaseAnalyticsService implements AnalyticsService {
       // Firebase did not start, or the SDK failed: nothing to switch.
     }
   }
+
+  @override
+  Future<void> logAnnouncementEvent(
+    AnnouncementEvent event, {
+    required String announcementId,
+  }) async {
+    try {
+      final analytics = _analyticsOverride ?? FirebaseAnalytics.instance;
+      await analytics.logEvent(
+        name: event.eventName,
+        parameters: {announcementIdParameter: announcementId},
+      );
+    } on Object {
+      // Statistics never get in the way of the app.
+    }
+  }
 }
 
 /// [AnalyticsService] for web, which has no Analytics (no `measurementId`):
@@ -37,4 +53,10 @@ class NoopAnalyticsService implements AnalyticsService {
 
   @override
   Future<void> setCollectionEnabled({required bool enabled}) async {}
+
+  @override
+  Future<void> logAnnouncementEvent(
+    AnnouncementEvent event, {
+    required String announcementId,
+  }) async {}
 }

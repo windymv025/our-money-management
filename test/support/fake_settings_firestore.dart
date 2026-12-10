@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 // Firestore marks its references sealed; a fake is fine in tests.
 // ignore: subtype_of_sealed_class
 /// A `users/{uid}` reference whose `set` fails with [error] (or succeeds),
-/// keeping every write. Only `set` is implemented.
+/// keeping every write. Only `set` and `update` are implemented.
 class FakeSettingsDoc extends Fake
     implements DocumentReference<Map<String, dynamic>> {
   /// Creates a reference whose writes fail with [error], when not `null`.
@@ -15,6 +15,16 @@ class FakeSettingsDoc extends Fake
 
   /// Every write: the data and the options.
   final List<(Map<String, dynamic>, SetOptions?)> writes = [];
+
+  /// Every `update`: the data.
+  final List<Map<Object, Object?>> updates = [];
+
+  @override
+  Future<void> update(Map<Object, Object?> data) {
+    updates.add(data);
+    final failure = error;
+    return failure == null ? Future.value() : Future.error(failure);
+  }
 
   @override
   Future<void> set(Map<String, dynamic> data, [SetOptions? options]) {

@@ -1,6 +1,7 @@
 // The receipt photo widgets of Story 11.4: the `photo-thumb`, the full-screen
 // viewer, and the photos on S12 (shown to a viewer too).
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,6 +131,7 @@ void main() {
       int count = 5,
       int initial = 1,
       List<int> missing = const [],
+      String? snackBarBefore,
     }) async {
       setUpTestView(tester);
       storage = FakeAttachmentStorage();
@@ -153,11 +155,20 @@ void main() {
             home: Builder(
               builder: (context) => Scaffold(
                 body: TextButton(
-                  onPressed: () => showPhotoViewer(
-                    context,
-                    photos: photos,
-                    initialIndex: initial,
-                  ),
+                  onPressed: () {
+                    if (snackBarBefore != null) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(snackBarBefore)));
+                    }
+                    unawaited(
+                      showPhotoViewer(
+                        context,
+                        photos: photos,
+                        initialIndex: initial,
+                      ),
+                    );
+                  },
                   child: const Text('open'),
                 ),
               ),
@@ -199,6 +210,15 @@ void main() {
       expect(find.text(_vi.photoViewerPosition(3, 3)), findsOneWidget);
       expect(button('photo-viewer-next').onPressed, isNull);
       await tester.tap(find.byKey(const ValueKey('photo-viewer-previous')));
+      await tester.pumpAndSettle();
+      expect(find.text(_vi.photoViewerPosition(2, 3)), findsOneWidget);
+    });
+
+    testWidgets('a snackbar of the screen below does not cover Trước / '
+        'Sau', (tester) async {
+      await openViewer(tester, count: 3, initial: 0, snackBarBefore: 'Đã lưu');
+      expect(find.text('Đã lưu'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('photo-viewer-next')));
       await tester.pumpAndSettle();
       expect(find.text(_vi.photoViewerPosition(2, 3)), findsOneWidget);
     });

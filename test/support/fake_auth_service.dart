@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -13,19 +16,26 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:our_money/services/secure_window.dart';
 
 import 'fake_account_repository.dart';
 import 'fake_analytics_service.dart';
@@ -323,7 +333,8 @@ class FakeAuthService implements AuthService {
 /// online. With [ledger], the open household's ledger syncs on it; the
 /// record drafts are kept in [recordDrafts] (by default in memory). The
 /// user's own account is [account] (by default a [FakeAccountRepository]
-/// without the tombstone).
+/// without the tombstone). [overrides] are applied last, for a provider
+/// no parameter covers.
 Widget appWithAuth(
   AuthService auth, {
   AccountRepository? account,
@@ -349,9 +360,19 @@ Widget appWithAuth(
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
   RecordDraftRepository? recordDrafts,
+  AppLockConfig? appLock,
+  BiometricAuthenticator? biometrics,
+  SecureWindow? secureWindow,
+  AppLockRepository? appLockRepository,
+  ReminderScheduler? reminders,
+  QuickRecordSurface? quickRecord,
+  QuickNotification? quickNotification,
+  AppShortcuts? shortcuts,
+  ReminderSettingsRepository? reminderSettings,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   bool withInviteOrigin = true,
+  List<Override> overrides = const [],
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
   overrides: [
@@ -405,6 +426,22 @@ Widget appWithAuth(
     if (ledger != null) ledgerBackendProvider.overrideWithValue(ledger),
     if (recordDrafts != null)
       recordDraftRepositoryProvider.overrideWithValue(recordDrafts),
+    if (appLock != null) initialAppLockProvider.overrideWithValue(appLock),
+    if (appLockRepository != null)
+      appLockRepositoryProvider.overrideWithValue(appLockRepository),
+    if (biometrics != null)
+      biometricAuthenticatorProvider.overrideWithValue(biometrics),
+    if (secureWindow != null)
+      secureWindowProvider.overrideWithValue(secureWindow),
+    if (reminders != null)
+      reminderSchedulerProvider.overrideWithValue(reminders),
+    if (quickRecord != null)
+      quickRecordSurfaceProvider.overrideWithValue(quickRecord),
+    if (shortcuts != null) appShortcutsProvider.overrideWithValue(shortcuts),
+    if (quickNotification != null)
+      quickNotificationProvider.overrideWithValue(quickNotification),
+    if (reminderSettings != null)
+      reminderSettingsRepositoryProvider.overrideWithValue(reminderSettings),
     flavorProvider.overrideWithValue(flavor),
     if (featureFlags != null)
       featureFlagsProvider.overrideWithValue(featureFlags),
@@ -412,6 +449,7 @@ Widget appWithAuth(
       runningAppVersionProvider.overrideWithValue(runningVersion),
     if (appUpdateLauncher != null)
       appUpdateLauncherProvider.overrideWithValue(appUpdateLauncher),
+    ...overrides,
   ],
   child: child,
 );

@@ -9,6 +9,8 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
+import 'package:our_money/domain/household/permissions.dart'
+    show HouseholdPermission;
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
@@ -919,6 +921,11 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   from the sign-in and consent screens to Home. S3 stays where it is: it
 ///   opens from S9 to create another household, and goes Home by itself
 ///   once the household it created is shown.
+/// - Signed in with a household, at S11 for a new transaction
+///   ([isNewTransactionPath]): a viewer or a Recorder whose writes are locked
+///   ([canRecord] `false`) goes Home; while the role is not known
+///   ([canRecord] `null`) the splash screen waits, keeping [location] in
+///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -929,6 +936,7 @@ String? authRedirect({
   required Uri location,
   String? pendingInviteCode,
   bool signingOut = false,
+  bool? canRecord = true,
 }) {
   if (signingOut) return null;
   final path = location.path;
@@ -966,12 +974,26 @@ String? authRedirect({
     return onCreateHousehold ? null : AppRoutes.createHousehold;
   }
   if (onSplash) {
-    return _safeFrom(location.queryParameters[AppRoutes.fromParameter]) ??
-        AppRoutes.home;
+    final from = _safeFrom(location.queryParameters[AppRoutes.fromParameter]);
+    // The role is not known yet: wait here; the redirect runs again once it
+    // is, and then opens `from`.
+    if (from != null &&
+        canRecord == null &&
+        isNewTransactionPath(Uri.parse(from).path)) {
+      return null;
+    }
+    return from ?? AppRoutes.home;
   }
   if (onSignIn || onConsent) return AppRoutes.home;
+  if (isNewTransactionPath(path)) {
+    if (canRecord == null) return _toSplash(location);
+    if (!canRecord) return AppRoutes.home;
+  }
   return null;
 }
+
+/// Whether [path] is S11 for a new transaction: `/transaction/new/<kind>`.
+bool isNewTransactionPath(String path) => path.startsWith('/transaction/new/');
 
 /// The splash screen keeping [location] in its `from` parameter, or `null`
 /// when [location] is the splash screen already.
@@ -1038,6 +1060,18 @@ String? _safeFrom(String? from) {
 void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
     router.go(AppRoutes.home);
 
+/// Counts the times the router sent a viewer, or a Recorder whose writes are
+/// locked, from S11 to Home (Story 12.2): the app shows "Vai trò Người xem
+/// không ghi được Giao dịch" each time it changes.
+@Riverpod(keepAlive: true)
+class RecordBlockedNotice extends _$RecordBlockedNotice {
+  @override
+  int build() => 0;
+
+  /// Counts one more refusal.
+  void notify() => state++;
+}
+
 /// The app's single [GoRouter]. It opens on [AppRoutes.home] (a deep link,
 /// such as `/reports` on the web, opens its own route instead), and
 /// [authRedirect] sends it to the splash, sign-in, consent, S3 or S4 screen
@@ -1062,6 +1096,8 @@ GoRouter router(Ref ref) {
   );
   final household = ValueNotifier<AsyncValue<String?>>(const AsyncLoading());
   final signingOut = ValueNotifier<bool>(false);
+  // Whether the user may record, `null` while the role is not known.
+  final canRecord = ValueNotifier<bool?>(null);
   // The location of the last redirect.
   Uri? lastLocation;
   ref
@@ -1081,6 +1117,13 @@ GoRouter router(Ref ref) {
       fireImmediately: true,
     )
     ..listen(
+      currentHouseholdProvider,
+      (_, next) => canRecord.value = next.value?.can(
+        HouseholdPermission.recordTransactions,
+      ),
+      fireImmediately: true,
+    )
+    ..listen(
       signOutControllerProvider,
       (_, next) => signingOut.value = next == SignOutPhase.signingOut,
       fireImmediately: true,
@@ -1089,7 +1132,13 @@ GoRouter router(Ref ref) {
     initialLocation: AppRoutes.home,
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
-    refreshListenable: Listenable.merge([auth, consent, household, signingOut]),
+    refreshListenable: Listenable.merge([
+      auth,
+      consent,
+      household,
+      signingOut,
+      canRecord,
+    ]),
     redirect: (_, state) {
       final location = state.uri;
       final pending = ref.read(pendingInviteCodeProvider);
@@ -1107,14 +1156,26 @@ GoRouter router(Ref ref) {
           }
         });
       }
-      return authRedirect(
+      final target = authRedirect(
         auth: auth.value,
         consent: consent.value,
         household: household.value,
         location: location,
         pendingInviteCode: code ?? pending,
         signingOut: signingOut.value,
+        canRecord: canRecord.value,
       );
+      if (arrived &&
+          target == AppRoutes.home &&
+          canRecord.value == false &&
+          isNewTransactionPath(location.path)) {
+        scheduleMicrotask(() {
+          if (ref.mounted) {
+            ref.read(recordBlockedNoticeProvider.notifier).notify();
+          }
+        });
+      }
+      return target;
     },
   );
   ref.onDispose(() {
@@ -1123,6 +1184,7 @@ GoRouter router(Ref ref) {
     consent.dispose();
     household.dispose();
     signingOut.dispose();
+    canRecord.dispose();
   });
   return router;
 }

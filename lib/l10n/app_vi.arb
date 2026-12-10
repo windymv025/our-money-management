@@ -7590,5 +7590,401 @@
   "shortcutsRowSaveAny": "Lưu từ mọi trường của form ghi",
   "@shortcutsRowSaveAny": {
     "description": "Shortcut list row."
+  },
+  "appLockHeading": "Bảo mật",
+  "@appLockHeading": {
+    "description": "Settings: group heading of the app lock."
+  },
+  "appLockRowLabel": "Khoá app bằng PIN",
+  "@appLockRowLabel": {
+    "description": "Settings: switch row that turns the app lock on or off."
+  },
+  "appLockRowHelper": "Che màn hình khi bạn rời app. Đây là màn che, không phải mã hoá.",
+  "@appLockRowHelper": {
+    "description": "Settings: helper line under the app lock switch."
+  },
+  "appLockTimeoutLabel": "Hỏi lại PIN",
+  "@appLockTimeoutLabel": {
+    "description": "Settings: row and sheet title for how long away asks for the PIN again."
+  },
+  "appLockTimeoutImmediately": "Ngay khi quay lại app",
+  "@appLockTimeoutImmediately": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneMinute": "Sau 1 phút",
+  "@appLockTimeoutOneMinute": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFiveMinutes": "Sau 5 phút",
+  "@appLockTimeoutFiveMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFifteenMinutes": "Sau 15 phút",
+  "@appLockTimeoutFifteenMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneHour": "Sau 1 giờ",
+  "@appLockTimeoutOneHour": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFourHours": "Sau 4 giờ",
+  "@appLockTimeoutFourHours": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOnlyWhenLeaving": "Chỉ khi rời app",
+  "@appLockTimeoutOnlyWhenLeaving": {
+    "description": "App lock timeout choice: asks only after the app was closed and opened again."
+  },
+  "appLockBiometricLabel": "Mở khoá bằng sinh trắc",
+  "@appLockBiometricLabel": {
+    "description": "Settings: switch row for fingerprint, face or WebAuthn unlock."
+  },
+  "appLockBiometricHelper": "Vân tay hoặc khuôn mặt của thiết bị. PIN vẫn dùng được.",
+  "@appLockBiometricHelper": {
+    "description": "Settings: helper line under the biometrics switch."
+  },
+  "appLockBiometricFailed": "Thiết bị này chưa bật được sinh trắc.",
+  "@appLockBiometricFailed": {
+    "description": "Settings: snackbar when biometrics could not be set up."
+  },
+  "appLockBiometricReason": "Mở khoá OurMoney",
+  "@appLockBiometricReason": {
+    "description": "Reason shown by the system biometric prompt."
+  },
+  "appLockSetupTitle": "Bật khoá app",
+  "@appLockSetupTitle": {
+    "description": "Title of the app lock setup screen."
+  },
+  "appLockSetupEnterPin": "Đặt PIN từ 4 đến 6 chữ số",
+  "@appLockSetupEnterPin": {
+    "description": "Setup step: enter the new PIN."
+  },
+  "appLockSetupConfirmPin": "Nhập lại PIN",
+  "@appLockSetupConfirmPin": {
+    "description": "Setup step: repeat the new PIN."
+  },
+  "appLockSetupMismatch": "Hai lần nhập không giống nhau. Hãy đặt lại.",
+  "@appLockSetupMismatch": {
+    "description": "Setup: the repeated PIN differs."
+  },
+  "appLockSetupTimeoutTitle": "Hỏi lại PIN sau bao lâu?",
+  "@appLockSetupTimeoutTitle": {
+    "description": "Setup step: choose the timeout."
+  },
+  "appLockSetupBiometricTitle": "Dùng sinh trắc để mở khoá?",
+  "@appLockSetupBiometricTitle": {
+    "description": "Setup step: offer biometrics."
+  },
+  "appLockSetupBiometricBody": "Bạn vẫn có thể nhập PIN bất cứ lúc nào.",
+  "@appLockSetupBiometricBody": {
+    "description": "Setup step: biometrics offer, explanation."
+  },
+  "appLockSetupUseBiometric": "Dùng sinh trắc",
+  "@appLockSetupUseBiometric": {
+    "description": "Setup: button to turn biometrics on."
+  },
+  "appLockSetupSkipBiometric": "Không dùng",
+  "@appLockSetupSkipBiometric": {
+    "description": "Setup: button to skip biometrics."
+  },
+  "appLockSetupContinue": "Tiếp tục",
+  "@appLockSetupContinue": {
+    "description": "Setup: button to the next step."
+  },
+  "appLockSetupTurnOn": "Bật khoá",
+  "@appLockSetupTurnOn": {
+    "description": "Setup: button that turns the lock on."
+  },
+  "appLockDisableTitle": "Tắt khoá app",
+  "@appLockDisableTitle": {
+    "description": "Title of the screen that asks for the PIN before turning the lock off."
+  },
+  "appLockDisablePrompt": "Nhập PIN để tắt khoá",
+  "@appLockDisablePrompt": {
+    "description": "Prompt of the screen that asks for the PIN before turning the lock off."
+  },
+  "pinPadConfirm": "Xác nhận",
+  "@pinPadConfirm": {
+    "description": "PIN pad: confirm key."
+  },
+  "pinPadDelete": "Xoá số cuối",
+  "@pinPadDelete": {
+    "description": "PIN pad: backspace key, read by screen readers."
+  },
+  "pinPadEntered": "Đã nhập {count} trên {total}",
+  "@pinPadEntered": {
+    "description": "PIN pad: how many digits were entered, read by screen readers; never the digits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pinPadFieldLabel": "PIN",
+  "@pinPadFieldLabel": {
+    "description": "PIN pad: label of the PIN field on the web."
+  },
+  "pinPadBiometricKey": "Mở khoá bằng sinh trắc",
+  "@pinPadBiometricKey": {
+    "description": "PIN pad: biometric key, read by screen readers."
+  },
+  "pinWrong": "PIN không đúng",
+  "@pinWrong": {
+    "description": "PIN pad: the PIN is wrong."
+  },
+  "pinWaiting": "Nhập sai nhiều lần. Thử lại sau {seconds} giây.",
+  "@pinWaiting": {
+    "description": "PIN pad: too many wrong PINs in a row.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lockScreenTitle": "Nhập PIN để mở OurMoney",
+  "@lockScreenTitle": {
+    "description": "S6: title of the lock screen."
+  },
+  "lockForgotPin": "Quên PIN?",
+  "@lockForgotPin": {
+    "description": "S6: link for a forgotten PIN."
+  },
+  "lockForgotBody": "Bạn sẽ đăng nhập lại để đặt PIN mới. Dữ liệu trên máy, kể cả Giao dịch chưa đồng bộ, được giữ nguyên.",
+  "@lockForgotBody": {
+    "description": "S6: explains what Forgot PIN does."
+  },
+  "lockForgotConfirm": "Đăng nhập lại để đặt PIN mới",
+  "@lockForgotConfirm": {
+    "description": "S6: button that signs out so the user can sign in again."
+  },
+  "lockForgotBack": "Quay lại",
+  "@lockForgotBack": {
+    "description": "S6: button back to the PIN pad."
+  },
+  "lockForgotFailed": "Không đăng xuất được. Hãy thử lại.",
+  "@lockForgotFailed": {
+    "description": "S6: signing out for a forgotten PIN failed."
+  },
+  "reminderHeading": "Nhắc ghi sổ",
+  "@reminderHeading": {
+    "description": "Settings: group heading of the daily bookkeeping reminder."
+  },
+  "reminderRowLabel": "Nhắc ghi sổ hằng ngày",
+  "@reminderRowLabel": {
+    "description": "Settings: switch row of the daily reminder."
+  },
+  "reminderRowHelper": "Một thông báo mỗi ngày vào giờ bạn chọn, cả khi mất mạng.",
+  "@reminderRowHelper": {
+    "description": "Settings: helper of the reminder switch."
+  },
+  "reminderTimeLabel": "Giờ nhắc",
+  "@reminderTimeLabel": {
+    "description": "Settings: row that picks the time of the reminder."
+  },
+  "reminderDeniedHelper": "Thông báo của OurMoney đang bị chặn. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@reminderDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission."
+  },
+  "reminderSaveFailed": "Không lưu được cài đặt",
+  "@reminderSaveFailed": {
+    "description": "Settings: snackbar when the reminder setting could not be saved."
+  },
+  "reminderNotificationTitle": "Đến giờ ghi sổ",
+  "@reminderNotificationTitle": {
+    "description": "Title of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationBody": "Dành ít phút ghi lại các giao dịch hôm nay nhé.",
+  "@reminderNotificationBody": {
+    "description": "Body of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationAction": "Ghi ngay",
+  "@reminderNotificationAction": {
+    "description": "Action button of the reminder notification that opens the expense form."
+  },
+  "reminderWebHelper": "Một thông báo mỗi ngày vào giờ bạn chọn. Có thể trễ hoặc không tới; cần mạng lúc đến giờ.",
+  "@reminderWebHelper": {
+    "description": "Settings (web): helper of the reminder switch; says the Web Push is best effort and needs the network."
+  },
+  "reminderDeniedWebHelper": "Trình duyệt đang chặn thông báo của OurMoney. Hãy cho phép trong cài đặt trang web của trình duyệt, rồi quay lại để bật.",
+  "@reminderDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission."
+  },
+  "reminderNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi nhắc cho app đã thêm vào màn hình chính. Chạm nút Chia sẻ, chọn \"Thêm vào MH chính\", rồi mở OurMoney từ màn hình chính để bật nhắc.",
+  "@reminderNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the reminder switch is off in an iPhone Safari tab, and how to add the app to the Home Screen."
+  },
+  "reminderUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo nhắc. Trên iPhone cần iOS 16.4 trở lên.",
+  "@reminderUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the reminder switch is off when the browser cannot receive Web Push (iOS before 16.4, or no push support)."
+  },
+  "viewerCannotRecord": "Vai trò Người xem không ghi được Giao dịch",
+  "@viewerCannotRecord": {
+    "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
+  },
+  "widgetExpenseText": "Chi",
+  "@widgetExpenseText": {
+    "description": "Text of the expense button of the Android quick-record widget."
+  },
+  "widgetIncomeText": "Thu",
+  "@widgetIncomeText": {
+    "description": "Text of the income button of the Android quick-record widget."
+  },
+  "widgetTransferText": "Chuyển khoản",
+  "@widgetTransferText": {
+    "description": "Text of the transfer button of the Android quick-record widget."
+  },
+  "widgetExpenseLabel": "Ghi Chi",
+  "@widgetExpenseLabel": {
+    "description": "Screen reader label of the expense button of the quick-record widget."
+  },
+  "widgetIncomeLabel": "Ghi Thu",
+  "@widgetIncomeLabel": {
+    "description": "Screen reader label of the income button of the quick-record widget."
+  },
+  "widgetTransferLabel": "Ghi Chuyển khoản",
+  "@widgetTransferLabel": {
+    "description": "Screen reader label of the transfer button of the quick-record widget."
+  },
+  "widgetViewOnly": "Chỉ xem",
+  "@widgetViewOnly": {
+    "description": "Shown by the quick-record widget, instead of the buttons, to a member who cannot record."
+  },
+  "widgetTemplateLabel": "Ghi theo Mẫu {name}",
+  "@widgetTemplateLabel": {
+    "description": "Screen reader label of a Mẫu button of the quick-record widget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetTotalsPeriod": "Kỳ này · {range}",
+  "@widgetTotalsPeriod": {
+    "description": "The Period line of the Period totals widget.",
+    "placeholders": {"range": {"type": "String"}}
+  },
+  "widgetTotalsLocked": "Mở khoá để xem",
+  "@widgetTotalsLocked": {
+    "description": "Shown by the Period totals widget, instead of the figures, while the app lock is on."
+  },
+  "widgetTotalsDescription": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@widgetTotalsDescription": {
+    "description": "Screen reader sentence of the Period totals widget.",
+    "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
+  },
+  "quickNotificationHeading": "Ghi nhanh",
+  "@quickNotificationHeading": {
+    "description": "Settings: group heading of the quick-record notification."
+  },
+  "quickNotificationRowLabel": "Thông báo ghi nhanh",
+  "@quickNotificationRowLabel": {
+    "description": "Settings: switch that shows the quick-record notification in the notification shade."
+  },
+  "quickNotificationRowHelper": "Hiện trên thanh thông báo để ghi một khoản mà không cần tìm app. Chỉ có tên app và ba nút, không có số tiền.",
+  "@quickNotificationRowHelper": {
+    "description": "Settings: line under the quick-record notification switch; also asks for the notification permission before the system dialog."
+  },
+  "quickNotificationDeniedHelper": "Thông báo của OurMoney (hoặc kênh Ghi nhanh) đang bị chặn. Hãy cho phép trong cài đặt hệ thống, rồi quay lại để bật.",
+  "@quickNotificationDeniedHelper": {
+    "description": "Settings: shown when the system blocks notifications or the Ghi nhanh channel."
+  },
+  "quickNotificationOpenSettings": "Mở cài đặt hệ thống",
+  "@quickNotificationOpenSettings": {
+    "description": "Settings: button that opens the notification settings of the app in the system settings."
+  },
+  "quickNotificationBody": "Chạm để ghi một khoản",
+  "@quickNotificationBody": {
+    "description": "Line of the ongoing quick-record notification under the app name."
+  },
+  "quickTileLabel": "Ghi Chi",
+  "@quickTileLabel": {
+    "description": "Label of the Quick Settings tile that opens the expense form."
+  },
+  "quickTileRowLabel": "Thêm ô vào Cài đặt nhanh",
+  "@quickTileRowLabel": {
+    "description": "Settings: row that asks the system to add the Ghi Chi tile to the Quick Settings panel (Android)."
+  },
+  "quickTileRowHelper": "Kéo bảng Cài đặt nhanh xuống và chạm ô Ghi Chi để mở form ghi Chi.",
+  "@quickTileRowHelper": {
+    "description": "Settings: line under the row that adds the Quick Settings tile."
+  },
+  "quickTileManualTitle": "Thêm ô Ghi Chi",
+  "@quickTileManualTitle": {
+    "description": "Title of the dialog that explains how to add the Quick Settings tile by hand (Android below 13)."
+  },
+  "quickTileManualBody": "Kéo bảng Cài đặt nhanh xuống, chạm biểu tượng bút chì (Sửa), tìm ô \"Ghi Chi\" rồi kéo nó vào bảng.",
+  "@quickTileManualBody": {
+    "description": "How to add the Ghi Chi tile to the Quick Settings panel by hand."
+  },
+  "quickTileManualClose": "Đã hiểu",
+  "@quickTileManualClose": {
+    "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
+  },
+  "announcementHeading": "Thông báo",
+  "@announcementHeading": {
+    "description": "Settings: group heading of the notifications from OurMoney."
+  },
+  "announcementRowLabel": "Thông báo từ OurMoney",
+  "@announcementRowLabel": {
+    "description": "Settings: switch for the push notifications from OurMoney (news and offers)."
+  },
+  "announcementRowHelper": "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn.",
+  "@announcementRowHelper": {
+    "description": "Settings: helper of the OurMoney news switch."
+  },
+  "announcementPermissionNeeded": "Cần cho phép thông báo để nhận tin từ OurMoney",
+  "@announcementPermissionNeeded": {
+    "description": "Settings: shown under the switch while the notification permission is missing."
+  },
+  "announcementPermissionExplain": "OurMoney cần quyền thông báo để gửi tin mới và ưu đãi. Thông báo không chứa dữ liệu sổ của bạn.",
+  "@announcementPermissionExplain": {
+    "description": "Settings: explanation shown before the system asks for the notification permission."
+  },
+  "announcementPermissionLater": "Để sau",
+  "@announcementPermissionLater": {
+    "description": "Settings: button that skips asking for the notification permission."
+  },
+  "announcementPermissionContinue": "Tiếp tục",
+  "@announcementPermissionContinue": {
+    "description": "Settings: button that goes on to the system permission dialog."
+  },
+  "announcementChannelName": "Thông báo chung",
+  "@announcementChannelName": {
+    "description": "Name of the Android notification channel of the announcements from OurMoney."
+  },
+  "announcementBannerSemantics": "Thông báo từ OurMoney. {title}. {body}",
+  "@announcementBannerSemantics": {
+    "description": "What a screen reader says for the announcement banner on Home.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementDismiss": "Ẩn thông báo",
+  "@announcementDismiss": {
+    "description": "Label of the close button of the announcement banner on Home."
+  },
+  "announcementNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi thông báo cho app đã thêm vào màn hình chính. Hãy thêm OurMoney vào màn hình chính và mở từ đó. Banner ở Home vẫn hiện.",
+  "@announcementNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off in an iPhone Safari tab."
+  },
+  "announcementUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo đẩy. Trên iPhone cần iOS 16.4 trở lên. Banner ở Home vẫn hiện.",
+  "@announcementUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off when the browser cannot receive Web Push."
+  },
+  "announcementDeniedHelper": "Thông báo đang bị chặn với OurMoney. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@announcementDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission for the OurMoney news."
+  },
+  "announcementDeniedWebHelper": "Thông báo đang bị chặn với OurMoney trong trình duyệt. Hãy cho phép trong cài đặt trang của trình duyệt, rồi quay lại để bật.",
+  "@announcementDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
   }
 }

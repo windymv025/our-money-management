@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/announcements/announcement.dart';
 
 /// Settings the app reads from Remote Config (FR-36, AD-14, Story 1.10): the
 /// lowest app version that may still run, the data backend of each
@@ -79,6 +80,17 @@ const Map<String, Object> featureFlagDefaults = {
   'plan_ai_ultra_plus_max_shared_funds': -1,
   'plan_ai_ultra_plus_photo_storage_mb': -1,
   'plan_ai_ultra_plus_ai_turns_per_day': -1,
+  'announcement_id': '',
+  'announcement_title_vi': '',
+  'announcement_title_en': '',
+  'announcement_body_vi': '',
+  'announcement_body_en': '',
+  'announcement_cta_label_vi': '',
+  'announcement_cta_label_en': '',
+  'announcement_route': '',
+  'announcement_start': '',
+  'announcement_end': '',
+  'announcement_audience': 'all',
 };
 
 /// The plans of FR-40.
@@ -272,6 +284,7 @@ final class FeatureFlagValues {
     required this.adsEnabled,
     required this.adInterstitialMinIntervalMinutes,
     required this.planLimits,
+    required this.announcementValues,
     required this.invalidKeys,
   });
 
@@ -300,6 +313,9 @@ final class FeatureFlagValues {
             photoStorageMb: reader.limit(plan, PlanLimit.photoStorageMb),
             aiTurnsPerDay: reader.limit(plan, PlanLimit.aiTurnsPerDay),
           ),
+      },
+      announcementValues: {
+        for (final key in AnnouncementKeys.all) key: reader.text(key),
       },
       invalidKeys: Set.unmodifiable(invalid),
     );
@@ -330,6 +346,10 @@ final class FeatureFlagValues {
   /// The limits of each plan (not applied before P3).
   final Map<Plan, PlanLimits> planLimits;
 
+  /// The raw values of the announcement keys ([AnnouncementKeys.all]), as
+  /// text: `readAnnouncement` checks them (FR-61, Story 12.9).
+  final Map<String, String> announcementValues;
+
   /// Keys whose value could not be read and fell back to the default.
   final Set<String> invalidKeys;
 
@@ -352,6 +372,7 @@ final class FeatureFlagValues {
       other.adInterstitialMinIntervalMinutes ==
           adInterstitialMinIntervalMinutes &&
       _mapEquals(other.planLimits, planLimits) &&
+      _mapEquals(other.announcementValues, announcementValues) &&
       other.invalidKeys.length == invalidKeys.length &&
       other.invalidKeys.containsAll(invalidKeys);
 
@@ -364,6 +385,7 @@ final class FeatureFlagValues {
     adsEnabled,
     adInterstitialMinIntervalMinutes,
     Object.hashAllUnordered(planLimits.entries.map(_entryHash)),
+    Object.hashAllUnordered(announcementValues.entries.map(_entryHash)),
     Object.hashAllUnordered(invalidKeys),
   );
 
@@ -412,6 +434,10 @@ class _RawReader {
     invalid.add(key);
     return fallback;
   }
+
+  /// A text value: the trimmed value, or the default when missing. Never
+  /// invalid; the announcement reader checks what it needs.
+  String text(String key) => _value(key) ?? featureFlagDefaults[key]! as String;
 
   bool boolean(String key) {
     final value = _value(key)?.toLowerCase();

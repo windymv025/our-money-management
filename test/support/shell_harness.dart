@@ -91,6 +91,7 @@ Future<GoRouter> pumpShell(
   FakeAuthService? auth,
   AccountRepository? account,
   List<Override> overrides = const [],
+  AppClock? clock,
   bool settle = true,
 }) async {
   final householdRepository = households ?? FakeHouseholdRepository.owner();
@@ -141,7 +142,7 @@ Future<GoRouter> pumpShell(
                     : null,
               ),
         ),
-        appClockProvider.overrideWithValue(testClock),
+        appClockProvider.overrideWithValue(clock ?? testClock),
         membersRepositoryProvider.overrideWithValue(
           members ?? FakeMembersRepository(),
         ),

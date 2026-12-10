@@ -19,6 +19,7 @@ import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/announcement_banner.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
@@ -102,7 +103,8 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
 
 /// Home of the current household: the [PeriodCard] (its first line "Kỳ này
-/// · …" is its heading), "Ghi
+/// · …" is its heading), the [AnnouncementBanner] when OurMoney has an
+/// announcement (Story 12.9), "Ghi
 /// nhanh" (the [QuickRecordPanel], only for a member who may record
 /// transactions), the templates, "Giao dịch gần đây" (the five newest
 /// rows of the book), then "Số dư" (Story 4.15). On an expanded window with
@@ -195,6 +197,8 @@ class HomeBody extends ConsumerWidget {
         income: totals.income,
         expense: totals.expense,
       ),
+      // Below the Period card, above "Ghi nhanh" (Story 12.9, UX-DR448).
+      const AnnouncementBanner(),
       if (current.can(HouseholdPermission.recordTransactions)) ...[
         const SizedBox(height: _sectionGap),
         _SectionHeading(l10n.homeQuickRecordHeading),

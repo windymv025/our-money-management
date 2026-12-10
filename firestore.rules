@@ -149,9 +149,9 @@ service cloud.firestore {
     // the document with only `deleted_at` and `server_updated_at`, so the
     // refusal holds; the household paths refuse that uid already, as its
     // memberships ended in the same commit. Nobody deletes it from a client.
-    // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
-    // their own rules (below); every other sub-collection has none, so it is
-    // denied.
+    // The sub-collections `clock`, `devices` (Stories 12.2, 12.3) and
+    // `note_suggestions` (Story 3.15) have their own rules (below); every
+    // other sub-collection has none, so it is denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -242,6 +242,75 @@ service cloud.firestore {
         allow get: if isOwner() && docId == 'now';
         allow list: if false;
         allow create, update: if validClock();
+        allow delete: if false;
+      }
+
+      // The reminder of one user on one device (Story 12.2, FR-24):
+      // `users/{uid}/devices/{deviceId}`, where the device ID is a lowercase
+      // UUID v7 the app made once. Configuration data the client writes
+      // directly (no Command), one merge at a time with the fields
+      // `reminder_enabled` (a bool), `reminder_hour` (a whole number 0 to
+      // 23) and `reminder_minute` (a whole number 0 to 59) always, and on the
+      // web (Story 12.3) `push_token` (the Web Push token of the browser, a
+      // string of 1 to 4096 characters) and `time_zone` (its IANA time zone,
+      // a string of 1 to 64 characters) when it has them, and
+      // `announcements_enabled` (a bool, Story 12.9: whether this browser
+      // gets the notifications from OurMoney). The rules check
+      // only ownership and shape (AD-6); the rest of the document (the day
+      // `sendDueReminders` last sent, Story 12.3, and the topic
+      // `setAnnouncementTopic` set, Story 12.9) is the server's, so an
+      // update may change only these six. Only that user reads and writes
+      // it, never once the account is deleted; nobody lists or deletes it
+      // from a client. Removing `push_token` (sign-out, reminder off) is an
+      // update that leaves the other fields as they are.
+      match /devices/{deviceId} {
+        function isDeviceId() {
+          return deviceId.matches(
+            '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+        }
+
+        function reminderKeys() {
+          return ['reminder_enabled', 'reminder_hour', 'reminder_minute'];
+        }
+
+        function writableKeys() {
+          return ['reminder_enabled', 'reminder_hour', 'reminder_minute',
+            'push_token', 'time_zone', 'announcements_enabled'];
+        }
+
+        function validReminder(data) {
+          return data.reminder_enabled is bool
+            && data.reminder_hour is int
+            && data.reminder_hour >= 0 && data.reminder_hour <= 23
+            && data.reminder_minute is int
+            && data.reminder_minute >= 0 && data.reminder_minute <= 59
+            && (!('push_token' in data)
+              || (data.push_token is string
+                && data.push_token.size() >= 1
+                && data.push_token.size() <= 4096))
+            && (!('time_zone' in data)
+              || (data.time_zone is string
+                && data.time_zone.size() >= 1
+                && data.time_zone.size() <= 64))
+            && (!('announcements_enabled' in data)
+              || data.announcements_enabled is bool);
+        }
+
+        allow get: if isOwner();
+        allow list: if false;
+        allow create: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.keys().hasOnly(writableKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
+        allow update: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(writableKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
         allow delete: if false;
       }
 
@@ -360,7 +429,9 @@ service cloud.firestore {
       // them, one known field at a time, with `server_updated_at`. `display`
       // has no document until the owner first changes it, so the owner may
       // also create it, with only its known field. No client deletes a
-      // settings document.
+      // settings document. An update may change `server_updated_at` alone:
+      // that is Firestore sending again a write the server already applied
+      // (its answer was lost), which must not be refused (AD-12).
       match /settings/{settingId} {
         allow get, list: if isActiveMember(hid);
 
@@ -395,7 +466,6 @@ service cloud.firestore {
             || (settingId == 'display'
               && changedKeys()
                 .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
-              && changedKeys().hasAny(['subcategories_enabled', 'carry_over_enabled'])
               && (!('subcategories_enabled' in request.resource.data)
                 || request.resource.data.subcategories_enabled is bool)
               && (!('carry_over_enabled' in request.resource.data)
