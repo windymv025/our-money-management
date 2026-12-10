@@ -2497,6 +2497,14 @@
   "@quickRecordIncome": {
     "description": "Visible name of the secondary income quick record button on Home (the plus is its icon)."
   },
+  "quickEntryExpenseShort": "Chi",
+  "@quickEntryExpenseShort": {
+    "description": "Short name of the expense tile of Home's quick entry on a compact or medium window."
+  },
+  "quickEntryTransferShort": "Chuyển",
+  "@quickEntryTransferShort": {
+    "description": "Short name of the transfer tile of Home's quick entry on a compact or medium window."
+  },
   "quickRecordExpenseSemantics": "Ghi khoản chi",
   "@quickRecordExpenseSemantics": {
     "description": "Screen reader name of the expense quick record button."

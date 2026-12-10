@@ -594,6 +594,7 @@ void main() {
     );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+    await _expectQuickEntryTiles(tester, binding, l10n);
 
     // The Command wrote the household, the owner, the membership, both
     // settings and the default categories; the user reads them, and no
@@ -1372,6 +1373,16 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+
+    // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
+    _routerOf(tester).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+    await takeScreenshot(binding, tester, '12-home-dark');
+    _routerOf(tester).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    await takeScreenshot(binding, tester, '12-book-day-dark');
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
     // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
     // at once and reaches users/{uid}; a paid theme only opens the sheet.
@@ -2412,6 +2423,40 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// Story 4.20: Home's "Ghi nhanh" is three equal tiles Chi, Thu, Chuyển in
+/// one row; a tap opens S11 on the tab and closing it gives the focus back
+/// to the tile.
+Future<void> _expectQuickEntryTiles(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final tiles = [
+    for (final kind in ['expense', 'income', 'transfer'])
+      find.byKey(ValueKey('quick-record-$kind')),
+  ];
+  for (final tile in tiles) {
+    expect(tile, findsOneWidget);
+  }
+  final rects = [for (final tile in tiles) tester.getRect(tile)];
+  expect(rects[0].top, rects[1].top);
+  expect(rects[1].top, rects[2].top);
+  expect(rects[0].width, closeTo(rects[1].width, 0.01));
+  expect(rects[1].width, closeTo(rects[2].width, 0.01));
+  expect(rects[0].right, lessThan(rects[1].left));
+  expect(rects[1].right, lessThan(rects[2].left));
+  expect(find.text(l10n.quickEntryExpenseShort), findsOneWidget);
+  expect(find.text(l10n.quickEntryTransferShort), findsOneWidget);
+  await takeScreenshot(binding, tester, '03a-home-quick-entry');
+
+  for (final kind in ['expense', 'transfer']) {
+    await _tap(tester, find.byKey(ValueKey('quick-record-$kind')));
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    await _tap(tester, find.byType(BackButton));
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+  }
 }
 
 /// Opens the choices of the settings row [rowKey] (S34, Story 4.18) and

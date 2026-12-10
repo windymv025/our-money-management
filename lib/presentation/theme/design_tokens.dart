@@ -569,6 +569,46 @@ abstract final class RecordButtonTokens {
   static const double sidebarIconSize = 24;
 }
 
+/// Sizes and opacities of the tiles of Home's "Ghi nhanh" (DESIGN
+/// `quick-entry-tile`).
+abstract final class QuickEntryTileTokens {
+  /// Minimum height of a tile on a compact or medium window.
+  static const double minHeight = 88;
+
+  /// Minimum height of a tile on an expanded window.
+  static const double expandedMinHeight = 64;
+
+  /// The three tiles together on an expanded window, at most this wide.
+  static const double expandedMaxWidth = 640;
+
+  /// Diameter of the round icon.
+  static const double iconDiameter = 44;
+
+  /// Size of the glyph on the round icon.
+  static const double iconGlyphSize = 24;
+
+  /// Weight of the glyph on the round icon.
+  static const double iconGlyphWeight = 400;
+
+  /// Opacity of the icon circles of Thu and Chuyển, light.
+  static const double tintOpacity = 0.12;
+
+  /// Opacity of the icon circles of Thu and Chuyển, dark.
+  static const double tintOpacityDark = 0.16;
+
+  /// Opacity of the tint over the whole Chi tile, light.
+  static const double expenseTileBackgroundOpacity = 0.08;
+
+  /// Opacity of the tint over the whole Chi tile, dark.
+  static const double expenseTileBackgroundOpacityDark = 0.12;
+
+  /// Opacity of the Chi tile border.
+  static const double expenseTileBorderOpacity = 0.40;
+
+  /// Width of the tile border.
+  static const double borderWidth = 1;
+}
+
 /// Sizes of the day heading of the book and of the money account details
 /// (DESIGN `day-group-header`).
 abstract final class DayGroupHeaderTokens {

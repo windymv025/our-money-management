@@ -477,6 +477,8 @@
   "homeQuickRecordHeading": "Quick add",
   "quickRecordExpense": "Add expense",
   "quickRecordIncome": "Income",
+  "quickEntryExpenseShort": "Expense",
+  "quickEntryTransferShort": "Transfer",
   "quickRecordExpenseSemantics": "Add expense",
   "quickRecordIncomeSemantics": "Add income",
   "quickRecordTransferSemantics": "Add transfer",
