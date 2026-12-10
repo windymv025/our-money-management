@@ -320,5 +320,5 @@ void main() {
         'goldens/${Platform.operatingSystem}/income_expense_colors_sheet.png',
       ),
     );
-  }, skip: Platform.operatingSystem != 'windows');
+  });
 }
