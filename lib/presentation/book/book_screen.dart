@@ -302,9 +302,9 @@ class BookBody extends ConsumerWidget {
     // the user's choice.
     final opening = ref.watch(
       userSettingsProvider.select(
-        (settings) => settings.isLoading
-            ? null
-            : settings.value?.bookOpeningView ?? BookOpeningView.day,
+        (settings) => settings.hasValue
+            ? settings.value?.bookOpeningView ?? BookOpeningView.day
+            : null,
       ),
     );
     if (!expanded && opening != null && !selection.openingViewApplied) {
