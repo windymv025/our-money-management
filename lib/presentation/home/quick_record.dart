@@ -200,9 +200,15 @@ class QuickEntryTile extends StatelessWidget {
             focusNode: focusNode,
             customBorder: shape,
             focusColor: Colors.transparent,
-            hoverColor: labelColor.withValues(alpha: 0.08),
-            highlightColor: labelColor.withValues(alpha: 0.10),
-            splashColor: labelColor.withValues(alpha: 0.10),
+            hoverColor: labelColor.withValues(
+              alpha: QuickEntryTileTokens.hoverOpacity,
+            ),
+            highlightColor: labelColor.withValues(
+              alpha: QuickEntryTileTokens.pressedOpacity,
+            ),
+            splashColor: labelColor.withValues(
+              alpha: QuickEntryTileTokens.pressedOpacity,
+            ),
             child: ExcludeSemantics(
               child: ConstrainedBox(
                 constraints: BoxConstraints(

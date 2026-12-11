@@ -54,7 +54,7 @@ deferred: []
 
 ## Spec Change Log
 
-- Build session: the Bash tool failed (exit 107 on every command) after the first half, so `dart format`, `flutter analyze`, `flutter test`, the rules tests, goldens and the `integration_test/app_test.dart` step were NOT run or written. The lowest contrast ratio is not measured yet; `category_icon_contrast_test.dart` prints it.
+- Build session: the Bash tool failed (exit 107) after the first half; a finishing session then ran format, analyze, tests, rules tests and goldens (see Auto Run Result). The `integration_test/app_test.dart` step is left to epic QA. Lowest measured contrast is 4.15 (indigoM3 light, by_category, amber).
 
 ## Review Triage Log
 

@@ -602,6 +602,12 @@ abstract final class QuickEntryTileTokens {
   /// Opacity of the tint over the whole Chi tile, dark.
   static const double expenseTileBackgroundOpacityDark = 0.12;
 
+  /// Opacity of the label colour on hover.
+  static const double hoverOpacity = 0.08;
+
+  /// Opacity of the label colour on press and splash.
+  static const double pressedOpacity = 0.10;
+
   /// Opacity of the Chi tile border.
   static const double expenseTileBorderOpacity = 0.40;
 
