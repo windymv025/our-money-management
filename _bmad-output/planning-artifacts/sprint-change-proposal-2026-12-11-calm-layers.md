@@ -138,7 +138,7 @@ Sinh lại bằng `bmad-sprint-planning` (`sprint_plan.py generate`): 142 mục 
 
 **Trách nhiệm:**
 - Developer: làm 19.1 → 19.5 theo thứ tự; không đổi logic, dữ liệu, ARB key cũ; chụp golden Windows trong story, Linux ở QA của epic.
-- Vuong: xác nhận §7 (đặc biệt O-13 màu primary navy và O-14 giới hạn tương phản) trước hoặc khi duyệt Story 19.1/19.2; duyệt GIF trước/sau của PR epic.
+- Vuong: xác nhận §7 (O-13 đã quyết: navy `#223A5E`; còn O-14 giới hạn tương phản) trước hoặc khi duyệt Story 19.1/19.2; duyệt GIF trước/sau của PR epic.
 - Epic 15–18, Story 9.5 (PR mở): sau khi 19.2 xong, màn mới dùng `GroupedList`, `TonalButton`, `SegmentedControl`, ô lõm; nếu chúng merge trước Epic 19 thì 19.3–19.5 vẽ lại luôn màn của chúng.
 
 **Tiêu chí thành công:** mọi màn trong mockup khớp ba tầng; không còn `OutlinedButton` trong `lib/presentation/`; một kiểu bộ chọn; `contrast_test` xanh cho 11 chủ đề với sàn 5.5 cho chữ trung tính; golden 200% không cắt dấu tiếng Việt; không test logic/dữ liệu nào đổi.
@@ -150,7 +150,7 @@ Sinh lại bằng `bmad-sprint-planning` (`sprint_plan.py generate`): 142 mục 
 | A1 | Chữ nút nguy hiểm `#AD2045` thay `#B4234A` | DESIGN `on-danger-tonal` | `#B4234A` trên `#FCE8EC` chỉ 5.46:1, dưới sàn 5.5 Vuong đặt; `#AD2045` cùng sắc cho 5.83:1. Khác: giữ `#B4234A` và nhạt nền thành `#FDEEF1` (5.69:1) |
 | A2 | Nút nguy hiểm tối: nền `#3A1C25`, chữ `#FDA4AF` (8.09:1) | DESIGN `danger-tonal-dark` | Lấy từ máy tối của mockup |
 | A3 | Màu số tiền Thu/Chi giữ ngưỡng 4.5, không theo sàn 5.5 | DESIGN Độ tương phản | Màu ngữ nghĩa không đổi (quyết định 9); `income-text` trên nền màn / ô nhập 4.91, trên hàng chọn 4.62; `expense-text` trên hàng chọn 5.29 |
-| A4 | Primary deepBlue giữ `#3F5F90` (tông 40, key colours bật) | DESIGN O-13 | Mockup vẽ navy `#223A5E` (seed). Muốn đúng navy: bật `keepPrimary` (trắng trên `#223A5E` 11.44:1) |
+| A4 | ~~Primary deepBlue giữ `#3F5F90`~~ → **Vuong chốt 11/12/2026: navy `#223A5E`** (`keepPrimary` ở chế độ sáng; tối giữ `#A8C8FF`; chủ đề có seed < 4.5:1 trên trắng giữ tông 40) | DESIGN O-13 (đã quyết) | Trắng trên `#223A5E` 11.44:1 |
 | A5 | Hero dùng `on-primary-fixed-variant` của bảng màu **sáng** (tông 30) làm gốc gradient, ở cả hai chế độ | DESIGN `hero-card` | Primary tông 40 cho chữ trắng chỉ 4.88:1 ở điểm sáng của gradient; tông 30 cho 9.35:1 ở gốc |
 | A6 | Hero chỉ ở Home, S24, S12; S26/S27 giữ `summary-card` | DESIGN `hero-card`, Story 19.5 | Quyết định 5 để ngỏ "màn khác" |
 | A7 | S12 dùng hero **navy** (theo quyết định 5), không phải thẻ trắng như hình mockup B | DESIGN `hero-card`, Story 19.4 | Mockup B vẽ thẻ trắng có số đỏ; quyết định 5 ghi hero cho đầu Chi tiết Giao dịch |

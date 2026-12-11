@@ -21,7 +21,7 @@ colors:
   # Light mode = keys without suffix. Dark mode = the same key + '-dark' (spec: separate kebab-case tokens).
   # Components reference the base key only; in dark mode a reference to colors.X resolves to colors.X-dark.
   # Every light key has a '-dark' twin. Do not derive dark values in code.
-  primary: '#3F5F90'              # deepBlue (theme accent; reference)
+  primary: '#223A5E'              # deepBlue seed, keepPrimary in light mode (Vuong 11/12/2026, O-13); theme accent, reference
   on-primary: '#FFFFFF'
   primary-container: '#D6E3FF'
   on-primary-container: '#254777'
@@ -1409,7 +1409,7 @@ Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền. **
 
 **Sáng và tối.** Mỗi màu có hai token: tên gốc cho chế độ sáng và tên gốc + `-dark` cho chế độ tối. Thành phần và EXPERIENCE.md chỉ tham chiếu tên gốc; khi Người dùng chọn chế độ tối (FR-25), mọi tham chiếu `colors.X` lấy giá trị `colors.X-dark`. Cùng quy tắc cho nhóm `elevation`. Vài thành phần có thuộc tính `...Dark` riêng (ví dụ `segmented-control.thumbDark`) khi tầng tối cần một bậc khác tầng sáng.
 
-- **Primary (`{colors.primary}`, màu nhấn của chủ đề; mặc định deepBlue `#3F5F90` · tối `#A8C8FF`)** — màu nhấn duy nhất. Nút chính, nút tonal (nền phủ 10%), nút ghi [+], chỉ báo mục đang chọn, công tắc bật, viền ô đang nhập, con trỏ ô số tiền, link, biểu tượng nhấn mạnh. Không dùng để tô số tiền Thu. Gốc của nền `hero-card` là `{colors.on-primary-fixed-variant}` (tông 30 của chủ đề, deepBlue `#254777`), luôn lấy từ bảng màu sáng của chủ đề.
+- **Primary (`{colors.primary}`, màu nhấn của chủ đề; mặc định deepBlue navy `#223A5E` · tối `#A8C8FF`)** — màu nhấn duy nhất. Nút chính, nút tonal (nền phủ 10%), nút ghi [+], chỉ báo mục đang chọn, công tắc bật, viền ô đang nhập, con trỏ ô số tiền, link, biểu tượng nhấn mạnh. Không dùng để tô số tiền Thu. Gốc của nền `hero-card` là `{colors.on-primary-fixed-variant}` (tông 30 của chủ đề, deepBlue `#254777`), luôn lấy từ bảng màu sáng của chủ đề.
 - **Amber (`{colors.secondary}` = `{colors.pending}` `#D97706` · tối `#F59E0B`)** — **chỉ** cho Pending sync và chỗ cần chú ý. Không dùng cho Chi, không dùng trong biểu đồ (bảng màu biểu đồ V1 không có cam), không dùng trang trí, không dùng cho thông báo.
 - **Income — hai token.** `{colors.income}` (`#10B981` · tối `#34D399`) cho biểu tượng, chấm, nền tint. `{colors.income-text}` (`#047857` · tối `#6EE7B7`) cho mọi số tiền Thu dạng chữ, có dấu `+`; cũng là màu của khoản hoàn tiền (Chi âm) — luôn kèm tag "Hoàn".
 - **Expense — hai token.** `{colors.expense}` (`#F43F5E` · tối `#FB7185`) cho biểu tượng, chấm, nền tint. `{colors.expense-text}` (`#BE123C` · tối `#FDA4AF`) cho mọi số tiền Chi dạng chữ, có dấu `−` (U+2212), và cho **mọi số âm**: Còn lại âm, Số dư âm, tổng nhóm âm, tổng âm (quyết định 25/11/2026). Không dùng `{colors.error}` cho Chi.
@@ -1435,7 +1435,7 @@ Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền. **
 
 Quyết định của chủ sản phẩm ([sprint-change-proposal-2026-12-05.md](../../sprint-change-proposal-2026-12-05.md); Calm Layers: [sprint-change-proposal-2026-12-11-calm-layers.md](../../sprint-change-proposal-2026-12-11-calm-layers.md)): màu nhấn lấy từ một chủ đề của `flex_color_scheme` 9.0.0.
 
-- **Mặc định:** `FlexScheme.deepBlue` (navy; app dựng primary `#3F5F90` · tối `#A8C8FF` với key colours bật, đo 11/12/2026; seed của scheme là `#223A5E`, màu mockup dùng).
+- **Mặc định:** `FlexScheme.deepBlue` (navy; primary sáng = màu seed `#223A5E` nhờ `keepPrimary` ở chế độ sáng, quyết định của Vuong 11/12/2026; tối giữ `#A8C8FF` từ key colours). Chủ đề nào có màu seed dưới 4.5:1 trên thẻ trắng thì giữ primary tông 40 của key colours (test tương phản quyết định).
 - **Người dùng chọn chủ đề** ở Cài đặt › Hiển thị (S34), theo từng Người dùng (FR-25). 5 chủ đề miễn phí: deepBlue, bigStone, money, indigoM3, sakura. 6 chủ đề cần Gói trả phí (mandyRed, jungle, gold, deepPurple, outerSpace, barossa); trước P3 chúng hiện khoá với nhãn "Premium · sắp có". Không đổi.
 - **Chủ đề chỉ đổi vai trò NHẤN** (Calm Layers): `primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant` — tức nút chính, màu phủ của nút tonal, mục nav đang chọn, công tắc, viền và quầng ô đang nhập, nền gradient của `hero-card`. **Mọi vai trò bề mặt, chữ, đường viền** (`surface*`, `on-surface*`, `group-title`, `outline*`, `inverse-*`) là giá trị trung tính cố định trong frontmatter, giống nhau ở mọi chủ đề: `color_themes.dart` dựng scheme với `blendLevel: 0` và ghi đè rõ các vai trò bề mặt bằng token (thay `levelSurfacesLowScaffold` blend 4). Vì vậy cách vá tối của Story 4.20 (khối ngày `surface-container`) không còn cần.
 - **Màu mang nghĩa không đổi theo chủ đề:** `income*`, `expense*`, `transfer`, `pending*`, `error*`, `danger-tonal*`, `hero-accent`, `chart-*`, `category-colors` vẫn lấy từ frontmatter.
@@ -1482,7 +1482,7 @@ Ngưỡng WCAG: chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px
 | outline `#75757F` / trắng | viền rãnh và núm toggle tắt | 4.56 | 3.0 | pass |
 | outline-field `#8A8A94` / trắng | viền checkbox, radio trên thẻ | 3.42 | 3.0 | pass |
 | outline-field / surface | viền checkbox trên nền màn | 3.06 | 3.0 | pass |
-| primary `#3F5F90` / trắng | nút chữ, link, viền ô đang nhập, chữ nút tonal tham chiếu | 6.46 | 4.5 | pass |
+| primary `#223A5E` / trắng | nút chữ, link, viền ô đang nhập, chữ nút tonal tham chiếu; chữ trắng trên nút chính | 11.44 | 4.5 | pass |
 | primary / surface | chỉ báo đang chọn của bottom-nav, rãnh toggle bật | 5.78 | 3.0 | pass |
 | on-primary `#FFFFFF` / primary | chữ nút chính | 6.46 | 5.5 | pass |
 | on-primary-container `#254777` / primary-container `#D6E3FF` | chip lọc, mục sidebar đang chọn | 7.25 | 5.5 | pass |
@@ -1850,7 +1850,7 @@ Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả đ
 **Còn mở**
 
 - **O-4 `primary-container` trùng `primary`** — chip lọc đang chọn và mục sidebar đang chọn trông như nút chính. Giữ, hay dùng `{colors.primary-fixed}` / `{colors.on-primary-fixed-variant}` (7.25:1)? Focus ring hai tông đã xử lý vấn đề tiêu điểm; còn lại là thẩm mỹ. *Calm Layers: với deepBlue `primary-container` là `#D6E3FF` (khác `primary` `#3F5F90`), nên chip lọc và mục sidebar đang chọn đã khác nút chính; xem lại khi đóng Epic 19.*
-- **O-13 Màu primary của deepBlue** — mockup Calm Layers vẽ nút chính navy `#223A5E` (seed của scheme), còn app dựng `#3F5F90` (tông 40, key colours bật). Giữ `#3F5F90` `[ASSUMPTION]`, hay bật `keepPrimary` để nút chính đúng navy (trắng trên `#223A5E` 11.44:1)? Owner: Vuong; xem lại trước Story 19.1.
+- **O-13 Màu primary của deepBlue — ĐÃ QUYẾT (Vuong 11/12/2026):** nút chính navy đậm `#223A5E` như mockup: bật `keepPrimary` cho chế độ sáng (trắng trên `#223A5E` 11.44:1); chế độ tối giữ `#A8C8FF`. Chủ đề có màu seed dưới 4.5:1 trên thẻ trắng giữ primary tông 40.
 - **O-14 Giới hạn đã chấp nhận của Calm Layers** — núm `segmented-control` / rãnh 1.27:1 (tối 1.34:1) và ô nhập / thẻ 1.12:1 (không viền) dưới 3:1 của WCAG 1.4.11; bù bằng chữ đậm 700 + bóng núm + semantics, và nhãn luôn hiện trong ô. `[ASSUMPTION]` — Vuong xác nhận khi duyệt Story 19.2.
 - **O-11 Biểu đồ có theo màu icon Danh mục không** — từ Story 4.21 icon Danh mục có họ màu (`category-colors`), còn thanh xếp chồng và chấm chú giải của Báo cáo vẫn theo `chart-1` … `chart-8`, nên cùng một Danh mục có thể có màu icon khác màu biểu đồ. Tạm giữ biểu đồ như cũ `[ASSUMPTION]`; Vuong chưa quyết (đặt 10/12/2026). Xem lại trên bản dev sau Story 4.21.
 - ~~**O-12 Các thẻ khác ở chế độ tối**~~ — đóng 11/12/2026 (Vuong, Calm Layers): mọi thẻ dùng `{colors.surface-container-lowest}` `#1C1D21` trên nền `#111214` ở mọi chủ đề; ngoại lệ `day-group` của Story 4.20 bỏ đi.
