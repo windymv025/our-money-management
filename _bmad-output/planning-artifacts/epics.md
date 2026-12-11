@@ -528,7 +528,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 | CR-8 | Dữ liệu Thành viên trẻ em (FR-47): Lời mời cần đồng ý của cha mẹ/người giám hộ theo luật, lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. [ASSUMPTION: ngưỡng tuổi — Q12] | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
-| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý: xử lý cốt lõi (Vuong chốt 11/12/2026, Q-ADM-1). Thêm 11/12/2026. | P3 |
+| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý: xử lý cốt lõi (Vuong chốt 11/12/2026, Q-ADM-1); mục đích (chỉ ba mục đích này): vận hành và tối ưu hạ tầng kỹ thuật theo mức sử dụng thực tế; thống kê tổng hợp để cải thiện dịch vụ; phát hiện và ngăn chặn gian lận, lạm dụng; câu chữ chính sách ở PRD CR-11. Thêm 11/12/2026. | P3 |
 
 #### User Journeys
 
@@ -5704,22 +5704,23 @@ So that tôi biết app có được dùng thật không mà không phải đọ
 **Given** app đã đăng nhập, `usage_markers_enabled` (Remote Config, mặc định `false` tới khi chính sách bảo mật có CR-11; dấu ngày dùng là xử lý cốt lõi, không cần đồng ý riêng — Q-ADM-1)
 **When** app vào foreground và ngày hôm nay (giờ Việt Nam) khác ngày đã ghi trên máy
 **Then** app ghi một lần: `users/{uid}.last_active_on` = `YYYY-MM-DD` và `users/{uid}/activity/{YYYY-MM}` với `days` (`arrayUnion` số ngày) và `platforms` (`arrayUnion` `android` · `web` · `ios`); không số tiền, không nội dung; offline thì ghi khi có mạng; không ghi lặp trong ngày (CR-11, AD-34, UX-DR476)
-**And** Rules: chỉ chính người đó ghi; `last_active_on` trong ±1 ngày của giờ máy chủ; `days` chỉ số 1–31; `platforms` chỉ ba giá trị; trường khác bị từ chối; có test Rules
+**And** lần đầu trong ngày có thêm, sửa hoặc xoá giao dịch, `LedgerWriter` phát tín hiệu "đã ghi" (không kèm nội dung) và bộ ghi dấu thêm số ngày vào `recorded_days` của document tháng; ngày theo giờ Việt Nam trên máy lúc thao tác (ghi offline vẫn vào đúng ngày); tối đa 2 lần ghi dấu mỗi người mỗi ngày; không suy ngày dùng từ dữ liệu sổ (Vuong chốt 11/12/2026, AD-34)
+**And** Rules: chỉ chính người đó ghi; `last_active_on` trong ±1 ngày của giờ máy chủ; `days` và `recorded_days` chỉ số 1–31; `platforms` chỉ ba giá trị; trường khác bị từ chối; có test Rules
 **And** dấu ngày dùng không phụ thuộc đồng ý Analytics (Q-ADM-1); quyết định ghi hay không nằm ở một hàm thuần `shouldWriteUsageMarker`
 
 **Given** job `aggregateAdminStats` (01:00 giờ Việt Nam)
 **When** chạy cho ngày d (hôm qua)
-**Then** ghi `admin_stats_daily/{d}` đúng AD-34: `users_total`, `households_total`, `signups`, `dau`, `wau`, `mau` (truy vấn `count()` trên `last_active_on`), `stickiness`, `frequency_buckets` (1, 2–7, 8–20, 21+), `platforms`, `premium_by_source`; ghi `admin_user_meta/{uid}` cho người dùng có hoạt động; xoá `activity` cũ hơn 13 tháng (PRD Q-ADM-3); chạy lại cùng ngày cho cùng kết quả (FR-71, AD-34)
+**Then** ghi `admin_stats_daily/{d}` đúng AD-34: `users_total`, `households_total`, `signups`, `dau`, `wau`, `mau` (truy vấn `count()` trên `last_active_on`), `stickiness`, `recorders_dau`, `frequency_buckets` và `recording_buckets` (1, 2–7, 8–20, 21+), `platforms`, `premium_by_source`; ghi `admin_user_meta/{uid}` cho người dùng có hoạt động; xoá `activity` cũ hơn 13 tháng (PRD Q-ADM-3); chạy lại cùng ngày cho cùng kết quả (FR-71, AD-34)
 **And** phép tính bucket và tỷ lệ là hàm thuần TS `functions/src/admin/stats.ts` với dữ liệu giả và đồng hồ giả; ngày tính theo giờ Việt Nam
 
 **Given** Command `adminGetStats(from, to)` (`requireAdmin`)
 **When** S56 Tổng quan mở
-**Then** trả các document `admin_stats_daily` trong khoảng (tối đa 90 ngày); S56 hiện các `admin-stat-tile` (Người dùng, Hộ, Người dùng mới hôm qua, DAU, WAU, MAU, DAU/MAU), biểu đồ người dùng mới 30 ngày trong `chart-frame` có dạng bảng, nhóm số ngày dùng, nền tảng, Premium theo nguồn, dòng "Số liệu đến hết ngày <d>, cập nhật lúc 01:00"; chưa có số liệu → `empty-state` (FR-71, UX-DR477)
+**Then** trả các document `admin_stats_daily` trong khoảng (tối đa 90 ngày); S56 hiện các `admin-stat-tile` (Người dùng, Hộ, Người dùng mới hôm qua, DAU, WAU, MAU, DAU/MAU, Người ghi sổ hôm qua), biểu đồ người dùng mới 30 ngày trong `chart-frame` có dạng bảng, nhóm số ngày dùng, nhóm số ngày ghi sổ, nền tảng, Premium theo nguồn, dòng "Số liệu đến hết ngày <d>, cập nhật lúc 01:00"; chưa có số liệu → `empty-state` (FR-71, UX-DR477)
 **And** thẻ "Thời lượng sử dụng" chỉ có câu "Xem trên Google Analytics (chỉ gồm người đã đồng ý Analytics)" và link tới GA4 của project theo flavor (hằng lúc build), mở tab mới; app không tự đo thời lượng (AD-17, AD-34)
 
 **Given** test
 **When** chạy
-**Then** unit test `shouldWriteUsageMarker` và bộ ghi dấu với đồng hồ giả (đổi ngày lúc 00:00 giờ Việt Nam khi máy ở múi giờ khác, không ghi lặp, offline); TS test hàm thống kê (bucket biên 1, 2, 7, 8, 20, 21, 30; tháng chuyển; người không hoạt động); job test trên Emulator (seed 20 người dùng với dấu khác nhau → số đúng; xoá dấu 13 tháng); test Rules `activity`; Command test `adminGetStats` (không claim bị từ chối, khoảng > 90 ngày bị cắt); widget test S56 (có số, trống, 200%, semantics của ô số); test design-md cho `admin-stat-tile`; golden S56 expanded sáng và tối
+**Then** unit test `shouldWriteUsageMarker` và bộ ghi dấu với đồng hồ giả (đổi ngày lúc 00:00 giờ Việt Nam khi máy ở múi giờ khác, không ghi lặp, offline; tín hiệu "đã ghi" từ `LedgerWriter` giả: lần ghi đầu thêm `recorded_days`, lần sau không ghi, ghi offline lúc 23:59 vào đúng ngày đó); TS test hàm thống kê (bucket biên 1, 2, 7, 8, 20, 21, 30; tháng chuyển; người không hoạt động); job test trên Emulator (seed 20 người dùng với dấu khác nhau → số đúng; xoá dấu 13 tháng); test Rules `activity`; Command test `adminGetStats` (không claim bị từ chối, khoảng > 90 ngày bị cắt); widget test S56 (có số, trống, 200%, semantics của ô số); test design-md cho `admin-stat-tile`; golden S56 expanded sáng và tối
 **And** `integration_test` (web, Emulator, `AdminApi` giả trả số liệu mẫu): vào `/admin` → thấy các ô và biểu đồ (`takeScreenshot`); không gọi GA4 thật
 
 ### Story 18.5: Quản trị người dùng: tặng, thu hồi Premium, khoá tài khoản
