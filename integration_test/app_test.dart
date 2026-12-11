@@ -2464,14 +2464,26 @@ Future<void> _expectQuickEntryTiles(
   expect(rects[1].width, closeTo(rects[2].width, 0.01));
   expect(rects[0].right, lessThan(rects[1].left));
   expect(rects[1].right, lessThan(rects[2].left));
-  expect(find.text(l10n.quickEntryExpenseShort), findsOneWidget);
-  expect(find.text(l10n.quickEntryTransferShort), findsOneWidget);
+  expect(
+    find.descendant(
+      of: tiles[0],
+      matching: find.text(l10n.quickEntryExpenseShort),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: tiles[2],
+      matching: find.text(l10n.quickEntryTransferShort),
+    ),
+    findsOneWidget,
+  );
   await takeScreenshot(binding, tester, '03a-home-quick-entry');
 
   for (final kind in ['expense', 'transfer']) {
     await _tap(tester, find.byKey(ValueKey('quick-record-$kind')));
     await _pumpUntilFound(tester, find.byType(RecordFormScreen));
-    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.byType(CloseButton));
     await _pumpUntilFound(tester, find.byType(HomeBody));
   }
 }
