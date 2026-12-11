@@ -1447,6 +1447,23 @@ void main() {
     await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
     await takeScreenshot(binding, tester, '12e-book-opening-view');
 
+    // Category icon colours (Story 4.21): the sheet lists the three styles
+    // and the choice reaches users/{uid}.
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('settings-category-icon-style')),
+    );
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('category-icon-style-by_kind')),
+    );
+    await takeScreenshot(binding, tester, '12f-category-icon-style');
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('category-icon-style-by_kind')),
+    );
+    await _expectServerSetting(uid, categoryIconStyleField, 'by_kind');
+
     // Widget transparency (Story 13.3): Android only, hidden on the web.
     if (kIsWeb) {
       expect(

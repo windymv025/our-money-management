@@ -80,10 +80,7 @@ void main() {
       final icon = tester.widget<DuotoneIcon>(find.byType(DuotoneIcon));
       expect(icon.color, glyph);
       expect(icon.secondaryColor, glyph);
-      expect(
-        _fill(tester),
-        glyph.withValues(alpha: dark ? 0.16 : 0.12),
-      );
+      expect(_fill(tester), glyph.withValues(alpha: dark ? 0.16 : 0.12));
     });
   }
 

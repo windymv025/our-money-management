@@ -67,7 +67,9 @@ Future<void> _open(
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
-        home: Scaffold(body: _Host(current: current, kind: kind)),
+        home: Scaffold(
+          body: _Host(current: current, kind: kind),
+        ),
       ),
     ),
   );

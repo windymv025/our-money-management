@@ -169,14 +169,15 @@ class _StyleRow extends StatelessWidget {
                                 runSpacing: AppSpacing.spaceSm,
                                 children: [
                                   for (final sample in categoryIconStylePreview)
-                                    sample.key == null
-                                        ? CategoryIcon.transfer(style: style)
-                                        : CategoryIcon(
-                                            sample.key!,
-                                            kind: sample.kind,
-                                            iconKey: sample.key,
-                                            style: style,
-                                          ),
+                                    if (sample.key == null)
+                                      CategoryIcon.transfer(style: style)
+                                    else
+                                      CategoryIcon(
+                                        sample.key!,
+                                        kind: sample.kind,
+                                        iconKey: sample.key,
+                                        style: style,
+                                      ),
                                 ],
                               ),
                             ),

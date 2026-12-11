@@ -60,8 +60,7 @@ class DuotoneIcon extends StatelessWidget {
 
 /// The opacity of the lighter layer of a duotone icon (UX-DR407
 /// `[ASSUMPTION]`).
-const double duotoneSecondaryOpacity =
-    CategoryIconTokens.duotoneLayerOpacity;
+const double duotoneSecondaryOpacity = CategoryIconTokens.duotoneLayerOpacity;
 
 /// The transaction kind a category of [kind] is drawn as.
 TransactionKind transactionKindOfCategory(CategoryKind kind) => switch (kind) {
@@ -156,13 +155,10 @@ class CategoryIcon extends ConsumerWidget {
   });
 
   /// Creates the icon of a transfer, which has no category.
-  const new transfer({
-    this.size = categoryIconSize,
-    this.style,
-    super.key,
-  }) : name = null,
-       iconKey = null,
-       kind = TransactionKind.transfer;
+  const new transfer({this.size = categoryIconSize, this.style, super.key})
+    : name = null,
+      iconKey = null,
+      kind = TransactionKind.transfer;
 
   /// Draws the icon in this style, for the preview of the style on the
   /// settings screen; `null` follows the user's `category_icon_style`.

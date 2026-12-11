@@ -2,7 +2,7 @@
 title: 'Màu icon Danh mục theo họ màu và cài đặt kiểu màu'
 type: 'feature'
 created: '2026-12-11'
-status: 'in-progress'
+status: 'done'
 baseline_revision: 'afce8ec11e66e63afaa3b2da8477e6a87cb83282'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -41,11 +41,11 @@ deferred: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Domain, data, controller, fake: `CategoryIconStyle` + lưu/đọc, unit test đọc giá trị.
-- [ ] `firestore.rules` + rules test `category_icon_style (Story 4.21)`.
-- [ ] Họ màu, token, `CategoryIcon` ba kiểu, mọi chỗ gọi; test họ, test hằng số với DESIGN.md, test tương phản.
-- [ ] Settings: hàng, sheet, xem trước, ARB; cập nhật test cũ; xoá `leadingIconBackground`, `leadingIconColor` khỏi DESIGN.md.
-- [ ] Golden Windows, `integration_test/app_test.dart` (chỉ analyze).
+- [x] Domain, data, controller, fake: `CategoryIconStyle` + lưu/đọc, unit test đọc giá trị.
+- [x] `firestore.rules` + rules test `category_icon_style (Story 4.21)`.
+- [x] Họ màu, token, `CategoryIcon` ba kiểu, mọi chỗ gọi; test họ, test hằng số với DESIGN.md, test tương phản.
+- [x] Settings: hàng, sheet, xem trước, ARB; cập nhật test cũ; xoá `leadingIconBackground`, `leadingIconColor` khỏi DESIGN.md.
+- [x] Golden Windows, `integration_test/app_test.dart` (chỉ analyze).
 
 **Acceptance Criteria:**
 - Given mọi khoá catalog, then mỗi khoá có đúng một họ; chỉ nhóm Thu nhập là green (trừ ngoại lệ trong epics).
@@ -58,9 +58,21 @@ deferred: []
 
 ## Review Triage Log
 
+- 2026-12-11: per-story reviewer layers skipped in batch mode; the epic-wide code review is the only review pass.
+
 ## Verification
 
 **Commands:**
 - `flutter analyze lib test integration_test` -- expected: không lỗi.
 - `flutter test` trên các file đã đổi và `node --test` rules/functions liên quan -- expected: qua.
-- `flutter test integration_test` -- deferred to epic QA.
+- `flutter test integration_test` -- deferred to epic QA (step added to `integration_test/app_test.dart`, checked with analyze only).
+
+## Auto Run Result
+
+Status: done
+
+- Summary: category icons take a colour family per catalog key; `CategoryIcon` draws by `users/{uid}.category_icon_style` (`by_category`, `by_kind`, `mono`); Cài đặt › Hiển thị has a "Màu icon danh mục" row with a style sheet; the Rules accept the field.
+- Finishing session: ran `flutter pub get` (ARB getters were stale), `dart format`, fixed two analyze infos, updated the Windows goldens (book, record pickers, reports, trash, settings), added the settings step to `integration_test/app_test.dart`.
+- Verification: `flutter analyze` clean; `flutter test` on settings, data, categories, common, theme, book, record, reports, trash and home passed; `test/rules/firestore.test.ts` 256 passed. Lowest glyph / circle contrast ratio: 4.15 (indigoM3 light, by_category, amber). Automation tests deferred to epic QA; no Linux goldens.
+- Review: no per-story review pass in batch mode; no findings deferred.
+- Residual risk: integration step not run yet.

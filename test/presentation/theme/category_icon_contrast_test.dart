@@ -102,6 +102,7 @@ void main() {
         }
       }
     }
+    // The ratio is only a report for the reviewer, not an assertion.
     // ignore: avoid_print
     print(
       'lowest glyph / circle ratio: ${lowest.toStringAsFixed(2)} '

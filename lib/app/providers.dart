@@ -616,9 +616,8 @@ AppLanguage appLanguage(Ref ref) => appLanguageFor(
 /// or for a value this app does not know. Every `CategoryIcon` watches it, so
 /// a change shows at once on every screen.
 @Riverpod(keepAlive: true)
-CategoryIconStyle categoryIconStyle(Ref ref) => ref.watch(
-  currentUserSettingsProvider.select((s) => s.categoryIconStyle),
-);
+CategoryIconStyle categoryIconStyle(Ref ref) =>
+    ref.watch(currentUserSettingsProvider.select((s) => s.categoryIconStyle));
 
 /// Keeps the language of the Firebase Auth emails (verification, password
 /// reset) in line with the language the app is shown in.

@@ -180,15 +180,13 @@ void main() {
     test('reads the category icon style, by_category for a missing or unknown '
         'value', () {
       expect(
-        userSettingsFrom(const {
-          'category_icon_style': 'mono',
-        }).categoryIconStyle,
+        userSettingsFrom(const {'category_icon_style': 'mono'})
+            .categoryIconStyle,
         CategoryIconStyle.mono,
       );
       expect(
-        userSettingsFrom(const {
-          'category_icon_style': 'by_kind',
-        }).categoryIconStyle,
+        userSettingsFrom(const {'category_icon_style': 'by_kind'})
+            .categoryIconStyle,
         CategoryIconStyle.byKind,
       );
       for (final value in <Object?>['zzz', '', null, 1, true]) {

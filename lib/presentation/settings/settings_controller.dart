@@ -43,9 +43,8 @@ class SettingsController extends _$SettingsController {
       _save((repository, uid) => repository.saveBookOpeningView(uid, view));
 
   /// Saves the colour style of category icons (`category_icon_style`).
-  Future<Failure?> setCategoryIconStyle(CategoryIconStyle style) => _save(
-    (repository, uid) => repository.saveCategoryIconStyle(uid, style),
-  );
+  Future<Failure?> setCategoryIconStyle(CategoryIconStyle style) =>
+      _save((repository, uid) => repository.saveCategoryIconStyle(uid, style));
 
   /// Saves the widget opacity in percent (`widget_opacity`).
   Future<Failure?> setWidgetOpacity(int percent) =>
