@@ -20,6 +20,14 @@ final class MemoryNoteSuggestionRepository implements NoteSuggestionRepository {
   /// Every [save] call, in order: the user and the suggestions written.
   final List<({String uid, List<NoteSuggestion> suggestions})> saves = [];
 
+  final Map<String, DateTime> _clearedAt = {};
+  final StreamController<String> _clearedChanges = StreamController.broadcast(
+    sync: true,
+  );
+
+  /// Every [clear] call, in order: the user and the cut-off.
+  final List<({String uid, DateTime at})> clears = [];
+
   /// When set, [save] fails with it and writes nothing.
   Failure? failSaves;
 
@@ -62,6 +70,34 @@ final class MemoryNoteSuggestionRepository implements NoteSuggestionRepository {
       onCancel: () => changes?.cancel(),
     );
     return controller.stream;
+  }
+
+  @override
+  Stream<DateTime?> watchClearedAt(String uid) {
+    late final StreamController<DateTime?> controller;
+    StreamSubscription<String>? changes;
+    controller = StreamController<DateTime?>(
+      onListen: () {
+        controller.add(_clearedAt[uid]);
+        changes = _clearedChanges.stream
+            .where((changed) => changed == uid)
+            .listen((_) => controller.add(_clearedAt[uid]));
+      },
+      onCancel: () => changes?.cancel(),
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<Result<void, Failure>> clear(String uid, DateTime at) async {
+    final failure = failSaves;
+    if (failure != null) return Err(failure);
+    clears.add((uid: uid, at: at));
+    _clearedAt[uid] = at;
+    _clearedChanges.add(uid);
+    _byUser[uid]?.clear();
+    _changes.add(uid);
+    return const Ok(null);
   }
 
   @override

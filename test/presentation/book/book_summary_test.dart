@@ -12,7 +12,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
@@ -45,7 +45,7 @@ Future<void> _pumpSummary(
   final segment = find.byKey(const ValueKey('book-view-summary'));
   await tester.ensureVisible(segment);
   await tester.pumpAndSettle();
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+  await tester.drag(bookScrollable, const Offset(0, 5000));
   await tester.pumpAndSettle();
   await tester.tap(segment);
   await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('the matrix period: the card with its two scope lines, a line '
+  testWidgets('the matrix period: the strip with its scope note, a line '
       'per account with an expense (the fee on the source), in the order of '
       'the accounts, and "Tổng Chi" equal to the expense of the card', (
     tester,
@@ -91,9 +91,9 @@ void main() {
 
     expect(find.byType(BookViewSwitcher), findsOneWidget);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
-    expect(find.text(vi.homePeriodScopeTransfers), findsOneWidget);
-    expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
-    final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+    expect(find.text(vi.scopeNoteLine), findsOneWidget);
+    expect(find.byKey(const ValueKey('scope-note-info')), findsOneWidget);
+    final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
     expect(card.income, 5000000);
     expect(card.expense, 395300);
 
@@ -185,14 +185,20 @@ void main() {
     );
     // −15.000 + 8.000 − 7.000 = −14.000, as the card.
     expect(_inLine(_total, find.text('−14.000$_nbsp₫')), findsOneWidget);
-    expect(tester.widget<PeriodCard>(find.byType(PeriodCard)).expense, 14000);
+    expect(
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).expense,
+      14000,
+    );
   });
 
   testWidgets('a range with income only: "Không có khoản Chi trong khoảng '
       'này", no lines and no total', (tester) async {
     await _pumpSummary(tester, ledger: TestLedger(bookLedger([bookIncome])));
 
-    expect(tester.widget<PeriodCard>(find.byType(PeriodCard)).income, 5000000);
+    expect(
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).income,
+      5000000,
+    );
     await _scrollTo(tester, _noExpense);
     expect(find.text(vi.bookSummaryNoExpense), findsOneWidget);
     expect(_total, findsNothing);
@@ -207,7 +213,7 @@ void main() {
     expect(_block, findsNothing);
     expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
     expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
-    final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+    final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
     expect(card.income, 0);
     expect(card.expense, 0);
   });
@@ -236,7 +242,10 @@ void main() {
       findsOneWidget,
     );
     expect(_inLine(_total, find.text('−10.000$_nbsp₫')), findsOneWidget);
-    expect(tester.widget<PeriodCard>(find.byType(PeriodCard)).expense, 10000);
+    expect(
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).expense,
+      10000,
+    );
   });
 
   testWidgets('a change of the ledger on the same range: the lines and '
@@ -270,7 +279,10 @@ void main() {
       findsOneWidget,
     );
     expect(_inLine(_total, find.text('−445.300$_nbsp₫')), findsOneWidget);
-    expect(tester.widget<PeriodCard>(find.byType(PeriodCard)).expense, 445300);
+    expect(
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).expense,
+      445300,
+    );
   });
 
   testWidgets('each line is one item for screen readers, not a button: '

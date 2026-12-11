@@ -18,7 +18,7 @@ Gộp lên stack PR #70–#72 (Story 4.11–4.19, 12.9) cùng Epic 15 (đã đá
 | UX-DR429…UX-DR436 | UX-DR458…UX-DR465 |
 | (Epic 15) FR-61…FR-64, AD-29 | FR-62…FR-65, AD-30 |
 
-Số trong tài liệu này đã là số mới. Không đổi: UJ-7, UX-Q28–UX-Q31, Q-EV-1…4, Q-GOLD-1…4. Cùng lúc: lối vào Đám tiệc theo Story 4.19 (⚙ › Đám tiệc trong hub "Hộ và Cài đặt"; desktop qua mục sidebar "Hộ và Cài đặt"), Tài khoản vàng nằm ở tab Tài khoản, trường lọc Đám tiệc nằm trong sheet / popover Bộ lọc (Story 4.14), Chi phí của Đám tiệc dùng khối ngày của Story 4.13; AGENTS.md đã sửa theo §4.4 của hai proposal.
+Số trong tài liệu này đã là số mới. Không đổi: UJ-7, UX-Q29–UX-Q32 (đánh số lại 11/12/2026 từ UX-Q28–UX-Q31 vì main đã dùng UX-Q28), Q-EV-1…4, Q-GOLD-1…4. Cùng lúc: lối vào Đám tiệc theo Story 4.19 (⚙ › Đám tiệc trong hub "Hộ và Cài đặt"; desktop qua mục sidebar "Hộ và Cài đặt"), Tài khoản vàng nằm ở tab Tài khoản, trường lọc Đám tiệc nằm trong sheet / popover Bộ lọc (Story 4.14), Chi phí của Đám tiệc dùng khối ngày của Story 4.13; AGENTS.md đã sửa theo §4.4 của hai proposal.
 
 ## 1. Tóm tắt vấn đề
 
@@ -57,7 +57,7 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 | 2.5 Thứ tự epic | [x] | Sau Epic 15 (lý do ở §3) |
 | 3.1 PRD | [!] | §0, §2.1, §3, FR-7, FR-10, FR-11, FR-64, FR-65, §4.18 mới (FR-66…FR-68 + NFR), §7, §8, §9.1, §12, §13 |
 | 3.2 Kiến trúc | [!] | AD-31 mới; AD-5, AD-6, AD-10, AD-11, AD-15, AD-30 sửa; `binds`, Stack, đường dẫn Firestore, ER, cây mã nguồn, Capability map, Deferred |
-| 3.3 UX | [!] | EXPERIENCE: S23, S25, S52–S54, HV-4, S51, §Vàng và giá thị trường mới, bảng riêng tư, UX-Q30/31, Sổ giả định; DESIGN: nhóm component "Vàng và giá thị trường" (văn xuôi, frontmatter không đổi) |
+| 3.3 UX | [!] | EXPERIENCE: S23, S25, S52–S54, HV-4, S51, §Vàng và giá thị trường mới, bảng riêng tư, UX-Q31/32, Sổ giả định; DESIGN: nhóm component "Vàng và giá thị trường" (văn xuôi, frontmatter không đổi) |
 | 3.4 Tài liệu khác | [!] | AGENTS.md: quy tắc tiền và thuật ngữ (§4.4, Vuong sửa tay); chính sách bảo mật: một câu về nguồn giá |
 | 4.1 Điều chỉnh trực tiếp | [x] | Khả thi, chọn |
 | 4.2 Rollback | [N/A] | Không có gì cần hoàn tác |
@@ -173,7 +173,7 @@ Văn bản đầy đủ ở tài liệu đích; dưới đây là các chỗ s�
 - **HV-4:** dòng Cài đặt và Thu/Chi nói tới giá thị trường và S53.
 - **S51:** `… → Hình thức nhận → Ghi chú` → `… → Hình thức nhận → Quà hiện vật (chỉ ghi chú; từ Epic 16 thêm "Mừng vàng") → Ghi chú`.
 - **Riêng tư:** thêm dòng Tài khoản vàng, Loại vàng, giá thị trường.
-- **UX-Q30** (dải giá mới trên S24), **UX-Q31** (icon `toll`); dòng Sổ giả định.
+- **UX-Q31** (dải giá mới trên S24), **UX-Q32** (icon `toll`); dòng Sổ giả định.
 - **DESIGN §Components:** nhóm "Vàng và giá thị trường (S52–S54)": `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, bổ sung `guest-row` (icon `redeem`, vàng mừng). **Frontmatter không đổi** (không token màu, chữ mới; không màu vàng kim).
 
 ### 4.4 AGENTS.md — đề xuất, Vuong sửa tay (không sửa trong thay đổi này) — đã áp khi gộp 08/12/2026
@@ -265,7 +265,7 @@ Còn là giả định, chờ Vuong: 9–13 dưới đây và các giả định
 9. **Tỷ giá:** giá mua chuyển khoản Vietcombank `[ASSUMPTION]`.
 10. **Không lãi/lỗ** khi bán vàng; Tài khoản vàng không bật Chuyển khoản tính như Chi `[ASSUMPTION]`.
 11. **Epic 16 sau Epic 15**, thuộc P1 `[ASSUMPTION: thuộc P1]`.
-12. **UX-Q30** dải giá mới trên S24 chỉ cho Chủ hộ, bỏ qua được; **UX-Q31** icon `toll` `[ASSUMPTION]`.
+12. **UX-Q31** dải giá mới trên S24 chỉ cho Chủ hộ, bỏ qua được; **UX-Q32** icon `toll` `[ASSUMPTION]`.
 13. Hộ có Tiền chính khác VND chỉ có gợi ý giá vàng khi có VND là Tiền tệ phụ `[ASSUMPTION]`.
 
 ## 8. Quyết định của Vuong (08/12/2026) và cách áp

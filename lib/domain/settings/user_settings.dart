@@ -83,6 +83,77 @@ int? textScalePercentFrom(Object? value) {
   return percent;
 }
 
+/// The view the Sổ tab opens on the first time in a session.
+enum BookOpeningView {
+  /// "Ngày", the default.
+  day,
+
+  /// "Lịch".
+  calendar;
+
+  /// The value stored in `users/{uid}.book_opening_view`.
+  String get wireName => name;
+
+  /// The view stored as [value]; [day] when it is missing or unknown.
+  static BookOpeningView fromWire(Object? value) {
+    for (final view in values) {
+      if (view.wireName == value) return view;
+    }
+    return day;
+  }
+}
+
+/// How the icon of a category is coloured (Story 4.21).
+enum CategoryIconStyle {
+  /// One colour family per icon, the default.
+  byCategory('by_category'),
+
+  /// Expense, Income and Transfer colours.
+  byKind('by_kind'),
+
+  /// No colour, high contrast.
+  mono('mono');
+
+  new(this.wireName);
+
+  /// The value stored in `users/{uid}.category_icon_style`.
+  final String wireName;
+
+  /// The style stored as [value]; [byCategory] when it is missing or
+  /// unknown. An unknown value is never written back: only a choice of the
+  /// user saves.
+  static CategoryIconStyle fromWire(Object? value) {
+    for (final style in values) {
+      if (style.wireName == value) return style;
+    }
+    return byCategory;
+  }
+}
+
+/// The lowest widget opacity the user can choose, in percent: below it the
+/// text on the widget background loses contrast on a bright or dark
+/// wallpaper (`widget_opacity_contrast_test.dart` proves each level).
+const int widgetMinOpacityPercent = 80;
+
+/// The widget opacity when none was chosen: opaque.
+const int widgetMaxOpacityPercent = 100;
+
+/// The step of the widget opacity choices, in percent.
+const int widgetOpacityPercentStep = 10;
+
+/// The widget opacity stored as [value]: a whole number in the closed list
+/// from [widgetMinOpacityPercent] to [widgetMaxOpacityPercent] in steps of
+/// [widgetOpacityPercentStep], otherwise [widgetMaxOpacityPercent].
+int widgetOpacityPercentFrom(Object? value) {
+  if (value is int &&
+      value >= widgetMinOpacityPercent &&
+      value <= widgetMaxOpacityPercent &&
+      (value - widgetMinOpacityPercent) % widgetOpacityPercentStep == 0) {
+    return value;
+  }
+  return widgetMaxOpacityPercent;
+}
+
 /// The settings of one user, kept in `users/{uid}` and shared by all their
 /// devices (FR-43, FR-44, NFR-11), with the household they used last.
 @immutable
@@ -94,6 +165,10 @@ final class UserSettings {
     this.textScalePercent,
     this.lastHouseholdId,
     this.themeScheme,
+    this.incomeExpenseColors,
+    this.bookOpeningView = BookOpeningView.day,
+    this.widgetOpacityPercent = widgetMaxOpacityPercent,
+    this.categoryIconStyle = CategoryIconStyle.byCategory,
   });
 
   /// Settings that follow the device in everything.
@@ -119,6 +194,26 @@ final class UserSettings {
   /// to a theme when it builds the theme, never rewrites it.
   final String? themeScheme;
 
+  /// The id of the Income and Expense colour pair the user chose
+  /// (`income_expense_colors`), as stored, or `null` when none was chosen
+  /// (the default pair shows). Kept as stored, even when unknown: the app
+  /// maps it to a pair when it builds the theme, never rewrites it.
+  final String? incomeExpenseColors;
+
+  /// The view the Sổ tab opens on (`book_opening_view`); [BookOpeningView.day]
+  /// when none was chosen or the stored value is unknown.
+  final BookOpeningView bookOpeningView;
+
+  /// The opacity of the widget background in percent (`widget_opacity`);
+  /// [widgetMaxOpacityPercent] when none was chosen or the stored value is
+  /// not one of the choices.
+  final int widgetOpacityPercent;
+
+  /// How category icons are coloured (`category_icon_style`);
+  /// [CategoryIconStyle.byCategory] when none was chosen or the stored value
+  /// is unknown.
+  final CategoryIconStyle categoryIconStyle;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
@@ -126,7 +221,11 @@ final class UserSettings {
       other.theme == theme &&
       other.textScalePercent == textScalePercent &&
       other.lastHouseholdId == lastHouseholdId &&
-      other.themeScheme == themeScheme;
+      other.themeScheme == themeScheme &&
+      other.incomeExpenseColors == incomeExpenseColors &&
+      other.bookOpeningView == bookOpeningView &&
+      other.widgetOpacityPercent == widgetOpacityPercent &&
+      other.categoryIconStyle == categoryIconStyle;
 
   @override
   int get hashCode => Object.hash(
@@ -135,11 +234,22 @@ final class UserSettings {
     textScalePercent,
     lastHouseholdId,
     themeScheme,
+    incomeExpenseColors,
+    bookOpeningView,
+    widgetOpacityPercent,
+    categoryIconStyle,
   );
 
   @override
   String toString() =>
       'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent'
       '${lastHouseholdId == null ? '' : ', $lastHouseholdId'}'
-      '${themeScheme == null ? '' : ', $themeScheme'})';
+      '${themeScheme == null ? '' : ', $themeScheme'}'
+      '${incomeExpenseColors == null ? '' : ', $incomeExpenseColors'}'
+      '${bookOpeningView == BookOpeningView.day ? '' : ', '
+                '${bookOpeningView.name}'}'
+      '${widgetOpacityPercent == widgetMaxOpacityPercent ? '' : ', '
+                '$widgetOpacityPercent%'}'
+      '${categoryIconStyle == CategoryIconStyle.byCategory ? '' : ', '
+                '${categoryIconStyle.wireName}'})';
 }

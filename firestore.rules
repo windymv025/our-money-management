@@ -132,7 +132,22 @@ service cloud.firestore {
     // the user used last, never null and never removed) and `theme_scheme`
     // (Story 1.11: the `FlexScheme` name of the colour theme, a string of 1
     // to 32 characters, never removed; the app shows the default theme for a
-    // name it does not know). The client writes
+    // name it does not know) and `income_expense_colors` (Story 13.1: the id of
+    // the chosen Income and Expense colour pair, one of `green_red`,
+    // `blue_red`, `red_green`, `teal_orange` and `blue_orange`, never
+    // removed; the app shows the default pair for an id it does not know) and
+    // `book_opening_view` (Story 13.2: the view the Sổ tab opens on, `day` or
+    // `calendar`, never removed; the app shows `day` for a value it does not
+    // know) and `widget_opacity` (Story 13.3: the opacity of the Android
+    // widget background in percent, an int from 80 to 100 in steps of 10,
+    // never removed; the app shows 100 for a value it does not know) and
+    // `category_icon_style` (Story 4.21: how category icons are coloured,
+    // `by_category`, `by_kind` or `mono`, never removed; the app shows
+    // `by_category` for a value it does not know) and
+    // `note_suggestions_cleared_at` (Story 13.4: when the user cleared their
+    // note suggestions, a timestamp, never removed; the harvester ignores
+    // transactions edited at or before it).
+    // The client writes
     // them directly, one field at a time with a merge, offline-first; no
     // Command, because they are not ledger data. The rules check only
     // ownership and shape (AD-6): `last_household_id` is not checked against
@@ -140,7 +155,7 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these five fields, each to a valid value. Other fields
+    // change only these ten fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -149,9 +164,9 @@ service cloud.firestore {
     // the document with only `deleted_at` and `server_updated_at`, so the
     // refusal holds; the household paths refuse that uid already, as its
     // memberships ended in the same commit. Nobody deletes it from a client.
-    // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
-    // their own rules (below); every other sub-collection has none, so it is
-    // denied.
+    // The sub-collections `clock`, `devices` (Stories 12.2, 12.3) and
+    // `note_suggestions` (Story 3.15) have their own rules (below); every
+    // other sub-collection has none, so it is denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -166,7 +181,9 @@ service cloud.firestore {
 
       function settingKeys() {
         return ['locale', 'theme_mode', 'text_scale_percent',
-          'last_household_id', 'theme_scheme'];
+          'last_household_id', 'theme_scheme', 'income_expense_colors',
+          'book_opening_view', 'widget_opacity', 'category_icon_style',
+          'note_suggestions_cleared_at'];
       }
 
       function validValue(key, value) {
@@ -180,7 +197,17 @@ service cloud.firestore {
             && value.matches(
               '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'))
           || (key == 'theme_scheme' && value is string
-            && value.size() >= 1 && value.size() <= 32);
+            && value.size() >= 1 && value.size() <= 32)
+          || (key == 'income_expense_colors' && value is string
+            && value in ['green_red', 'blue_red', 'red_green', 'teal_orange',
+              'blue_orange'])
+          || (key == 'book_opening_view' && value is string
+            && value in ['day', 'calendar'])
+          || (key == 'widget_opacity' && value is int
+            && value in [80, 90, 100])
+          || (key == 'category_icon_style' && value is string
+            && value in ['by_category', 'by_kind', 'mono'])
+          || (key == 'note_suggestions_cleared_at' && value is timestamp);
       }
 
       // `key` is absent from `data`, or holds a valid value.
@@ -201,7 +228,12 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'theme_mode')
         && absentOrValid(request.resource.data, 'text_scale_percent')
         && absentOrValid(request.resource.data, 'last_household_id')
-        && absentOrValid(request.resource.data, 'theme_scheme');
+        && absentOrValid(request.resource.data, 'theme_scheme')
+        && absentOrValid(request.resource.data, 'income_expense_colors')
+        && absentOrValid(request.resource.data, 'book_opening_view')
+        && absentOrValid(request.resource.data, 'widget_opacity')
+        && absentOrValid(request.resource.data, 'category_icon_style')
+        && absentOrValid(request.resource.data, 'note_suggestions_cleared_at');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -221,7 +253,22 @@ service cloud.firestore {
           request.resource.data, 'last_household_id')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'theme_scheme');
+          request.resource.data, 'theme_scheme')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'income_expense_colors')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'book_opening_view')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'widget_opacity')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'category_icon_style')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'note_suggestions_cleared_at');
 
       // The server clock (Story 3.12, AD-20): the outbox writes
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
@@ -245,6 +292,75 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // The reminder of one user on one device (Story 12.2, FR-24):
+      // `users/{uid}/devices/{deviceId}`, where the device ID is a lowercase
+      // UUID v7 the app made once. Configuration data the client writes
+      // directly (no Command), one merge at a time with the fields
+      // `reminder_enabled` (a bool), `reminder_hour` (a whole number 0 to
+      // 23) and `reminder_minute` (a whole number 0 to 59) always, and on the
+      // web (Story 12.3) `push_token` (the Web Push token of the browser, a
+      // string of 1 to 4096 characters) and `time_zone` (its IANA time zone,
+      // a string of 1 to 64 characters) when it has them, and
+      // `announcements_enabled` (a bool, Story 12.9: whether this browser
+      // gets the notifications from OurMoney). The rules check
+      // only ownership and shape (AD-6); the rest of the document (the day
+      // `sendDueReminders` last sent, Story 12.3, and the topic
+      // `setAnnouncementTopic` set, Story 12.9) is the server's, so an
+      // update may change only these six. Only that user reads and writes
+      // it, never once the account is deleted; nobody lists or deletes it
+      // from a client. Removing `push_token` (sign-out, reminder off) is an
+      // update that leaves the other fields as they are.
+      match /devices/{deviceId} {
+        function isDeviceId() {
+          return deviceId.matches(
+            '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+        }
+
+        function reminderKeys() {
+          return ['reminder_enabled', 'reminder_hour', 'reminder_minute'];
+        }
+
+        function writableKeys() {
+          return ['reminder_enabled', 'reminder_hour', 'reminder_minute',
+            'push_token', 'time_zone', 'announcements_enabled'];
+        }
+
+        function validReminder(data) {
+          return data.reminder_enabled is bool
+            && data.reminder_hour is int
+            && data.reminder_hour >= 0 && data.reminder_hour <= 23
+            && data.reminder_minute is int
+            && data.reminder_minute >= 0 && data.reminder_minute <= 59
+            && (!('push_token' in data)
+              || (data.push_token is string
+                && data.push_token.size() >= 1
+                && data.push_token.size() <= 4096))
+            && (!('time_zone' in data)
+              || (data.time_zone is string
+                && data.time_zone.size() >= 1
+                && data.time_zone.size() <= 64))
+            && (!('announcements_enabled' in data)
+              || data.announcements_enabled is bool);
+        }
+
+        allow get: if isOwner();
+        allow list: if false;
+        allow create: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.keys().hasOnly(writableKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
+        allow update: if isOwner()
+          && notDeleted()
+          && isDeviceId()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(writableKeys())
+          && request.resource.data.keys().hasAll(reminderKeys())
+          && validReminder(request.resource.data);
+        allow delete: if false;
+      }
+
       // The note suggestions of one user (Story 3.15, FR-16, AD-3): one
       // document per distinct note the user used in one household, gathered
       // in the background by the user's own client from the transactions
@@ -254,8 +370,8 @@ service cloud.firestore {
       // (a timestamp). The client writes whole documents (`set`, no merge).
       // Only that user reads and writes them, never once the account is
       // deleted; a list needs a `limit` of at most 500. `id` and
-      // `household_id` never change. No client deletes
-      // one (the reset comes with Story 13.4); `leaveHousehold`,
+      // `household_id` never change. The owner may delete
+      // their own (Story 13.4, "Xoá gợi ý ghi chú"); `leaveHousehold`,
       // `removeMember` and `deleteHousehold` delete the suggestions of the
       // household on the server, `deleteAccount` all of the user's.
       match /note_suggestions/{suggestionId} {
@@ -288,7 +404,7 @@ service cloud.firestore {
         allow update: if validNoteSuggestion()
           && request.resource.data.id == resource.data.id
           && request.resource.data.household_id == resource.data.household_id;
-        allow delete: if false;
+        allow delete: if isOwner() && notDeleted();
       }
     }
 
@@ -360,7 +476,9 @@ service cloud.firestore {
       // them, one known field at a time, with `server_updated_at`. `display`
       // has no document until the owner first changes it, so the owner may
       // also create it, with only its known field. No client deletes a
-      // settings document.
+      // settings document. An update may change `server_updated_at` alone:
+      // that is Firestore sending again a write the server already applied
+      // (its answer was lost), which must not be refused (AD-12).
       match /settings/{settingId} {
         allow get, list: if isActiveMember(hid);
 
@@ -395,7 +513,6 @@ service cloud.firestore {
             || (settingId == 'display'
               && changedKeys()
                 .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
-              && changedKeys().hasAny(['subcategories_enabled', 'carry_over_enabled'])
               && (!('subcategories_enabled' in request.resource.data)
                 || request.resource.data.subcategories_enabled is bool)
               && (!('carry_over_enabled' in request.resource.data)
@@ -1022,6 +1139,21 @@ service cloud.firestore {
           && isCurrency(data.get('currency', null));
       }
 
+      // The content of a day note (Story 11.3): a `YYYY-MM-DD` day, a text of
+      // 1 to 1000 characters with something other than whitespace in it, and no
+      // colour or one of the six accent keys.
+      function validDayNoteContent() {
+        let data = request.resource.data;
+        return data.occurred_on is string
+          && data.occurred_on.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && data.text is string
+          && data.text.size() >= 1 && data.text.size() <= 1000
+          && data.text.matches('(?s).*[^ \t\r\n].*')
+          && (data.get('color', null) == null
+            || data.color in ['chart-1', 'chart-3', 'chart-5', 'chart-6',
+              'chart-7', 'chart-8']);
+      }
+
       function validPlanContent() {
         let data = request.resource.data;
         return data.n is int && data.n >= 2 && data.n <= 60
@@ -1458,6 +1590,24 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // Receipt photos of this zone (Story 11.4), as the shared ones but
+        // read and written by the holder of the zone only.
+        match /attachments/{attachmentId} {
+          function zonePath() {
+            return 'households/' + hid + '/private/' + membershipId
+              + '/attachments/' + attachmentId + '.jpg';
+          }
+
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(attachmentId, ['create'])
+            && validNewAttachment(zonePath());
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && validAttachmentChange(zonePath());
+          allow delete: if false;
+        }
+
         // Private funds; a deleted fund may be restored at any time.
         match /accounts/{accountId} {
           allow get, list: if holdsZone();
@@ -1637,6 +1787,75 @@ service cloud.firestore {
         allow update: if isHouseholdOwner(hid) && stampedWrite()
           && validBudgetUpdate()
           && validBudgetContent();
+        allow delete: if false;
+      }
+
+      // Day notes (Story 11.3), shared book only: free text on one day
+      // (`occurred_on`, `YYYY-MM-DD`) with an optional colour. Every active
+      // member reads; the owner and unlocked editors (canRecord) create,
+      // edit and soft-delete any note. There is no private zone for them.
+      match /day_notes/{noteId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(noteId, ['create'])
+          && validDayNoteContent();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validDayNoteContent();
+        allow delete: if false;
+      }
+
+      // The content of a receipt photo document (Story 11.4), in both zones:
+      // the transaction it belongs to, a status of `pending_upload`,
+      // `uploaded` or `pending_move`, the Storage path `path`, and the
+      // `source_path` of a move only while it is `pending_move`. `zonePath`
+      // is the path the file must have in this zone.
+      function validAttachmentContent(zonePath) {
+        let data = request.resource.data;
+        return isDocId(data.get('transaction_id', null))
+          && data.get('status', null) in ['pending_upload', 'uploaded', 'pending_move']
+          && data.get('path', null) == zonePath
+          && (data.status == 'pending_move'
+            ? (data.get('source_path', null) is string
+              && data.source_path.size() > 0
+              && data.source_path.size() <= 300
+              && data.source_path.matches('households/' + hid + '/.*[.]jpg'))
+            : data.get('source_path', null) == null);
+      }
+
+      // A new photo waits for its file: never `uploaded` yet.
+      function validNewAttachment(zonePath) {
+        return validAttachmentContent(zonePath)
+          && request.resource.data.status in ['pending_upload', 'pending_move'];
+      }
+
+      // A photo keeps its transaction and path; its status only goes to
+      // `uploaded` (the upload or the copy of a move finished).
+      function validAttachmentChange(zonePath) {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return validAttachmentContent(zonePath)
+          && data.transaction_id == stored.transaction_id
+          && data.path == stored.path
+          && (data.status == stored.status || data.status == 'uploaded');
+      }
+
+      // Receipt photos (Story 11.4) of the shared book: a companion document
+      // of a transaction. Every active member reads; the owner and unlocked
+      // editors (canRecord) create, edit and soft-delete them, like their
+      // transactions. The file is in Storage at `path` (storage.rules).
+      match /attachments/{attachmentId} {
+        function sharedPath() {
+          return 'households/' + hid + '/attachments/' + attachmentId + '.jpg';
+        }
+
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(attachmentId, ['create'])
+          && validNewAttachment(sharedPath());
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validAttachmentChange(sharedPath());
         allow delete: if false;
       }
 

@@ -1,5 +1,13 @@
 {
   "@@locale": "en",
+  "settingsCategoryIconStyleRow": "Category icon colours",
+  "categoryIconStyleByCategory": "By category",
+  "categoryIconStyleByCategoryHelper": "Each category has a colour from its icon",
+  "categoryIconStyleByKind": "By transaction type",
+  "categoryIconStyleByKindHelper": "Colours for expense, income and transfer",
+  "categoryIconStyleMono": "Single colour",
+  "categoryIconStyleMonoHelper": "No colour, high contrast",
+  "categoryIconStyleDefaultLabel": "Default",
   "appTitle": "OurMoney",
   "splashLoading": "Opening your books…",
   "failureNetworkRequired": "Needs internet. Connect and try again.",
@@ -16,7 +24,9 @@
   "navHome": "Home",
   "navBook": "Book",
   "navReports": "Reports",
-  "navHousehold": "Household",
+  "navAccounts": "Accounts",
+  "navHouseholdAndSettings": "Household & settings",
+  "navTabPosition": "{label}, tab {index} of {count}",
   "navMoneyAccounts": "Money accounts",
   "navFunds": "Funds",
   "navCategories": "Categories",
@@ -180,6 +190,17 @@
   "homePeriodExpense": "Expense",
   "homePeriodScopeTransfers": "Excludes internal transfers, except transfers counted as expense",
   "homePeriodScopePrivateFunds": "Excludes others' Private funds",
+  "scopeNoteLine": "Excludes transfers, others' private funds",
+  "scopeNoteLinePrivateFunds": "Excludes others' private funds",
+  "scopeNoteInfoLabel": "Explain these figures",
+  "scopeNoteSheetTitle": "What these figures include",
+  "scopeNoteFees": "Transfer fees count as expense.",
+  "scopeNoteAdjustmentsExcluded": "Adjustment transactions are left out.",
+  "scopeNoteSentence": "{transfers}. {privateFunds}.",
+  "summaryStripSpokenPeriod": "Income this period {income}, expense this period {expense}, remaining {remaining}",
+  "summaryStripSpoken": "Income {income}, expense {expense}, remaining {remaining}",
+  "summaryStripResultsSpoken": "Totals of the results, {count} matching transactions. Income {income}, expense {expense}, remaining {remaining}",
+  "homePeriodEyebrow": "This Period · {range} · Day {day} of {count}",
   "homeBalancesHeading": "Balances",
   "homeCreateMoneyAccount": "Create a money account",
   "homeNoMoneyAccountsOwnerBody": "Add the household's cash, bank accounts, e-wallets or cards to start recording.",
@@ -428,6 +449,9 @@
   "recordPickCategory": "Choose a category",
   "recordPickAccount": "Choose a money account",
   "recordFieldSemantics": "{label}, {value}",
+  "recordKeypadDone": "Done",
+  "recordCategorySearch": "Search categories",
+  "recordCategorySearchEmpty": "No category matches.",
   "recordHideKeypad": "Hide keypad",
   "recordSaveAmount": "Save · {amount}",
   "recordSaveSpoken": "Save {amount}",
@@ -461,6 +485,8 @@
   "homeQuickRecordHeading": "Quick add",
   "quickRecordExpense": "Add expense",
   "quickRecordIncome": "Income",
+  "quickEntryExpenseShort": "Expense",
+  "quickEntryTransferShort": "Transfer",
   "quickRecordExpenseSemantics": "Add expense",
   "quickRecordIncomeSemantics": "Add income",
   "quickRecordTransferSemantics": "Add transfer",
@@ -494,6 +520,7 @@
   "recordTransferSameCurrency": "The source and the destination need the same currency",
   "recordTransferZonePair": "To move it into your private funds, choose your private funds for both the source and the destination",
   "homeRecentHeading": "Recent transactions",
+  "homeSeeMoneyAccounts": "See money accounts",
   "homeRecentSeeAll": "See all in Book",
   "homeRecentEmpty": "No transactions yet.",
   "bookWeekday": "{weekday, select, 1{Monday} 2{Tuesday} 3{Wednesday} 4{Thursday} 5{Friday} 6{Saturday} 7{Sunday} other{}}",
@@ -556,12 +583,16 @@
   "transactionDetailTitle": "Transaction details",
   "transactionDetailKind": "Type",
   "transactionDetailCreatedBy": "Created by",
-  "transactionDetailEditedBy": "Last edited by",
   "transactionDetailBy": "{name} · {moment}",
   "transactionDetailNoNote": "No note",
   "transactionDetailNoTags": "No tags",
   "transactionDetailFee": "{amount} · {category}",
-  "transactionDetailEdit": "Edit",
+  "transactionDetailEdit": "Edit transaction",
+  "transactionDetailCopy": "Copy transaction",
+  "transactionCopyKeepDate": "Keep original date",
+  "transactionCopyToday": "Use today",
+  "recordCopyTitle": "Copy transaction",
+  "transactionDetailDelete": "Delete transaction",
   "transactionDetailPrivateFundReason": "This transaction has {name}'s private fund — only {name} or the person who recorded it can change it",
   "transactionDetailPinPending": "This transfer is going into your private funds and waits to be put in your default receiving fund — you can change it once that is done",
   "transactionDetailRepin": "Change private fund",
@@ -766,6 +797,13 @@
   "bookNoMatchTitle": "No matching transactions.",
   "bookNoMatchBody": "Try fewer filters or other words.",
   "bookFilterClearAll": "Clear filters",
+  "bookSearchOpen": "Search transactions",
+  "bookSearchClose": "Close search",
+  "bookFilterButton": "Filters",
+  "bookFilterButtonActive": "{count, plural, =1{Filters, 1 condition on} other{Filters, {count} conditions on}}",
+  "bookFilterButtonCount": "Filters ({count})",
+  "bookFilterFieldFunds": "Fund",
+  "bookFilterRowLabel": "{field}, {value}",
   "bookAccountCardTitle": "{account} · {range}",
   "bookAccountOpening": "Opening balance",
   "bookAccountTransferIn": "Transfers in",
@@ -786,6 +824,12 @@
   "reportsBreakdownAccount": "Account",
   "reportsBreakdownFund": "Fund",
   "reportsBreakdownCreator": "Creator",
+  "reportsOptions": "Report options",
+  "reportsOptionOn": "on",
+  "reportsOptionOff": "off",
+  "summaryStripKindSelected": "{kind}, selected",
+  "budgetEditShort": "Edit",
+  "budgetEmptyAction": "Set a budget",
   "reportsKindLabel": "Expense or income",
   "reportsSummaryHeading": "Summary",
   "reportsChartHeading": "Chart",
@@ -1542,11 +1586,11 @@
   "@importRedoBudgets": {
     "description": "S35 item to redo, opens the budget tab of the reports."
   },
-  "importRedoDayNotes": "Notes of a day (not available yet)",
+  "importRedoDayNotes": "Notes of a day",
   "@importRedoDayNotes": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the book at the Notes view."
   },
-  "importRedoPhotos": "Photos of transactions (not available yet)",
+  "importRedoPhotos": "Photos of transactions (attach them again on each transaction)",
   "@importRedoPhotos": {
     "description": "S35 item to redo for a feature that is not built yet; plain text."
   },
@@ -1870,5 +1914,772 @@
   "trendViewCategorySpoken": "View the trend of {category}",
   "@trendViewCategorySpoken": {"placeholders": {"category": {"type": "String"}}},
   "trendWindowRange": "{start} – {end}",
-  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@trendWindowRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "netWorthRowSummary": "{trend, select, up{Net worth {today} · up {change} from the previous period} down{Net worth {today} · down {change} from the previous period} same{Net worth {today} · unchanged from the previous period} other{Net worth {today}}}",
+  "@netWorthRowSummary": {"placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}},
+  "netWorthChartOpened": "opened",
+  "netWorthChartCollapsed": "collapsed",
+  "netWorthNeedsPeriods": "needs at least {count} periods for a chart",
+  "@netWorthNeedsPeriods": {"placeholders": {"count": {"type": "int"}}},
+  "moneyAccountsMenu": "Options",
+  "bookSelectAction": "Select",
+  "bookSelectMultiple": "Select multiple",
+  "bookSelectionCount": "{count} selected",
+  "@bookSelectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "bookSelectionExit": "Exit selection",
+  "bookSelectionBar": "Actions for the selected transactions",
+  "bookRowCheckbox": "Select transaction",
+  "bookSelectionBlocked": "Cannot bulk edit a transaction with {name}'s private fund",
+  "@bookSelectionBlocked": {"placeholders": {"name": {"type": "String"}}},
+  "bookSelectionBlockedOther": "Cannot bulk edit a transaction with another member's private fund",
+  "bookBatchDate": "Change date",
+  "bookBatchNote": "Note",
+  "bookBatchAccount": "Money account",
+  "bookBatchCategory": "Category",
+  "bookBatchTags": "Tags",
+  "bookBatchDelete": "Delete",
+  "bookSelectAllResults": "Select all results",
+  "bookBulkNoteTitle": "Replace the note",
+  "bookBulkNoteHint": "The new note replaces the current one. Leave it empty to clear the note.",
+  "bookBulkNext": "Continue",
+  "bookBulkConfirmTitle": "Bulk edit",
+  "bookBulkDeleteTitle": "Bulk delete",
+  "bookBulkApply": "Change",
+  "bookBulkConfirmChange": "Change {count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@bookBulkConfirmChange": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkConfirmChangeSkip": "Change {count, plural, =1{1 transaction} other{{count} transactions}}, skip {skipped} ({reasons})",
+  "@bookBulkConfirmChangeSkip": {"placeholders": {"count": {"type": "int"}, "skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkNothing": "No transaction can be changed: skip {skipped} ({reasons})",
+  "@bookBulkNothing": {"placeholders": {"skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkConfirmDelete": "Move {count, plural, =1{1 transaction} other{{count} transactions}} to the trash (restorable for 30 days)",
+  "@bookBulkConfirmDelete": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkConfirmDeleteSkip": "Move {count, plural, =1{1 transaction} other{{count} transactions}} to the trash (restorable for 30 days), skip {skipped} ({reasons})",
+  "@bookBulkConfirmDeleteSkip": {"placeholders": {"count": {"type": "int"}, "skipped": {"type": "int"}, "reasons": {"type": "String"}}},
+  "bookBulkChanged": "Changed {count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@bookBulkChanged": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkDeleted": "Moved {count, plural, =1{1 transaction} other{{count} transactions}} to the trash",
+  "@bookBulkDeleted": {"placeholders": {"count": {"type": "int"}}},
+  "bookBulkNeedsNetwork": "A connection is needed to change more than 100 transactions",
+  "bookBulkReasonUnavailable": "no longer available",
+  "bookBulkReasonPrivateFund": "has another member's private fund",
+  "bookBulkReasonInstallment": "installment",
+  "bookBulkReasonTransfer": "transfer",
+  "bookBulkReasonKind": "other type",
+  "bookBulkReasonCurrency": "other currency",
+  "bookBulkReasonZone": "cannot be moved",
+  "bookBulkReasonUnchanged": "already has this value",
+  "bookBulkReasonInvalid": "value cannot be used",
+  "bookViewNotes": "Notes",
+  "@bookViewNotes": {
+    "description": "Segment of the book view-switcher: every day note of the household, newest first."
+  },
+  "dayNoteCreate": "Create",
+  "@dayNoteCreate": {
+    "description": "Button of the Notes view that opens the day note form."
+  },
+  "dayNoteAddToDay": "Add note",
+  "@dayNoteAddToDay": {
+    "description": "Item of the menu of a calendar day: opens the day note form on that day."
+  },
+  "dayNoteDayMenuLabel": "Day {day}",
+  "@dayNoteDayMenuLabel": {
+    "description": "Title of the menu of a calendar day.",
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "dayNoteFormTitleNew": "New note",
+  "@dayNoteFormTitleNew": {
+    "description": "Title of the day note form (S15) for a new note."
+  },
+  "dayNoteFormTitleEdit": "Edit note",
+  "@dayNoteFormTitleEdit": {
+    "description": "Title of the day note form (S15) for an existing note."
+  },
+  "dayNoteDateLabel": "Day",
+  "@dayNoteDateLabel": {
+    "description": "Label of the day field of S15."
+  },
+  "dayNoteTextLabel": "Note",
+  "@dayNoteTextLabel": {
+    "description": "Label of the text field of S15."
+  },
+  "dayNoteColorLabel": "Colour",
+  "@dayNoteColorLabel": {
+    "description": "Label of the colour row of S15."
+  },
+  "dayNoteColorNone": "No colour",
+  "@dayNoteColorNone": {
+    "description": "The option of S15 for a note without a colour."
+  },
+  "dayNoteColorChart1": "Violet",
+  "@dayNoteColorChart1": {
+    "description": "Name of the first note colour."
+  },
+  "dayNoteColorChart3": "Blue",
+  "@dayNoteColorChart3": {
+    "description": "Name of the second note colour."
+  },
+  "dayNoteColorChart5": "Cyan",
+  "@dayNoteColorChart5": {
+    "description": "Name of the third note colour."
+  },
+  "dayNoteColorChart6": "Indigo",
+  "@dayNoteColorChart6": {
+    "description": "Name of the fourth note colour."
+  },
+  "dayNoteColorChart7": "Magenta",
+  "@dayNoteColorChart7": {
+    "description": "Name of the fifth note colour."
+  },
+  "dayNoteColorChart8": "Pink",
+  "@dayNoteColorChart8": {
+    "description": "Name of the sixth note colour."
+  },
+  "dayNoteTextRequired": "Enter the note",
+  "@dayNoteTextRequired": {
+    "description": "Error of the text field of S15 when it is blank."
+  },
+  "dayNoteTextTooLong": "At most {max} characters",
+  "@dayNoteTextTooLong": {
+    "description": "Error of the text field of S15 when it is too long.",
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "dayNoteDeleteTitle": "Delete this note?",
+  "@dayNoteDeleteTitle": {
+    "description": "Title of the confirmation before a day note is deleted."
+  },
+  "dayNoteDeleteBody": "This note will be removed from the book.",
+  "@dayNoteDeleteBody": {
+    "description": "Body of the confirmation before a day note is deleted."
+  },
+  "dayNoteGoneTitle": "This note is gone",
+  "@dayNoteGoneTitle": {
+    "description": "Title of S15 when the note does not exist any more."
+  },
+  "dayNoteGoneBody": "The note was deleted.",
+  "@dayNoteGoneBody": {
+    "description": "Body of S15 when the note does not exist any more."
+  },
+  "dayNoteCardSpoken": "Note: {text}",
+  "@dayNoteCardSpoken": {
+    "description": "What a screen reader says for a day note card.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "dayNoteCardEditHint": "Tap to edit the note",
+  "@dayNoteCardEditHint": {
+    "description": "Hint of a day note card for a member who may edit it."
+  },
+  "dayNoteCalendarSpoken": "{label}, has a note",
+  "@dayNoteCalendarSpoken": {
+    "description": "A calendar day read out, with a note on it.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "dayNoteCalendarIconLabel": "Has a note",
+  "@dayNoteCalendarIconLabel": {
+    "description": "Label of the note icon in a calendar cell."
+  },
+  "dayNotesEmptyTitle": "No notes yet",
+  "@dayNotesEmptyTitle": {
+    "description": "Title of the Notes view with no note."
+  },
+  "dayNotesEmptyBody": "Note why a day was unusual, such as “Mum’s birthday”.",
+  "@dayNotesEmptyBody": {
+    "description": "Body of the Notes view with no note."
+  },
+  "dayNotesNoMatch": "No notes match.",
+  "@dayNotesNoMatch": {
+    "description": "The Notes view while searching with no match."
+  },
+  "recordPhotos": "Photos",
+  "@recordPhotos": {
+    "description": "The photo chip of the record form with no photo."
+  },
+  "recordPhotosCount": "Photos · {count}",
+  "@recordPhotosCount": {
+    "description": "The photo chip of the record form with count photos.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSourceTitle": "Add a receipt photo",
+  "@photoSourceTitle": {
+    "description": "Title of the sheet that asks where the photo comes from."
+  },
+  "photoSourceCamera": "Take a photo",
+  "@photoSourceCamera": {
+    "description": "Option of the photo sheet: open the camera."
+  },
+  "photoSourceGallery": "Choose from the gallery",
+  "@photoSourceGallery": {
+    "description": "Option of the photo sheet: pick several photos."
+  },
+  "photoReadFailed": "This photo could not be read.",
+  "@photoReadFailed": {
+    "description": "Snackbar when a picked file cannot be compressed as a photo."
+  },
+  "photoThumbLabel": "Receipt photo {index} of {total}",
+  "@photoThumbLabel": {
+    "description": "Screen reader label of a photo thumbnail; opens the viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoRemove": "Remove photo {index}",
+  "@photoRemove": {
+    "description": "Screen reader label of the round button that removes a photo from the record form.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoPending": "Waiting to upload",
+  "@photoPending": {
+    "description": "Label of a photo that is not uploaded yet."
+  },
+  "photoFailed": "Not uploaded",
+  "@photoFailed": {
+    "description": "Label of a photo whose upload failed."
+  },
+  "photoRetry": "Retry",
+  "@photoRetry": {
+    "description": "Button on a photo whose upload failed: upload it again."
+  },
+  "photoRetrySpoken": "Retry the upload of photo {index}",
+  "@photoRetrySpoken": {
+    "description": "Screen reader label of the retry button of a photo.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoLoadFailed": "The photo cannot be shown. Check the connection.",
+  "@photoLoadFailed": {
+    "description": "Shown in place of a photo whose file cannot be read."
+  },
+  "photoViewerPosition": "Photo {index} of {total}",
+  "@photoViewerPosition": {
+    "description": "The position in the full-screen photo viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoViewerPrevious": "Previous",
+  "@photoViewerPrevious": {
+    "description": "Button of the photo viewer: the photo before."
+  },
+  "photoViewerNext": "Next",
+  "@photoViewerNext": {
+    "description": "Button of the photo viewer: the photo after."
+  },
+  "photoViewerSave": "Save to device",
+  "@photoViewerSave": {
+    "description": "Button of the photo viewer: save the photo on the device."
+  },
+  "photoViewerClose": "Close",
+  "@photoViewerClose": {
+    "description": "Button of the photo viewer: close it."
+  },
+  "photoSaved": "Photo saved to the device.",
+  "@photoSaved": {
+    "description": "Snackbar after a photo is saved on the device."
+  },
+  "photoSaveFailed": "The photo could not be saved.",
+  "@photoSaveFailed": {
+    "description": "Snackbar when saving a photo on the device fails."
+  },
+  "detailPhotosTitle": "Receipt photos",
+  "@detailPhotosTitle": {
+    "description": "Heading of the photos of a transaction on S12."
+  },
+  "shortcutsMenuItem": "Keyboard shortcuts",
+  "@shortcutsMenuItem": {
+    "description": "Item of the sidebar account menu that opens the shortcut list."
+  },
+  "shortcutsTitle": "Keyboard shortcuts",
+  "@shortcutsTitle": {
+    "description": "Title of the dialog that lists the keyboard shortcuts."
+  },
+  "skipToTable": "Skip to the Transactions table",
+  "@skipToTable": {
+    "description": "Skip link, the first Tab stop of the expanded layout."
+  },
+  "shortcutsRowTab": "First Tab stop: skip to the Transactions table",
+  "@shortcutsRowTab": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowMove": "Previous or next row of the table",
+  "@shortcutsRowMove": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowEnds": "First or last row",
+  "@shortcutsRowEnds": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowPage": "Back or forward 10 rows",
+  "@shortcutsRowPage": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSelect": "Choose or unchoose the row",
+  "@shortcutsRowSelect": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowOpen": "Open the transaction details",
+  "@shortcutsRowOpen": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowBar": "From the table to the action bar while rows are chosen",
+  "@shortcutsRowBar": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowClear": "Clear the selection",
+  "@shortcutsRowClear": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowNew": "New transaction",
+  "@shortcutsRowNew": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSearch": "Go to the search field",
+  "@shortcutsRowSearch": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSave": "Save in the record form (multi-line note: new line)",
+  "@shortcutsRowSave": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSaveAny": "Save from any field of the record form",
+  "@shortcutsRowSaveAny": {
+    "description": "Shortcut list row."
+  },
+  "appLockHeading": "Security",
+  "@appLockHeading": {
+    "description": "Settings: group heading of the app lock."
+  },
+  "appLockRowLabel": "Lock app with a PIN",
+  "@appLockRowLabel": {
+    "description": "Settings: switch row that turns the app lock on or off."
+  },
+  "appLockRowHelper": "Covers the screen when you leave the app. It is a cover, not encryption.",
+  "@appLockRowHelper": {
+    "description": "Settings: helper line under the app lock switch."
+  },
+  "appLockTimeoutLabel": "Ask for the PIN again",
+  "@appLockTimeoutLabel": {
+    "description": "Settings: row and sheet title for how long away asks for the PIN again."
+  },
+  "appLockTimeoutImmediately": "Every time I come back",
+  "@appLockTimeoutImmediately": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneMinute": "After 1 minute",
+  "@appLockTimeoutOneMinute": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFiveMinutes": "After 5 minutes",
+  "@appLockTimeoutFiveMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFifteenMinutes": "After 15 minutes",
+  "@appLockTimeoutFifteenMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneHour": "After 1 hour",
+  "@appLockTimeoutOneHour": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFourHours": "After 4 hours",
+  "@appLockTimeoutFourHours": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOnlyWhenLeaving": "Only when I leave the app",
+  "@appLockTimeoutOnlyWhenLeaving": {
+    "description": "App lock timeout choice: asks only after the app was closed and opened again."
+  },
+  "appLockBiometricLabel": "Unlock with biometrics",
+  "@appLockBiometricLabel": {
+    "description": "Settings: switch row for fingerprint, face or WebAuthn unlock."
+  },
+  "appLockBiometricHelper": "The fingerprint or face of this device. The PIN still works.",
+  "@appLockBiometricHelper": {
+    "description": "Settings: helper line under the biometrics switch."
+  },
+  "appLockBiometricFailed": "This device could not turn biometrics on.",
+  "@appLockBiometricFailed": {
+    "description": "Settings: snackbar when biometrics could not be set up."
+  },
+  "appLockBiometricReason": "Unlock OurMoney",
+  "@appLockBiometricReason": {
+    "description": "Reason shown by the system biometric prompt."
+  },
+  "appLockSetupTitle": "Turn on app lock",
+  "@appLockSetupTitle": {
+    "description": "Title of the app lock setup screen."
+  },
+  "appLockSetupEnterPin": "Choose a PIN of 4 to 6 digits",
+  "@appLockSetupEnterPin": {
+    "description": "Setup step: enter the new PIN."
+  },
+  "appLockSetupConfirmPin": "Enter the PIN again",
+  "@appLockSetupConfirmPin": {
+    "description": "Setup step: repeat the new PIN."
+  },
+  "appLockSetupMismatch": "The two entries do not match. Start again.",
+  "@appLockSetupMismatch": {
+    "description": "Setup: the repeated PIN differs."
+  },
+  "appLockSetupTimeoutTitle": "How long before asking again?",
+  "@appLockSetupTimeoutTitle": {
+    "description": "Setup step: choose the timeout."
+  },
+  "appLockSetupBiometricTitle": "Use biometrics to unlock?",
+  "@appLockSetupBiometricTitle": {
+    "description": "Setup step: offer biometrics."
+  },
+  "appLockSetupBiometricBody": "You can still enter the PIN at any time.",
+  "@appLockSetupBiometricBody": {
+    "description": "Setup step: biometrics offer, explanation."
+  },
+  "appLockSetupUseBiometric": "Use biometrics",
+  "@appLockSetupUseBiometric": {
+    "description": "Setup: button to turn biometrics on."
+  },
+  "appLockSetupSkipBiometric": "Not now",
+  "@appLockSetupSkipBiometric": {
+    "description": "Setup: button to skip biometrics."
+  },
+  "appLockSetupContinue": "Continue",
+  "@appLockSetupContinue": {
+    "description": "Setup: button to the next step."
+  },
+  "appLockSetupTurnOn": "Turn on lock",
+  "@appLockSetupTurnOn": {
+    "description": "Setup: button that turns the lock on."
+  },
+  "appLockDisableTitle": "Turn off app lock",
+  "@appLockDisableTitle": {
+    "description": "Title of the screen that asks for the PIN before turning the lock off."
+  },
+  "appLockDisablePrompt": "Enter the PIN to turn the lock off",
+  "@appLockDisablePrompt": {
+    "description": "Prompt of the screen that asks for the PIN before turning the lock off."
+  },
+  "pinPadConfirm": "Confirm",
+  "@pinPadConfirm": {
+    "description": "PIN pad: confirm key."
+  },
+  "pinPadDelete": "Delete last digit",
+  "@pinPadDelete": {
+    "description": "PIN pad: backspace key, read by screen readers."
+  },
+  "pinPadEntered": "Entered {count} of {total}",
+  "@pinPadEntered": {
+    "description": "PIN pad: how many digits were entered, read by screen readers; never the digits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pinPadFieldLabel": "PIN",
+  "@pinPadFieldLabel": {
+    "description": "PIN pad: label of the PIN field on the web."
+  },
+  "pinPadBiometricKey": "Unlock with biometrics",
+  "@pinPadBiometricKey": {
+    "description": "PIN pad: biometric key, read by screen readers."
+  },
+  "pinWrong": "Wrong PIN",
+  "@pinWrong": {
+    "description": "PIN pad: the PIN is wrong."
+  },
+  "pinWaiting": "Too many wrong tries. Try again in {seconds} seconds.",
+  "@pinWaiting": {
+    "description": "PIN pad: too many wrong PINs in a row.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lockScreenTitle": "Enter your PIN to open OurMoney",
+  "@lockScreenTitle": {
+    "description": "S6: title of the lock screen."
+  },
+  "lockForgotPin": "Forgot PIN?",
+  "@lockForgotPin": {
+    "description": "S6: link for a forgotten PIN."
+  },
+  "lockForgotBody": "You will sign in again to set a new PIN. Your data on this device, including transactions that are not synced yet, stays.",
+  "@lockForgotBody": {
+    "description": "S6: explains what Forgot PIN does."
+  },
+  "lockForgotConfirm": "Sign in again to set a new PIN",
+  "@lockForgotConfirm": {
+    "description": "S6: button that signs out so the user can sign in again."
+  },
+  "lockForgotBack": "Back",
+  "@lockForgotBack": {
+    "description": "S6: button back to the PIN pad."
+  },
+  "lockForgotFailed": "Could not sign out. Please try again.",
+  "@lockForgotFailed": {
+    "description": "S6: signing out for a forgotten PIN failed."
+  },
+  "reminderHeading": "Reminder",
+  "@reminderHeading": {
+    "description": "Settings: group heading of the daily bookkeeping reminder."
+  },
+  "reminderRowLabel": "Daily reminder to record",
+  "@reminderRowLabel": {
+    "description": "Settings: switch row of the daily reminder."
+  },
+  "reminderRowHelper": "A notification every day at the time you choose. It works offline.",
+  "@reminderRowHelper": {
+    "description": "Settings: helper of the reminder switch."
+  },
+  "reminderTimeLabel": "Reminder time",
+  "@reminderTimeLabel": {
+    "description": "Settings: row that picks the time of the reminder."
+  },
+  "reminderDeniedHelper": "Notifications are blocked for OurMoney. Allow them in your phone's system settings, then come back to turn this on.",
+  "@reminderDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission."
+  },
+  "reminderSaveFailed": "Could not save the setting",
+  "@reminderSaveFailed": {
+    "description": "Settings: snackbar when the reminder setting could not be saved."
+  },
+  "reminderNotificationTitle": "Time to record",
+  "@reminderNotificationTitle": {
+    "description": "Title of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationBody": "Take a moment to record today's transactions.",
+  "@reminderNotificationBody": {
+    "description": "Body of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationAction": "Record now",
+  "@reminderNotificationAction": {
+    "description": "Action button of the reminder notification that opens the expense form."
+  },
+  "reminderWebHelper": "A notification every day at the time you choose. It may be late or not arrive, and needs the network at that time.",
+  "@reminderWebHelper": {
+    "description": "Settings (web): helper of the reminder switch; says the Web Push is best effort and needs the network."
+  },
+  "reminderDeniedWebHelper": "Notifications are blocked for OurMoney in your browser. Allow them in the browser's site settings, then come back to turn this on.",
+  "@reminderDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission."
+  },
+  "reminderNeedsHomeScreenHelper": "Safari on iPhone sends reminders only to apps added to the Home Screen. Tap Share, choose \"Add to Home Screen\", then open OurMoney from the Home Screen to turn this on.",
+  "@reminderNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the reminder switch is off in an iPhone Safari tab, and how to add the app to the Home Screen."
+  },
+  "reminderUnsupportedBrowserHelper": "This browser cannot receive reminder notifications. On iPhone it needs iOS 16.4 or later.",
+  "@reminderUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the reminder switch is off when the browser cannot receive Web Push (iOS before 16.4, or no push support)."
+  },
+  "viewerCannotRecord": "The Viewer role cannot record transactions",
+  "@viewerCannotRecord": {
+    "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
+  },
+  "widgetExpenseText": "Expense",
+  "@widgetExpenseText": {
+    "description": "Text of the expense button of the Android quick-record widget."
+  },
+  "widgetIncomeText": "Income",
+  "@widgetIncomeText": {
+    "description": "Text of the income button of the Android quick-record widget."
+  },
+  "widgetTransferText": "Transfer",
+  "@widgetTransferText": {
+    "description": "Text of the transfer button of the Android quick-record widget."
+  },
+  "widgetExpenseLabel": "Record expense",
+  "@widgetExpenseLabel": {
+    "description": "Screen reader label of the expense button of the quick-record widget."
+  },
+  "widgetIncomeLabel": "Record income",
+  "@widgetIncomeLabel": {
+    "description": "Screen reader label of the income button of the quick-record widget."
+  },
+  "widgetTransferLabel": "Record transfer",
+  "@widgetTransferLabel": {
+    "description": "Screen reader label of the transfer button of the quick-record widget."
+  },
+  "widgetViewOnly": "View only",
+  "@widgetViewOnly": {
+    "description": "Shown by the quick-record widget, instead of the buttons, to a member who cannot record."
+  },
+  "widgetTemplateLabel": "Record with template {name}",
+  "@widgetTemplateLabel": {
+    "description": "Screen reader label of a Mẫu button of the quick-record widget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetTotalsPeriod": "This Period · {range}",
+  "@widgetTotalsPeriod": {
+    "description": "The Period line of the Period totals widget.",
+    "placeholders": {"range": {"type": "String"}}
+  },
+  "widgetTotalsLocked": "Unlock to view",
+  "@widgetTotalsLocked": {
+    "description": "Shown by the Period totals widget, instead of the figures, while the app lock is on."
+  },
+  "widgetTotalsDescription": "Income this Period {income}, expense this Period {expense}, remaining {remaining}",
+  "@widgetTotalsDescription": {
+    "description": "Screen reader sentence of the Period totals widget.",
+    "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
+  },
+  "quickNotificationHeading": "Quick record",
+  "@quickNotificationHeading": {
+    "description": "Settings: group heading of the quick-record notification."
+  },
+  "quickNotificationRowLabel": "Quick record notification",
+  "@quickNotificationRowLabel": {
+    "description": "Settings: switch that shows the quick-record notification in the notification shade."
+  },
+  "quickNotificationRowHelper": "Shows in the notification shade so you can record without finding the app. It has the app name and three buttons only, no amounts.",
+  "@quickNotificationRowHelper": {
+    "description": "Settings: line under the quick-record notification switch; also asks for the notification permission before the system dialog."
+  },
+  "quickNotificationDeniedHelper": "Notifications are blocked for OurMoney (or its Quick record channel). Allow them in the system settings, then come back to turn this on.",
+  "@quickNotificationDeniedHelper": {
+    "description": "Settings: shown when the system blocks notifications or the Ghi nhanh channel."
+  },
+  "quickNotificationOpenSettings": "Open system settings",
+  "@quickNotificationOpenSettings": {
+    "description": "Settings: button that opens the notification settings of the app in the system settings."
+  },
+  "quickNotificationBody": "Tap to record a transaction",
+  "@quickNotificationBody": {
+    "description": "Line of the ongoing quick-record notification under the app name."
+  },
+  "quickTileLabel": "Add expense",
+  "@quickTileLabel": {
+    "description": "Label of the Quick Settings tile that opens the expense form."
+  },
+  "quickTileRowLabel": "Add tile to Quick Settings",
+  "@quickTileRowLabel": {
+    "description": "Settings: row that asks the system to add the Ghi Chi tile to the Quick Settings panel (Android)."
+  },
+  "quickTileRowHelper": "Pull down the Quick Settings panel and tap the tile to open the expense form.",
+  "@quickTileRowHelper": {
+    "description": "Settings: line under the row that adds the Quick Settings tile."
+  },
+  "quickTileManualTitle": "Add the expense tile",
+  "@quickTileManualTitle": {
+    "description": "Title of the dialog that explains how to add the Quick Settings tile by hand (Android below 13)."
+  },
+  "quickTileManualBody": "Pull down the Quick Settings panel, tap the pencil (Edit), find the \"Add expense\" tile and drag it into the panel.",
+  "@quickTileManualBody": {
+    "description": "How to add the Ghi Chi tile to the Quick Settings panel by hand."
+  },
+  "quickTileManualClose": "Got it",
+  "@quickTileManualClose": {
+    "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
+  },
+  "announcementHeading": "Notifications",
+  "@announcementHeading": {
+    "description": "Settings: group heading of the notifications from OurMoney."
+  },
+  "announcementRowLabel": "News from OurMoney",
+  "@announcementRowLabel": {
+    "description": "Settings: switch for the push notifications from OurMoney (news and offers)."
+  },
+  "announcementRowHelper": "News and offers from OurMoney. They never contain your ledger data.",
+  "@announcementRowHelper": {
+    "description": "Settings: helper of the OurMoney news switch."
+  },
+  "announcementPermissionNeeded": "Allow notifications to get news from OurMoney",
+  "@announcementPermissionNeeded": {
+    "description": "Settings: shown under the switch while the notification permission is missing."
+  },
+  "announcementPermissionExplain": "OurMoney needs the notification permission to send news and offers. Notifications never contain your ledger data.",
+  "@announcementPermissionExplain": {
+    "description": "Settings: explanation shown before the system asks for the notification permission."
+  },
+  "announcementPermissionLater": "Not now",
+  "@announcementPermissionLater": {
+    "description": "Settings: button that skips asking for the notification permission."
+  },
+  "announcementPermissionContinue": "Continue",
+  "@announcementPermissionContinue": {
+    "description": "Settings: button that goes on to the system permission dialog."
+  },
+  "announcementChannelName": "Announcements",
+  "@announcementChannelName": {
+    "description": "Name of the Android notification channel of the announcements from OurMoney."
+  },
+  "announcementBannerSemantics": "News from OurMoney. {title}. {body}",
+  "@announcementBannerSemantics": {
+    "description": "What a screen reader says for the announcement banner on Home.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementDismiss": "Dismiss announcement",
+  "@announcementDismiss": {
+    "description": "Label of the close button of the announcement banner on Home."
+  },
+  "announcementNeedsHomeScreenHelper": "Safari on iPhone sends notifications only to apps added to the Home Screen. Add OurMoney to the Home Screen and open it from there. The banner on Home still shows.",
+  "@announcementNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off in an iPhone Safari tab."
+  },
+  "announcementUnsupportedBrowserHelper": "This browser cannot receive push notifications. On iPhone it needs iOS 16.4 or later. The banner on Home still shows.",
+  "@announcementUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off when the browser cannot receive Web Push."
+  },
+  "announcementDeniedHelper": "Notifications are blocked for OurMoney. Allow them in your phone's system settings, then come back to turn this on.",
+  "@announcementDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission for the OurMoney news."
+  },
+  "announcementDeniedWebHelper": "Notifications are blocked for OurMoney in your browser. Allow them in the browser's site settings, then come back to turn this on.",
+  "@announcementDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
+  },
+  "settingsIncomeExpenseColorsRow": "Income/Expense colors",
+  "incomeExpenseColorsTitle": "Income/Expense colors",
+  "incomeExpenseColorsDefaultLabel": "Default",
+  "incomeExpenseColorsPairGreenRed": "Income green, Expense red",
+  "incomeExpenseColorsPairBlueRed": "Income blue, Expense red",
+  "incomeExpenseColorsPairRedGreen": "Income red, Expense green",
+  "incomeExpenseColorsPairTealOrange": "Income teal, Expense orange",
+  "incomeExpenseColorsPairBlueOrange": "Income blue, Expense orange",
+  "incomeExpenseColorsReset": "Restore default",
+  "settingsBookOpeningViewRow": "Book opening view",
+  "settingsWidgetOpacityRow": "Widget transparency",
+  "settingsClearNoteSuggestionsRow": "Clear note suggestions",
+  "settingsClearNoteSuggestionsMessage": "This only clears your own note suggestions. Notes on transactions and other members' suggestions are not deleted. The Note field will suggest again from the notes you use afterwards.",
+  "settingsClearNoteSuggestionsConfirm": "Clear suggestions"
 }

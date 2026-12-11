@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,8 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/presentation/theme/color_themes.dart'
+    show defaultColorScheme;
 import 'package:our_money/services/file_sharer.dart';
 
 import 'fake_household_repository.dart';
@@ -210,6 +213,7 @@ Future<GoRouter> pumpBook(
   Locale locale = const Locale('vi'),
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  FlexScheme colorTheme = defaultColorScheme,
   MemoryPendingChangesRepository? pending,
   HouseholdMembersRepository? members,
   FakeHouseholdRepository? households,
@@ -223,6 +227,7 @@ Future<GoRouter> pumpBook(
   locale: locale,
   textScale: textScale,
   brightness: brightness,
+  colorTheme: colorTheme,
   households:
       households ?? FakeHouseholdRepository.owner(testHousehold(role: role)),
   pendingChanges: pending,
@@ -237,6 +242,14 @@ Finder bookRow(String id) => find.byKey(ValueKey('book-row-$id'));
 
 /// The row of transaction [id] in Home's recent transactions.
 Finder homeRecentRow(String id) => find.byKey(ValueKey('home-recent-$id'));
+
+/// The vertical scrollable of the book (the day list, the weeks, the table):
+/// not the sideways ones of the pinned header (the view switcher, the chips).
+Finder get bookScrollable => find
+    .byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+    )
+    .first;
 
 /// Scrolls the book list until [finder] is built and visible.
 Future<void> scrollBookTo(WidgetTester tester, Finder finder) =>

@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/app/quick_record_location.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:yaml/yaml.dart';
 
 import '../support/design_md.dart';
@@ -73,6 +76,47 @@ void main() {
         expect(icon['type'], 'image/png');
         final side = int.parse('${icon['sizes']}'.split('x').first);
         expect(_pngSize(File('web/${icon['src']}')), (side, side));
+      }
+    });
+  });
+
+  group('web/manifest.json shortcuts (Story 12.8)', () {
+    final manifest = jsonDecode(
+      File('web/manifest.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final shortcuts = (manifest['shortcuts']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+
+    test('Ghi Chi and Ghi Thu open the record form with source=pwa', () {
+      expect(
+        {for (final s in shortcuts) s['name']: s['url']},
+        {
+          'Ghi Chi': '/transaction/new/expense?source=pwa',
+          'Ghi Thu': '/transaction/new/income?source=pwa',
+        },
+      );
+    });
+
+    test('each url is a route of the router and passes the gate', () {
+      for (final shortcut in shortcuts) {
+        final url = '${shortcut['url']}';
+        final uri = Uri.parse(url);
+        final kind = TransactionKind.values.byName(uri.pathSegments.last);
+        expect(AppRoutes.newTransaction(kind), uri.path);
+        expect(allowedQuickRecordLocation(url), url);
+        expect(uri.queryParameters, {'source': pwaRecordSource});
+      }
+    });
+
+    test('each icon is a 96x96 PNG with a purpose', () {
+      for (final shortcut in shortcuts) {
+        final icon =
+            (shortcut['icons']! as List<Object?>).single!
+                as Map<String, Object?>;
+        expect(icon['sizes'], '96x96');
+        expect(icon['type'], 'image/png');
+        expect(icon['purpose'], 'any');
+        expect(_pngSize(File('web/${icon['src']}')), (96, 96));
       }
     });
   });

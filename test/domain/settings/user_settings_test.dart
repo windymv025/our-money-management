@@ -139,4 +139,92 @@ void main() {
     expect(const UserSettings(themeScheme: 'oldTheme').themeScheme, 'oldTheme');
     expect('$bigStone', 'UserSettings(null, system, null, bigStone)');
   });
+
+  test('the Income and Expense colours are kept as stored and part of the '
+      'value', () {
+    const blueRed = UserSettings(incomeExpenseColors: 'blue_red');
+    expect(UserSettings.defaults.incomeExpenseColors, isNull);
+    expect(blueRed, const UserSettings(incomeExpenseColors: 'blue_red'));
+    expect(
+      blueRed.hashCode,
+      const UserSettings(incomeExpenseColors: 'blue_red').hashCode,
+    );
+    expect(blueRed, isNot(UserSettings.defaults));
+    expect(
+      blueRed,
+      isNot(const UserSettings(incomeExpenseColors: 'red_green')),
+    );
+    expect(
+      const UserSettings(incomeExpenseColors: 'zzz').incomeExpenseColors,
+      'zzz',
+    );
+    expect('$blueRed', 'UserSettings(null, system, null, blue_red)');
+  });
+
+  test('the opening view of the book falls back to day and is part of the '
+      'value', () {
+    expect(UserSettings.defaults.bookOpeningView, BookOpeningView.day);
+    expect(BookOpeningView.fromWire('calendar'), BookOpeningView.calendar);
+    expect(BookOpeningView.fromWire('day'), BookOpeningView.day);
+    for (final value in <Object?>['zzz', '', null, 1, 'Calendar']) {
+      expect(BookOpeningView.fromWire(value), BookOpeningView.day);
+    }
+    const calendar = UserSettings(bookOpeningView: BookOpeningView.calendar);
+    expect(
+      calendar,
+      const UserSettings(bookOpeningView: BookOpeningView.calendar),
+    );
+    expect(
+      calendar.hashCode,
+      const UserSettings(bookOpeningView: BookOpeningView.calendar).hashCode,
+    );
+    expect(calendar, isNot(UserSettings.defaults));
+    expect('$calendar', 'UserSettings(null, system, null, calendar)');
+  });
+
+  test('the category icon style falls back to by_category and is part of the '
+      'value', () {
+    expect(
+      UserSettings.defaults.categoryIconStyle,
+      CategoryIconStyle.byCategory,
+    );
+    expect(CategoryIconStyle.fromWire('by_kind'), CategoryIconStyle.byKind);
+    expect(CategoryIconStyle.fromWire('mono'), CategoryIconStyle.mono);
+    for (final value in <Object?>['zzz', '', null, 1, 'BY_KIND']) {
+      expect(CategoryIconStyle.fromWire(value), CategoryIconStyle.byCategory);
+    }
+    const mono = UserSettings(categoryIconStyle: CategoryIconStyle.mono);
+    expect(mono, const UserSettings(categoryIconStyle: CategoryIconStyle.mono));
+    expect(mono, isNot(UserSettings.defaults));
+    expect('$mono', 'UserSettings(null, system, null, mono)');
+  });
+
+  test('the widget opacity is a level of the closed list, 100 otherwise', () {
+    expect(UserSettings.defaults.widgetOpacityPercent, 100);
+    expect(widgetMinOpacityPercent, 80);
+    for (final level in [80, 90, 100]) {
+      expect(widgetOpacityPercentFrom(level), level);
+    }
+    for (final value in <Object?>[
+      0,
+      70,
+      85,
+      110,
+      -80,
+      80.5,
+      '80',
+      null,
+      true,
+    ]) {
+      expect(widgetOpacityPercentFrom(value), 100, reason: '$value');
+    }
+    const clear = UserSettings(widgetOpacityPercent: 80);
+    expect(clear, const UserSettings(widgetOpacityPercent: 80));
+    expect(
+      clear.hashCode,
+      const UserSettings(widgetOpacityPercent: 80).hashCode,
+    );
+    expect(clear, isNot(UserSettings.defaults));
+    expect('$clear', 'UserSettings(null, system, null, 80%)');
+  });
 }

@@ -2,7 +2,7 @@
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own), `audit_log` and `jobs` (Story 5.3); each user's own settings document
 // `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
-// 3.12) and `note_suggestions` (Story 3.15), and the writes of a deleted
+// 3.12) and `note_suggestions` (Story 3.15), its `devices` (Story 12.2), and the writes of a deleted
 // account (Story 5.4); and the household paths of
 // Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
@@ -55,7 +55,7 @@ const JOB = 'delete_household:hh-job';
 /** Paths that no rule opens, at several depths. */
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
-  'users/alice/devices/d1',
+  'users/alice/other/d1',
   'households/h1/server/plan',
   'config/other',
   'some_collection/some_doc',
@@ -449,6 +449,214 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('income_expense_colors (Story 13.1)', () => {
+    const IDS = ['green_red', 'blue_red', 'red_green', 'teal_orange', 'blue_orange'];
+
+    it('the owner can create it and change it between the known ids', async () => {
+      await assertSucceeds(userDoc('u-iec-create').set({ income_expense_colors: 'blue_red' }, { merge: true }));
+      await seedUser('u-iec', { locale: 'vi' });
+      const ref = userDoc('u-iec');
+      for (const income_expense_colors of IDS) {
+        await assertSucceeds(ref.set({ income_expense_colors }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ income_expense_colors: 'red_green' }));
+    });
+
+    it('refuses an unknown id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { income_expense_colors: '' },
+        { income_expense_colors: 'zzz' },
+        { income_expense_colors: 'GREEN_RED' },
+        { income_expense_colors: 'green_red ' },
+        { income_expense_colors: null },
+        { income_expense_colors: 1 },
+        { income_expense_colors: true },
+        { income_expense_colors: ['green_red'] },
+      ];
+      await seedUser('u-iec-invalid', { income_expense_colors: 'green_red' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-iec-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-iec-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-iec-remove', { locale: 'vi', income_expense_colors: 'blue_orange' });
+      await assertFails(userDoc('u-iec-remove').set({ locale: 'vi' }));
+    });
+
+    it('keeps theme_scheme and the other settings working next to it', async () => {
+      await seedUser('u-iec-next', { theme_scheme: 'money', income_expense_colors: 'teal_orange' });
+      await assertSucceeds(userDoc('u-iec-next').set({ theme_scheme: 'sakura' }, { merge: true }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-iec-victim', { income_expense_colors: 'green_red' });
+      await assertFails(userDoc('u-iec-victim', 'someone-else').set({ income_expense_colors: 'red_green' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-iec-victim').set({ income_expense_colors: 'red_green' }, { merge: true }));
+    });
+  });
+
+  describe('note_suggestions_cleared_at (Story 13.4)', () => {
+    it('the owner can create it and move it', async () => {
+      await assertSucceeds(userDoc('u-nsc-create').set({ note_suggestions_cleared_at: Timestamp.now() }, { merge: true }));
+      await seedUser('u-nsc', { locale: 'vi' });
+      const ref = userDoc('u-nsc');
+      await assertSucceeds(ref.set({ note_suggestions_cleared_at: Timestamp.fromMillis(1) }, { merge: true }));
+      await assertSucceeds(ref.update({ note_suggestions_cleared_at: Timestamp.now() }));
+    });
+
+    it('refuses a value that is not a timestamp, and removing it', async () => {
+      await seedUser('u-nsc-invalid', { note_suggestions_cleared_at: Timestamp.fromMillis(1) });
+      for (const value of ['2026-12-11', 1_700_000_000_000, null, true]) {
+        await assertFails(userDoc('u-nsc-invalid').set({ note_suggestions_cleared_at: value }, { merge: true }));
+      }
+      await assertFails(userDoc('u-nsc-invalid').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-nsc-victim', { locale: 'vi' });
+      const at = { note_suggestions_cleared_at: Timestamp.now() };
+      await assertFails(userDoc('u-nsc-victim', 'someone-else').set(at, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-nsc-victim').set(at, { merge: true }));
+    });
+  });
+
+  describe('widget_opacity (Story 13.3)', () => {
+    it('the owner can create it and change it between the allowed levels', async () => {
+      await assertSucceeds(userDoc('u-wo-create').set({ widget_opacity: 80 }, { merge: true }));
+      await seedUser('u-wo', { locale: 'vi' });
+      const ref = userDoc('u-wo');
+      for (const level of [80, 90, 100]) {
+        await assertSucceeds(ref.set({ widget_opacity: level }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ widget_opacity: 90 }));
+    });
+
+    it('refuses any other value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { widget_opacity: 0 },
+        { widget_opacity: 60 },
+        { widget_opacity: 70 },
+        { widget_opacity: 50 },
+        { widget_opacity: 65 },
+        { widget_opacity: 110 },
+        { widget_opacity: -10 },
+        { widget_opacity: 70.5 },
+        { widget_opacity: '70' },
+        { widget_opacity: null },
+        { widget_opacity: true },
+        { widget_opacity: [70] },
+      ];
+      await seedUser('u-wo-invalid', { widget_opacity: 100 });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-wo-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-wo-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-wo-remove', { locale: 'vi', widget_opacity: 70 });
+      await assertFails(userDoc('u-wo-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-wo-victim', { widget_opacity: 100 });
+      await assertFails(userDoc('u-wo-victim', 'someone-else').set({ widget_opacity: 70 }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-wo-victim').set({ widget_opacity: 70 }, { merge: true }));
+    });
+  });
+
+  describe('book_opening_view (Story 13.2)', () => {
+    it('the owner can create it and change it between day and calendar', async () => {
+      await assertSucceeds(userDoc('u-bov-create').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await seedUser('u-bov', { locale: 'vi' });
+      const ref = userDoc('u-bov');
+      await assertSucceeds(ref.set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertSucceeds(ref.set({ book_opening_view: 'day' }, { merge: true }));
+      await assertSucceeds(ref.update({ book_opening_view: 'calendar' }));
+    });
+
+    it('refuses another id or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { book_opening_view: '' },
+        { book_opening_view: 'week' },
+        { book_opening_view: 'zzz' },
+        { book_opening_view: 'Day' },
+        { book_opening_view: 'day ' },
+        { book_opening_view: null },
+        { book_opening_view: 1 },
+        { book_opening_view: true },
+        { book_opening_view: ['day'] },
+      ];
+      await seedUser('u-bov-invalid', { book_opening_view: 'day' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-bov-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-bov-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-bov-remove', { locale: 'vi', book_opening_view: 'calendar' });
+      await assertFails(userDoc('u-bov-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-bov-victim', { book_opening_view: 'day' });
+      await assertFails(userDoc('u-bov-victim', 'someone-else').set({ book_opening_view: 'calendar' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-bov-victim').set({ book_opening_view: 'calendar' }, { merge: true }));
+    });
+  });
+
+  describe('category_icon_style (Story 4.21)', () => {
+    it('the owner can create it and change it between the three values', async () => {
+      await assertSucceeds(userDoc('u-cis-create').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await seedUser('u-cis', { locale: 'vi' });
+      const ref = userDoc('u-cis');
+      await assertSucceeds(ref.set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'mono' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'by_category' }, { merge: true }));
+      await assertSucceeds(ref.update({ category_icon_style: 'mono' }));
+      await assertSucceeds(ref.update({ category_icon_style: 'by_kind' }));
+    });
+
+    it('refuses another string or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { category_icon_style: 'x' },
+        { category_icon_style: 'BY_KIND' },
+        { category_icon_style: '' },
+        { category_icon_style: null },
+        { category_icon_style: 1 },
+        { category_icon_style: true },
+        { category_icon_style: ['mono'] },
+      ];
+      await seedUser('u-cis-invalid', { category_icon_style: 'mono' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-cis-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-cis-invalid').set(data, { merge: true }));
+        await assertFails(userDoc('u-cis-invalid').update(data));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-cis-remove', { locale: 'vi', category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's read or write and a signed-out write", async () => {
+      await seedUser('u-cis-victim', { category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-victim', 'someone-else').get());
+      await assertFails(userDoc('u-cis-victim', 'someone-else').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-cis-victim').set({ category_icon_style: 'by_kind' }, { merge: true }));
+    });
+
+    it('refuses every write once deleted_at is set', async () => {
+      await seedUser('u-cis-deleted', { category_icon_style: 'mono', deleted_at: new Date() });
+      await assertFails(userDoc('u-cis-deleted').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(userDoc('u-cis-deleted').update({ category_icon_style: 'by_kind' }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';
@@ -622,7 +830,7 @@ describe('users/{uid}/clock/now (Story 3.12)', () => {
 // The note suggestions of one user (Story 3.15):
 // `users/{uid}/note_suggestions/{id}` holding exactly `id`, `household_id`,
 // `text` and `last_used_at`, listed only with a `limit` of at most 500,
-// never deleted by a client.
+// deleted only by the owner (Story 13.4).
 describe('users/{uid}/note_suggestions (Story 3.15)', () => {
   const HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa01';
   const OTHER_HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa02';
@@ -776,10 +984,156 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     }
   });
 
-  it('nobody deletes one from a client, not even the owner', async () => {
+  it('only the owner deletes one (Story 13.4)', async () => {
     const id = await seedSuggestion('u-ns-delete');
-    await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
     await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+    await assertFails(signedOut().firestore().doc(`users/u-ns-delete/note_suggestions/${id}`).delete());
+    await assertSucceeds(suggestionsOf('u-ns-delete').doc(id).delete());
+  });
+
+  it('the owner deletes a batch of them (Story 13.4)', async () => {
+    const ids = [await seedSuggestion('u-ns-clear'), await seedSuggestion('u-ns-clear')];
+    const db = testEnv.authenticatedContext('u-ns-clear').firestore();
+    const batch = db.batch();
+    for (const id of ids) batch.delete(db.doc(`users/u-ns-clear/note_suggestions/${id}`));
+    await assertSucceeds(batch.commit());
+  });
+});
+
+// The reminder of one user on one device (Stories 12.2, 12.3):
+// `users/{uid}/devices/{deviceId}` holding `reminder_enabled`,
+// `reminder_hour` and `reminder_minute`, and on the web `push_token` and
+// `time_zone`; only that user reads and writes it, nobody lists or deletes it
+// from a client.
+describe('users/{uid}/devices (Stories 12.2, 12.3)', () => {
+  const DEVICE = '0190a0b0-0000-7000-8000-00000000dd01';
+  const OTHER_DEVICE = '0190a0b0-0000-7000-8000-00000000dd02';
+  const reminder = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    reminder_enabled: true,
+    reminder_hour: 20,
+    reminder_minute: 0,
+    ...overrides,
+  });
+  const devicesOf = (uid: string, as: string = uid) =>
+    testEnv.authenticatedContext(as).firestore().collection(`users/${uid}/devices`);
+
+  it('the owner creates, merges and reads a device document', async () => {
+    const ref = devicesOf('u-dev').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder(), { merge: true }));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 7, reminder_minute: 45 }), { merge: true }));
+    await assertSucceeds(ref.set(reminder({ reminder_enabled: false }), { merge: true }));
+    await assertSucceeds(ref.get());
+  });
+
+  it('refuses a device ID that is not a lowercase UUID v7', async () => {
+    await assertFails(devicesOf('u-dev').doc('d1').set(reminder()));
+    await assertFails(devicesOf('u-dev').doc(DEVICE.toUpperCase()).set(reminder()));
+  });
+
+  it('refuses a missing, extra or wrongly typed field', async () => {
+    const ref = devicesOf('u-dev').doc(OTHER_DEVICE);
+    await assertFails(ref.set({ reminder_enabled: true }));
+    await assertFails(ref.set(reminder({ note: 'abc' })));
+    await assertFails(ref.set(reminder({ reminder_enabled: 'yes' })));
+    await assertFails(ref.set(reminder({ reminder_hour: 20.5 })));
+    await assertFails(ref.set(reminder({ reminder_hour: '20' })));
+  });
+
+  it('refuses an hour or minute out of range', async () => {
+    const ref = devicesOf('u-dev').doc(OTHER_DEVICE);
+    await assertFails(ref.set(reminder({ reminder_hour: 24 })));
+    await assertFails(ref.set(reminder({ reminder_hour: -1 })));
+    await assertFails(ref.set(reminder({ reminder_minute: 60 })));
+    await assertFails(ref.set(reminder({ reminder_minute: -1 })));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 23, reminder_minute: 59 })));
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 0, reminder_minute: 0 })));
+  });
+
+  it('refuses to change a field the server owns', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin
+        .firestore()
+        .doc(`users/u-dev2/devices/${DEVICE}`)
+        .set(reminder({ reminder_last_sent_on: '2026-12-08' }));
+    });
+    const ref = devicesOf('u-dev2').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ reminder_hour: 9 }), { merge: true }));
+    await assertFails(ref.update({ reminder_last_sent_on: '2026-12-09' }));
+    await assertFails(ref.update({ reminder_last_sent_on: deleteField() }));
+  });
+
+  it('the owner keeps the Web Push token and time zone of the browser', async () => {
+    const ref = devicesOf('u-dev4').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ push_token: 'tok-1', time_zone: 'Asia/Ho_Chi_Minh' })));
+    await assertSucceeds(ref.set(reminder({ push_token: 'tok-2' }), { merge: true }));
+    await assertSucceeds(ref.update({ push_token: deleteField() }));
+    await assertSucceeds(ref.get());
+  });
+
+  it('refuses a Web Push token or time zone of the wrong shape', async () => {
+    const ref = devicesOf('u-dev4').doc(OTHER_DEVICE);
+    await assertFails(ref.set(reminder({ push_token: '' })));
+    await assertFails(ref.set(reminder({ push_token: 7 })));
+    await assertFails(ref.set(reminder({ push_token: 'x'.repeat(4097) })));
+    await assertFails(ref.set(reminder({ time_zone: '' })));
+    await assertFails(ref.set(reminder({ time_zone: 'x'.repeat(65) })));
+    await assertSucceeds(ref.set(reminder({ push_token: 'x'.repeat(4096), time_zone: 'UTC' })));
+  });
+
+  it('the owner sets announcements_enabled, a bool, and never the server topic field', async () => {
+    const ref = devicesOf('u-dev6').doc(DEVICE);
+    await assertSucceeds(ref.set(reminder({ announcements_enabled: false })));
+    await assertSucceeds(ref.set(reminder({ announcements_enabled: true }), { merge: true }));
+    await assertSucceeds(ref.update({ announcements_enabled: false }));
+    await assertFails(ref.update({ announcements_enabled: 'no' }));
+    await assertFails(ref.update({ announcements_enabled: null }));
+    await assertFails(devicesOf('u-dev6').doc(OTHER_DEVICE).set(reminder({ announcements_enabled: 1 })));
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin
+        .firestore()
+        .doc(`users/u-dev6/devices/${DEVICE}`)
+        .set(reminder({ announcement_topic: 'announcements_vi' }));
+    });
+    await assertSucceeds(ref.update({ announcements_enabled: true }));
+    await assertFails(ref.update({ announcement_topic: 'announcements_en' }));
+    await assertFails(ref.update({ announcement_topic: deleteField() }));
+    await assertFails(devicesOf('u-dev6').doc(OTHER_DEVICE).set(reminder({ announcement_topic: 'x' })));
+  });
+
+  it('refuses another user for announcements_enabled', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/u-dev7/devices/${DEVICE}`).set(reminder());
+    });
+    await assertFails(
+      devicesOf('u-dev7', 'someone-else').doc(DEVICE).update({ announcements_enabled: false }),
+    );
+  });
+
+  it('refuses a token update on a device that has no document', async () => {
+    const ref = devicesOf('u-dev5').doc(DEVICE);
+    await assertFails(ref.update({ push_token: 'tok' }));
+  });
+
+  it('refuses other users, signed-out users, lists and deletes', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/u-dev3/devices/${DEVICE}`).set(reminder());
+    });
+    const other = devicesOf('u-dev3', 'someone-else');
+    await assertFails(other.doc(DEVICE).get());
+    await assertFails(other.doc(DEVICE).set(reminder({ reminder_hour: 1 })));
+    await assertFails(
+      signedOut().firestore().collection('users/u-dev3/devices').doc(DEVICE).get(),
+    );
+    const owner = devicesOf('u-dev3');
+    await assertFails(owner.get());
+    await assertFails(owner.doc(DEVICE).delete());
+  });
+
+  it('refuses every write once the account is deleted', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('users/u-dev-gone').set({ deleted_at: Timestamp.fromMillis(5) });
+    });
+    await assertFails(devicesOf('u-dev-gone').doc(DEVICE).set(reminder()));
   });
 });
 
@@ -840,6 +1194,10 @@ describe('a deleted account (Story 5.4)', () => {
   it('refuses writing the clock', async () => {
     await assertFails(gone().doc(`users/${GONE}/clock/now`).set({ at: serverTimestamp() }));
     await assertFails(gone().doc(`users/${GONE}/clock/now`).update({ at: serverTimestamp() }));
+  });
+
+  it('refuses deleting a note suggestion', async () => {
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).delete());
   });
 
   it('refuses writing a note suggestion, new or stored', async () => {
@@ -1400,6 +1758,18 @@ describe('households/{hid}/settings/display (Story 3.6)', () => {
     await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
     await assertSucceeds(display(owner, hid).set(value(true), { merge: true }));
     await assertSucceeds(display(owner, hid).update(value(false)));
+  });
+
+  it('accepts the same write sent again once the server applied it (AD-12)', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    // The resend changes only `server_updated_at`.
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(false), { merge: true }));
+    }
+    await assertFails(display(owner, hid).set({ subcategories_enabled: false }, { merge: true }));
   });
 
   it('an editor or a viewer neither creates nor changes it', async () => {

@@ -33,6 +33,40 @@ class SettingsController extends _$SettingsController {
   Future<Failure?> setThemeScheme(String name) =>
       _save((repository, uid) => repository.saveThemeScheme(uid, name));
 
+  /// Saves the Income and Expense colour pair by its id
+  /// (`income_expense_colors`).
+  Future<Failure?> setIncomeExpenseColors(String id) =>
+      _save((repository, uid) => repository.saveIncomeExpenseColors(uid, id));
+
+  /// Saves the opening view of the Sổ tab (`book_opening_view`).
+  Future<Failure?> setBookOpeningView(BookOpeningView view) =>
+      _save((repository, uid) => repository.saveBookOpeningView(uid, view));
+
+  /// Saves the colour style of category icons (`category_icon_style`).
+  Future<Failure?> setCategoryIconStyle(CategoryIconStyle style) =>
+      _save((repository, uid) => repository.saveCategoryIconStyle(uid, style));
+
+  /// Saves the widget opacity in percent (`widget_opacity`).
+  Future<Failure?> setWidgetOpacity(int percent) =>
+      _save((repository, uid) => repository.saveWidgetOpacity(uid, percent));
+
+  /// Clears the signed-in user's note suggestions (Story 13.4): only their
+  /// own, never notes on transactions. [now] is the cut-off the harvester
+  /// respects.
+  Future<Failure?> clearNoteSuggestions({DateTime? now}) async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return null;
+    final result = await ref
+        .read(noteSuggestionRepositoryProvider)
+        .clear(uid, (now ?? DateTime.now()).toUtc());
+    final failure = switch (result) {
+      Ok() => null,
+      Err(:final error) => error,
+    };
+    if (ref.mounted) state = failure;
+    return failure;
+  }
+
   /// Saves the text size in percent; `null` follows the system text size.
   Future<Failure?> setTextScale(int? percent) =>
       _save((repository, uid) => repository.saveTextScale(uid, percent));

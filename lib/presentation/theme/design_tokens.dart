@@ -118,6 +118,157 @@ const Map<String, Color> darkColorTokens = {
   'chart-line-dark': Color(0xFFF5F3FF),
 };
 
+/// The four Income and Expense colours of one mode (Story 13.1): the icon
+/// tones (`income`, `expense`) and the text tones (`income-text`,
+/// `expense-text`).
+@immutable
+class IncomeExpenseTones {
+  /// Creates the tones.
+  const new({
+    required this.income,
+    required this.incomeText,
+    required this.expense,
+    required this.expenseText,
+  });
+
+  /// `income`: icons, dots and tints.
+  final Color income;
+
+  /// `income-text`: amount text.
+  final Color incomeText;
+
+  /// `expense`: icons, dots and tints.
+  final Color expense;
+
+  /// `expense-text`: amount text.
+  final Color expenseText;
+
+  /// The tones keyed by the base token name.
+  Map<String, Color> get tokens => {
+    'income': income,
+    'income-text': incomeText,
+    'expense': expense,
+    'expense-text': expenseText,
+  };
+}
+
+/// One pair of Income and Expense colours the user can choose (Story 13.1).
+@immutable
+class IncomeExpensePair {
+  /// Creates a pair.
+  const new({required this.id, required this.light, required this.dark});
+
+  /// The id stored in `users/{uid}.income_expense_colors`.
+  final String id;
+
+  /// The tones in light mode.
+  final IncomeExpenseTones light;
+
+  /// The tones in dark mode.
+  final IncomeExpenseTones dark;
+}
+
+/// The id of the default pair: green Income, red Expense, the DESIGN tokens.
+const String defaultIncomeExpensePairId = 'green_red';
+
+/// The pairs the user can choose, the default first. The default pair is the
+/// DESIGN tokens (`design_tokens_test` checks it); the others are tuned so
+/// text tones reach 4.5:1 and icon tones 3:1 on `surface` and
+/// `surface-container-lowest` in every colour theme (`contrast_test`).
+const List<IncomeExpensePair> incomeExpensePairs = [
+  IncomeExpensePair(
+    id: defaultIncomeExpensePairId,
+    light: IncomeExpenseTones(
+      income: Color(0xFF10B981),
+      incomeText: Color(0xFF047857),
+      expense: Color(0xFFF43F5E),
+      expenseText: Color(0xFFBE123C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF34D399),
+      incomeText: Color(0xFF6EE7B7),
+      expense: Color(0xFFFB7185),
+      expenseText: Color(0xFFFDA4AF),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'blue_red',
+    light: IncomeExpenseTones(
+      income: Color(0xFF2563EB),
+      incomeText: Color(0xFF1D4ED8),
+      expense: Color(0xFFE11D48),
+      expenseText: Color(0xFFBE123C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF60A5FA),
+      incomeText: Color(0xFF93C5FD),
+      expense: Color(0xFFFB7185),
+      expenseText: Color(0xFFFDA4AF),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'red_green',
+    light: IncomeExpenseTones(
+      income: Color(0xFFE11D48),
+      incomeText: Color(0xFFBE123C),
+      expense: Color(0xFF059669),
+      expenseText: Color(0xFF047857),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFFFB7185),
+      incomeText: Color(0xFFFDA4AF),
+      expense: Color(0xFF34D399),
+      expenseText: Color(0xFF6EE7B7),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'teal_orange',
+    light: IncomeExpenseTones(
+      income: Color(0xFF0D9488),
+      incomeText: Color(0xFF0F766E),
+      expense: Color(0xFFEA580C),
+      expenseText: Color(0xFFC2410C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF2DD4BF),
+      incomeText: Color(0xFF5EEAD4),
+      expense: Color(0xFFFB923C),
+      expenseText: Color(0xFFFDBA74),
+    ),
+  ),
+  IncomeExpensePair(
+    id: 'blue_orange',
+    light: IncomeExpenseTones(
+      income: Color(0xFF2563EB),
+      incomeText: Color(0xFF1D4ED8),
+      expense: Color(0xFFEA580C),
+      expenseText: Color(0xFFC2410C),
+    ),
+    dark: IncomeExpenseTones(
+      income: Color(0xFF60A5FA),
+      incomeText: Color(0xFF93C5FD),
+      expense: Color(0xFFFB923C),
+      expenseText: Color(0xFFFDBA74),
+    ),
+  ),
+];
+
+/// The default pair, the first of [incomeExpensePairs].
+IncomeExpensePair get defaultIncomeExpensePair => incomeExpensePairs.first;
+
+/// The pair with [id], or `null` when there is none.
+IncomeExpensePair? incomeExpensePairNamed(String? id) {
+  for (final pair in incomeExpensePairs) {
+    if (pair.id == id) return pair;
+  }
+  return null;
+}
+
+/// The pair to show for the stored [id]: the default for a missing or unknown
+/// one. The stored value is never changed.
+IncomeExpensePair resolveIncomeExpensePair(String? id) =>
+    incomeExpensePairNamed(id) ?? defaultIncomeExpensePair;
+
 /// Suffix of the dark-mode twin of a colour or elevation token.
 const String darkTokenSuffix = '-dark';
 
@@ -418,6 +569,52 @@ abstract final class RecordButtonTokens {
   static const double sidebarIconSize = 24;
 }
 
+/// Sizes and opacities of the tiles of Home's "Ghi nhanh" (DESIGN
+/// `quick-entry-tile`).
+abstract final class QuickEntryTileTokens {
+  /// Minimum height of a tile on a compact or medium window.
+  static const double minHeight = 88;
+
+  /// Minimum height of a tile on an expanded window.
+  static const double expandedMinHeight = 64;
+
+  /// The three tiles together on an expanded window, at most this wide.
+  static const double expandedMaxWidth = 640;
+
+  /// Diameter of the round icon.
+  static const double iconDiameter = 44;
+
+  /// Size of the glyph on the round icon.
+  static const double iconGlyphSize = 24;
+
+  /// Weight of the glyph on the round icon.
+  static const double iconGlyphWeight = 400;
+
+  /// Opacity of the icon circles of Thu and Chuyển, light.
+  static const double tintOpacity = 0.12;
+
+  /// Opacity of the icon circles of Thu and Chuyển, dark.
+  static const double tintOpacityDark = 0.16;
+
+  /// Opacity of the tint over the whole Chi tile, light.
+  static const double expenseTileBackgroundOpacity = 0.08;
+
+  /// Opacity of the tint over the whole Chi tile, dark.
+  static const double expenseTileBackgroundOpacityDark = 0.12;
+
+  /// Opacity of the label colour on hover.
+  static const double hoverOpacity = 0.08;
+
+  /// Opacity of the label colour on press and splash.
+  static const double pressedOpacity = 0.10;
+
+  /// Opacity of the Chi tile border.
+  static const double expenseTileBorderOpacity = 0.40;
+
+  /// Width of the tile border.
+  static const double borderWidth = 1;
+}
+
 /// Sizes of the day heading of the book and of the money account details
 /// (DESIGN `day-group-header`).
 abstract final class DayGroupHeaderTokens {
@@ -426,4 +623,113 @@ abstract final class DayGroupHeaderTokens {
 
   /// Size of the `add_circle` icon at the end of the left side.
   static const double addIconSize = 20;
+}
+
+/// Sizes of the rows of the transaction lists (DESIGN `transaction-row`).
+abstract final class TransactionRowTokens {
+  /// Minimum height of a row.
+  static const double minHeight = 56;
+
+  /// Diameter of the round icon at the start of a row.
+  static const double leadingIconSize = 36;
+
+  /// The text scale from which the note goes to a line of its own.
+  static const double noteOwnLineScale = 1.3;
+
+  /// The text scale from which the note shows all its lines.
+  static const double noteAllLinesScale = 2;
+
+  /// Lines the note keeps on its own line, below [noteAllLinesScale].
+  static const int noteOwnLineMaxLines = 2;
+}
+
+/// Sizes of the block of one day (DESIGN `day-group`).
+abstract final class DayGroupTokens {
+  /// Width of the hairline between two rows.
+  static const double dividerHeight = 1;
+
+  /// Where the hairline starts: `space-md` + the icon + `space-sm-md`, so it
+  /// starts under the text.
+  static const double dividerInsetStart = 64;
+}
+
+/// Sizes of the totals strip (DESIGN `summary-strip`).
+abstract final class SummaryStripTokens {
+  /// Minimum height of the strip.
+  static const double minHeight = 56;
+
+  /// The text scale from which the three cells stack.
+  static const double stackAtScale = 1.3;
+
+  /// Height of the bar under the selected cell of a selectable strip.
+  static const double selectableIndicatorHeight = 3;
+}
+
+/// Sizes of the pinned header of the book (DESIGN `book-toolbar`).
+abstract final class BookToolbarTokens {
+  /// Size of the search and filter buttons (`iconButtonSize`).
+  static const double iconButtonSize = 48;
+
+  /// Width of the search field on an expanded window
+  /// (`searchFieldWidthExpanded`).
+  static const double searchFieldWidthExpanded = 320;
+
+  /// The share of the window height above which the header scrolls with the
+  /// list instead of staying pinned.
+  static const double maxPinnedShare = 0.4;
+
+  /// Height of the hairline under the pinned header once the list scrolls
+  /// under it.
+  static const double dividerHeight = 1;
+}
+
+/// Sizes of the scope note (DESIGN `scope-note`).
+abstract final class ScopeNoteTokens {
+  /// Size of the `info` icon.
+  static const double infoIconSize = 20;
+}
+
+/// Light-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (Story 4.21).
+const Map<String, Color> lightCategoryColorTokens = {
+  'amber': Color(0xFF99600F),
+  'sand': Color(0xFF8A5434),
+  'teal': Color(0xFF11786C),
+  'sky': Color(0xFF1D6E9E),
+  'indigo': Color(0xFF3D56C4),
+  'violet': Color(0xFF6646C2),
+  'pink': Color(0xFFA33D7A),
+  'green': Color(0xFF167A45),
+  'slate': Color(0xFF55606F),
+};
+
+/// Dark-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (family name + `-dark`), copied by
+/// hand, never computed.
+const Map<String, Color> darkCategoryColorTokens = {
+  'amber-dark': Color(0xFFE9B46F),
+  'sand-dark': Color(0xFFD9AC8E),
+  'teal-dark': Color(0xFF6FCABE),
+  'sky-dark': Color(0xFF7FBFE4),
+  'indigo-dark': Color(0xFF9CADF2),
+  'violet-dark': Color(0xFFBBA6EC),
+  'pink-dark': Color(0xFFE6A3C9),
+  'green-dark': Color(0xFF7FD6A2),
+  'slate-dark': Color(0xFFB0B8C6),
+};
+
+/// Sizes and opacities of the round icon of a category (DESIGN
+/// `category-icon`).
+abstract final class CategoryIconTokens {
+  /// Size of the Phosphor glyph.
+  static const double glyphSize = 22;
+
+  /// Opacity of the tinted circle over the card, light.
+  static const double fillOpacity = 0.12;
+
+  /// Opacity of the tinted circle over the card, dark.
+  static const double fillOpacityDark = 0.16;
+
+  /// Opacity of the lighter layer of the duotone glyph.
+  static const double duotoneLayerOpacity = 0.20;
 }

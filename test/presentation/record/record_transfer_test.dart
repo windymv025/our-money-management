@@ -129,7 +129,7 @@ void main() {
   });
 
   testWidgets('Home "Chuyển khoản" opens S11 on the transfer tab: amount → '
-      'Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → Tag → Phí, no category; '
+      'Nguồn → ⇄ → Đích → Ghi chú → Tag → Ngày giờ → Phí, no category; '
       'Nguồn is the last account used, Đích empty, no fee', (tester) async {
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
@@ -159,9 +159,9 @@ void main() {
       recordFrom,
       recordSwap,
       recordTo,
-      recordDate,
       recordNote,
       recordTags,
+      recordDate,
       recordFee,
     ];
     for (var i = 1; i < order.length; i++) {
@@ -184,8 +184,8 @@ void main() {
     expect(find.byType(AmountKeypad), findsOneWidget);
   });
 
-  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → '
-      'Tag → Phí → Số tiền phí → Danh mục phí → Lưu', (tester) async {
+  testWidgets('Tab goes amount → Nguồn → ⇄ → Đích → Ghi chú → Tag → Ảnh → '
+      'Ngày giờ → Phí → Số tiền phí → Danh mục phí → Lưu', (tester) async {
     seedLastUsed(server, bankId);
     await pumpRecord(tester, server, location: '/transaction/new/transfer');
     await typeOnKeypad(tester, '2000k');
@@ -199,18 +199,19 @@ void main() {
       recordFrom,
       recordSwap,
       recordTo,
+      recordNote,
+      recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordFee,
       recordFeeAmount,
       recordFeeCategory,
       recordSave,
     ];
     final seen = <Key?>[_focused(keys)];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 13; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       seen.add(_focused(keys));
@@ -275,7 +276,7 @@ void main() {
       text.semanticsLabel,
       vi.recordSavedSpoken('Chuyển khoản 2.000.000 đồng'),
     );
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickTransfer));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickTransfer));
     expect(button.focusNode!.hasFocus, isTrue);
     // Home: Techcombank 1.000.000 − 10.000 − 2.000.000 − 3.300; MoMo
     // 2.000.000.

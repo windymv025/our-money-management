@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/household/create_household.dart'
     show defaultPeriodStartDay;
 import 'package:our_money/domain/household/private_fund_targets.dart';
@@ -19,6 +21,8 @@ import 'package:our_money/domain/reports/book_days.dart'
     show recentEntries;
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/carry_over.dart';
+import 'package:our_money/domain/settings/user_settings.dart'
+    show BookOpeningView;
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -44,6 +48,10 @@ enum BookViewMode {
 
   /// The summary of the range (Story 4.4).
   summary,
+
+  /// Every day note of the household, newest first (Story 11.3); not
+  /// limited to the range.
+  notes,
 }
 
 /// What the user chose to see in the book during this session: the [mode],
@@ -175,12 +183,28 @@ CalendarDay _addYears(CalendarDay day, int years) {
 /// household opens. Kept while the app runs, never stored.
 @Riverpod(keepAlive: true)
 class BookSelection extends _$BookSelection {
+  bool _openingViewApplied = false;
+
   @override
   BookChoice build() {
     ref.watch(
       currentHouseholdProvider.select((household) => household.value?.id),
     );
+    _openingViewApplied = false;
     return const BookChoice();
+  }
+
+  /// Whether the opening view of this session (and household) was applied.
+  bool get openingViewApplied => _openingViewApplied;
+
+  /// Starts the book on [view] (Story 13.2), once per session and household:
+  /// only while the choice is still the untouched default, so a switch the
+  /// user made is never overridden.
+  void applyOpeningView(BookOpeningView view) {
+    if (_openingViewApplied) return;
+    _openingViewApplied = true;
+    if (state != const BookChoice()) return;
+    if (view == BookOpeningView.calendar) selectMode(BookViewMode.calendar);
   }
 
   /// Shows the range as [mode]; the day list starts at its top.
@@ -364,7 +388,11 @@ final class BookView {
     this.focusDay,
     BookFilter? filter,
     List<BookDay>? results,
+    List<DayNote> dayNotes = const [],
+    List<DayNote> notes = const [],
   }) : days = List.unmodifiable(days),
+       dayNotes = List.unmodifiable(dayNotes),
+       notes = List.unmodifiable(notes),
        filter = filter ?? BookFilter(),
        results = results == null ? null : List.unmodifiable(results);
 
@@ -419,6 +447,16 @@ final class BookView {
   /// the book table show them; the other views always show [days].
   final List<BookDay>? results;
 
+  /// The day notes the day list and the calendar show (Story 11.3): the
+  /// live notes of the days of [range] (of the days the results come from
+  /// while [filter] is on) that [filter] keeps, newest first. They are not
+  /// rows of [days] and never change a total.
+  final List<DayNote> dayNotes;
+
+  /// The notes of the "Notes" view: every live day note of the household
+  /// that [filter] keeps, newest first, whatever the range.
+  final List<DayNote> notes;
+
   /// How many rows the results have ("N Giao dịch khớp"); 0 without
   /// results.
   int get resultCount =>
@@ -468,6 +506,8 @@ final class BookView {
       other.mode == mode &&
       other.focusDay == focusDay &&
       other.filter == filter &&
+      _sameNotes(other.dayNotes, dayNotes) &&
+      _sameNotes(other.notes, notes) &&
       _sameDays(other.days, days) &&
       _sameResults(other.results, results);
 
@@ -484,12 +524,22 @@ final class BookView {
     mode,
     focusDay,
     filter,
+    Object.hashAll(dayNotes),
+    Object.hashAll(notes),
     Object.hashAll(days),
     switch (results) {
       final results? => Object.hashAll(results),
       null => null,
     },
   );
+}
+
+bool _sameNotes(List<DayNote> a, List<DayNote> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 bool _sameResults(List<BookDay>? a, List<BookDay>? b) {
@@ -551,6 +601,13 @@ BookView? bookView(Ref ref) {
   final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
   final filter = ref.watch(bookFilterProvider).within(range);
   final resultRange = filter.effectiveRange(range);
+  final notes = loaded ? matchingDayNotes(snapshot, filter) : const <DayNote>[];
+  // Only the day list and the Notes view are searched and filtered: the
+  // other views show every live note of their range.
+  final filtered =
+      choice.mode == BookViewMode.day || choice.mode == BookViewMode.notes;
+  final noteSource = !loaded || filtered ? notes : liveDayNotes(snapshot);
+  final noteRange = filtered && filter.isActive ? resultRange : range;
   return BookView(
     range: range,
     kind: bookShownKindOf(choice),
@@ -564,7 +621,8 @@ BookView? bookView(Ref ref) {
             household.carryOver &&
             choice.kind == ReportRangeKind.period &&
             choice.mode != BookViewMode.week &&
-            choice.mode != BookViewMode.month
+            choice.mode != BookViewMode.month &&
+            choice.mode != BookViewMode.notes
         ? carryOverInto(
             snapshot,
             periodStart: range.first,
@@ -591,6 +649,13 @@ BookView? bookView(Ref ref) {
             where: filter.matcher(snapshot),
           )
         : null,
+    notes: notes,
+    dayNotes: [
+      for (final note in noteSource)
+        if (CalendarDay.tryParse(note.occurredOn) case final day?
+            when noteRange.contains(day))
+          note,
+    ],
   );
 }
 

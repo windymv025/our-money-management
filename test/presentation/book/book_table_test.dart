@@ -17,7 +17,7 @@ import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/money_text.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
@@ -92,12 +92,17 @@ void main() {
 
     expect(_table, findsOneWidget);
     expect(find.byType(TransactionRow), findsNothing);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
+    // The caption is read, not shown.
     expect(
-      _inTable(
-        find.text('Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước'),
+      find.text('Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước'),
+      findsNothing,
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('book-table-caption'))),
+      isSemantics(
+        label: 'Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước',
       ),
-      findsOneWidget,
     );
     for (final heading in [
       vi.bookColumnDate,
@@ -247,7 +252,8 @@ void main() {
       const Offset(-200, 0),
     );
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(note).dx, noteX);
+    // Nothing scrolled (a rounding error of the shared widths aside).
+    expect(tester.getTopLeft(note).dx, closeTo(noteX, 0.001));
   });
 
   group('the keyboard', () {

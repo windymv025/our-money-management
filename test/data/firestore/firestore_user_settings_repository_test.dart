@@ -113,6 +113,95 @@ void main() {
       expect(userSettingsFrom(const {'locale': 'en'}).themeScheme, isNull);
     });
 
+    test('reads the Income and Expense colours as stored, unknown ids '
+        'included', () {
+      expect(
+        userSettingsFrom(const {'income_expense_colors': 'blue_red'})
+            .incomeExpenseColors,
+        'blue_red',
+      );
+      expect(
+        userSettingsFrom(const {'income_expense_colors': 'zzz'})
+            .incomeExpenseColors,
+        'zzz',
+      );
+      for (final value in <Object?>['', null, 1, true]) {
+        expect(
+          userSettingsFrom({'income_expense_colors': value})
+              .incomeExpenseColors,
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).incomeExpenseColors,
+        isNull,
+      );
+    });
+
+    test('reads the widget opacity, 100 for a missing or unknown value', () {
+      expect(
+        userSettingsFrom(const {'widget_opacity': 80}).widgetOpacityPercent,
+        80,
+      );
+      for (final value in <Object?>[70, 0, '80', null, true, 85]) {
+        expect(
+          userSettingsFrom({'widget_opacity': value}).widgetOpacityPercent,
+          100,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).widgetOpacityPercent,
+        100,
+      );
+    });
+
+    test('reads the opening view of the book, day for a missing or unknown '
+        'value', () {
+      expect(
+        userSettingsFrom(const {'book_opening_view': 'calendar'})
+            .bookOpeningView,
+        BookOpeningView.calendar,
+      );
+      for (final value in <Object?>['zzz', '', null, 1, true]) {
+        expect(
+          userSettingsFrom({'book_opening_view': value}).bookOpeningView,
+          BookOpeningView.day,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).bookOpeningView,
+        BookOpeningView.day,
+      );
+    });
+
+    test('reads the category icon style, by_category for a missing or unknown '
+        'value', () {
+      expect(
+        userSettingsFrom(const {'category_icon_style': 'mono'})
+            .categoryIconStyle,
+        CategoryIconStyle.mono,
+      );
+      expect(
+        userSettingsFrom(const {'category_icon_style': 'by_kind'})
+            .categoryIconStyle,
+        CategoryIconStyle.byKind,
+      );
+      for (final value in <Object?>['zzz', '', null, 1, true]) {
+        expect(
+          userSettingsFrom({'category_icon_style': value}).categoryIconStyle,
+          CategoryIconStyle.byCategory,
+          reason: '$value',
+        );
+      }
+      expect(
+        userSettingsFrom(const {'locale': 'en'}).categoryIconStyle,
+        CategoryIconStyle.byCategory,
+      );
+    });
+
     test('an unknown value falls back for that field only', () {
       expect(
         userSettingsFrom(const {
@@ -140,6 +229,9 @@ void main() {
     expect(textScalePercentField, 'text_scale_percent');
     expect(lastHouseholdIdField, 'last_household_id');
     expect(themeSchemeField, 'theme_scheme');
+    expect(incomeExpenseColorsField, 'income_expense_colors');
+    expect(bookOpeningViewField, 'book_opening_view');
+    expect(widgetOpacityField, 'widget_opacity');
   });
 
   group('saving', () {
@@ -158,6 +250,9 @@ void main() {
         '019a0000-0000-7000-8000-000000000001',
       );
       await repository.saveThemeScheme('u1', 'bigStone');
+      await repository.saveIncomeExpenseColors('u1', 'blue_red');
+      await repository.saveBookOpeningView('u1', BookOpeningView.calendar);
+      await repository.saveWidgetOpacity('u1', 80);
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -168,6 +263,9 @@ void main() {
         {'text_scale_percent': null},
         {'last_household_id': '019a0000-0000-7000-8000-000000000001'},
         {'theme_scheme': 'bigStone'},
+        {'income_expense_colors': 'blue_red'},
+        {'book_opening_view': 'calendar'},
+        {'widget_opacity': 80},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);

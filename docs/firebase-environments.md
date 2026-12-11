@@ -67,9 +67,31 @@ Web build settings come from dart-defines, never from the repo:
   request.
 - `SENTRY_DSN`: Sentry project for web error reports. Without it, web error
   reports are dropped (a warning is logged).
+- `WEB_PUSH_VAPID_KEY`: the public Web Push key pair of the project (Firebase
+  console › Project settings › Cloud Messaging › Web Push certificates,
+  "Generate key pair"). It is a public key, not a secret. Without it the web
+  build has no bookkeeping reminder (Story 12.3): the Settings row is hidden.
 
-CI reads them from the repository variables `RECAPTCHA_SITE_KEY_DEV` and
-`SENTRY_DSN_WEB`.
+CI reads the first two from the repository variables `RECAPTCHA_SITE_KEY_DEV`
+and `SENTRY_DSN_WEB`. A repository variable `WEB_PUSH_VAPID_KEY_DEV` for the
+third, and its `--dart-define` in the web build steps of the workflows, are
+added by hand (a story session never edits `.github/`); until then CI web
+builds have no reminder row.
+
+### Web reminder (Story 12.3)
+
+The web bookkeeping reminder is a Web Push. `sendDueReminders` (a scheduled
+function, `asia-southeast1`, every 5 minutes) reads
+`users/{uid}/devices/{deviceId}` where `reminder_enabled` is true, and sends a
+data-only message through Firebase Cloud Messaging to the `push_token` of each
+device whose time (in its `time_zone`) has come within the last 30 minutes and
+that was not sent today (`reminder_last_sent_on`). The worker
+`web/push/sw.js` (scope `/push/`, apart from the app shell worker of Story
+1.9) shows it and opens the expense form on tap. Deploying it needs the Cloud
+Scheduler API on the project (the Blaze plan has it; `firebase deploy --only
+functions` enables it) and the Rules and indexes
+(`--only firestore:rules,firestore:indexes`): the collection group query on
+`devices.reminder_enabled` needs the field override in `firestore.indexes.json`.
 
 ## Running the Emulator
 
@@ -583,13 +605,14 @@ listener and timer. Screens and reports will read only this store.
 
 - **Channels:** delta listeners, `households/{hid}/accounts`,
   `/transactions`, `/account_groups`, `/categories`, `/history`,
-  `/templates`, `/recurring_rules` and `/budgets` (shared book; groups since
+  `/templates`, `/recurring_rules`, `/budgets`, `/day_notes` and `/attachments` (shared book;
+  groups since
   Story 3.4, categories since Story 3.6, the edit history since Story 3.12,
   transaction templates since Story 3.14, recurring rules since Story 8.1,
-  budgets since Story 10.1),
+  budgets since Story 10.1, day notes since Story 11.3, receipt photos since Story 11.4),
   and `households/{hid}/private/{membershipId}/` `accounts`,
-  `transactions`, `transfer_sides`, `history`, `templates` and
-  `recurring_rules` (the signed-in member's private zone). No `limit`. An edit history entry's
+  `transactions`, `transfer_sides`, `history`, `templates`,
+  `recurring_rules` and `attachments` (the signed-in member's private zone). No `limit`. An edit history entry's
   `before` / `after` read as the transactions of its zone (`pf:` resolved
   the same way); an entry whose `after` cannot be read is left out and
   reported once (`LedgerReadError(history)`). The history channels count
@@ -1588,3 +1611,23 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
     14 days, never longer: `deleteHousehold` (Story 5.3) and
     `deleteAccount` (Story 5.4) delete live data at once and rely on the backups to
     drop it within 14 days, as the delete dialog and the privacy policy say.
+
+### Receipt photos (Story 11.4)
+
+- **Documents:** `attachments/{id}` (`transaction_id`, `status`
+  `pending_upload` | `uploaded` | `pending_move`, `path`, `source_path`) in
+  the zone of the transaction, written with it in the same batch by
+  `LedgerWriter` (`AttachmentChange`). The file is a JPEG of at most 1600 px
+  on the long side, kept on the device (`PendingPhotoStore`) until uploaded.
+- **Storage paths:** `households/{hid}/attachments/{id}.jpg` and
+  `households/{hid}/private/{membership_id}/attachments/{id}.jpg`. Rules
+  (`storage.rules`): members read the shared ones, only the holder of the
+  membership the private ones; owner and unlocked editors write, an image of
+  at most 10 MB; each rule reads two Firestore documents (the member and the
+  household).
+- **Upload:** the background task `AttachmentUploader` (AD-21) puts the file,
+  then marks the document `uploaded`; it never writes the transaction. A
+  failed upload stays `pending_upload` and shows "Chưa tải được" with "Thử
+  lại" on this device only. A transaction that changes zone gets new
+  `pending_move` documents in the new zone; the task copies the file and
+  deletes the old one.

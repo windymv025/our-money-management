@@ -23,6 +23,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/quick_record_location.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
@@ -35,6 +36,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -47,6 +49,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -71,6 +74,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
+import 'package:our_money/domain/reminders/reminder_settings.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -87,13 +91,14 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
-import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/announcements/announcement_controller.dart';
+import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
@@ -106,6 +111,7 @@ import 'package:our_money/presentation/book/book_providers.dart'
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
@@ -119,7 +125,9 @@ import 'package:our_money/presentation/common/category_icon.dart'
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
@@ -137,6 +145,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -145,6 +154,7 @@ import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -164,10 +174,12 @@ import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
+import 'package:our_money/services/announcement_messaging.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -176,7 +188,14 @@ import 'package:our_money/services/impl/home_screen_hint/browser_home_screen_hin
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
 
+import 'support/fake_app_shortcuts.dart';
+import 'support/fake_photo_picker.dart';
+import 'support/fake_quick_notification.dart';
+import 'support/fake_quick_record_surface.dart';
+import 'support/fake_reminder_scheduler.dart';
 import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
@@ -283,6 +302,22 @@ void main() {
     // window.ourMoneyUpdate).
     final remoteConfig = _RemoteConfig();
     addTearDown(remoteConfig.close);
+    final announcementMessaging = _FakeAnnouncementMessaging();
+    // Stories 12.2 to 12.8: no notification, widget store, tile or shortcut
+    // on the Emulator; the fakes play the system. The web has a Web Push
+    // reminder and nothing of the Android surfaces.
+    final reminderScheduler = FakeReminderScheduler(
+      reminderMode: kIsWeb ? ReminderMode.webPush : ReminderMode.local,
+      registration: kIsWeb
+          ? const PushRegistration(
+              token: 'e2e-web-push-token',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            )
+          : null,
+    );
+    final quickNotification = FakeQuickNotification(supported: !kIsWeb);
+    final quickSurface = _AndroidOnlySurface();
+    final appShortcuts = FakeAppShortcuts();
     var updateLaunches = 0;
 
     // The real browser service runs here: headless Chrome is not Safari on
@@ -378,6 +413,11 @@ void main() {
           // The share sheet or the download would leave the app: the test
           // keeps the files instead.
           fileSharerProvider.overrideWithValue(sharedFiles),
+          photoPickerProvider.overrideWithValue(FakePhotoPicker()),
+          // The real Storage adapter, on the Storage Emulator.
+          attachmentStorageProvider.overrideWithValue(
+            FirebaseAttachmentStorage(),
+          ),
           importFilePickerProvider.overrideWithValue(importPicker),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
@@ -424,6 +464,17 @@ void main() {
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
+          reminderSchedulerProvider.overrideWithValue(reminderScheduler),
+          reminderSettingsRepositoryProvider.overrideWithValue(
+            FirestoreReminderSettingsRepository(reporter: reporter),
+          ),
+          quickNotificationProvider.overrideWithValue(quickNotification),
+          quickRecordSurfaceProvider.overrideWithValue(quickSurface),
+          appShortcutsProvider.overrideWithValue(appShortcuts),
+          // Story 12.9: no FCM on the Emulator; the test plays the taps.
+          announcementMessagingProvider.overrideWithValue(
+            announcementMessaging,
+          ),
           // On web the real launcher runs (updateWebApp, then
           // window.ourMoneyUpdate, stubbed below); on Android it would open
           // Google Play, so it only counts.
@@ -537,9 +588,13 @@ void main() {
       ),
     );
     expect(find.byType(HomeScreenHintSheet), findsNothing);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+    await _expectQuickEntryTiles(tester, binding, l10n);
 
     // The Command wrote the household, the owner, the membership, both
     // settings and the default categories; the user reads them, and no
@@ -572,7 +627,10 @@ void main() {
 
     // Lowered again: back on Home, where the user was.
     remoteConfig.setMinAppVersion('0.0.0');
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     expect(find.byType(UpdateRequiredScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
 
@@ -655,7 +713,10 @@ void main() {
     await tester.enterText(_field(l10n.authEmailLabel), email);
     await tester.enterText(_field(l10n.authPasswordLabel), password);
     await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     expect(find.byType(ConsentScreen), findsNothing);
     expect(find.byType(CreateHouseholdScreen), findsNothing);
     expect(FirebaseAuth.instance.currentUser?.email, email);
@@ -671,7 +732,10 @@ void main() {
     await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
     await takeScreenshot(binding, tester, '06-reconsent');
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
     // Nor after consenting again.
     expect(find.byType(HomeScreenHintSheet), findsNothing);
@@ -704,8 +768,11 @@ void main() {
           .first,
     );
     expect(pageMaterial.color, expectedColors.surface);
-    for (final text in [_householdName, l10n.homePeriodHeading]) {
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+    for (final finder in [
+      find.text(_householdName),
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    ]) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }
 
@@ -713,18 +780,24 @@ void main() {
     for (final (destination, shot) in [
       (AppDestination.book, '07-book'),
       (AppDestination.reports, '08-reports'),
-      (AppDestination.household, '09-household'),
+      (AppDestination.accounts, '09-accounts'),
     ]) {
       await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
       await tester.pumpAndSettle();
-      if (destination == AppDestination.household) {
-        _expectHub(tester, l10n);
+      if (destination == AppDestination.accounts) {
+        // Story 4.19: the fifth tab is Tài khoản (S24, segments Tài khoản
+        // tiền · Quỹ); the household hub opens from ⚙ on any tab root.
+        expect(find.byType(MoneyAccountsBody), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('accounts-segment-funds')),
+          findsOneWidget,
+        );
       } else if (destination == AppDestination.book) {
         // The book since Story 3.10: a new household has an empty period,
         // with "Ghi Giao dịch" for its owner.
         await _pumpUntilFound(tester, find.text(l10n.bookEmptyPeriodTitle));
         expect(find.byType(BookBody), findsOneWidget);
-        expect(find.byType(PeriodCard), findsOneWidget);
+        expect(find.byType(SummaryStrip), findsOneWidget);
         expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
       } else {
         // The reports since Story 4.6: a new household has no income or
@@ -737,6 +810,33 @@ void main() {
       }
       await takeScreenshot(binding, tester, shot);
     }
+    await openHub(tester, l10n);
+    await takeScreenshot(binding, tester, '09a-hub');
+    // ⚙ › Danh mục › Back returns to the hub, Back again to the tab.
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(l10n.navCategories),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(CategoriesBody));
+    expect(find.byType(AppBottomNav), findsNothing);
+    await _tap(tester, find.byType(BackButton));
+    _expectHub(tester, l10n);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    // The old address of the money accounts leads to the Tài khoản tab.
+    _routerOf(tester).go('/household/accounts');
+    await tester.pumpAndSettle();
+    expect(_routerOf(tester).state.uri.path, AppRoutes.accounts);
+    expect(find.byType(MoneyAccountsBody), findsOneWidget);
+    expect(
+      _inBottomNav(find.text(AppDestination.accounts.label(l10n))),
+      findsOneWidget,
+    );
+    await tester.tap(_inBottomNav(find.text(AppDestination.home.label(l10n))));
+    await tester.pumpAndSettle();
 
     // Another device makes the user a viewer on the server, as
     // `changeRole` does: [+] goes at once, the chip says "Người xem", the
@@ -805,11 +905,7 @@ void main() {
         matching: find.text(l10n.roleOwner),
       ),
     );
-    await tester.tap(
-      _inBottomNav(find.text(AppDestination.household.label(l10n))),
-    );
-    await tester.pumpAndSettle();
-    _expectHub(tester, l10n);
+    await openHub(tester, l10n);
 
     // S21: the owner sees themself with "(Bạn)" and "Chủ hộ", and invites
     // an editor. The link and code show once the Emulator confirmed the
@@ -827,7 +923,7 @@ void main() {
     expect(you, findsOneWidget);
     expect(find.text(l10n.roleOwner), findsWidgets);
     expect(find.text(l10n.pendingInvitesEmpty), findsOneWidget);
-    await _tap(tester, find.text(l10n.inviteCreateAction));
+    await _tap(tester, find.byKey(const ValueKey('members-invite')));
     await _tap(
       tester,
       find.descendant(
@@ -997,6 +1093,22 @@ void main() {
     await _budgets(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 11.3: Sổ › Notes: the owner creates a day note on S15 (a
+    // colour, a text); the card is in the list and the document
+    // `day_notes/{id}` is on the server; it ends on the hub.
+    await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
+    // upload), S12 shows them and opens the viewer; it ends on the hub.
+    await _receiptPhotos(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 11.5: the keyboard on an expanded window: the skip link, `N`,
+    // `/` and Esc; it ends on the hub.
+    await _desktopKeyboard(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
     // dialog and off again; it ends on the hub.
     await _carryOver(tester, binding, l10n, householdId: householdId);
@@ -1162,38 +1274,42 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
-    final funds = AppDestination.funds.label(l10n);
     await tester.tap(
       find.descendant(
         of: find.byType(AppSidebarNav),
-        matching: find.text(funds),
+        matching: find.text(AppDestination.accounts.label(l10n)),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('accounts-segment-funds')));
     await tester.pumpAndSettle();
     _expectFunds(tester);
     await takeScreenshot(binding, tester, '10-sidebar');
 
-    // Back to the phone size: Funds stays open as a child of the household tab.
+    // Back to the phone size: Funds stays open, in the Accounts tab.
     final semantics = tester.ensureSemantics();
     tester.view.resetPhysicalSize();
     await tester.pumpAndSettle();
     expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.byType(AppSidebarNav), findsNothing);
-    expect(
-      tester.getSemantics(
-        _inBottomNav(
-          find.bySemanticsLabel(AppDestination.household.label(l10n)),
+    final accountsTab = tester.getSemantics(
+      _inBottomNav(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(AppDestination.accounts.label(l10n))}, '),
         ),
       ),
-      isSemantics(isSelected: true),
     );
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(accountsTab.label, endsWith(', tab 5 trên 5'));
+    expect(
+      accountsTab,
+      isSemantics(isSelected: true, label: accountsTab.label),
+    );
+    expect(find.byType(BackButton), findsNothing);
     _expectFunds(tester);
     semantics.dispose();
 
-    // Back on the household tab, the "Cài đặt" row opens S34.
-    await _tap(tester, find.byType(BackButton));
-    _expectHub(tester, l10n);
+    // ⚙ opens the hub, whose "Cài đặt" row opens S34.
+    await openHub(tester, l10n);
     await _tap(
       tester,
       find.descendant(
@@ -1205,16 +1321,50 @@ void main() {
     expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
     await takeScreenshot(binding, tester, '11-settings');
 
+    // Story 12.1: the app lock on S34, S6 after leaving the app, the right
+    // PIN, then the lock off again for the rest of the run.
+    await _appLock(tester, binding, l10n);
+
+    // Story 12.9: the announcement banner on Home from Remote Config, its
+    // button and ✕, and a tap on a push; then back to S34.
+    await _announcements(
+      tester,
+      binding,
+      l10n,
+      remoteConfig,
+      announcementMessaging,
+    );
+
+    // Stories 12.2 to 12.8: the reminder, the ongoing notification and the
+    // Quick Settings tile on S34, and every way into the quick record form.
+    await _quickRecord(
+      tester,
+      binding,
+      l10n,
+      reminderScheduler: reminderScheduler,
+      quickNotification: quickNotification,
+      surface: quickSurface,
+      shortcuts: appShortcuts,
+    );
+
     // English: the whole app changes at once, without signing in again,
     // and the choice reaches users/{uid} on the Emulator.
-    await _tap(tester, find.text(l10n.languageEnglish));
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-language'),
+      l10n.languageEnglish,
+    );
     await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
     expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text(l10nEn.navHousehold), findsOneWidget);
+    expect(find.text(l10nEn.navSettings), findsWidgets);
     await _expectServerSetting(uid, localeField, 'en');
 
     // Dark.
-    await _tap(tester, find.text(l10nEn.settingsThemeDark));
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-theme'),
+      l10nEn.settingsThemeDark,
+    );
     await _pumpUntil(
       tester,
       () =>
@@ -1223,6 +1373,16 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+
+    // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
+    _routerOf(tester).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+    await takeScreenshot(binding, tester, '12-home-dark');
+    _routerOf(tester).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    await takeScreenshot(binding, tester, '12-book-day-dark');
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
     // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
     // at once and reaches users/{uid}; a paid theme only opens the sheet.
@@ -1252,13 +1412,98 @@ void main() {
     await _tap(tester, find.byType(BackButton));
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
-    // Own text size, slider to the end: 200% on every screen.
-    await _tap(tester, find.text(l10nEn.settingsTextSizeSystem));
-    final slider = find.byType(Slider);
-    await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
+    // Income/Expense colours (Story 13.1): the pair applies at once, changes
+    // the amount colours and reaches users/{uid}.
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('settings-income-expense-colors')),
+    );
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    await takeScreenshot(binding, tester, '12d-income-expense-colors');
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('income-expense-pair-red_green')),
+    );
+    final redGreen = incomeExpensePairNamed('red_green')!;
+    await _pumpUntil(
+      tester,
+      () =>
+          Theme.of(tester.element(find.byType(SettingsScreen)))
+              .extension<AppColors>()!
+              .incomeText ==
+          redGreen.dark.incomeText,
+    );
+    await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
+
+    // Opening view of the Sổ (Story 13.2): reaches users/{uid}.
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-book-opening-view'),
+      l10nEn.bookViewCalendar,
+    );
+    await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
+    await takeScreenshot(binding, tester, '12e-book-opening-view');
+
+    // Category icon colours (Story 4.21): the sheet lists the three styles
+    // and the choice reaches users/{uid}.
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('settings-category-icon-style')),
+    );
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('category-icon-style-by_kind')),
+    );
+    await takeScreenshot(binding, tester, '12f-category-icon-style');
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('category-icon-style-by_kind')),
+    );
+    await _expectServerSetting(uid, categoryIconStyleField, 'by_kind');
+
+    // Widget transparency (Story 13.3): Android only, hidden on the web.
+    if (kIsWeb) {
+      expect(
+        find.byKey(const ValueKey('settings-widget-opacity')),
+        findsNothing,
+      );
+    } else {
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-widget-opacity'),
+        l10nEn.settingsTextSizeValue(80),
+      );
+      await _expectServerSetting(uid, widgetOpacityField, 80);
+    }
+
+    // Clear note suggestions (Story 13.4): the confirm dialog, then the
+    // cut-off lands on the user's document.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('settings-clear-note-suggestions')),
+    );
     await tester.pumpAndSettle();
-    await tester.drag(slider, const Offset(2000, 0));
+    expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
+    await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
+    await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
     await tester.pumpAndSettle();
+    final cleared = await FirebaseFirestore.instance
+        .collection(usersCollection)
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
+    expect(cleared.data()?[noteSuggestionsClearedAtField], isA<Timestamp>());
+
+    // Own text size, 200% from the choices: on every screen.
+    await _chooseSetting(
+      tester,
+      const ValueKey('settings-text-size'),
+      l10nEn.settingsTextSizeValue(200),
+    );
     await _pumpUntil(
       tester,
       () =>
@@ -1331,7 +1576,7 @@ void main() {
     await _tap(tester, find.text(l10n.authSignIn).last);
     await _pumpUntilFound(tester, find.byType(AppShell));
     expect(FirebaseAuth.instance.currentUser?.email, email);
-    await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
+    await _pumpUntilFound(tester, find.text(l10nEn.navAccounts));
 
     // Story 5.4, the last step: S34 › About & legal › Withdraw consent shows
     // the optional consents (closed again), then S34 › Account › Delete
@@ -1424,7 +1669,393 @@ class _RemoteConfig implements FeatureFlags {
     _changes.add(_current);
   }
 
+  /// Publishes the announcement keys of [values] (Story 12.9), as Vuong
+  /// does in the console.
+  void setAnnouncement(Map<String, String> values) {
+    _current = FeatureFlagValues.fromRaw(values);
+    _changes.add(_current);
+  }
+
   Future<void> close() => _changes.close();
+}
+
+/// [AnnouncementMessaging] for the Emulator run: no FCM; [tap] plays a tap
+/// on an announcement notification.
+class _FakeAnnouncementMessaging implements AnnouncementMessaging {
+  final StreamController<AnnouncementTap> _taps = StreamController.broadcast();
+
+  void tap(AnnouncementTap tap) => _taps.add(tap);
+
+  @override
+  bool get isSupported => false;
+
+  @override
+  Future<bool> subscribe(String topic) async => false;
+
+  @override
+  Future<bool> unsubscribe(String topic) async => false;
+
+  @override
+  Future<void> prepare({required String channelName}) async {}
+
+  @override
+  Stream<AnnouncementTap> get taps => _taps.stream;
+
+  @override
+  Future<AnnouncementTap?> takeLaunchTap() async => null;
+}
+
+/// [FakeQuickRecordSurface] for the run: the widgets, the notification and the
+/// tile are Android only, so the web has none.
+class _AndroidOnlySurface extends FakeQuickRecordSurface {
+  @override
+  bool get isSupported => !kIsWeb;
+}
+
+/// Stories 12.2 to 12.8 (FR-24, FR-25): "Nhắc ghi sổ" on S34 (on, the time,
+/// off, and a refused permission), then on Android "Thông báo ghi nhanh"
+/// (on, off, blocked by the system) and "Thêm ô vào Cài đặt nhanh"; then
+/// every way into the expense, income and transfer form from outside the
+/// app (the reminder, a widget, the notification, the tile, a shortcut, and
+/// the installed web app) goes through the router's gate to S11. It ends back
+/// on S34.
+Future<void> _quickRecord(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required FakeReminderScheduler reminderScheduler,
+  required FakeQuickNotification quickNotification,
+  required FakeQuickRecordSurface surface,
+  required FakeAppShortcuts shortcuts,
+}) async {
+  final reminder = find.byKey(const ValueKey('settings-reminder'));
+  final reminderTime = find.byKey(const ValueKey('settings-reminder-time'));
+  final notification = find.byKey(
+    const ValueKey('settings-quick-notification'),
+  );
+  final tile = find.byKey(const ValueKey('settings-quick-tile'));
+  await _pumpUntilFound(tester, reminder);
+
+  // 1. The reminder is off; the switch turns it on with the default time,
+  // scheduled with the expense form as its target.
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+  expect(reminderTime, findsNothing);
+  await takeScreenshot(binding, tester, '11c-reminder-off');
+  await _tap(tester, reminder);
+  await _pumpUntilFound(tester, reminderTime);
+  expect(_rowSwitchOn(tester, reminder), isTrue);
+  expect(reminderScheduler.active, isNotNull);
+  expect(reminderScheduler.active!.location, reminderRecordLocation);
+  expect(reminderScheduler.active!.time, ReminderTime.defaultTime);
+  if (kIsWeb) {
+    // Web Push: the server needs the token of this browser.
+    await _pumpUntil(tester, () => reminderScheduler.registrations > 0);
+    expect(find.text(l10n.reminderWebHelper), findsOneWidget);
+  }
+  await takeScreenshot(binding, tester, '11d-reminder-on');
+
+  // 2. "Giờ nhắc" opens the time picker; OK keeps the time.
+  await _tap(tester, reminderTime);
+  final ok = find.text(
+    MaterialLocalizations.of(tester.element(find.byType(SettingsScreen)))
+        .okButtonLabel,
+  );
+  await _pumpUntilFound(tester, ok);
+  await takeScreenshot(binding, tester, '11e-reminder-time-picker');
+  await _tap(tester, ok);
+  expect(reminderTime, findsOneWidget);
+
+  // 3. A tap on the reminder opens the expense form.
+  reminderScheduler.tap(reminderRecordLocation);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(_routerOf(tester).state.uri.path, '/transaction/new/expense');
+  expect(_routerOf(tester).state.uri.queryParameters['source'], 'reminder');
+  await takeScreenshot(binding, tester, '11f-reminder-opens-form');
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+
+  // 4. Off cancels the scheduled reminder. On the web the browser keeps its
+  // token while the notifications from OurMoney need it (Story 12.9).
+  await _tap(tester, reminder);
+  if (!kIsWeb) await _pumpUntil(tester, () => reminderScheduler.active == null);
+  await _pumpUntil(tester, () => reminderTime.evaluate().isEmpty);
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+
+  // 5. The system refuses the permission: the switch stays off and a line
+  // says how to allow it.
+  reminderScheduler
+    ..permission = false
+    ..grantsOnRequest = false;
+  await _tap(tester, reminder);
+  await _pumpUntilFound(
+    tester,
+    find.text(
+      kIsWeb ? l10n.reminderDeniedWebHelper : l10n.reminderDeniedHelper,
+    ),
+  );
+  expect(_rowSwitchOn(tester, reminder), isFalse);
+  if (!kIsWeb) expect(reminderScheduler.active, isNull);
+  await takeScreenshot(binding, tester, '11g-reminder-denied');
+  reminderScheduler
+    ..permission = true
+    ..grantsOnRequest = true;
+
+  // 6. Android only: the ongoing notification and the tile.
+  if (kIsWeb) {
+    expect(notification, findsNothing);
+    expect(tile, findsNothing);
+  } else {
+    await _pumpUntilFound(tester, notification);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+    await _tap(tester, notification);
+    await _pumpUntil(tester, () => quickNotification.shown != null);
+    expect(_rowSwitchOn(tester, notification), isTrue);
+    await takeScreenshot(binding, tester, '11h-quick-notification-on');
+    await _tap(tester, notification);
+    await _pumpUntil(tester, () => quickNotification.shown == null);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+
+    // Blocked by the system: off, a line and the button to the settings.
+    quickNotification.allowed = false;
+    await _tap(tester, notification);
+    final openSettings = find.byKey(
+      const ValueKey('settings-quick-notification-open-settings'),
+    );
+    await _pumpUntilFound(tester, openSettings);
+    expect(_rowSwitchOn(tester, notification), isFalse);
+    expect(find.text(l10n.quickNotificationDeniedHelper), findsOneWidget);
+    await takeScreenshot(binding, tester, '11i-quick-notification-denied');
+    await _tap(tester, openSettings);
+    expect(quickNotification.settingsOpened, 1);
+    quickNotification.allowed = true;
+
+    // The tile: the system dialog adds it; an old Android says how by hand.
+    final manual = find.byKey(const ValueKey('settings-quick-tile-manual'));
+    await _tap(tester, tile);
+    expect(surface.addTileRequests, 1);
+    expect(manual, findsNothing);
+    surface.addTileOutcome = QuickTileAddOutcome.needsManual;
+    await _tap(tester, tile);
+    await _pumpUntilFound(tester, manual);
+    expect(surface.addTileRequests, 2);
+    await takeScreenshot(binding, tester, '11j-quick-tile-manual');
+    await _tap(tester, find.text(l10n.quickTileManualClose));
+    expect(manual, findsNothing);
+  }
+
+  // 7. Every surface outside the app opens the form of its kind.
+  Future<void> opensForm(
+    String name,
+    void Function() play,
+    String path,
+    String source,
+  ) async {
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    play();
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    final uri = _routerOf(tester).state.uri;
+    expect(uri.path, path, reason: name);
+    expect(uri.queryParameters['source'], source, reason: name);
+    await takeScreenshot(binding, tester, '11k-opens-form-$name');
+  }
+
+  if (kIsWeb) {
+    // The installed web app: the manifest shortcuts open the income form.
+    await opensForm(
+      'pwa',
+      () => _routerOf(tester).go('/transaction/new/income?source=pwa'),
+      '/transaction/new/income',
+      pwaRecordSource,
+    );
+  } else {
+    await opensForm(
+      'widget',
+      () => surface.tap(widgetRecordLocation('income')),
+      '/transaction/new/income',
+      widgetRecordSource,
+    );
+    await opensForm(
+      'notification',
+      () => surface.tap(notificationRecordLocation('transfer')),
+      '/transaction/new/transfer',
+      notificationRecordSource,
+    );
+    await opensForm(
+      'tile',
+      () => surface.tap(tileRecordLocation),
+      '/transaction/new/expense',
+      tileRecordSource,
+    );
+    await opensForm(
+      'shortcut',
+      () => shortcuts.tap(shortcutRecordLocation('income')),
+      '/transaction/new/income',
+      shortcutRecordSource,
+    );
+    // A location the gate does not know opens Home, never a screen.
+    _routerOf(tester).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    surface.tap('/settings?x=1');
+    await _pumpUntil(
+      tester,
+      () => _routerOf(tester).state.uri.path == AppRoutes.home,
+    );
+    expect(find.byType(RecordFormScreen), findsNothing);
+  }
+
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+}
+
+/// Leaves the app and comes back as Android does, through every state in
+/// order (the framework refuses a jump from resumed to hidden).
+void _leaveAndReturn(IntegrationTestWidgetsFlutterBinding binding) {
+  const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(binding.handleAppLifecycleStateChanged);
+}
+
+/// Story 12.9 (FR-61): a valid announcement in Remote Config shows the banner
+/// on Home; its button opens the Sổ, back on Home the banner is still there,
+/// ✕ hides it for good (the ID is kept on the device), a tap on a push with
+/// `route=/plan?offering=flash_test` opens Home (there is no plan screen
+/// yet), and an announcement taken out of Remote Config leaves nothing. It
+/// ends back on S34.
+Future<void> _announcements(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _RemoteConfig remoteConfig,
+  _FakeAnnouncementMessaging messaging,
+) async {
+  const banner = ValueKey('announcement-banner');
+  const values = {
+    'announcement_id': 'e2e_news',
+    'announcement_title_vi': 'Có tin mới từ OurMoney',
+    'announcement_body_vi': 'Mở Sổ để xem thay đổi mới.',
+    'announcement_cta_label_vi': 'Mở Sổ',
+    'announcement_route': '/book',
+  };
+  await _openTab(tester, l10n, AppDestination.home);
+  expect(find.byKey(banner), findsNothing);
+
+  remoteConfig.setAnnouncement(values);
+  await _pumpUntilFound(tester, find.byKey(banner));
+  expect(find.text(values['announcement_title_vi']!), findsOneWidget);
+  await takeScreenshot(binding, tester, '11a-announcement-banner');
+
+  await _tap(tester, find.byKey(const ValueKey('announcement-banner-cta')));
+  expect(_routerOf(tester).state.uri.path, AppRoutes.book);
+  await _openTab(tester, l10n, AppDestination.home);
+  expect(find.byKey(banner), findsOneWidget);
+
+  await _tap(tester, find.byKey(const ValueKey('announcement-banner-dismiss')));
+  expect(find.byKey(banner), findsNothing);
+  await takeScreenshot(binding, tester, '11b-announcement-dismissed');
+  // Kept on the device, and the same announcement does not come back.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  expect(
+    await container.read(dismissedAnnouncementStoreProvider).read(),
+    contains('e2e_news'),
+  );
+  remoteConfig.setAnnouncement(values);
+  await tester.pumpAndSettle();
+  expect(find.byKey(banner), findsNothing);
+
+  // A tap on a push for the flash sale: Home, as there is no plan screen.
+  _routerOf(tester).go(AppRoutes.book);
+  await tester.pumpAndSettle();
+  messaging.tap(
+    const AnnouncementTap(id: 'flash_test', route: '/plan?offering=flash_test'),
+  );
+  await tester.pumpAndSettle();
+  expect(_routerOf(tester).state.uri.path, AppRoutes.home);
+
+  remoteConfig.setAnnouncement(const {});
+  await tester.pumpAndSettle();
+  expect(find.byKey(banner), findsNothing);
+
+  // Back to S34 for the rest of the run.
+  _routerOf(tester).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+}
+
+/// Story 12.1 (FR-2): turns the app lock on from S34 with a PIN and the
+/// "every time" timeout, leaves and comes back to the app so S6 covers it,
+/// shows a wrong PIN and the right one, then turns the lock off.
+Future<void> _appLock(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  const pin = '4821';
+  Future<void> type(String digits) async {
+    for (final digit in digits.split('')) {
+      await _tap(tester, find.byKey(ValueKey('pin-key-$digit')));
+    }
+  }
+
+  final confirm = find.byKey(const ValueKey('pin-pad-confirm'));
+  final lockRow = find.byKey(const ValueKey('settings-app-lock'));
+  final lockScreen = find.byKey(const ValueKey('lock-screen'));
+
+  // 1. The switch opens the setup: PIN, the same PIN again, the timeout.
+  await _tap(tester, lockRow);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupEnterPin));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupConfirmPin));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.appLockSetupTimeoutTitle));
+  await _tap(tester, find.byKey(const ValueKey('setup-timeout-immediately')));
+  await takeScreenshot(binding, tester, '11a-app-lock-setup');
+  final turnOn = find.byKey(const ValueKey('setup-turn-on'));
+  final carryOn = find.byKey(const ValueKey('setup-timeout-continue'));
+  await _pumpUntil(
+    tester,
+    () => turnOn.evaluate().isNotEmpty || carryOn.evaluate().isNotEmpty,
+  );
+  if (turnOn.evaluate().isNotEmpty) {
+    await _tap(tester, turnOn);
+  } else {
+    // A device with biometrics offers them; not used in this run.
+    await _tap(tester, carryOn);
+    await _tap(tester, find.byKey(const ValueKey('setup-skip-biometric')));
+  }
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+  expect(lockScreen, findsNothing);
+
+  // 2. Leaving the app and coming back: S6 covers every screen.
+  _leaveAndReturn(binding);
+  await _pumpUntilFound(tester, lockScreen);
+  expect(find.byType(SettingsScreen), findsNothing);
+  await takeScreenshot(binding, tester, '11b-app-lock-s6');
+
+  // 3. A wrong PIN says so; the right one opens the app where it was.
+  await type('1111');
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.text(l10n.pinWrong));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntil(tester, () => lockScreen.evaluate().isEmpty);
+  expect(find.byType(SettingsScreen), findsOneWidget);
+
+  // 4. The lock off again: it asks for the PIN first.
+  await _tap(tester, lockRow);
+  await _pumpUntilFound(tester, find.text(l10n.appLockDisablePrompt));
+  await type(pin);
+  await _tap(tester, confirm);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+  expect(find.byKey(const ValueKey('settings-lock-timeout')), findsNothing);
 }
 
 /// Waits until `users/{uid}.[field]` on the Emulator server is [expected]:
@@ -1811,6 +2442,80 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Story 4.20: Home's "Ghi nhanh" is three equal tiles Chi, Thu, Chuyển in
+/// one row; a tap opens S11 on the tab and closing it gives the focus back
+/// to the tile.
+Future<void> _expectQuickEntryTiles(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final tiles = [
+    for (final kind in ['expense', 'income', 'transfer'])
+      find.byKey(ValueKey('quick-record-$kind')),
+  ];
+  for (final tile in tiles) {
+    expect(tile, findsOneWidget);
+  }
+  final rects = [for (final tile in tiles) tester.getRect(tile)];
+  expect(rects[0].top, rects[1].top);
+  expect(rects[1].top, rects[2].top);
+  expect(rects[0].width, closeTo(rects[1].width, 0.01));
+  expect(rects[1].width, closeTo(rects[2].width, 0.01));
+  expect(rects[0].right, lessThan(rects[1].left));
+  expect(rects[1].right, lessThan(rects[2].left));
+  expect(
+    find.descendant(
+      of: tiles[0],
+      matching: find.text(l10n.quickEntryExpenseShort),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: tiles[2],
+      matching: find.text(l10n.quickEntryTransferShort),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '03a-home-quick-entry');
+
+  for (final kind in ['expense', 'transfer']) {
+    await _tap(tester, find.byKey(ValueKey('quick-record-$kind')));
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    await _tap(tester, find.byType(CloseButton));
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+  }
+}
+
+/// Opens the choices of the settings row [rowKey] (S34, Story 4.18) and
+/// taps [label]: the choice applies at once and the sheet closes.
+Future<void> _chooseSetting(
+  WidgetTester tester,
+  Key rowKey,
+  String label,
+) async {
+  await _tap(tester, find.byKey(rowKey));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(SettingsChoiceRow),
+      matching: find.text(label),
+    ),
+  );
+}
+
+/// Whether the switch of the settings row [row] (S23) is on.
+bool _rowSwitchOn(WidgetTester tester, Finder row) => tester
+    .widget<Switch>(find.descendant(of: row, matching: find.byType(Switch)))
+    .value;
+
+/// Opens the ⋮ menu of S26 or S27 and taps "Điều chỉnh số dư".
+Future<void> _tapAdjustBalance(WidgetTester tester) async {
+  await _tap(tester, find.byKey(const ValueKey('account-detail-menu')));
+  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+}
+
 /// Types [text] into the field [finder] finds, as [WidgetTester.enterText]
 /// does, once the focus has settled. On web the browser's own input reports
 /// its value, still empty, back to the app a moment after it takes the
@@ -1902,7 +2607,7 @@ Future<void> _expectNewHome(WidgetTester tester, AppLocalizations l10n) async {
     ),
     findsOneWidget,
   );
-  expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
   final container = ProviderScope.containerOf(
     tester.element(find.byType(PeriodCard)),
   );
@@ -1913,21 +2618,17 @@ Future<void> _expectNewHome(WidgetTester tester, AppLocalizations l10n) async {
   );
   String day(DateTime date) =>
       formatDay(date.year, date.month, date.day, language);
+  // The first line of the card: "Kỳ này · range · Ngày x/y".
   final card = find.byType(PeriodCard);
   expect(
     find.descendant(
       of: card,
       matching: find.text(
-        l10n.homePeriodRange(day(period.start), day(period.end)),
-      ),
-    ),
-    findsOneWidget,
-  );
-  expect(
-    find.descendant(
-      of: card,
-      matching: find.text(
-        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+        l10n.homePeriodEyebrow(
+          l10n.homePeriodRange(day(period.start), day(period.end)),
+          period.dayNumber,
+          period.dayCount,
+        ),
       ),
     ),
     findsOneWidget,
@@ -1962,12 +2663,59 @@ const List<String> _viIncomeCategories = [
   'Khác',
 ];
 
-/// Expects the household hub (S20): "Thành viên & Lời mời", "Cài đặt Hộ",
-/// "Tài khoản tiền", "Quỹ", "Danh mục", "Mẫu giao dịch", "Giao dịch định
-/// kỳ", "Thùng rác", then "Cài đặt".
+/// Opens the household and settings hub (S20) from the ⚙ button of the top
+/// bar of a tab root (Story 4.19), and expects it. Without a top bar
+/// (expanded) it goes to the hub through the router.
+Future<void> openHub(WidgetTester tester, AppLocalizations l10n) async {
+  final button = find.byKey(const ValueKey('hub-button'));
+  if (button.evaluate().isEmpty) {
+    _routerOf(tester).go(AppRoutes.household);
+  } else {
+    await tester.tap(button);
+  }
+  await tester.pumpAndSettle();
+  _expectHub(tester, l10n);
+}
+
+GoRouter _routerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
+        .read(routerProvider);
+
+/// Opens the money accounts (S24, the Tài khoản tab) through the router, from
+/// any screen.
+Future<void> _openAccounts(WidgetTester tester) async {
+  _routerOf(tester).go(AppRoutes.accounts);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the funds (S29, the Quỹ segment of the Tài khoản tab) through the
+/// router, from any screen.
+Future<void> _openFunds(WidgetTester tester) async {
+  _routerOf(tester).go(AppRoutes.funds);
+  await tester.pumpAndSettle();
+}
+
+/// Taps the bottom-bar tab [tab], or goes there through the router when
+/// there is no bottom bar (a hub screen).
+Future<void> _openTab(
+  WidgetTester tester,
+  AppLocalizations l10n,
+  AppDestination tab,
+) async {
+  if (find.byType(AppBottomNav).evaluate().isEmpty) {
+    _routerOf(tester).go(tab.path);
+    await tester.pumpAndSettle();
+  } else {
+    await _tap(tester, _inBottomNav(find.text(tab.label(l10n))));
+  }
+}
+
+/// Expects the household and settings hub (S20): "Thành viên & Lời mời",
+/// "Cài đặt Hộ", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng
+/// rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-  expect(page.destination, AppDestination.household);
+  expect(page.destination, AppDestination.householdHub);
   expect(find.byType(HouseholdHub), findsOneWidget);
   expect(
     [
@@ -1977,8 +2725,6 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
     [
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
-      l10n.navMoneyAccounts,
-      l10n.navFunds,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
@@ -2045,7 +2791,7 @@ Future<void> _joinWithInviteLink(
   required String password,
 }) async {
   // The owner makes a new editor invite.
-  await _tap(tester, find.text(l10n.inviteCreateAction));
+  await _tap(tester, find.byKey(const ValueKey('members-invite')));
   await _tap(
     tester,
     find.descendant(
@@ -2767,7 +3513,7 @@ Future<void> _liveSyncAndOffline(
 
   // A new invite needs a connection: said at once, nothing written.
   final invitesBefore = (await _readInvites(householdId)).length;
-  await _tap(tester, find.text(l10n.inviteCreateAction));
+  await _tap(tester, find.byKey(const ValueKey('members-invite')));
   final asked = Stopwatch()..start();
   await tester.tap(
     find.descendant(
@@ -2934,22 +3680,14 @@ Future<void> _moneyAccounts(
   final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
   String money(int minor) => formatMoney(Money(minor, 'VND'), language);
 
-  // 1. S24 from the hub.
-  await _tap(tester, find.byType(BackButton));
-  _expectHub(tester, l10n);
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  // 1. S24: the Tài khoản tab.
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, find.text('Ví E2E'));
   expect(find.text(l10n.accountSectionUngrouped), findsOneWidget);
 
   // 2. A bank account through S25.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
@@ -2980,16 +3718,18 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  // The net worth chart (Story 7.6) shows it as net worth and as assets too.
+  // The net worth chart (Stories 7.6 and 4.18) is one summary row; with
+  // less than three Periods of data it has no chevron and cannot open.
   expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
-  expect(find.text(money(1250000)), findsNWidgets(3));
-  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
-  expect(find.byKey(const ValueKey('net-worth-table')), findsOneWidget);
-  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
+  expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
+  expect(find.text(money(1250000)), findsOneWidget);
+  expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('net-worth-row')));
+  expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
   await takeScreenshot(binding, tester, '17b-money-accounts');
 
   // 3. A debit card on Techcombank.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeDebitCard).last);
@@ -3009,7 +3749,7 @@ Future<void> _moneyAccounts(
     find.text(l10n.accountDebitCardLine('Techcombank')),
   );
   expect(find.text(l10n.accountGroupDefaultDebitCard), findsOneWidget);
-  expect(find.text(money(1250000)), findsNWidgets(3));
+  expect(find.text(money(1250000)), findsOneWidget);
 
   // 3b. "Thẻ TCB" hidden through S26 › "Sửa": S24 keeps it in "Đã ẩn (1)",
   // collapsed; opened, "Hiện lại" puts it back in its group.
@@ -3035,7 +3775,7 @@ Future<void> _moneyAccounts(
     tester,
     () => find.byType(AccountFormScreen).evaluate().isEmpty,
   );
-  container.read(routerProvider).go(AppRoutes.moneyAccounts);
+  container.read(routerProvider).go(AppRoutes.accounts);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, hiddenHeader);
   expect(
@@ -3068,17 +3808,38 @@ Future<void> _moneyAccounts(
     isFalse,
   );
 
-  // 4. Home's "Số dư".
+  // 4. Home's "Số dư" (Story 4.15): a row per group, collapsed; a tap
+  // opens it in place; "Xem Tài khoản tiền" opens S24.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(AccountSections));
+  await _pumpUntilFound(tester, find.byType(HomeBalances));
   await Scrollable.ensureVisible(
     tester.element(find.text(l10n.moneyAccountsTotal)),
     alignment: 0.2,
   );
   await tester.pumpAndSettle();
-  expect(find.text(l10n.accountGroupDefaultBank), findsOneWidget);
-  expect(find.text(money(1250000)), findsOneWidget);
+  final homeGroup = find.text(l10n.accountGroupDefaultBank);
+  expect(homeGroup, findsOneWidget);
+  expect(find.text(money(1250000)), findsWidgets);
+  final homeBank = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .firstWhere(
+        (account) => account.deletedAt == null && account.name == 'Techcombank',
+      );
+  final homeBankCard = find.byKey(ValueKey('account-card-${homeBank.id}'));
+  expect(homeBankCard, findsNothing);
+  await _tap(tester, homeGroup);
+  await _pumpUntilFound(tester, homeBankCard);
   await takeScreenshot(binding, tester, '17c-home-balances');
+  final seeAccounts = find.byKey(const ValueKey('home-see-accounts'));
+  await tester.ensureVisible(seeAccounts);
+  await tester.pumpAndSettle();
+  await _tap(tester, seeAccounts);
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
 
   // 5. The server.
   final groups = await _readLedgerDocs(householdId, 'account_groups', 2);
@@ -3185,23 +3946,15 @@ Future<void> _funds(
   final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
   String money(int minor) => formatMoney(Money(minor, 'VND'), language);
 
-  // 1. S29 from the hub: no fund yet.
-  await _tap(tester, find.byType(BackButton));
-  _expectHub(tester, l10n);
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navFunds),
-    ),
-  );
+  // 1. S29, the Quỹ segment of the Tài khoản tab: no fund yet.
+  await _openFunds(tester);
   await _pumpUntilFound(tester, find.byType(FundsBody));
   await _pumpUntilFound(tester, find.text(l10n.emptyFundsTitle));
   expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
   await takeScreenshot(binding, tester, '18a-funds-empty');
 
   // 2. A fund through S25.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   expect(find.text(l10n.fundCreate), findsOneWidget);
@@ -3276,7 +4029,7 @@ Future<void> _funds(
   expect(fund['server_updated_at']!['timestampValue'], isA<String>());
 
   // 5. A private fund of the owner (Story 6.1), then deleted again.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
   await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
@@ -3426,7 +4179,7 @@ Future<void> _funds(
       matching: find.text(money(150000)),
     ),
   );
-  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _tapAdjustBalance(tester);
   await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
   // The "Đã ghi" snackbar of the expense covers the keypad until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
@@ -3719,13 +4472,13 @@ Future<void> _funds(
   await Future<void>.delayed(const Duration(seconds: 2));
   container.read(routerProvider).go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
   expect(find.textContaining(_lanPrivateFundName), findsNothing);
   container.read(routerProvider).go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
   await _pumpUntilFound(tester, lanRowTitle);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
   expect(find.textContaining(_lanPrivateFundName), findsNothing);
   final ownerLedger = container.read(ledgerStoreProvider)!.current.snapshot;
@@ -3942,7 +4695,7 @@ Future<void> _funds(
 
   // Story 6.1: a second private fund, not the default: its "Quỹ nhận mặc
   // định" switch is off and can be turned on.
-  await _tap(tester, find.text(l10n.fundCreate));
+  await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   // The "Đã xoá" snackbar of the step before covers "Lưu" until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
@@ -4196,12 +4949,9 @@ Future<void> _categories(
   final subcategories = find.byKey(
     const ValueKey('household-settings-subcategories'),
   );
-  expect(tester.widget<SwitchListTile>(subcategories).value, isTrue);
+  expect(_rowSwitchOn(tester, subcategories), isTrue);
   await _tap(tester, subcategories);
-  await _pumpUntil(
-    tester,
-    () => !tester.widget<SwitchListTile>(subcategories).value,
-  );
+  await _pumpUntil(tester, () => !_rowSwitchOn(tester, subcategories));
   await takeScreenshot(binding, tester, '19d-household-settings');
 
   // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
@@ -4349,10 +5099,24 @@ Future<void> _recordTransactions(
   );
   await takeScreenshot(binding, tester, '20a-record-form');
 
-  // 2. 350000 + 42000 on the keypad, "Ăn uống", "Ví E2E", then save.
+  // 2. 350000 + 42000 on the keypad, "Xong" opens the category picker by
+  // itself (Story 4.17), "Ăn uống", "Ví E2E", then save.
   await typeOnKeypad('350k+42k');
-  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  expect(categories, findsNothing);
+  // With a screen reader on (web keeps its semantics on) it stays closed
+  // and "Danh mục" opens it instead.
+  final screenReader = MediaQuery.accessibleNavigationOf(
+    tester.element(find.byType(RecordFormScreen)),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  expect(find.byType(AmountKeypad), findsNothing);
+  if (screenReader) {
+    await tester.pumpAndSettle();
+    expect(categories, findsNothing);
+    await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  }
   await _pumpUntilFound(tester, categories);
+  await takeScreenshot(binding, tester, '20a2-category-opens-by-itself');
   await choose(categories, _viExpenseCategories[0]);
   await _tap(tester, find.byKey(const ValueKey('record-form-account')));
   await _pumpUntilFound(tester, accounts);
@@ -4711,10 +5475,22 @@ Future<void> _book(
   }
 
   // 1. The book tab.
-  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
-  expect(find.byType(PeriodCard), findsOneWidget);
+  expect(find.byType(SummaryStrip), findsOneWidget);
+  // Story 4.13: one block per day, the strip Thu · Chi · Còn lại over them,
+  // and the info button of the scope note.
+  expect(find.byType(DayGroup), findsWidgets);
+  await takeScreenshot(binding, tester, '13a-book-day-blocks');
+  // In the day view the info button sits at the foot of the list.
+  await scrollTo(find.byKey(const ValueKey('scope-note-info')));
+  await _tap(tester, find.byKey(const ValueKey('scope-note-info')));
+  await _pumpUntilFound(tester, find.text(l10n.scopeNoteSheetTitle));
+  await _tap(tester, find.text(l10n.commonClose));
+  expect(find.text(l10n.scopeNoteSheetTitle), findsNothing);
+  await tester.drag(bookList.first, const Offset(0, 5000));
+  await tester.pumpAndSettle();
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
   // Story 4.12: the number of the day, the month.year and "Hôm nay".
@@ -4747,15 +5523,14 @@ Future<void> _book(
     ),
     findsOneWidget,
   );
-  // The Period card (everything so far is today's): the fee is in the
-  // expense, the transfer is not, as its caption says.
-  final periodCard = find.byType(PeriodCard);
-  expect(tester.widget<PeriodCard>(periodCard).expense, 395300);
-  expect(tester.widget<PeriodCard>(periodCard).income, day.income);
+  // The strip (everything so far is today's): the fee is in the expense,
+  // the transfer is not, as its scope note says.
+  final periodCard = find.byType(SummaryStrip);
+  expect(tester.widget<SummaryStrip>(periodCard).expense, 395300);
+  expect(tester.widget<SummaryStrip>(periodCard).income, day.income);
   for (final text in [
     signed(395300, AmountTone.expense),
     signed(day.income, AmountTone.income),
-    l10n.homePeriodScopeTransfers,
   ]) {
     expect(
       find.descendant(of: periodCard, matching: find.text(text)),
@@ -4763,6 +5538,11 @@ Future<void> _book(
       reason: text,
     );
   }
+  // The scope note is not in the strip: at the foot of the day list (4.13).
+  await scrollTo(find.text(l10n.scopeNoteLine));
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
+  await tester.drag(bookList.first, const Offset(0, 5000));
+  await tester.pumpAndSettle();
   final ids = [for (final entry in day.entries) entry.transaction.id];
   expect(ids, containsAll([expense.id, income.id, transfer.id]));
   expect(ids, isNot(contains(transferFeeId(transfer.id))));
@@ -4802,25 +5582,44 @@ Future<void> _book(
     l10n.recordNoteLabel,
     l10n.recordTags,
     l10n.transactionDetailCreatedBy,
-    l10n.transactionDetailEditedBy,
   ]) {
     expect(find.text(label), findsOneWidget, reason: label);
   }
   expect(find.text('Ví E2E'), findsOneWidget);
-  // On for the owner since Story 3.11.
+  // On for the owner since Story 3.11; icon buttons in the top bar since
+  // Story 4.17, with no "Người sửa cuối" line.
   for (final key in const [
     ValueKey('transaction-detail-edit'),
     ValueKey('transaction-detail-delete'),
   ]) {
     expect(find.byKey(key), findsOneWidget);
     expect(
-      tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed,
-      isNotNull,
+      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+      findsOneWidget,
     );
+    expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
   }
+  expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
+  // the expense and not saved; closing it changes nothing.
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));
+  await _tap(tester, find.byKey(const ValueKey('transaction-copy-today')));
+  await _pumpUntilFound(tester, find.text(l10n.recordCopyTitle));
+  await takeScreenshot(binding, tester, '22b1-transaction-copy');
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));
+  // Story 11.2: a long press starts the selection mode with the batch
+  // action bar "Đã chọn 1"; ✕ leaves it.
+  await scrollTo(row(expense.id));
+  await tester.longPress(row(expense.id));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('batch-action-bar')));
+  expect(find.text(l10n.bookSelectionCount(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '22b2-batch-selection');
+  await _tap(tester, find.byKey(const ValueKey('batch-exit')));
+  expect(find.byKey(const ValueKey('batch-action-bar')), findsNothing);
 
   // S12 of the transfer: "Nguồn", "Đích" and its fee, no category.
   await scrollTo(row(transfer.id));
@@ -4878,7 +5677,36 @@ Future<void> _book(
     find.byKey(ValueKey('home-recent-${transferFeeId(transfer.id)}')),
     findsNothing,
   );
+  // Story 4.15: the newest row comes first, "Số dư" comes after the rows;
+  // on an expanded window Home has two columns, the balances on the right.
+  expect(
+    tester.getTopLeft(find.text(l10n.homeBalancesHeading)).dy,
+    greaterThan(
+      tester
+          .getBottomLeft(find.byKey(ValueKey('home-recent-${expected.last}')))
+          .dy,
+    ),
+  );
   await takeScreenshot(binding, tester, '22c-home-recent');
+  final homeRatio = tester.view.devicePixelRatio;
+  final homeSize = tester.view.physicalSize;
+  tester.view.physicalSize = const Size(1280, 800) * homeRatio;
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('home-right-column')), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('home-right-column')),
+      matching: find.byType(HomeBalances),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '22c2-home-expanded');
+  tester.view.physicalSize = homeSize;
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('home-recent-see-all')),
+  );
   await _tap(tester, find.byKey(const ValueKey('home-recent-see-all')));
   await _pumpUntilFound(tester, find.byType(BookBody));
 
@@ -4909,12 +5737,19 @@ Future<void> _book(
   // 5. S14 on an expanded window: Tab into the table, Enter, Escape.
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
   final tableFocus = Focus.of(
     tester.element(find.byKey(const ValueKey('book-table'))),
   );
-  for (var i = 0; i < 40 && !tableFocus.hasPrimaryFocus; i++) {
+  // Nothing has the focus yet after the resize (the "Xem tất cả" button it
+  // was on is gone): the first Tab starts at the top of the page.
+  if (FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
+    FocusScope.of(tester.element(find.byType(BookBody))).nextFocus();
+    await tester.pumpAndSettle();
+  }
+  for (var i = 0; i < 100 && !tableFocus.hasPrimaryFocus; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
   }
@@ -5695,18 +6530,13 @@ Future<void> _periodSettings(
     find.descendant(
       of: find.byType(PeriodCard),
       matching: find.text(
-        l10n.homePeriodRange(day(period.start), day(period.end)),
+        l10n.homePeriodEyebrow(
+          l10n.homePeriodRange(day(period.start), day(period.end)),
+          period.dayNumber,
+          period.dayCount,
+        ),
       ),
     ),
-  );
-  expect(
-    find.descendant(
-      of: find.byType(PeriodCard),
-      matching: find.text(
-        l10n.homePeriodDay(period.dayNumber, period.dayCount),
-      ),
-    ),
-    findsOneWidget,
   );
   await takeScreenshot(binding, tester, '29d-home-period-from-25');
 
@@ -5803,7 +6633,7 @@ Future<void> _dayHeadingRecord(
   Finder field(String key) => find.byKey(ValueKey(key));
 
   // 1. Sổ › Ngày.
-  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
   await takeScreenshot(binding, tester, '31a-book-day-heading');
@@ -5824,7 +6654,7 @@ Future<void> _dayHeadingRecord(
   expect(find.byType(BookBody), findsOneWidget);
 
   // 2. S26: [+] fills the account, the heading fills the day too.
-  router.go(AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id));
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, wallet.id));
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   await _tap(tester, field('fab-record'));
@@ -5978,9 +6808,9 @@ Future<void> _bookRangeAndCalendar(
   container.invalidate(bookSelectionProvider);
   await tester.pumpAndSettle();
   expect(shown(), rangeOf(period));
-  String caption() => tester
-      .widget<Text>(find.byKey(const ValueKey('book-period-caption')))
-      .data!;
+  // Since Story 4.13 there is no line under the range.
+  void expectNoCaption() =>
+      expect(find.byKey(const ValueKey('book-period-caption')), findsNothing);
 
   // 6. "Tuần": the week of today, from Monday; › the week after.
   await _tap(tester, find.byKey(const ValueKey('book-period-label')));
@@ -5994,7 +6824,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(week.dayCount, DateTime.daysPerWeek);
   expect(shown(), rangeOf(week));
-  expect(caption(), l10n.bookRangeWeek);
+  expectNoCaption();
   await _tap(tester, find.byKey(const ValueKey('book-period-next')));
   final nextWeek = DayRange(week.first.addDays(7), week.last.addDays(7));
   expect(shown(), rangeOf(nextWeek));
@@ -6021,7 +6851,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(picker, findsNothing);
   expect(shown(), rangeOf(nextWeek));
-  expect(caption(), l10n.bookRangeWeek);
+  expectNoCaption();
   await openPicker();
   await _tap(
     tester,
@@ -6034,7 +6864,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(picker, findsNothing);
   expect(shown(), rangeOf(nextWeek));
-  expect(caption(), l10n.bookRangeCustom);
+  expectNoCaption();
   expect(container.read(bookSelectionProvider).kind, ReportRangeKind.custom);
   await _tap(tester, find.byKey(const ValueKey('book-period-next')));
   expect(
@@ -6156,10 +6986,7 @@ Future<void> _bookWeeksAndMonths(
   await _pumpUntilFound(tester, months);
   final year = yearOf(today, startDay: _periodStartDay);
   expect(shown(), rangeOf(yearRange(year, startDay: _periodStartDay)));
-  expect(
-    tester.widget<Text>(find.byKey(const ValueKey('book-period-caption'))).data,
-    l10n.bookRangeCaptionYear('$year'),
-  );
+  expect(find.byKey(const ValueKey('book-period-caption')), findsNothing);
   expect(
     find.byKey(ValueKey('book-period-row-${period.first.iso}')),
     findsOneWidget,
@@ -6223,10 +7050,9 @@ Future<void> _bookSummary(
   await _tap(tester, find.byKey(const ValueKey('book-view-summary')));
   await _pumpUntilFound(tester, summary);
   expect(shown(), rangeOf(period));
-  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   final cardExpense = tester
-      .widget<PeriodCard>(find.byType(PeriodCard))
+      .widget<SummaryStrip>(find.byType(SummaryStrip))
       .expense;
 
   // 2. A line per account with an expense, its whole amount; they add up
@@ -6276,17 +7102,18 @@ Future<void> _bookSummary(
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
-/// Story 4.5: the book tab, "Ngày" of the period of today. A word of a
-/// note of the period typed in "Tìm theo ghi chú" leaves the rows that
-/// match, under "N Giao dịch khớp" (N as [bookDays] counts them with the
-/// same [BookFilter]); "Loại" › "Chi" › "Xong" narrows them to the
-/// expenses. ✕ on both gives the whole book; a word no note holds shows
-/// "Không có Giao dịch khớp." and "Xoá bộ lọc" clears it; a search is gone
-/// after Home and back from the bottom bar. Then an expanded window (S14)
-/// filtered on the account of an expense of the period: the account card
-/// closes at [accountBalanceAt] the end of the period, and the strip at the
-/// foot of the table says how many rows match. Ends on the hub, the book
-/// back to its default and the window to its size.
+/// Stories 4.5 and 4.14: the book tab, "Ngày" of the period of today. 🔍
+/// opens "Tìm theo ghi chú"; a word of a note of the period typed in it
+/// leaves the rows that match, under "N Giao dịch khớp" (N as [bookDays]
+/// counts them with the same [BookFilter]); Back closes the search and drops
+/// the word. "Bộ lọc" › "Loại" › "Chi" › "Xong" narrows the rows to the
+/// expenses: the chip "Loại: Chi" and the badge "1" show. ✕ on both gives
+/// the whole book; a word no note holds shows "Không có Giao dịch khớp." and
+/// "Xoá bộ lọc" clears it; the filters are gone after Home and back from
+/// the bottom bar. Then an expanded window (S14) filtered on the account of
+/// an expense of the period through the popover "Bộ lọc (n)": the account
+/// card closes at [accountBalanceAt] the end of the period. Ends on the hub,
+/// the book back to its default and the window to its size.
 Future<void> _bookFilter(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -6301,6 +7128,8 @@ Future<void> _bookFilter(
   final period = periodRangeOf(today, startDay: _periodStartDay);
   final rangeText = find.byKey(const ValueKey('book-period-range'));
   final search = find.byKey(const ValueKey('book-search'));
+  final searchButton = find.byKey(const ValueKey('book-search-button'));
+  final filterButton = find.byKey(const ValueKey('book-filter-button'));
   final results = find.byKey(const ValueKey('book-results'));
   LedgerSnapshot snapshot() =>
       container.read(ledgerStoreProvider)!.current.snapshot;
@@ -6319,10 +7148,12 @@ Future<void> _bookFilter(
   // 1. The book at its top, on "Ngày" (the steps before reset it).
   router.go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
-  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
-    await tester.pumpAndSettle();
-  }
+  // The header is pinned: the range, 🔍 and "Bộ lọc" are always there.
+  await _pumpUntilFound(tester, rangeText);
+  await _pumpUntilFound(tester, searchButton);
+  expect(search, findsNothing);
+  // 🔍 opens the field, focused.
+  await _tap(tester, searchButton);
   await _pumpUntilFound(tester, search);
   final days = bookDays(
     snapshot(),
@@ -6344,11 +7175,16 @@ Future<void> _bookFilter(
         ),
       );
 
-  // 2. The word: "N Giao dịch khớp" on the results card.
+  // 2. The word: the strip turns into "Tổng của kết quả" with "N Giao dịch
+  // khớp" (Story 4.13).
   await _enterText(tester, search, word);
   final byWord = matches(BookFilter(query: word));
   expect(byWord, greaterThan(0));
   await _pumpUntilFound(tester, results);
+  expect(
+    find.descendant(of: results, matching: find.text(l10n.bookResultsTitle)),
+    findsOneWidget,
+  );
   expect(
     find.descendant(
       of: results,
@@ -6357,13 +7193,43 @@ Future<void> _bookFilter(
     findsOneWidget,
   );
 
-  // 3. "Loại" › "Chi" › "Xong": the expenses that match the word.
-  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds')));
+  // 2b. Back closes the search and drops the word; 🔍 opens it again.
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  expect(search, findsNothing);
+  expect(container.read(bookFilterProvider).query, isEmpty);
+  expect(results, findsNothing);
+  await _tap(tester, searchButton);
+  await _pumpUntilFound(tester, search);
+  await _enterText(tester, search, word);
+  await _pumpUntilFound(tester, results);
+
+  // 3. "Bộ lọc" › "Loại" › "Chi" › "Xong" › "Xong": the expenses that match
+  // the word, the chip "Loại: Chi" and the badge "1".
+  await _tap(tester, filterButton);
+  await _tap(tester, find.byKey(const ValueKey('book-filter-row-kinds')));
   await _tap(
     tester,
     find.byKey(const ValueKey('book-filter-option-kind-expense')),
   );
   await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-sheet-done')));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('book-filter-kinds')),
+      matching: find.text(
+        '${l10n.bookFilterFieldKinds}: ${l10n.bookKindExpense}',
+      ),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-filter-badge')),
+      matching: find.text('1'),
+    ),
+    findsOneWidget,
+  );
   final byWordAndKind = matches(
     BookFilter(query: word, kinds: const {TransactionKind.expense}),
   );
@@ -6421,23 +7287,17 @@ Future<void> _bookFilter(
   await tester.pumpAndSettle();
   await _enterText(tester, search, word);
   await _pumpUntilFound(tester, results);
-  Future<void> goTab(AppDestination destination) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.text(destination.label(l10n)),
-      ),
-    );
-  }
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
 
   await goTab(AppDestination.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(container.read(bookFilterProvider).isActive, isFalse);
   await goTab(AppDestination.book);
-  await _pumpUntilFound(tester, search);
+  await _pumpUntilFound(tester, filterButton);
   expect(results, findsNothing);
-  expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+  expect(container.read(bookFilterProvider).query, isEmpty);
 
   // 7. S14 filtered on the account of an expense of the period.
   final accountId = entries
@@ -6461,11 +7321,16 @@ Future<void> _bookFilter(
   final account = snapshot().account(accountId)!;
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
-  await _tap(tester, find.byKey(const ValueKey('book-filter-accounts')));
+  // "Bộ lọc" opens a popover with a row for each field.
+  await _tap(tester, filterButton);
+  await takeScreenshot(binding, tester, '30g0-book-filter-popover');
+  await _tap(tester, find.byKey(const ValueKey('book-filter-row-accounts')));
   await _tap(tester, find.byKey(ValueKey('book-filter-option-$accountId')));
   await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  await _pumpUntilFound(tester, find.text(l10n.bookFilterButtonCount(1)));
   final card = find.byKey(const ValueKey('book-account-card'));
   await _pumpUntilFound(tester, card);
   final closing = accountBalanceAt(snapshot(), account, day: period.last)!;
@@ -6482,36 +7347,9 @@ Future<void> _bookFilter(
     ),
     findsOneWidget,
   );
-  final byAccount = matches(BookFilter(accountIds: {accountId}));
-  final strip = find.byKey(const ValueKey('book-table-results'));
-  await tester.scrollUntilVisible(
-    strip,
-    300,
-    scrollable: find
-        .descendant(
-          of: find.byKey(const ValueKey('book-table')),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
-  await tester.pumpAndSettle();
-  expect(
-    find.descendant(
-      of: strip,
-      matching: find.text(l10n.bookFilterMatchCount(byAccount)),
-    ),
-    findsOneWidget,
-  );
-  await tester.scrollUntilVisible(
-    card,
-    -300,
-    scrollable: find
-        .descendant(
-          of: find.byKey(const ValueKey('book-table')),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  // The card stands in for the strip: the rows of the account are the
+  // table's.
+  expect(matches(BookFilter(accountIds: {accountId})), greaterThan(0));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '30g-book-filter-account');
 
@@ -6593,28 +7431,22 @@ Future<void> _reports(
 
   // 1. The reports tab: the period of today, the card with its scope lines
   // and the totals of the domain.
-  await tester.tap(
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(AppDestination.reports.label(l10n)),
-    ),
-  );
-  await tester.pumpAndSettle();
+  // The hub has no bottom bar: Reports opens by its address.
+  await _openTab(tester, l10n, AppDestination.reports);
   await _pumpUntilFound(tester, summary);
   expect(find.byType(ReportsBody), findsOneWidget);
   expect(
     tester.widget<Text>(rangeText).data,
     l10n.homePeriodRange(day(period.first), day(period.last)),
   );
-  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   final totals = incomeExpenseTotals(
     snapshot,
     from: period.first,
     to: period.last,
     mainCurrency: 'VND',
   );
-  final card = tester.widget<PeriodCard>(summary);
+  final card = tester.widget<SummaryStrip>(summary);
   expect(card.income, totals.income);
   expect(card.expense, totals.expense);
 
@@ -6661,8 +7493,9 @@ Future<void> _reports(
 
   // 5. Tài khoản tiền · Chi: a row per account, its whole amount; they add
   // up to the expense of the card.
-  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
+  // Chi · Thu are the cells of the strip on Danh mục only: choose Chi there.
   await _tap(tester, find.byKey(const ValueKey('reports-kind-expense')));
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
   final byAccount = accountBreakdown(
     snapshot,
     from: period.first,
@@ -6747,8 +7580,13 @@ Future<void> _reports(
 
   // 8. "Loại Giao dịch điều chỉnh khỏi Thu/Chi": the card without balance
   // adjustments, and its note; then counted again.
-  final adjustments = find.byKey(const ValueKey('reports-adjustments'));
-  await _tap(tester, adjustments);
+  // It is a checked item of the ⋮ menu of the top bar (Story 4.16).
+  Future<void> toggleAdjustments() async {
+    await _tap(tester, find.byKey(const ValueKey('reports-more')));
+    await _tap(tester, find.byKey(const ValueKey('reports-adjustments')));
+  }
+
+  await toggleAdjustments();
   final withoutAdjustments = incomeExpenseTotals(
     snapshot,
     from: period.first,
@@ -6756,15 +7594,15 @@ Future<void> _reports(
     mainCurrency: 'VND',
     excludeAdjustments: true,
   );
-  final excluded = tester.widget<PeriodCard>(summary);
+  final excluded = tester.widget<SummaryStrip>(summary);
   expect(excluded.income, withoutAdjustments.income);
   expect(excluded.expense, withoutAdjustments.expense);
   expect(find.text(l10n.reportsAdjustmentsExcluded), findsOneWidget);
   await Scrollable.ensureVisible(tester.element(summary));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '31f-reports-no-adjustments');
-  await _tap(tester, adjustments);
-  expect(tester.widget<PeriodCard>(summary).income, totals.income);
+  await toggleAdjustments();
+  expect(tester.widget<SummaryStrip>(summary).income, totals.income);
   expect(find.text(l10n.reportsAdjustmentsExcluded), findsNothing);
 
   // 9. Danh mục · Thu, adjustments left out, ‹ the period before; Home,
@@ -6772,7 +7610,7 @@ Future<void> _reports(
   // choice.
   await _tap(tester, find.byKey(const ValueKey('reports-breakdown-category')));
   await _tap(tester, find.byKey(const ValueKey('reports-kind-income')));
-  await _tap(tester, adjustments);
+  await toggleAdjustments();
   await Scrollable.ensureVisible(tester.element(rangeText));
   await tester.pumpAndSettle();
   await _tap(tester, find.byKey(const ValueKey('reports-period-previous')));
@@ -6780,15 +7618,9 @@ Future<void> _reports(
   String rangeOf(DayRange range) =>
       l10n.homePeriodRange(day(range.first), day(range.last));
   expect(tester.widget<Text>(rangeText).data, rangeOf(previous));
-  Future<void> goTab(AppDestination destination) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.text(destination.label(l10n)),
-      ),
-    );
-  }
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
 
   await goTab(AppDestination.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
@@ -6816,8 +7648,8 @@ Future<void> _reports(
     mainCurrency: 'VND',
     excludeAdjustments: true,
   );
-  expect(tester.widget<PeriodCard>(summary).income, keptTotals.income);
-  expect(tester.widget<PeriodCard>(summary).expense, keptTotals.expense);
+  expect(tester.widget<SummaryStrip>(summary).income, keptTotals.income);
+  expect(tester.widget<SummaryStrip>(summary).expense, keptTotals.expense);
   await Scrollable.ensureVisible(tester.element(rangeText));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '31g-reports-kept');
@@ -7121,13 +7953,9 @@ Future<void> _export(
   final router = container.read(routerProvider);
   final sheet = find.byType(ExportSheet);
   final run = find.byKey(const ValueKey('export-run'));
-  Future<void> goTab(AppDestination destination) => _tap(
-    tester,
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(destination.label(l10n)),
-    ),
-  );
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
   Future<List<ExportFile>> exported(int before) async {
     await _pumpUntil(tester, () => kept.shares.length > before);
     await _pumpUntil(tester, () => sheet.evaluate().isEmpty);
@@ -7214,6 +8042,7 @@ Future<void> _export(
   // 3. Báo cáo › Xuất, Excel: one workbook of four sheets.
   await goTab(AppDestination.reports);
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
+  await _tap(tester, find.byKey(const ValueKey('reports-more')));
   await _tap(tester, find.byKey(const ValueKey('reports-export')));
   await _pumpUntilFound(tester, sheet);
   await takeScreenshot(binding, tester, '32c-export-reports');
@@ -7349,8 +8178,11 @@ Future<void> _deleteTestHousehold(
   final step2 = find.byKey(const ValueKey('delete-household-step-2'));
 
   // Makes the household [name] through S9 › "Tạo Hộ mới" and opens it, as
-  // its owner; returns its ID.
+  // its owner; returns its ID. S9 opens from the switcher on Home's top bar:
+  // the hub has none since the compact layout (Stories 4.13-4.19).
   Future<String> create(String name) async {
+    container().read(routerProvider).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HouseholdSwitcher));
     await _tap(tester, find.byType(HouseholdSwitcher));
     await _pumpUntilFound(
       tester,
@@ -8123,13 +8955,7 @@ Future<void> _deleteAndRestoreAccount(
   }
 
   // 1. S24 › "Ví E2E" (S26) › "Sửa": S25 with "Xoá Tài khoản tiền".
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, card);
   await _tap(tester, card);
@@ -8161,7 +8987,7 @@ Future<void> _deleteAndRestoreAccount(
   // deleted_at.
   await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-  expect(router.state.uri.path, AppRoutes.moneyAccounts);
+  expect(router.state.uri.path, AppRoutes.accounts);
   expect(card, findsNothing);
   final deleted = deletedAccounts(store.current.snapshot);
   expect(deleted.map((account) => account.id), contains(wallet.id));
@@ -8318,15 +9144,9 @@ Future<void> _creditCard(
   );
 
   // 1. Create the card on S25.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeCreditCard).last);
@@ -8759,6 +9579,26 @@ Future<void> _templates(
 
   final save = find.byKey(const ValueKey('record-form-save'));
 
+  // UJ-2 (Story 12.1): the app lock is on. Coming back to the app shows S6
+  // over everything; the PIN opens it where it was, and the chip then works
+  // as it did.
+  final appLock = container.read(appLockControllerProvider.notifier);
+  expect(
+    await appLock.enable('4821', timeout: AppLockTimeout.immediately),
+    isTrue,
+  );
+  _leaveAndReturn(binding);
+  final lockScreen = find.byKey(const ValueKey('lock-screen'));
+  await _pumpUntilFound(tester, lockScreen);
+  expect(chip, findsNothing);
+  await takeScreenshot(binding, tester, '26c2-app-lock-before-template');
+  for (final digit in '4821'.split('')) {
+    await _tap(tester, find.byKey(ValueKey('pin-key-$digit')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('pin-pad-confirm')));
+  await _pumpUntil(tester, () => lockScreen.evaluate().isEmpty);
+  expect(chip.hitTestable(), findsOneWidget);
+
   // 4. The chip, the amount, "Lưu": every action counted.
   var actions = 0;
   actions++;
@@ -8788,6 +9628,8 @@ Future<void> _templates(
   expect(actions, lessThanOrEqualTo(3));
   expect(find.byType(RecordFormScreen), findsNothing);
   await takeScreenshot(binding, tester, '26d-recorded-from-template');
+  // The lock off again for the rest of the run.
+  expect(await appLock.disable('4821'), PinCheck.correct);
 
   // The server has the expense with the template's values.
   final recorded = await _readTransactionWhere(
@@ -9244,7 +10086,7 @@ Future<void> _carryOver(
   );
   await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
   final carry = find.byKey(const ValueKey('household-settings-carry-over'));
-  expect(tester.widget<SwitchListTile>(carry).value, isFalse);
+  expect(_rowSwitchOn(tester, carry), isFalse);
 
   Future<void> change({required bool enabled}) async {
     await _tap(tester, carry);
@@ -9256,10 +10098,7 @@ Future<void> _carryOver(
       await takeScreenshot(binding, tester, '29a-carry-over-confirm');
     }
     await _tap(tester, find.text(l10n.householdSettingsChange));
-    await _pumpUntil(
-      tester,
-      () => tester.widget<SwitchListTile>(carry).value == enabled,
-    );
+    await _pumpUntil(tester, () => _rowSwitchOn(tester, carry) == enabled);
     final deadline = DateTime.now().add(const Duration(seconds: 20));
     while (true) {
       final docs = await _readLedgerDocs(householdId, 'settings', 1);
@@ -9329,13 +10168,7 @@ Future<void> _accountDetailAndAdjust(
   );
 
   // 1. S24 › "Ví E2E": S26 by day, with the balance of S24.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   final card = find.byKey(ValueKey('account-card-${wallet.id}'));
   await _pumpUntilFound(tester, card);
@@ -9343,7 +10176,7 @@ Future<void> _accountDetailAndAdjust(
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
   expect(
     router.state.uri.path,
-    AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id),
+    AppRoutes.accountDetail(AppDestination.accounts, wallet.id),
   );
   final before = accountBalance(wallet, store.current.snapshot);
   expect(
@@ -9372,7 +10205,7 @@ Future<void> _accountDetailAndAdjust(
   const target = 5000000;
   final difference = target - before.minor;
   expect(difference, isNot(0));
-  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _tapAdjustBalance(tester);
   await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   for (final name in [
@@ -9422,6 +10255,15 @@ Future<void> _accountDetailAndAdjust(
   router.go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
   final homeCard = find.byKey(ValueKey('account-card-${wallet.id}'));
+  // Home's groups start collapsed: open the wallet's group.
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final walletGroup = find.byKey(
+    ValueKey('account-group-header-${groupKeyOf(wallet, snapshot)}'),
+  );
+  await _pumpUntilFound(tester, walletGroup);
+  await tester.ensureVisible(walletGroup);
+  await tester.pumpAndSettle();
+  await _tap(tester, walletGroup);
   await _pumpUntilFound(tester, homeCard);
   await _tap(tester, homeCard);
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
@@ -9997,15 +10839,10 @@ Future<void> _accountKinds(
     tester.element(find.byType(OurMoneyApp)),
   );
   Future<void> openNewAccount(String typeLabel, String name) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(HubLinkRow),
-        matching: find.text(l10n.navMoneyAccounts),
-      ),
-    );
+    // Story 4.19: the money accounts are the Tài khoản tab, not a hub row.
+    await _openTab(tester, l10n, AppDestination.accounts);
     await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-    await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+    await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
     await _pumpUntilFound(tester, find.byType(AccountFormScreen));
     await _tap(tester, find.byKey(const ValueKey('account-form-type')));
     await tester.tap(find.text(typeLabel).last);
@@ -10057,7 +10894,7 @@ Future<void> _accountKinds(
   await _pumpUntilFound(tester, find.text('Vay E2E'));
 
   // 2. Savings: "Huỷ" keeps the switch off, "Áp dụng" turns it on.
-  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeSavings).last);
@@ -10211,6 +11048,69 @@ Future<void> _accountKinds(
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
+/// Story 11.3: the owner opens the book's "Notes" view, taps "Tạo", writes a
+/// note on S15 with a colour and saves; the card shows in the list and the
+/// server has the document in the shared book. The book goes back to "Ngày".
+Future<void> _dayNotes(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  const text = 'Sinh nhật mẹ, chi nhiều';
+
+  // 1. Sổ › Notes: nothing yet, and "Tạo" for the owner.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _tap(tester, find.byKey(const ValueKey('book-view-notes')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  expect(find.byKey(const ValueKey('book-notes-empty')), findsOneWidget);
+  await takeScreenshot(binding, tester, '29a-notes-empty');
+
+  // 2. "Tạo": S15 with the colours; a text and "Tím".
+  await _tap(tester, find.byKey(const ValueKey('book-notes-create')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('day-note-text')));
+  await _enterText(tester, find.byKey(const ValueKey('day-note-text')), text);
+  await _tap(tester, find.byKey(const ValueKey('day-note-color-chart-1')));
+  await takeScreenshot(binding, tester, '29b-day-note-form');
+
+  // 3. "Lưu": back in the list, with the card.
+  await _tap(tester, find.byKey(const ValueKey('day-note-save')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  await _pumpUntilFound(tester, find.text(text));
+  await takeScreenshot(binding, tester, '29c-day-note-card');
+
+  // 4. The server has the note in the shared book.
+  final docs = await _readLedgerDocs(householdId, 'day_notes', 1);
+  final stored = docs.single;
+  expect(stored['text']?['stringValue'], text);
+  expect(stored['color']?['stringValue'], 'chart-1');
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 5. A search for the words (no accents) lists the note; other words none.
+  await _tap(tester, find.byKey(const ValueKey('book-search-button')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('book-search')),
+    'sinh nhat',
+  );
+  expect(find.text(text), findsOneWidget);
+  await _enterText(tester, find.byKey(const ValueKey('book-search')), 'zzz');
+  expect(find.byKey(const ValueKey('book-notes-no-match')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('book-search-close')));
+
+  // The book shows "Ngày" again for the steps that follow.
+  await _tap(tester, find.byKey(const ValueKey('book-view-day')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-list')));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
 /// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
 /// sách", picks an expense category, types a limit and saves; the tab shows
 /// it, and the server has `budgets/{budgetId(category, period label)}`; then
@@ -10240,13 +11140,8 @@ Future<void> _budgets(
   final id = budgetId(categoryId, label);
 
   // 1. Báo cáo › Ngân sách: no limit yet, and "Sửa Ngân sách" for the owner.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(AppDestination.reports.label(l10n)),
-    ),
-  );
+  // The hub has no bottom bar: Reports opens by its address.
+  await _openTab(tester, l10n, AppDestination.reports);
   await _pumpUntilFound(tester, find.byType(ReportsBody));
   await _tap(tester, find.byKey(const ValueKey('reports-tab-budget')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('budget-tab')));
@@ -10340,6 +11235,167 @@ Future<void> _budgets(
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.4: the owner records an expense on S11 with two receipt photos
+/// from the (fake) gallery: the row shows both "Chờ tải"; "Lưu" writes the
+/// expense and two `attachments` documents in the same batch; the upload
+/// task puts the files in the Storage Emulator and marks them `uploaded`;
+/// S12 shows the thumbnails and the full-screen viewer opens at "Ảnh 1 trên
+/// 2", goes to the next and closes.
+Future<void> _receiptPhotos(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // 1. S11: an expense of 7.000 in the first category, on the last account.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.ofDigit(7).name}')),
+  );
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+
+  // 2. "Ảnh" › the gallery: two thumbnails, each "Chờ tải".
+  await _tap(tester, find.byKey(const ValueKey('record-form-photos')));
+  await _tap(tester, find.byKey(const ValueKey('photo-source-gallery')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('record-form-photo-row')),
+  );
+  expect(find.text(l10n.recordPhotosCount(2)), findsOneWidget);
+  expect(find.text(l10n.photoPending), findsNWidgets(2));
+  await takeScreenshot(binding, tester, '29d-receipt-photos-form');
+
+  // 3. "Lưu": the expense and the two photo documents, together.
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(7000))),
+  );
+  final docs = await _readLedgerDocs(householdId, 'attachments', 2);
+  expect(docs, hasLength(2));
+  final transactionId = docs.first['transaction_id']!['stringValue']! as String;
+  for (final doc in docs) {
+    expect(doc['transaction_id']!['stringValue'], transactionId);
+    expect(doc['path']!['stringValue'], startsWith('households/$householdId/'));
+    expect(doc['write_op']!['stringValue'], anyOf('create', 'update'));
+  }
+
+  // 4. The upload task marks both uploaded; the transaction is not touched
+  // by it (its `write_id` is the one of the save).
+  final deadline = DateTime.now().add(const Duration(seconds: 60));
+  var uploaded = false;
+  while (!uploaded && DateTime.now().isBefore(deadline)) {
+    final now = await _readLedgerDocs(householdId, 'attachments', 2);
+    uploaded = now.every((doc) => doc['status']!['stringValue'] == 'uploaded');
+    if (!uploaded) {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+  expect(uploaded, isTrue);
+
+  // 5. S12: two thumbnails; a tap opens the viewer on "Ảnh 1 trên 2".
+  router.go(AppRoutes.transactionDetail(AppDestination.book, transactionId));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('transaction-detail-photos')),
+  );
+  await takeScreenshot(binding, tester, '29e-receipt-photos-detail');
+  final first = find.descendant(
+    of: find.byKey(const ValueKey('transaction-detail-photos')),
+    matching: find.byType(Image),
+  );
+  await _tap(tester, first.first);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('photo-viewer')));
+  expect(find.text(l10n.photoViewerPosition(1, 2)), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-next')));
+  expect(find.text(l10n.photoViewerPosition(2, 2)), findsOneWidget);
+  await takeScreenshot(binding, tester, '29f-receipt-photo-viewer');
+  await _tap(tester, find.byKey(const ValueKey('photo-viewer-close')));
+  expect(find.byKey(const ValueKey('photo-viewer')), findsNothing);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.5: on an expanded window the first Tab on the book is the skip
+/// link "Bỏ qua tới bảng Giao dịch" and Enter moves into the table; `N` opens
+/// S11 and Esc closes it; `/` moves to the search field.
+Future<void> _desktopKeyboard(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  final tableFocus = Focus.of(
+    tester.element(find.byKey(const ValueKey('book-table'))),
+  );
+
+  // 1. The first Tab is the skip link; Enter goes into the table.
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.skipToTable), findsOneWidget);
+  await takeScreenshot(binding, tester, '29g-keyboard-skip-link');
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(tableFocus.hasPrimaryFocus, isTrue);
+
+  // 2. `N` opens a new transaction; Esc closes the empty form.
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+  await _pumpUntilFound(tester, find.byType(RecordFormPanel));
+  await takeScreenshot(binding, tester, '29h-keyboard-new-transaction');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
+  expect(find.byType(RecordFormPanel), findsNothing);
+
+  // 3. `/` moves to the search field.
+  await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+  await tester.pumpAndSettle();
+  expect(
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>(),
+    isNotNull,
+  );
+
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

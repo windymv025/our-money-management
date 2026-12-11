@@ -209,6 +209,15 @@ LedgerSnapshot _fullLedger() {
         deletedAt: _deletedAt,
       ),
     ],
+    dayNotes: [
+      dayNote('dn-1', color: 'chart-3', editedAt: DateTime.utc(2026, 12, 5, 1)),
+      dayNote(
+        'dn-2',
+        text: 'Chi nhiều',
+        editedAt: DateTime.utc(2026, 12, 5, 2),
+        deletedAt: _deletedAt,
+      ),
+    ],
     history: [
       HistoryEntry(
         id: 'h-1',
@@ -281,6 +290,8 @@ void main() {
         setOf(snapshot.installmentPlans),
         setOf(original.installmentPlans),
       );
+      expect(setOf(snapshot.dayNotes), setOf(original.dayNotes));
+      expect(snapshot.dayNotes, hasLength(2));
       expect(setOf(snapshot.accountGroups), setOf(original.accountGroups));
       expect(setOf(snapshot.accounts), setOf(original.accounts));
       expect(setOf(snapshot.categories), setOf(original.categories));
@@ -352,6 +363,7 @@ void main() {
         'transactions',
         'templates',
         'installment_plans',
+        'day_notes',
         'history',
       ]);
       expect(document['format'], 'ourmoney-export');
@@ -457,6 +469,15 @@ void main() {
         'deleted_at',
       ];
       expect(keysOf('transactions'), transactionKeys);
+      expect(keysOf('day_notes'), [
+        'id',
+        'occurred_on',
+        'text',
+        'color',
+        'created_by',
+        'edited_at',
+        'deleted_at',
+      ]);
       expect(keysOf('installment_plans'), [
         'id',
         'transaction_id',
@@ -750,6 +771,34 @@ void main() {
           decodeLedgerJson(jsonEncode(document), membershipId: _me),
           const Err<LedgerJson, Failure>(InvalidDataFailure()),
           reason: '$value',
+        );
+      }
+    });
+  });
+
+  group('day notes (Story 11.3)', () {
+    test('a file from before day notes still reads, with none', () {
+      final document = _document(_encode(_fullLedger()))..remove('day_notes');
+      final read = _decode(jsonEncode(document));
+      expect(read.snapshot.dayNotes, isEmpty);
+      expect(read.snapshot.transactions, isNotEmpty);
+    });
+
+    test('a note with a blank text, an unknown colour or a bad day is a '
+        'broken file', () {
+      for (final broken in [
+        {'text': '  '},
+        {'color': 'amber'},
+        {'occurred_on': '2026-02-30'},
+      ]) {
+        final document = jsonDecode(
+          jsonEncode(_document(_encode(_fullLedger()))),
+        ) as Map<String, Object?>;
+        _array(document, 'day_notes').first.addAll(broken);
+        expect(
+          decodeLedgerJson(jsonEncode(document), membershipId: 'm1'),
+          isA<Err<LedgerJson, Failure>>(),
+          reason: '$broken',
         );
       }
     });

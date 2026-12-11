@@ -649,7 +649,7 @@ void main() {
     });
 
     testWidgets('expanded: the title as page heading, no back button, '
-        '"Household & members" selected', (tester) async {
+        '"Hộ và Cài đặt" selected', (tester) async {
       await pumpDetail(tester, size: expandedSize);
       expect(find.byType(AppSidebarNav), findsOneWidget);
       expect(find.byType(AppTopBar), findsNothing);
@@ -657,7 +657,7 @@ void main() {
       expect(find.text(vi.memberDetailTitle), findsOneWidget);
       expect(
         tester.widget<AppSidebarNav>(find.byType(AppSidebarNav)).selected,
-        AppDestination.householdMembers,
+        AppDestination.householdHub,
       );
       expect(find.text(vi.transferOwnershipAction), findsOneWidget);
     });

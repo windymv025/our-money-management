@@ -7,6 +7,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 
 import '../../support/book_harness.dart';
@@ -21,13 +22,9 @@ final Finder _label = find.byKey(const ValueKey('book-period-label'));
 String _range(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data!;
 
-/// The line under the range.
-String _caption(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey('book-period-caption')))
-    .data!;
-
-Finder _inPeriodCard(Finder matching) =>
-    find.descendant(of: find.byType(PeriodCard), matching: matching);
+/// What of [matching] is inside the strip of totals.
+Finder _inSummaryStrip(Finder matching) =>
+    find.descendant(of: find.byType(SummaryStrip), matching: matching);
 
 /// The book of a household with periods from day 5 and weeks from Monday.
 Future<FakeHouseholdRepository> _pump(
@@ -58,6 +55,9 @@ Future<void> _choose(WidgetTester tester, String kind) async {
   await _tap(tester, find.byKey(ValueKey('book-range-$kind')));
 }
 
+/// Since Story 4.13 there is no line under the range of the selector.
+final Finder _noCaption = find.byKey(const ValueKey('book-period-caption'));
+
 void main() {
   late AppLocalizations vi;
   late AppLocalizations en;
@@ -74,7 +74,7 @@ void main() {
     expect(find.byType(BookViewSwitcher), findsOneWidget);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 5');
+    expect(_noCaption, findsNothing);
     for (final (name, text) in [
       ('day', vi.bookViewDay),
       ('calendar', vi.bookViewCalendar),
@@ -90,8 +90,7 @@ void main() {
       expect(tester.getSize(segment).height, greaterThanOrEqualTo(48));
       expect(tester.getSize(segment).width, greaterThanOrEqualTo(48));
     }
-    expect(_inPeriodCard(find.text('Ngày 20/30')), findsOneWidget);
-    expect(_inPeriodCard(find.text(vi.homePeriodRemaining)), findsOneWidget);
+    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
     expect(bookRow('tx-chi'), findsOneWidget);
   });
 
@@ -136,17 +135,42 @@ void main() {
     await _tap(tester, _previous);
 
     expect(_range(tester), '05/10/2026 – 04/11/2026');
-    expect(_inPeriodCard(find.text('05/10/2026 – 04/11/2026')), findsOne);
-    expect(_inPeriodCard(find.textContaining('Ngày ')), findsNothing);
-    expect(_inPeriodCard(find.text(vi.homePeriodRemaining)), findsOneWidget);
+    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
     expect(bookRow('tx-chi'), findsNothing);
     expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
 
     await _tap(tester, _next);
 
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    expect(_inPeriodCard(find.text('Ngày 20/30')), findsOneWidget);
+    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
     expect(bookRow('tx-chi'), findsOneWidget);
+  });
+
+  testWidgets('no "Kỳ bắt đầu ngày N" under the range: it is the second '
+      'line of "Tháng (Kỳ)" in the sheet, also when another kind is '
+      'chosen (Story 4.13)', (tester) async {
+    await _pump(tester);
+
+    expect(_noCaption, findsNothing);
+    expect(find.text(vi.bookRangeCaptionPeriod(5)), findsNothing);
+    await _choose(tester, 'week');
+    expect(_noCaption, findsNothing);
+
+    await _tap(tester, _label);
+    final period = find.byKey(const ValueKey('book-range-period'));
+    expect(
+      find.descendant(of: period, matching: find.text('Kỳ bắt đầu ngày 5')),
+      findsOneWidget,
+    );
+    // The checked week has its range, not the period caption.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-range-week')),
+        matching: find.text('23/11/2026 – 29/11/2026'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Năm 2026'), findsNothing);
   });
 
   testWidgets('"Khoảng báo cáo": the four kinds, the period checked with its '
@@ -179,7 +203,7 @@ void main() {
     expect(
       find.descendant(
         of: period,
-        matching: find.text('05/11/2026 – 04/12/2026'),
+        matching: find.text('05/11/2026 – 04/12/2026 · Kỳ bắt đầu ngày 5'),
       ),
       findsOneWidget,
     );
@@ -212,10 +236,8 @@ void main() {
     await _choose(tester, 'week');
 
     expect(_range(tester), '23/11/2026 – 29/11/2026');
-    expect(_caption(tester), vi.bookRangeWeek);
-    expect(_inPeriodCard(find.text('23/11/2026 – 29/11/2026')), findsOne);
-    expect(_inPeriodCard(find.text(vi.bookRemaining)), findsOneWidget);
-    expect(_inPeriodCard(find.textContaining('Ngày ')), findsNothing);
+    expect(_noCaption, findsNothing);
+    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
     expect(bookRow('tx-chi'), findsOneWidget);
     expect(
       tester.widget<IconButton>(_previous).tooltip,
@@ -236,7 +258,7 @@ void main() {
     await _choose(tester, 'year');
 
     expect(_range(tester), '05/01/2026 – 04/01/2027');
-    expect(_caption(tester), 'Năm 2026');
+    expect(_noCaption, findsNothing);
     expect(tester.widget<IconButton>(_next).tooltip, 'Năm sau');
     expect(bookRow('tx-chi'), findsOneWidget);
 
@@ -245,7 +267,7 @@ void main() {
 
     await _choose(tester, 'period');
     expect(_range(tester), '05/01/2025 – 04/02/2025');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 5');
+    expect(_noCaption, findsNothing);
   });
 
   testWidgets('Tuỳ chọn: the days chosen, then › moves by their number; a '
@@ -276,7 +298,7 @@ void main() {
     await _tap(tester, find.text(material.okButtonLabel));
 
     expect(_range(tester), '10/11/2026 – 12/11/2026');
-    expect(_caption(tester), vi.bookRangeCustom);
+    expect(_noCaption, findsNothing);
     expect(tester.widget<IconButton>(_next).tooltip, 'Khoảng sau');
 
     await _tap(tester, _next);
@@ -301,7 +323,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_range(tester), '25/10/2026 – 24/11/2026');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 25');
+    expect(_noCaption, findsNothing);
   });
 
   testWidgets('Năm, then ›: a new period start day keeps the same year', (
@@ -315,7 +337,7 @@ void main() {
     households.emit([testHousehold(periodStartDay: 25)]);
     await tester.pumpAndSettle();
 
-    expect(_caption(tester), 'Năm 2027');
+    expect(_noCaption, findsNothing);
     expect(_range(tester), '25/01/2027 – 24/01/2028');
   });
 
@@ -348,6 +370,7 @@ void main() {
     await _pump(tester, location: '/home');
 
     expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsNothing);
     expect(find.byType(BookPeriodSelector), findsNothing);
     expect(find.byType(BookViewSwitcher), findsNothing);
   });
@@ -375,7 +398,7 @@ void main() {
     await _pump(tester, locale: const Locale('en'));
 
     expect(_range(tester), 'Nov 5, 2026 – Dec 4, 2026');
-    expect(_caption(tester), 'Period starts on day 5');
+    expect(_noCaption, findsNothing);
     expect(
       tester.getSemantics(_label),
       isSemantics(
@@ -423,6 +446,6 @@ void main() {
     expect(find.byType(BookViewSwitcher), findsNothing);
     await _tap(tester, _previous);
     expect(_range(tester), '05/10/2026 – 04/11/2026');
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
   });
 }

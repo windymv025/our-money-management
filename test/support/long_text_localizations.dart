@@ -65,6 +65,10 @@ class LongTextLocalizations implements AppLocalizations {
   String get localeName => _base.localeName;
 
   @override
+  String navTabPosition(String label, int index, int count) =>
+      lengthened(_base.navTabPosition(label, index, count));
+
+  @override
   String pendingSyncCount(int count) =>
       lengthened(_base.pendingSyncCount(count));
 
@@ -86,6 +90,26 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String netWorthSummary(String trend, String today, String change) =>
       lengthened(_base.netWorthSummary(trend, today, change));
+
+  @override
+  String netWorthRowSummary(String trend, String today, String change) =>
+      lengthened(_base.netWorthRowSummary(trend, today, change));
+
+  @override
+  String netWorthPeriodRange(String start, String end) =>
+      lengthened(_base.netWorthPeriodRange(start, end));
+
+  @override
+  String netWorthRowSpoken(
+    String period,
+    String net,
+    String assets,
+    String debt,
+  ) => lengthened(_base.netWorthRowSpoken(period, net, assets, debt));
+
+  @override
+  String netWorthNeedsPeriods(int count) =>
+      lengthened(_base.netWorthNeedsPeriods(count));
 
   @override
   String trashDaysLeft(int days) => lengthened(_base.trashDaysLeft(days));
@@ -175,6 +199,39 @@ class LongTextLocalizations implements AppLocalizations {
 
   @override
   String roleChipLabel(String role) => lengthened(_base.roleChipLabel(role));
+
+  @override
+  String homePeriodEyebrow(String range, int day, int count) =>
+      lengthened(_base.homePeriodEyebrow(range, day, count));
+
+  @override
+  String scopeNoteSentence(String transfers, String privateFunds) =>
+      lengthened(_base.scopeNoteSentence(transfers, privateFunds));
+
+  @override
+  String summaryStripSpokenPeriod(
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(_base.summaryStripSpokenPeriod(income, expense, remaining));
+
+  @override
+  String summaryStripSpoken(String income, String expense, String remaining) =>
+      lengthened(_base.summaryStripSpoken(income, expense, remaining));
+
+  @override
+  String summaryStripResultsSpoken(
+    int count,
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(
+    _base.summaryStripResultsSpoken(count, income, expense, remaining),
+  );
+
+  @override
+  String summaryStripKindSelected(String kind) =>
+      lengthened(_base.summaryStripKindSelected(kind));
 
   @override
   String homePeriodRange(String start, String end) =>
@@ -592,6 +649,18 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookFilterMatchCount(count));
 
   @override
+  String bookFilterButtonActive(int count) =>
+      lengthened(_base.bookFilterButtonActive(count));
+
+  @override
+  String bookFilterButtonCount(int count) =>
+      lengthened(_base.bookFilterButtonCount(count));
+
+  @override
+  String bookFilterRowLabel(String field, String value) =>
+      lengthened(_base.bookFilterRowLabel(field, value));
+
+  @override
   String bookAccountCardTitle(String account, String range) =>
       lengthened(_base.bookAccountCardTitle(account, range));
 
@@ -673,6 +742,10 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String budgetSummaryOverMany(int count, String names, String amount) =>
       lengthened(_base.budgetSummaryOverMany(count, names, amount));
+
+  @override
+  String budgetSpentOfLimit(String spent, String limit) =>
+      lengthened(_base.budgetSpentOfLimit(spent, limit));
 
   @override
   String budgetLeft(String amount) => lengthened(_base.budgetLeft(amount));

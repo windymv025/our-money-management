@@ -262,7 +262,7 @@ void main() {
           tester,
           state.lan,
           location: AppRoutes.accountDetail(
-            AppDestination.moneyAccounts,
+            AppDestination.accounts,
             bookBankId,
           ),
           size: _tallerExpandedSize,

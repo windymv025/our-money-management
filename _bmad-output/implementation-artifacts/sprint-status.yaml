@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-08-2026 14:06
+last_updated: 12-11-2026 10:32
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -95,13 +95,15 @@ development_status:
   4-10-ô-nhập-viền-làm-nhẹ: done
   4-11-nút-ghi-rõ-ràng-ở-home-và-trên-desktop: done
   4-12-tiêu-đề-ngày-chạm-để-ghi-và-điền-sẵn-tài-khoản-tiền: done
-  4-13-danh-sách-giao-dịch-gom-theo-ngày-và-thẻ-tổng-gọn: backlog
-  4-14-đầu-sổ-ghim-gọn-trên-điện-thoại-và-máy-tính: backlog
-  4-15-home-sắp-theo-việc-hay-làm: backlog
-  4-16-báo-cáo-và-ngân-sách-số-liệu-lên-trước: backlog
-  4-17-chi-tiết-và-form-giao-dịch-gọn: backlog
-  4-18-tài-khoản-tiền-quỹ-thành-viên-và-cài-đặt-gọn: backlog
-  4-19-tab-tài-khoản-ở-thanh-dưới-và-nút-hộ-và-cài-đặt: backlog
+  4-13-danh-sách-giao-dịch-gom-theo-ngày-và-thẻ-tổng-gọn: done
+  4-14-đầu-sổ-ghim-gọn-trên-điện-thoại-và-máy-tính: done
+  4-15-home-sắp-theo-việc-hay-làm: done
+  4-16-báo-cáo-và-ngân-sách-số-liệu-lên-trước: done
+  4-17-chi-tiết-và-form-giao-dịch-gọn: done
+  4-18-tài-khoản-tiền-quỹ-thành-viên-và-cài-đặt-gọn: done
+  4-19-tab-tài-khoản-ở-thanh-dưới-và-nút-hộ-và-cài-đặt: done
+  4-20-ghi-nhanh-ba-ô-đều-nhau-và-sổ-rõ-hơn-ở-chế-độ-tối: done
+  4-21-màu-icon-danh-mục-theo-họ-màu-và-cài-đặt-kiểu-màu: done
   epic-4-retrospective: optional
 
   epic-5: in-progress
@@ -154,31 +156,31 @@ development_status:
   10-3-xu-hướng-nhiều-khoảng: done
   epic-10-retrospective: optional
 
-  epic-11: backlog
-  11-1-sao-chép-giao-dịch: backlog
-  11-2-chọn-nhiều-và-sửa-hàng-loạt: backlog
-  11-3-ghi-chú-theo-ngày: backlog
-  11-4-ảnh-hoá-đơn: backlog
-  11-5-thao-tác-bàn-phím-trên-máy-tính: backlog
+  epic-11: in-progress
+  11-1-sao-chép-giao-dịch: done
+  11-2-chọn-nhiều-và-sửa-hàng-loạt: done
+  11-3-ghi-chú-theo-ngày: done
+  11-4-ảnh-hoá-đơn: done
+  11-5-thao-tác-bàn-phím-trên-máy-tính: done
   epic-11-retrospective: optional
 
-  epic-12: backlog
-  12-1-khoá-app-bằng-pin-hoặc-sinh-trắc: backlog
-  12-2-nhắc-ghi-sổ-hằng-ngày-trên-android: backlog
-  12-3-nhắc-ghi-sổ-trên-bản-web: backlog
-  12-4-widget-android-ghi-nhanh: backlog
-  12-5-widget-android-tổng-kỳ: backlog
-  12-6-thông-báo-ghi-nhanh-trên-thanh-thông-báo-android: backlog
-  12-7-ô-cài-đặt-nhanh-ghi-chi-trên-android: backlog
-  12-8-lối-tắt-ghi-nhanh-trên-biểu-tượng-app-android-và-bản-web: backlog
-  12-9-thông-báo-chung-từ-ourmoney-đẩy-và-trong-app: backlog
+  epic-12: in-progress
+  12-1-khoá-app-bằng-pin-hoặc-sinh-trắc: done
+  12-2-nhắc-ghi-sổ-hằng-ngày-trên-android: done
+  12-3-nhắc-ghi-sổ-trên-bản-web: done
+  12-4-widget-android-ghi-nhanh: done
+  12-5-widget-android-tổng-kỳ: done
+  12-6-thông-báo-ghi-nhanh-trên-thanh-thông-báo-android: done
+  12-7-ô-cài-đặt-nhanh-ghi-chi-trên-android: done
+  12-8-lối-tắt-ghi-nhanh-trên-biểu-tượng-app-android-và-bản-web: done
+  12-9-thông-báo-chung-từ-ourmoney-đẩy-và-trong-app: done
   epic-12-retrospective: optional
 
-  epic-13: backlog
-  13-1-chọn-màu-thu-và-chi: backlog
-  13-2-chọn-màn-mở-đầu-của-sổ: backlog
-  13-3-độ-trong-suốt-widget: backlog
-  13-4-xoá-lịch-sử-gợi-ý-ghi-chú: backlog
+  epic-13: in-progress
+  13-1-chọn-màu-thu-và-chi: done
+  13-2-chọn-màn-mở-đầu-của-sổ: done
+  13-3-độ-trong-suốt-widget: done
+  13-4-xoá-lịch-sử-gợi-ý-ghi-chú: done
   epic-13-retrospective: optional
 
   epic-14: backlog

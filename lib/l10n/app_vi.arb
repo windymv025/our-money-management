@@ -1,5 +1,37 @@
 {
   "@@locale": "vi",
+  "settingsCategoryIconStyleRow": "Màu icon danh mục",
+  "@settingsCategoryIconStyleRow": {
+    "description": "Settings row, and title of its sheet, for how category icons are coloured (Story 4.21)."
+  },
+  "categoryIconStyleByCategory": "Theo danh mục",
+  "@categoryIconStyleByCategory": {
+    "description": "Category icon style: one colour per icon family. The default."
+  },
+  "categoryIconStyleByCategoryHelper": "Mỗi danh mục một màu theo icon",
+  "@categoryIconStyleByCategoryHelper": {
+    "description": "Explains the category icon style 'by category'."
+  },
+  "categoryIconStyleByKind": "Theo loại giao dịch",
+  "@categoryIconStyleByKind": {
+    "description": "Category icon style: colours of expense, income and transfer."
+  },
+  "categoryIconStyleByKindHelper": "Màu theo Chi, Thu và Chuyển khoản",
+  "@categoryIconStyleByKindHelper": {
+    "description": "Explains the category icon style 'by transaction type'."
+  },
+  "categoryIconStyleMono": "Đơn sắc",
+  "@categoryIconStyleMono": {
+    "description": "Category icon style: no colour, high contrast."
+  },
+  "categoryIconStyleMonoHelper": "Không màu, tương phản cao",
+  "@categoryIconStyleMonoHelper": {
+    "description": "Explains the category icon style 'single colour'."
+  },
+  "categoryIconStyleDefaultLabel": "Mặc định",
+  "@categoryIconStyleDefaultLabel": {
+    "description": "Label on the default category icon style."
+  },
   "appTitle": "OurMoney",
   "@appTitle": {
     "description": "App name shown in the window title and task switcher."
@@ -64,9 +96,22 @@
   "@navReports": {
     "description": "Navigation label of the Reports destination."
   },
-  "navHousehold": "Hộ",
-  "@navHousehold": {
-    "description": "Navigation label of the Household hub in the bottom bar."
+  "navAccounts": "Tài khoản",
+  "@navAccounts": {
+    "description": "Navigation label of the Accounts tab (money accounts and funds) in the bottom bar and the sidebar."
+  },
+  "navHouseholdAndSettings": "Hộ và Cài đặt",
+  "@navHouseholdAndSettings": {
+    "description": "Label of the button that opens the household and settings hub, the sidebar item and the title of the hub."
+  },
+  "navTabPosition": "{label}, tab {index} trên {count}",
+  "@navTabPosition": {
+    "description": "Accessible label of a bottom bar tab: its name and its place among the tabs.",
+    "placeholders": {
+      "label": {"type": "String"},
+      "index": {"type": "int"},
+      "count": {"type": "int"}
+    }
   },
   "navMoneyAccounts": "Tài khoản tiền",
   "@navMoneyAccounts": {
@@ -815,6 +860,117 @@
   "homePeriodScopePrivateFunds": "Không gồm Quỹ riêng của người khác",
   "@homePeriodScopePrivateFunds": {
     "description": "Home Period card: note that other members' private funds are not counted. Always shown."
+  },
+  "scopeNoteLine": "Không gồm Chuyển khoản, Quỹ riêng người khác",
+  "@scopeNoteLine": {
+    "description": "Scope note under a total: one short line (Story 4.13)."
+  },
+  "scopeNoteLinePrivateFunds": "Không gồm Quỹ riêng người khác",
+  "@scopeNoteLinePrivateFunds": {
+    "description": "Scope note of the budgets: one short line."
+  },
+  "scopeNoteInfoLabel": "Giải thích con số",
+  "@scopeNoteInfoLabel": {
+    "description": "Screen reader label of the info button of a scope note."
+  },
+  "scopeNoteSheetTitle": "Con số này gồm gì",
+  "@scopeNoteSheetTitle": {
+    "description": "Title of the sheet or dialog opened by the info button of a scope note."
+  },
+  "scopeNoteFees": "Phí chuyển khoản tính là Chi.",
+  "@scopeNoteFees": {
+    "description": "Sheet of the scope note: the fee rule."
+  },
+  "scopeNoteAdjustmentsExcluded": "Đã loại Giao dịch điều chỉnh.",
+  "@scopeNoteAdjustmentsExcluded": {
+    "description": "Sheet of the scope note: shown while adjustment transactions are left out of the reports."
+  },
+  "scopeNoteSentence": "{transfers}. {privateFunds}.",
+  "@scopeNoteSentence": {
+    "description": "Full scope sentence read by screen readers and shown in the sheet.",
+    "placeholders": {
+      "transfers": {
+        "type": "String",
+        "example": "Không gồm Chuyển khoản nội bộ"
+      },
+      "privateFunds": {
+        "type": "String",
+        "example": "Không gồm Quỹ riêng của người khác"
+      }
+    }
+  },
+  "summaryStripSpokenPeriod": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@summaryStripSpokenPeriod": {
+    "description": "Screen reader sentence of the totals strip of a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripSpoken": "Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripSpoken": {
+    "description": "Screen reader sentence of the totals strip of a range that is not a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripResultsSpoken": "Tổng của kết quả, {count} Giao dịch khớp. Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripResultsSpoken": {
+    "description": "Screen reader sentence of the totals strip of the search or filter results.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "homePeriodEyebrow": "Kỳ này · {range} · Ngày {day}/{count}",
+  "@homePeriodEyebrow": {
+    "description": "Home Period card: first line, also the heading of the card.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "05/11/2026 – 04/12/2026"
+      },
+      "day": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "homeBalancesHeading": "Số dư",
   "@homeBalancesHeading": {
@@ -2158,6 +2314,18 @@
       }
     }
   },
+  "recordKeypadDone": "Xong",
+  "@recordKeypadDone": {
+    "description": "Button above the numeric keypad of the record form: the amount is typed. It hides the keypad and may open the category picker."
+  },
+  "recordCategorySearch": "Tìm Danh mục",
+  "@recordCategorySearch": {
+    "description": "Label of the search field of the category picker; it matches the names of categories and their parents."
+  },
+  "recordCategorySearchEmpty": "Không có Danh mục nào khớp.",
+  "@recordCategorySearchEmpty": {
+    "description": "Shown in the category picker when the search finds no category."
+  },
   "recordHideKeypad": "Ẩn bàn phím số",
   "@recordHideKeypad": {
     "description": "Button above the numeric keypad that hides it."
@@ -2361,6 +2529,14 @@
   "@quickRecordIncome": {
     "description": "Visible name of the secondary income quick record button on Home (the plus is its icon)."
   },
+  "quickEntryExpenseShort": "Chi",
+  "@quickEntryExpenseShort": {
+    "description": "Short name of the expense tile of Home's quick entry on a compact or medium window."
+  },
+  "quickEntryTransferShort": "Chuyển",
+  "@quickEntryTransferShort": {
+    "description": "Short name of the transfer tile of Home's quick entry on a compact or medium window."
+  },
   "quickRecordExpenseSemantics": "Ghi khoản chi",
   "@quickRecordExpenseSemantics": {
     "description": "Screen reader name of the expense quick record button."
@@ -2515,6 +2691,10 @@
   "homeRecentHeading": "Giao dịch gần đây",
   "@homeRecentHeading": {
     "description": "Heading of the recent transactions block on Home."
+  },
+  "homeSeeMoneyAccounts": "Xem Tài khoản tiền",
+  "@homeSeeMoneyAccounts": {
+    "description": "Home, link under the balances that opens the money accounts screen"
   },
   "homeRecentSeeAll": "Xem tất cả trong Sổ",
   "@homeRecentSeeAll": {
@@ -2765,10 +2945,6 @@
   "@transactionDetailCreatedBy": {
     "description": "Label of who created the transaction in the transaction details, and column heading of the book table."
   },
-  "transactionDetailEditedBy": "Người sửa cuối",
-  "@transactionDetailEditedBy": {
-    "description": "Label of who last edited the transaction in the transaction details."
-  },
   "transactionDetailBy": "{name} · {moment}",
   "@transactionDetailBy": {
     "description": "Who created or last edited a transaction and when, such as \"Lan · 25/11/2026, 20:05\".",
@@ -2801,9 +2977,29 @@
       }
     }
   },
-  "transactionDetailEdit": "Sửa",
+  "transactionDetailEdit": "Sửa Giao dịch",
   "@transactionDetailEdit": {
-    "description": "Button of the transaction details that edits the transaction."
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that edits the transaction."
+  },
+  "transactionDetailCopy": "Sao chép Giao dịch",
+  "@transactionDetailCopy": {
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that opens a menu to copy the transaction."
+  },
+  "transactionCopyKeepDate": "Giữ ngày gốc",
+  "@transactionCopyKeepDate": {
+    "description": "Menu item of the copy menu: the copy keeps the day and time of the original."
+  },
+  "transactionCopyToday": "Lấy hôm nay",
+  "@transactionCopyToday": {
+    "description": "Menu item of the copy menu: the copy takes the current day and time."
+  },
+  "recordCopyTitle": "Sao chép Giao dịch",
+  "@recordCopyTitle": {
+    "description": "Title of the record form (S11) when it is filled as a copy of a saved transaction."
+  },
+  "transactionDetailDelete": "Xoá Giao dịch",
+  "@transactionDetailDelete": {
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that deletes the transaction."
   },
   "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
   "@transactionDetailPrivateFundReason": {
@@ -4047,6 +4243,56 @@
   "@bookFilterClearAll": {
     "description": "Button of the empty state of the book that clears the search and every filter."
   },
+  "bookSearchOpen": "Tìm Giao dịch",
+  "@bookSearchOpen": {
+    "description": "Tooltip and screen reader label of the search button of the pinned book header (compact windows); opens the search field."
+  },
+  "bookSearchClose": "Đóng tìm",
+  "@bookSearchClose": {
+    "description": "Tooltip and screen reader label of the button that closes the search field of the book and drops its words."
+  },
+  "bookFilterButton": "Bộ lọc",
+  "@bookFilterButton": {
+    "description": "Tooltip and label of the filter button of the book header; also the title of the filter sheet."
+  },
+  "bookFilterButtonActive": "Bộ lọc, đang lọc {count} điều kiện",
+  "@bookFilterButtonActive": {
+    "description": "Screen reader label of the filter button while count filter conditions are on (the search words are not counted).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterButtonCount": "Bộ lọc ({count})",
+  "@bookFilterButtonCount": {
+    "description": "Label of the filter button of the expanded book header while count filter conditions are on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterFieldFunds": "Quỹ",
+  "@bookFilterFieldFunds": {
+    "description": "Row of the filter sheet of the book for the funds (a view of the account condition)."
+  },
+  "bookFilterRowLabel": "{field}, {value}",
+  "@bookFilterRowLabel": {
+    "description": "Screen reader label of a row of the filter sheet: the field and what it keeps.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      },
+      "value": {
+        "type": "String",
+        "example": "Tất cả"
+      }
+    }
+  },
   "bookAccountCardTitle": "{account} · {range}",
   "@bookAccountCardTitle": {
     "description": "Title of the account card of the book table when it is filtered on one account; account is its name, range the days (\"05/11/2026 – 04/12/2026\").",
@@ -4186,6 +4432,36 @@
   "reportsBreakdownCreator": "Người tạo",
   "@reportsBreakdownCreator": {
     "description": "Breakdown tab of Reports: by the member who created the transaction (not available yet)."
+  },
+  "reportsOptions": "Tuỳ chọn báo cáo",
+  "@reportsOptions": {
+    "description": "Tooltip and screen reader name of the more (⋮) menu of Reports."
+  },
+  "reportsOptionOn": "đã bật",
+  "@reportsOptionOn": {
+    "description": "What a screen reader adds to a checked menu item of Reports."
+  },
+  "reportsOptionOff": "đã tắt",
+  "@reportsOptionOff": {
+    "description": "What a screen reader adds to an unchecked menu item of Reports."
+  },
+  "summaryStripKindSelected": "{kind}, đã chọn",
+  "@summaryStripKindSelected": {
+    "description": "Screen reader name of the selected Chi or Thu cell of the totals strip of Reports.",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "Chi"
+      }
+    }
+  },
+  "budgetEditShort": "Sửa",
+  "@budgetEditShort": {
+    "description": "Text button at the end of the period row of the budget tab; screen readers say the longer budgetEdit."
+  },
+  "budgetEmptyAction": "Đặt Ngân sách",
+  "@budgetEmptyAction": {
+    "description": "Owner button of the empty budget state that starts setting a category limit."
   },
   "reportsKindLabel": "Chi hay Thu",
   "@reportsKindLabel": {
@@ -6180,11 +6456,11 @@
   "@importRedoBudgets": {
     "description": "S35 item to redo, opens the budget tab of the reports."
   },
-  "importRedoDayNotes": "Ghi chú theo ngày (chưa có)",
+  "importRedoDayNotes": "Ghi chú theo ngày",
   "@importRedoDayNotes": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the book at the Notes view."
   },
-  "importRedoPhotos": "Ảnh của giao dịch (chưa có)",
+  "importRedoPhotos": "Ảnh của giao dịch (đính lại ở từng giao dịch)",
   "@importRedoPhotos": {
     "description": "S35 item to redo for a feature that is not built yet; plain text."
   },
@@ -6817,5 +7093,994 @@
         "example": "04/01/2027"
       }
     }
+  },
+  "netWorthRowSummary": "{trend, select, up{Tài sản ròng {today} · tăng {change} so với Kỳ trước} down{Tài sản ròng {today} · giảm {change} so với Kỳ trước} same{Tài sản ròng {today} · không đổi so với Kỳ trước} other{Tài sản ròng {today}}}",
+  "@netWorthRowSummary": {
+    "description": "The one-line summary row of the net worth chart: today's net worth and its change from the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthChartOpened": "đã mở",
+  "@netWorthChartOpened": {
+    "description": "Read after the net worth summary row when its chart is open."
+  },
+  "netWorthChartCollapsed": "đã thu gọn",
+  "@netWorthChartCollapsed": {
+    "description": "Read after the net worth summary row when its chart is collapsed."
+  },
+  "netWorthNeedsPeriods": "cần ít nhất {count} Kỳ để có biểu đồ",
+  "@netWorthNeedsPeriods": {
+    "description": "Read with the net worth summary row when there are too few periods for a chart.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "moneyAccountsMenu": "Tuỳ chọn",
+  "@moneyAccountsMenu": {
+    "description": "Tooltip of the more (3 dots) menu button of the money accounts and account detail screens."
+  },
+  "bookSelectAction": "Chọn",
+  "@bookSelectAction": {
+    "description": "The book's menu item that starts selecting transactions."
+  },
+  "bookSelectMultiple": "Chọn nhiều",
+  "@bookSelectMultiple": {
+    "description": "The screen reader action of a transaction row that starts selecting."
+  },
+  "bookSelectionCount": "Đã chọn {count}",
+  "@bookSelectionCount": {
+    "description": "Title of the batch action bar.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookSelectionExit": "Thoát chế độ chọn",
+  "@bookSelectionExit": {
+    "description": "Close button of the batch action bar."
+  },
+  "bookSelectionBar": "Thao tác với Giao dịch đã chọn",
+  "@bookSelectionBar": {
+    "description": "Label of the batch action bar."
+  },
+  "bookRowCheckbox": "Chọn Giao dịch",
+  "@bookRowCheckbox": {
+    "description": "Label of the checkbox of a transaction row."
+  },
+  "bookSelectionBlocked": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của {name}",
+  "@bookSelectionBlocked": {
+    "description": "Why the checkbox of a row is off; name is the member.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSelectionBlockedOther": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Thành viên khác",
+  "@bookSelectionBlockedOther": {
+    "description": "Why the checkbox of a row is off, member not known."
+  },
+  "bookBatchDate": "Đổi ngày",
+  "@bookBatchDate": {
+    "description": "Batch action."
+  },
+  "bookBatchNote": "Ghi chú",
+  "@bookBatchNote": {
+    "description": "Batch action."
+  },
+  "bookBatchAccount": "Tài khoản tiền",
+  "@bookBatchAccount": {
+    "description": "Batch action."
+  },
+  "bookBatchCategory": "Danh mục",
+  "@bookBatchCategory": {
+    "description": "Batch action."
+  },
+  "bookBatchTags": "Tag",
+  "@bookBatchTags": {
+    "description": "Batch action."
+  },
+  "bookBatchDelete": "Xoá",
+  "@bookBatchDelete": {
+    "description": "Batch action."
+  },
+  "bookSelectAllResults": "Chọn tất cả kết quả",
+  "@bookSelectAllResults": {
+    "description": "Button next to the number of matches that selects every result."
+  },
+  "bookBulkNoteTitle": "Thay Ghi chú",
+  "@bookBulkNoteTitle": {
+    "description": "Title of the dialog that asks the new note for the selected transactions."
+  },
+  "bookBulkNoteHint": "Ghi chú mới thay hẳn Ghi chú cũ. Để trống để xoá Ghi chú.",
+  "@bookBulkNoteHint": {
+    "description": "Hint of the bulk note dialog."
+  },
+  "bookBulkNext": "Tiếp tục",
+  "@bookBulkNext": {
+    "description": "Button of the bulk note dialog."
+  },
+  "bookBulkConfirmTitle": "Đổi hàng loạt",
+  "@bookBulkConfirmTitle": {
+    "description": "Title of the confirmation of a bulk edit."
+  },
+  "bookBulkDeleteTitle": "Xoá hàng loạt",
+  "@bookBulkDeleteTitle": {
+    "description": "Title of the confirmation of a bulk delete."
+  },
+  "bookBulkApply": "Đổi",
+  "@bookBulkApply": {
+    "description": "Confirm button of a bulk edit."
+  },
+  "bookBulkConfirmChange": "Đổi {count} Giao dịch",
+  "@bookBulkConfirmChange": {
+    "description": "Confirmation of a bulk edit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkConfirmChangeSkip": "Đổi {count} Giao dịch, bỏ qua {skipped} ({reasons})",
+  "@bookBulkConfirmChangeSkip": {
+    "description": "Confirmation of a bulk edit that leaves some transactions; reasons lists why.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkNothing": "Không Giao dịch nào đổi được: bỏ qua {skipped} ({reasons})",
+  "@bookBulkNothing": {
+    "description": "Shown when a bulk edit would change nothing.",
+    "placeholders": {
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkConfirmDelete": "Chuyển {count} Giao dịch vào Thùng rác (khôi phục trong 30 ngày)",
+  "@bookBulkConfirmDelete": {
+    "description": "Confirmation of a bulk delete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkConfirmDeleteSkip": "Chuyển {count} Giao dịch vào Thùng rác (khôi phục trong 30 ngày), bỏ qua {skipped} ({reasons})",
+  "@bookBulkConfirmDeleteSkip": {
+    "description": "Confirmation of a bulk delete that leaves some transactions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkChanged": "Đã đổi {count} Giao dịch",
+  "@bookBulkChanged": {
+    "description": "Snackbar after a bulk edit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkDeleted": "Đã chuyển {count} Giao dịch vào Thùng rác",
+  "@bookBulkDeleted": {
+    "description": "Snackbar after a bulk delete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkNeedsNetwork": "Cần có mạng để đổi trên 100 Giao dịch",
+  "@bookBulkNeedsNetwork": {
+    "description": "Snackbar when the device is offline and the selection is over 100."
+  },
+  "bookBulkReasonUnavailable": "không còn",
+  "@bookBulkReasonUnavailable": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonPrivateFund": "có Quỹ riêng của thành viên khác",
+  "@bookBulkReasonPrivateFund": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonInstallment": "Trả góp",
+  "@bookBulkReasonInstallment": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonTransfer": "Chuyển khoản",
+  "@bookBulkReasonTransfer": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonKind": "khác loại",
+  "@bookBulkReasonKind": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonCurrency": "khác tiền tệ",
+  "@bookBulkReasonCurrency": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonZone": "không chuyển được",
+  "@bookBulkReasonZone": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonUnchanged": "đã có giá trị này",
+  "@bookBulkReasonUnchanged": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonInvalid": "giá trị không dùng được",
+  "@bookBulkReasonInvalid": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookViewNotes": "Notes",
+  "@bookViewNotes": {
+    "description": "Segment of the book view-switcher: every day note of the household, newest first."
+  },
+  "dayNoteCreate": "Tạo",
+  "@dayNoteCreate": {
+    "description": "Button of the Notes view that opens the day note form."
+  },
+  "dayNoteAddToDay": "Thêm ghi chú",
+  "@dayNoteAddToDay": {
+    "description": "Item of the menu of a calendar day: opens the day note form on that day."
+  },
+  "dayNoteDayMenuLabel": "Ngày {day}",
+  "@dayNoteDayMenuLabel": {
+    "description": "Title of the menu of a calendar day.",
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "dayNoteFormTitleNew": "Ghi chú mới",
+  "@dayNoteFormTitleNew": {
+    "description": "Title of the day note form (S15) for a new note."
+  },
+  "dayNoteFormTitleEdit": "Sửa ghi chú",
+  "@dayNoteFormTitleEdit": {
+    "description": "Title of the day note form (S15) for an existing note."
+  },
+  "dayNoteDateLabel": "Ngày",
+  "@dayNoteDateLabel": {
+    "description": "Label of the day field of S15."
+  },
+  "dayNoteTextLabel": "Nội dung",
+  "@dayNoteTextLabel": {
+    "description": "Label of the text field of S15."
+  },
+  "dayNoteColorLabel": "Màu",
+  "@dayNoteColorLabel": {
+    "description": "Label of the colour row of S15."
+  },
+  "dayNoteColorNone": "Không màu",
+  "@dayNoteColorNone": {
+    "description": "The option of S15 for a note without a colour."
+  },
+  "dayNoteColorChart1": "Tím",
+  "@dayNoteColorChart1": {
+    "description": "Name of the first note colour."
+  },
+  "dayNoteColorChart3": "Xanh dương",
+  "@dayNoteColorChart3": {
+    "description": "Name of the second note colour."
+  },
+  "dayNoteColorChart5": "Xanh ngọc",
+  "@dayNoteColorChart5": {
+    "description": "Name of the third note colour."
+  },
+  "dayNoteColorChart6": "Chàm",
+  "@dayNoteColorChart6": {
+    "description": "Name of the fourth note colour."
+  },
+  "dayNoteColorChart7": "Tím hồng",
+  "@dayNoteColorChart7": {
+    "description": "Name of the fifth note colour."
+  },
+  "dayNoteColorChart8": "Hồng",
+  "@dayNoteColorChart8": {
+    "description": "Name of the sixth note colour."
+  },
+  "dayNoteTextRequired": "Nhập nội dung ghi chú",
+  "@dayNoteTextRequired": {
+    "description": "Error of the text field of S15 when it is blank."
+  },
+  "dayNoteTextTooLong": "Tối đa {max} ký tự",
+  "@dayNoteTextTooLong": {
+    "description": "Error of the text field of S15 when it is too long.",
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "dayNoteDeleteTitle": "Xoá ghi chú?",
+  "@dayNoteDeleteTitle": {
+    "description": "Title of the confirmation before a day note is deleted."
+  },
+  "dayNoteDeleteBody": "Ghi chú này sẽ bị xoá khỏi Sổ.",
+  "@dayNoteDeleteBody": {
+    "description": "Body of the confirmation before a day note is deleted."
+  },
+  "dayNoteGoneTitle": "Ghi chú này không còn",
+  "@dayNoteGoneTitle": {
+    "description": "Title of S15 when the note does not exist any more."
+  },
+  "dayNoteGoneBody": "Ghi chú đã bị xoá.",
+  "@dayNoteGoneBody": {
+    "description": "Body of S15 when the note does not exist any more."
+  },
+  "dayNoteCardSpoken": "Ghi chú: {text}",
+  "@dayNoteCardSpoken": {
+    "description": "What a screen reader says for a day note card.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "dayNoteCardEditHint": "Chạm để sửa ghi chú",
+  "@dayNoteCardEditHint": {
+    "description": "Hint of a day note card for a member who may edit it."
+  },
+  "dayNoteCalendarSpoken": "{label}, có ghi chú",
+  "@dayNoteCalendarSpoken": {
+    "description": "A calendar day read out, with a note on it.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "dayNoteCalendarIconLabel": "Có ghi chú",
+  "@dayNoteCalendarIconLabel": {
+    "description": "Label of the note icon in a calendar cell."
+  },
+  "dayNotesEmptyTitle": "Chưa có ghi chú",
+  "@dayNotesEmptyTitle": {
+    "description": "Title of the Notes view with no note."
+  },
+  "dayNotesEmptyBody": "Ghi lại lý do một ngày chi khác thường, ví dụ “Sinh nhật mẹ”.",
+  "@dayNotesEmptyBody": {
+    "description": "Body of the Notes view with no note."
+  },
+  "dayNotesNoMatch": "Không có ghi chú khớp.",
+  "@dayNotesNoMatch": {
+    "description": "The Notes view while searching with no match."
+  },
+  "recordPhotos": "Ảnh",
+  "@recordPhotos": {
+    "description": "The photo chip of the record form with no photo."
+  },
+  "recordPhotosCount": "Ảnh · {count}",
+  "@recordPhotosCount": {
+    "description": "The photo chip of the record form with count photos.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSourceTitle": "Thêm ảnh hoá đơn",
+  "@photoSourceTitle": {
+    "description": "Title of the sheet that asks where the photo comes from."
+  },
+  "photoSourceCamera": "Chụp ảnh",
+  "@photoSourceCamera": {
+    "description": "Option of the photo sheet: open the camera."
+  },
+  "photoSourceGallery": "Chọn từ thư viện",
+  "@photoSourceGallery": {
+    "description": "Option of the photo sheet: pick several photos."
+  },
+  "photoReadFailed": "Không đọc được ảnh này.",
+  "@photoReadFailed": {
+    "description": "Snackbar when a picked file cannot be compressed as a photo."
+  },
+  "photoThumbLabel": "Ảnh hoá đơn {index} trên {total}",
+  "@photoThumbLabel": {
+    "description": "Screen reader label of a photo thumbnail; opens the viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoRemove": "Xoá ảnh {index}",
+  "@photoRemove": {
+    "description": "Screen reader label of the round button that removes a photo from the record form.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoPending": "Chờ tải",
+  "@photoPending": {
+    "description": "Label of a photo that is not uploaded yet."
+  },
+  "photoFailed": "Chưa tải được",
+  "@photoFailed": {
+    "description": "Label of a photo whose upload failed."
+  },
+  "photoRetry": "Thử lại",
+  "@photoRetry": {
+    "description": "Button on a photo whose upload failed: upload it again."
+  },
+  "photoRetrySpoken": "Thử tải lại ảnh {index}",
+  "@photoRetrySpoken": {
+    "description": "Screen reader label of the retry button of a photo.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "photoLoadFailed": "Chưa xem được ảnh. Kiểm tra kết nối.",
+  "@photoLoadFailed": {
+    "description": "Shown in place of a photo whose file cannot be read."
+  },
+  "photoViewerPosition": "Ảnh {index} trên {total}",
+  "@photoViewerPosition": {
+    "description": "The position in the full-screen photo viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "photoViewerPrevious": "Trước",
+  "@photoViewerPrevious": {
+    "description": "Button of the photo viewer: the photo before."
+  },
+  "photoViewerNext": "Sau",
+  "@photoViewerNext": {
+    "description": "Button of the photo viewer: the photo after."
+  },
+  "photoViewerSave": "Lưu về máy",
+  "@photoViewerSave": {
+    "description": "Button of the photo viewer: save the photo on the device."
+  },
+  "photoViewerClose": "Đóng",
+  "@photoViewerClose": {
+    "description": "Button of the photo viewer: close it."
+  },
+  "photoSaved": "Đã lưu ảnh về máy.",
+  "@photoSaved": {
+    "description": "Snackbar after a photo is saved on the device."
+  },
+  "photoSaveFailed": "Không lưu được ảnh.",
+  "@photoSaveFailed": {
+    "description": "Snackbar when saving a photo on the device fails."
+  },
+  "detailPhotosTitle": "Ảnh hoá đơn",
+  "@detailPhotosTitle": {
+    "description": "Heading of the photos of a transaction on S12."
+  },
+  "shortcutsMenuItem": "Phím tắt",
+  "@shortcutsMenuItem": {
+    "description": "Item of the sidebar account menu that opens the shortcut list."
+  },
+  "shortcutsTitle": "Phím tắt",
+  "@shortcutsTitle": {
+    "description": "Title of the dialog that lists the keyboard shortcuts."
+  },
+  "skipToTable": "Bỏ qua tới bảng Giao dịch",
+  "@skipToTable": {
+    "description": "Skip link, the first Tab stop of the expanded layout."
+  },
+  "shortcutsRowTab": "Tab đầu tiên: bỏ qua tới bảng Giao dịch",
+  "@shortcutsRowTab": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowMove": "Sang hàng trước hoặc sau trong bảng",
+  "@shortcutsRowMove": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowEnds": "Tới hàng đầu hoặc hàng cuối",
+  "@shortcutsRowEnds": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowPage": "Lùi hoặc tiến 10 hàng",
+  "@shortcutsRowPage": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSelect": "Chọn hoặc bỏ chọn hàng",
+  "@shortcutsRowSelect": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowOpen": "Mở chi tiết Giao dịch",
+  "@shortcutsRowOpen": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowBar": "Từ bảng tới thanh thao tác khi đang chọn",
+  "@shortcutsRowBar": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowClear": "Bỏ chọn tất cả",
+  "@shortcutsRowClear": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowNew": "Giao dịch mới",
+  "@shortcutsRowNew": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSearch": "Tới ô tìm",
+  "@shortcutsRowSearch": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSave": "Lưu trong form ghi (ô ghi chú nhiều dòng: xuống dòng)",
+  "@shortcutsRowSave": {
+    "description": "Shortcut list row."
+  },
+  "shortcutsRowSaveAny": "Lưu từ mọi trường của form ghi",
+  "@shortcutsRowSaveAny": {
+    "description": "Shortcut list row."
+  },
+  "appLockHeading": "Bảo mật",
+  "@appLockHeading": {
+    "description": "Settings: group heading of the app lock."
+  },
+  "appLockRowLabel": "Khoá app bằng PIN",
+  "@appLockRowLabel": {
+    "description": "Settings: switch row that turns the app lock on or off."
+  },
+  "appLockRowHelper": "Che màn hình khi bạn rời app. Đây là màn che, không phải mã hoá.",
+  "@appLockRowHelper": {
+    "description": "Settings: helper line under the app lock switch."
+  },
+  "appLockTimeoutLabel": "Hỏi lại PIN",
+  "@appLockTimeoutLabel": {
+    "description": "Settings: row and sheet title for how long away asks for the PIN again."
+  },
+  "appLockTimeoutImmediately": "Ngay khi quay lại app",
+  "@appLockTimeoutImmediately": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneMinute": "Sau 1 phút",
+  "@appLockTimeoutOneMinute": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFiveMinutes": "Sau 5 phút",
+  "@appLockTimeoutFiveMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFifteenMinutes": "Sau 15 phút",
+  "@appLockTimeoutFifteenMinutes": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOneHour": "Sau 1 giờ",
+  "@appLockTimeoutOneHour": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutFourHours": "Sau 4 giờ",
+  "@appLockTimeoutFourHours": {
+    "description": "App lock timeout choice."
+  },
+  "appLockTimeoutOnlyWhenLeaving": "Chỉ khi rời app",
+  "@appLockTimeoutOnlyWhenLeaving": {
+    "description": "App lock timeout choice: asks only after the app was closed and opened again."
+  },
+  "appLockBiometricLabel": "Mở khoá bằng sinh trắc",
+  "@appLockBiometricLabel": {
+    "description": "Settings: switch row for fingerprint, face or WebAuthn unlock."
+  },
+  "appLockBiometricHelper": "Vân tay hoặc khuôn mặt của thiết bị. PIN vẫn dùng được.",
+  "@appLockBiometricHelper": {
+    "description": "Settings: helper line under the biometrics switch."
+  },
+  "appLockBiometricFailed": "Thiết bị này chưa bật được sinh trắc.",
+  "@appLockBiometricFailed": {
+    "description": "Settings: snackbar when biometrics could not be set up."
+  },
+  "appLockBiometricReason": "Mở khoá OurMoney",
+  "@appLockBiometricReason": {
+    "description": "Reason shown by the system biometric prompt."
+  },
+  "appLockSetupTitle": "Bật khoá app",
+  "@appLockSetupTitle": {
+    "description": "Title of the app lock setup screen."
+  },
+  "appLockSetupEnterPin": "Đặt PIN từ 4 đến 6 chữ số",
+  "@appLockSetupEnterPin": {
+    "description": "Setup step: enter the new PIN."
+  },
+  "appLockSetupConfirmPin": "Nhập lại PIN",
+  "@appLockSetupConfirmPin": {
+    "description": "Setup step: repeat the new PIN."
+  },
+  "appLockSetupMismatch": "Hai lần nhập không giống nhau. Hãy đặt lại.",
+  "@appLockSetupMismatch": {
+    "description": "Setup: the repeated PIN differs."
+  },
+  "appLockSetupTimeoutTitle": "Hỏi lại PIN sau bao lâu?",
+  "@appLockSetupTimeoutTitle": {
+    "description": "Setup step: choose the timeout."
+  },
+  "appLockSetupBiometricTitle": "Dùng sinh trắc để mở khoá?",
+  "@appLockSetupBiometricTitle": {
+    "description": "Setup step: offer biometrics."
+  },
+  "appLockSetupBiometricBody": "Bạn vẫn có thể nhập PIN bất cứ lúc nào.",
+  "@appLockSetupBiometricBody": {
+    "description": "Setup step: biometrics offer, explanation."
+  },
+  "appLockSetupUseBiometric": "Dùng sinh trắc",
+  "@appLockSetupUseBiometric": {
+    "description": "Setup: button to turn biometrics on."
+  },
+  "appLockSetupSkipBiometric": "Không dùng",
+  "@appLockSetupSkipBiometric": {
+    "description": "Setup: button to skip biometrics."
+  },
+  "appLockSetupContinue": "Tiếp tục",
+  "@appLockSetupContinue": {
+    "description": "Setup: button to the next step."
+  },
+  "appLockSetupTurnOn": "Bật khoá",
+  "@appLockSetupTurnOn": {
+    "description": "Setup: button that turns the lock on."
+  },
+  "appLockDisableTitle": "Tắt khoá app",
+  "@appLockDisableTitle": {
+    "description": "Title of the screen that asks for the PIN before turning the lock off."
+  },
+  "appLockDisablePrompt": "Nhập PIN để tắt khoá",
+  "@appLockDisablePrompt": {
+    "description": "Prompt of the screen that asks for the PIN before turning the lock off."
+  },
+  "pinPadConfirm": "Xác nhận",
+  "@pinPadConfirm": {
+    "description": "PIN pad: confirm key."
+  },
+  "pinPadDelete": "Xoá số cuối",
+  "@pinPadDelete": {
+    "description": "PIN pad: backspace key, read by screen readers."
+  },
+  "pinPadEntered": "Đã nhập {count} trên {total}",
+  "@pinPadEntered": {
+    "description": "PIN pad: how many digits were entered, read by screen readers; never the digits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pinPadFieldLabel": "PIN",
+  "@pinPadFieldLabel": {
+    "description": "PIN pad: label of the PIN field on the web."
+  },
+  "pinPadBiometricKey": "Mở khoá bằng sinh trắc",
+  "@pinPadBiometricKey": {
+    "description": "PIN pad: biometric key, read by screen readers."
+  },
+  "pinWrong": "PIN không đúng",
+  "@pinWrong": {
+    "description": "PIN pad: the PIN is wrong."
+  },
+  "pinWaiting": "Nhập sai nhiều lần. Thử lại sau {seconds} giây.",
+  "@pinWaiting": {
+    "description": "PIN pad: too many wrong PINs in a row.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lockScreenTitle": "Nhập PIN để mở OurMoney",
+  "@lockScreenTitle": {
+    "description": "S6: title of the lock screen."
+  },
+  "lockForgotPin": "Quên PIN?",
+  "@lockForgotPin": {
+    "description": "S6: link for a forgotten PIN."
+  },
+  "lockForgotBody": "Bạn sẽ đăng nhập lại để đặt PIN mới. Dữ liệu trên máy, kể cả Giao dịch chưa đồng bộ, được giữ nguyên.",
+  "@lockForgotBody": {
+    "description": "S6: explains what Forgot PIN does."
+  },
+  "lockForgotConfirm": "Đăng nhập lại để đặt PIN mới",
+  "@lockForgotConfirm": {
+    "description": "S6: button that signs out so the user can sign in again."
+  },
+  "lockForgotBack": "Quay lại",
+  "@lockForgotBack": {
+    "description": "S6: button back to the PIN pad."
+  },
+  "lockForgotFailed": "Không đăng xuất được. Hãy thử lại.",
+  "@lockForgotFailed": {
+    "description": "S6: signing out for a forgotten PIN failed."
+  },
+  "reminderHeading": "Nhắc ghi sổ",
+  "@reminderHeading": {
+    "description": "Settings: group heading of the daily bookkeeping reminder."
+  },
+  "reminderRowLabel": "Nhắc ghi sổ hằng ngày",
+  "@reminderRowLabel": {
+    "description": "Settings: switch row of the daily reminder."
+  },
+  "reminderRowHelper": "Một thông báo mỗi ngày vào giờ bạn chọn, cả khi mất mạng.",
+  "@reminderRowHelper": {
+    "description": "Settings: helper of the reminder switch."
+  },
+  "reminderTimeLabel": "Giờ nhắc",
+  "@reminderTimeLabel": {
+    "description": "Settings: row that picks the time of the reminder."
+  },
+  "reminderDeniedHelper": "Thông báo của OurMoney đang bị chặn. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@reminderDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission."
+  },
+  "reminderSaveFailed": "Không lưu được cài đặt",
+  "@reminderSaveFailed": {
+    "description": "Settings: snackbar when the reminder setting could not be saved."
+  },
+  "reminderNotificationTitle": "Đến giờ ghi sổ",
+  "@reminderNotificationTitle": {
+    "description": "Title of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationBody": "Dành ít phút ghi lại các giao dịch hôm nay nhé.",
+  "@reminderNotificationBody": {
+    "description": "Body of the daily reminder notification (no amounts or names)."
+  },
+  "reminderNotificationAction": "Ghi ngay",
+  "@reminderNotificationAction": {
+    "description": "Action button of the reminder notification that opens the expense form."
+  },
+  "reminderWebHelper": "Một thông báo mỗi ngày vào giờ bạn chọn. Có thể trễ hoặc không tới; cần mạng lúc đến giờ.",
+  "@reminderWebHelper": {
+    "description": "Settings (web): helper of the reminder switch; says the Web Push is best effort and needs the network."
+  },
+  "reminderDeniedWebHelper": "Trình duyệt đang chặn thông báo của OurMoney. Hãy cho phép trong cài đặt trang web của trình duyệt, rồi quay lại để bật.",
+  "@reminderDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission."
+  },
+  "reminderNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi nhắc cho app đã thêm vào màn hình chính. Chạm nút Chia sẻ, chọn \"Thêm vào MH chính\", rồi mở OurMoney từ màn hình chính để bật nhắc.",
+  "@reminderNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the reminder switch is off in an iPhone Safari tab, and how to add the app to the Home Screen."
+  },
+  "reminderUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo nhắc. Trên iPhone cần iOS 16.4 trở lên.",
+  "@reminderUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the reminder switch is off when the browser cannot receive Web Push (iOS before 16.4, or no push support)."
+  },
+  "viewerCannotRecord": "Vai trò Người xem không ghi được Giao dịch",
+  "@viewerCannotRecord": {
+    "description": "Snackbar on Home when a Viewer or locked Recorder opened the record form from outside the app."
+  },
+  "widgetExpenseText": "Chi",
+  "@widgetExpenseText": {
+    "description": "Text of the expense button of the Android quick-record widget."
+  },
+  "widgetIncomeText": "Thu",
+  "@widgetIncomeText": {
+    "description": "Text of the income button of the Android quick-record widget."
+  },
+  "widgetTransferText": "Chuyển khoản",
+  "@widgetTransferText": {
+    "description": "Text of the transfer button of the Android quick-record widget."
+  },
+  "widgetExpenseLabel": "Ghi Chi",
+  "@widgetExpenseLabel": {
+    "description": "Screen reader label of the expense button of the quick-record widget."
+  },
+  "widgetIncomeLabel": "Ghi Thu",
+  "@widgetIncomeLabel": {
+    "description": "Screen reader label of the income button of the quick-record widget."
+  },
+  "widgetTransferLabel": "Ghi Chuyển khoản",
+  "@widgetTransferLabel": {
+    "description": "Screen reader label of the transfer button of the quick-record widget."
+  },
+  "widgetViewOnly": "Chỉ xem",
+  "@widgetViewOnly": {
+    "description": "Shown by the quick-record widget, instead of the buttons, to a member who cannot record."
+  },
+  "widgetTemplateLabel": "Ghi theo Mẫu {name}",
+  "@widgetTemplateLabel": {
+    "description": "Screen reader label of a Mẫu button of the quick-record widget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetTotalsPeriod": "Kỳ này · {range}",
+  "@widgetTotalsPeriod": {
+    "description": "The Period line of the Period totals widget.",
+    "placeholders": {"range": {"type": "String"}}
+  },
+  "widgetTotalsLocked": "Mở khoá để xem",
+  "@widgetTotalsLocked": {
+    "description": "Shown by the Period totals widget, instead of the figures, while the app lock is on."
+  },
+  "widgetTotalsDescription": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@widgetTotalsDescription": {
+    "description": "Screen reader sentence of the Period totals widget.",
+    "placeholders": {"income": {"type": "String"}, "expense": {"type": "String"}, "remaining": {"type": "String"}}
+  },
+  "quickNotificationHeading": "Ghi nhanh",
+  "@quickNotificationHeading": {
+    "description": "Settings: group heading of the quick-record notification."
+  },
+  "quickNotificationRowLabel": "Thông báo ghi nhanh",
+  "@quickNotificationRowLabel": {
+    "description": "Settings: switch that shows the quick-record notification in the notification shade."
+  },
+  "quickNotificationRowHelper": "Hiện trên thanh thông báo để ghi một khoản mà không cần tìm app. Chỉ có tên app và ba nút, không có số tiền.",
+  "@quickNotificationRowHelper": {
+    "description": "Settings: line under the quick-record notification switch; also asks for the notification permission before the system dialog."
+  },
+  "quickNotificationDeniedHelper": "Thông báo của OurMoney (hoặc kênh Ghi nhanh) đang bị chặn. Hãy cho phép trong cài đặt hệ thống, rồi quay lại để bật.",
+  "@quickNotificationDeniedHelper": {
+    "description": "Settings: shown when the system blocks notifications or the Ghi nhanh channel."
+  },
+  "quickNotificationOpenSettings": "Mở cài đặt hệ thống",
+  "@quickNotificationOpenSettings": {
+    "description": "Settings: button that opens the notification settings of the app in the system settings."
+  },
+  "quickNotificationBody": "Chạm để ghi một khoản",
+  "@quickNotificationBody": {
+    "description": "Line of the ongoing quick-record notification under the app name."
+  },
+  "quickTileLabel": "Ghi Chi",
+  "@quickTileLabel": {
+    "description": "Label of the Quick Settings tile that opens the expense form."
+  },
+  "quickTileRowLabel": "Thêm ô vào Cài đặt nhanh",
+  "@quickTileRowLabel": {
+    "description": "Settings: row that asks the system to add the Ghi Chi tile to the Quick Settings panel (Android)."
+  },
+  "quickTileRowHelper": "Kéo bảng Cài đặt nhanh xuống và chạm ô Ghi Chi để mở form ghi Chi.",
+  "@quickTileRowHelper": {
+    "description": "Settings: line under the row that adds the Quick Settings tile."
+  },
+  "quickTileManualTitle": "Thêm ô Ghi Chi",
+  "@quickTileManualTitle": {
+    "description": "Title of the dialog that explains how to add the Quick Settings tile by hand (Android below 13)."
+  },
+  "quickTileManualBody": "Kéo bảng Cài đặt nhanh xuống, chạm biểu tượng bút chì (Sửa), tìm ô \"Ghi Chi\" rồi kéo nó vào bảng.",
+  "@quickTileManualBody": {
+    "description": "How to add the Ghi Chi tile to the Quick Settings panel by hand."
+  },
+  "quickTileManualClose": "Đã hiểu",
+  "@quickTileManualClose": {
+    "description": "Button that closes the dialog on adding the Quick Settings tile by hand."
+  },
+  "announcementHeading": "Thông báo",
+  "@announcementHeading": {
+    "description": "Settings: group heading of the notifications from OurMoney."
+  },
+  "announcementRowLabel": "Thông báo từ OurMoney",
+  "@announcementRowLabel": {
+    "description": "Settings: switch for the push notifications from OurMoney (news and offers)."
+  },
+  "announcementRowHelper": "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn.",
+  "@announcementRowHelper": {
+    "description": "Settings: helper of the OurMoney news switch."
+  },
+  "announcementPermissionNeeded": "Cần cho phép thông báo để nhận tin từ OurMoney",
+  "@announcementPermissionNeeded": {
+    "description": "Settings: shown under the switch while the notification permission is missing."
+  },
+  "announcementPermissionExplain": "OurMoney cần quyền thông báo để gửi tin mới và ưu đãi. Thông báo không chứa dữ liệu sổ của bạn.",
+  "@announcementPermissionExplain": {
+    "description": "Settings: explanation shown before the system asks for the notification permission."
+  },
+  "announcementPermissionLater": "Để sau",
+  "@announcementPermissionLater": {
+    "description": "Settings: button that skips asking for the notification permission."
+  },
+  "announcementPermissionContinue": "Tiếp tục",
+  "@announcementPermissionContinue": {
+    "description": "Settings: button that goes on to the system permission dialog."
+  },
+  "announcementChannelName": "Thông báo chung",
+  "@announcementChannelName": {
+    "description": "Name of the Android notification channel of the announcements from OurMoney."
+  },
+  "announcementBannerSemantics": "Thông báo từ OurMoney. {title}. {body}",
+  "@announcementBannerSemantics": {
+    "description": "What a screen reader says for the announcement banner on Home.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementDismiss": "Ẩn thông báo",
+  "@announcementDismiss": {
+    "description": "Label of the close button of the announcement banner on Home."
+  },
+  "announcementNeedsHomeScreenHelper": "Safari trên iPhone chỉ gửi thông báo cho app đã thêm vào màn hình chính. Hãy thêm OurMoney vào màn hình chính và mở từ đó. Banner ở Home vẫn hiện.",
+  "@announcementNeedsHomeScreenHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off in an iPhone Safari tab."
+  },
+  "announcementUnsupportedBrowserHelper": "Trình duyệt này không nhận được thông báo đẩy. Trên iPhone cần iOS 16.4 trở lên. Banner ở Home vẫn hiện.",
+  "@announcementUnsupportedBrowserHelper": {
+    "description": "Settings (web): why the OurMoney news switch is off when the browser cannot receive Web Push."
+  },
+  "announcementDeniedHelper": "Thông báo đang bị chặn với OurMoney. Hãy cho phép trong cài đặt hệ thống của điện thoại, rồi quay lại để bật.",
+  "@announcementDeniedHelper": {
+    "description": "Settings: shown when the system denied the notification permission for the OurMoney news."
+  },
+  "announcementDeniedWebHelper": "Thông báo đang bị chặn với OurMoney trong trình duyệt. Hãy cho phép trong cài đặt trang của trình duyệt, rồi quay lại để bật.",
+  "@announcementDeniedWebHelper": {
+    "description": "Settings (web): shown when the browser denied the notification permission for the OurMoney news."
+  },
+  "settingsIncomeExpenseColorsRow": "Màu Thu/Chi",
+  "@settingsIncomeExpenseColorsRow": {
+    "description": "Settings screen, under Display: row that opens the Income/Expense colour pairs; the value is the name of the pair in use."
+  },
+  "incomeExpenseColorsTitle": "Màu Thu/Chi",
+  "@incomeExpenseColorsTitle": {
+    "description": "Title of the sheet where the user picks a pair of Income and Expense colours."
+  },
+  "incomeExpenseColorsDefaultLabel": "Mặc định",
+  "@incomeExpenseColorsDefaultLabel": {
+    "description": "Marks the default pair of Income and Expense colours."
+  },
+  "incomeExpenseColorsPairGreenRed": "Thu xanh lá, Chi đỏ",
+  "@incomeExpenseColorsPairGreenRed": {
+    "description": "Name of the Income/Expense colour pair: green Income, red Expense (default)."
+  },
+  "incomeExpenseColorsPairBlueRed": "Thu xanh dương, Chi đỏ",
+  "@incomeExpenseColorsPairBlueRed": {
+    "description": "Name of the Income/Expense colour pair: blue Income, red Expense."
+  },
+  "incomeExpenseColorsPairRedGreen": "Thu đỏ, Chi xanh lá",
+  "@incomeExpenseColorsPairRedGreen": {
+    "description": "Name of the Income/Expense colour pair: red Income, green Expense."
+  },
+  "incomeExpenseColorsPairTealOrange": "Thu xanh ngọc, Chi cam",
+  "@incomeExpenseColorsPairTealOrange": {
+    "description": "Name of the Income/Expense colour pair: teal Income, orange Expense."
+  },
+  "incomeExpenseColorsPairBlueOrange": "Thu xanh dương, Chi cam",
+  "@incomeExpenseColorsPairBlueOrange": {
+    "description": "Name of the Income/Expense colour pair: blue Income, orange Expense."
+  },
+  "incomeExpenseColorsReset": "Khôi phục mặc định",
+  "@incomeExpenseColorsReset": {
+    "description": "Action in the Income/Expense colours sheet that goes back to the default pair."
+  },
+  "settingsBookOpeningViewRow": "Màn mở đầu của Sổ",
+  "@settingsBookOpeningViewRow": {
+    "description": "Settings screen, under Display: row that opens the choice of the view the Book tab starts on (Day or Calendar); also the title of that choice."
+  },
+  "settingsWidgetOpacityRow": "Độ trong suốt widget",
+  "@settingsWidgetOpacityRow": {
+    "description": "Settings screen, under Display (Android app only): row that opens the choice of how transparent the home-screen widgets are; also the title of that choice."
+  },
+  "settingsClearNoteSuggestionsRow": "Xoá gợi ý ghi chú",
+  "@settingsClearNoteSuggestionsRow": {
+    "description": "Settings screen, under Display: row that opens the confirmation to clear the user's note suggestions; also the title of that dialog."
+  },
+  "settingsClearNoteSuggestionsMessage": "Việc này chỉ xoá các gợi ý ghi chú của riêng bạn. Ghi chú trên các giao dịch và gợi ý của thành viên khác không bị xoá. Ô Ghi chú sẽ gợi ý lại từ các ghi chú bạn dùng sau đó.",
+  "@settingsClearNoteSuggestionsMessage": {
+    "description": "Body of the confirmation to clear the user's note suggestions: only their own suggestions go, never notes on transactions."
+  },
+  "settingsClearNoteSuggestionsConfirm": "Xoá gợi ý",
+  "@settingsClearNoteSuggestionsConfirm": {
+    "description": "Confirm button of the dialog that clears the user's note suggestions."
   }
 }

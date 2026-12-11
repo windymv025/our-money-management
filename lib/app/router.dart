@@ -9,11 +9,14 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
+import 'package:our_money/domain/household/permissions.dart'
+    show HouseholdPermission;
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/accounts_segments.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
@@ -31,6 +34,7 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -141,11 +145,23 @@ abstract final class AppRoutes {
   /// Reports.
   static final String reports = AppDestination.reports.path;
 
-  /// The household hub.
-  static final String household = AppDestination.household.path;
+  /// The household and settings hub (S20): a full-screen route outside the
+  /// tab branches, opened from the ⚙ button.
+  static final String household = AppDestination.householdHub.path;
 
-  /// Money accounts, under the household.
-  static final String moneyAccounts = AppDestination.moneyAccounts.path;
+  /// Accounts, the money accounts (S24) segment of the Accounts tab.
+  static final String accounts = AppDestination.accounts.path;
+
+  /// The old path of the money accounts, which redirects to [accounts].
+  static const String legacyMoneyAccounts = '/household/accounts';
+
+  /// The old path of S26 below the money accounts
+  /// (`/household/accounts/<id>`), which redirects to [accountDetail].
+  static const String legacyMoneyAccountDetailPath =
+      '$legacyMoneyAccounts/:$moneyAccountIdParameter';
+
+  /// The old path of the funds, which redirects to [funds].
+  static const String legacyFunds = '/household/funds';
 
   /// S25 for a new money account: a root route, outside the shell.
   static const String newMoneyAccount = '/money-account/new';
@@ -183,31 +199,34 @@ abstract final class AppRoutes {
   static const String homeAccountDetailSegment =
       'account/:$moneyAccountIdParameter';
 
-  /// The location of S26 for account [id] below [tab]: under the money
-  /// accounts (`/household/accounts/<id>`) or Home (`/home/account/<id>`),
-  /// so the bottom bar and the sidebar keep the tab it opened from.
+  /// The location of S26 for account [id] below [tab]: under the Accounts
+  /// tab (`/accounts/<id>`) or Home (`/home/account/<id>`), so the bottom
+  /// bar and the sidebar keep the tab it opened from.
   static String accountDetail(AppDestination tab, String id) {
     final encoded = Uri.encodeComponent(id);
     return tab == AppDestination.home
         ? '${tab.path}/account/$encoded'
-        : '${AppDestination.moneyAccounts.path}/$encoded';
+        : '${AppDestination.accounts.path}/$encoded';
   }
 
   /// Whether [path] is S26 ([accountDetail]) itself, not a route below it.
   static bool isAccountDetailPath(String path) {
     for (final prefix in [
-      '${AppDestination.moneyAccounts.path}/',
+      '${AppDestination.accounts.path}/',
       '${AppDestination.home.path}/account/',
     ]) {
       if (path.startsWith(prefix)) {
         final rest = path.substring(prefix.length);
-        return rest.isNotEmpty && !rest.contains('/');
+        // `/accounts/funds` is the funds segment, not an account.
+        return rest.isNotEmpty &&
+            !rest.contains('/') &&
+            path != AppDestination.funds.path;
       }
     }
     return false;
   }
 
-  /// Funds, under the household.
+  /// Funds (S29), the second segment of the Accounts tab.
   static final String funds = AppDestination.funds.path;
 
   /// Categories, under the household.
@@ -277,6 +296,10 @@ abstract final class AppRoutes {
   /// With [date] (a day heading, Story 4.12) the form starts on that day,
   /// `?date=YYYY-MM-DD`; with [accountId] (money account details) it starts
   /// with that account, `?account=<id>`. Both are in-app only.
+  ///
+  /// With [copyOfId] (Story 11.1) the form starts as a copy of that
+  /// transaction, `?copy=<id>`, on the day and time of the original with
+  /// [keepDate] (`&keepDate=1`), otherwise on now.
   static String newTransaction(
     TransactionKind kind, {
     String? templateId,
@@ -285,6 +308,8 @@ abstract final class AppRoutes {
     int? amountMinor,
     CalendarDay? date,
     String? accountId,
+    String? copyOfId,
+    bool keepDate = false,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -293,12 +318,20 @@ abstract final class AppRoutes {
       if (amountMinor != null) transactionAmountParameter: '$amountMinor',
       if (date != null) transactionDateParameter: date.iso,
       transactionAccountParameter: ?accountId,
+      transactionCopyParameter: ?copyOfId,
+      if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
+  static const String transactionCopyParameter = 'copy';
+
+  /// Query parameter: a copy keeps the day and time of the original.
+  static const String transactionKeepDateParameter = 'keepDate';
 
   /// Query parameter of the day S11 starts on (Story 4.12).
   static const String transactionDateParameter = 'date';
@@ -388,6 +421,27 @@ abstract final class AppRoutes {
       '/budgets/edit/${Uri.encodeComponent(categoryId)}'
       '/${Uri.encodeComponent(periodLabel)}';
 
+  /// The route of the day note form (S15, Story 11.3) for a new note: a root
+  /// route, outside the shell. Its query holds the day it starts on
+  /// ([transactionDateParameter]).
+  static const String newDayNotePath = '/day-notes/new';
+
+  /// The location of S15 for a new note on [day] (today when `null`).
+  static String newDayNote([CalendarDay? day]) => Uri(
+    path: newDayNotePath,
+    queryParameters: day == null ? null : {transactionDateParameter: day.iso},
+  ).toString();
+
+  /// Path parameter of the note ID under [editDayNotePath].
+  static const String dayNoteIdParameter = 'dayNoteId';
+
+  /// The route of S15 for an existing note.
+  static const String editDayNotePath = '/day-notes/edit/:$dayNoteIdParameter';
+
+  /// The location of S15 for note [id]: `/day-notes/edit/<id>`.
+  static String editDayNote(String id) =>
+      '/day-notes/edit/${Uri.encodeComponent(id)}';
+
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
@@ -432,14 +486,20 @@ abstract final class AppRoutes {
 /// screen, S3 (create a household), S4 (join with an invite, empty at
 /// `/join`, with the code of an invite link at `/join/<code>`), and the
 /// navigation shell with one
-/// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
-/// destinations are child routes of Hộ. Home, the book (S13, S14 on
-/// expanded windows), the reports (S16), the household hub (S20),
+/// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Tài khoản); the funds
+/// are a child route of Tài khoản. The household and settings hub (S20) and
+/// its screens are full-screen routes outside the shell
+/// ([AppRoutes.household], no bottom bar), opened from the ⚙ button; the old
+/// paths `/household/accounts[/<id>]` and `/household/funds` redirect to
+/// the Accounts tab. Home, the book (S13, S14 on
+/// expanded windows), the reports (S16), the hub,
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
 /// Household settings (S23), the templates (S31), the recurring
 /// transactions (S32) and the trash (S33) have their screens; the budget
-/// form (Story 10.1) is a root route at [AppRoutes.editBudget]; any other
+/// form (Story 10.1) is a root route at [AppRoutes.editBudget], the day note
+/// form (S15, Story 11.3) at [AppRoutes.newDayNote] and
+/// [AppRoutes.editDayNote]; any other
 /// destination shows its empty state until its feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
@@ -458,8 +518,8 @@ abstract final class AppRoutes {
 /// [AppRoutes.deleteAccountDone]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
-/// opened from. S26 (money account details) is a child route of the money
-/// accounts and of Home ([AppRoutes.accountDetail]), each with S12 below
+/// opened from. S26 (money account details) is a child route of the
+/// Accounts tab and of Home ([AppRoutes.accountDetail]), each with S12 below
 /// it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
@@ -567,6 +627,20 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newDayNotePath,
+    builder: (_, state) => DayNoteFormScreen(
+      date: calendarDayOfQuery(
+        state.uri.queryParameters[AppRoutes.transactionDateParameter],
+      ),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editDayNotePath,
+    builder: (_, state) => DayNoteFormScreen(
+      noteId: state.pathParameters[AppRoutes.dayNoteIdParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.editBudgetPath,
     builder: (_, state) => BudgetFormScreen(
       categoryId: state.pathParameters[AppRoutes.budgetCategoryParameter]!,
@@ -587,6 +661,10 @@ List<RouteBase> appRoutes() => [
       ),
       accountId:
           state.uri.queryParameters[AppRoutes.transactionAccountParameter],
+      copyOfId: state.uri.queryParameters[AppRoutes.transactionCopyParameter],
+      copyKeepDate:
+          state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
+          '1',
     ),
   ),
   GoRoute(
@@ -620,6 +698,101 @@ List<RouteBase> appRoutes() => [
       ),
     ],
   ),
+  GoRoute(
+    path: AppRoutes.legacyMoneyAccounts,
+    redirect: (_, _) => AppRoutes.accounts,
+  ),
+  GoRoute(
+    path: AppRoutes.legacyMoneyAccountDetailPath,
+    redirect: (_, state) => AppRoutes.accountDetail(
+      AppDestination.accounts,
+      state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+    ),
+    routes: [
+      // An old link to S12 below the account.
+      GoRoute(
+        path: AppRoutes.transactionDetailSegment,
+        redirect: (_, state) => AppRoutes.transactionDetailBelow(
+          AppRoutes.accountDetail(
+            AppDestination.accounts,
+            state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+          ),
+          state.pathParameters[AppRoutes.transactionIdParameter]!,
+        ),
+      ),
+    ],
+  ),
+  GoRoute(path: AppRoutes.legacyFunds, redirect: (_, _) => AppRoutes.funds),
+  // The hub and its screens: full-screen, outside the tab branches, so the
+  // bottom bar is not there; the sidebar is, on expanded windows.
+  ShellRoute(
+    builder: (_, _, child) => HubFrame(child: child),
+    routes: [
+      GoRoute(
+        path: AppRoutes.household,
+        builder: (_, _) => const DestinationPage(
+          destination: AppDestination.householdHub,
+          body: householdHubBody,
+        ),
+        routes: [
+          for (final child in AppDestination.values)
+            if (child.isInHub && child != AppDestination.householdHub)
+              GoRoute(
+                path: child.childSegment,
+                builder: (_, _) => switch (child) {
+                  AppDestination.settings => const SettingsScreen(),
+                  AppDestination.householdMembers => DestinationPage(
+                    destination: child,
+                    body: membersBody,
+                    actions: const [MembersActions()],
+                  ),
+                  AppDestination.categories => DestinationPage(
+                    destination: child,
+                    body: categoriesBody,
+                  ),
+                  AppDestination.householdSettings => DestinationPage(
+                    destination: child,
+                    body: householdSettingsBody,
+                  ),
+                  AppDestination.templates => DestinationPage(
+                    destination: child,
+                    body: templatesBody,
+                  ),
+                  AppDestination.recurring => DestinationPage(
+                    destination: child,
+                    body: recurringBody,
+                  ),
+                  AppDestination.trash => DestinationPage(
+                    destination: child,
+                    body: trashBody,
+                  ),
+                  _ => DestinationPage(destination: child),
+                },
+                routes: [
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.colorThemeSegment,
+                      builder: (_, _) => const ColorThemeScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.importFileSegment,
+                      builder: (_, _) => const ImportScreen(),
+                    ),
+                  if (child == AppDestination.householdMembers)
+                    GoRoute(
+                      path: ':${AppRoutes.memberUidParameter}',
+                      builder: (_, state) => MemberDetailScreen(
+                        memberUid:
+                            state.pathParameters[AppRoutes.memberUidParameter]!,
+                      ),
+                    ),
+                ],
+              ),
+        ],
+      ),
+    ],
+  ),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) => HomeScreenHintGate(
       child: RecordDraftResumer(
@@ -638,7 +811,10 @@ List<RouteBase> appRoutes() => [
                   AppDestination.home => homeBody,
                   AppDestination.book => bookBody,
                   AppDestination.reports => reportsBody,
-                  AppDestination.household => householdHubBody,
+                  AppDestination.accounts => accountsSegmentBody(
+                    AccountsSegment.accounts,
+                    moneyAccountsBody,
+                  ),
                   _ => null,
                 },
                 actions: switch (tab) {
@@ -646,7 +822,8 @@ List<RouteBase> appRoutes() => [
                     BookMoreMenu(),
                     BookHeaderActions(),
                   ],
-                  AppDestination.reports => const [ReportsExportButton()],
+                  AppDestination.reports => const [ReportsMoreMenu()],
+                  AppDestination.accounts => const [MoneyAccountsActions()],
                   _ => null,
                 },
               ),
@@ -658,73 +835,24 @@ List<RouteBase> appRoutes() => [
                     AppDestination.home,
                     AppRoutes.homeAccountDetailSegment,
                   ),
-                for (final child in AppDestination.values)
-                  if (!child.isTabRoot && child.tab == tab)
-                    GoRoute(
-                      path: child.childSegment,
-                      builder: (_, _) => switch (child) {
-                        AppDestination.settings => const SettingsScreen(),
-                        AppDestination.householdMembers => DestinationPage(
-                          destination: child,
-                          body: membersBody,
-                        ),
-                        AppDestination.moneyAccounts => DestinationPage(
-                          destination: child,
-                          body: moneyAccountsBody,
-                        ),
-                        AppDestination.funds => DestinationPage(
-                          destination: child,
-                          body: fundsBody,
-                        ),
-                        AppDestination.categories => DestinationPage(
-                          destination: child,
-                          body: categoriesBody,
-                        ),
-                        AppDestination.householdSettings => DestinationPage(
-                          destination: child,
-                          body: householdSettingsBody,
-                        ),
-                        AppDestination.templates => DestinationPage(
-                          destination: child,
-                          body: templatesBody,
-                        ),
-                        AppDestination.recurring => DestinationPage(
-                          destination: child,
-                          body: recurringBody,
-                        ),
-                        AppDestination.trash => DestinationPage(
-                          destination: child,
-                          body: trashBody,
-                        ),
-                        _ => DestinationPage(destination: child),
-                      },
-                      routes: [
-                        if (child == AppDestination.settings)
-                          GoRoute(
-                            path: AppRoutes.colorThemeSegment,
-                            builder: (_, _) => const ColorThemeScreen(),
-                          ),
-                        if (child == AppDestination.settings)
-                          GoRoute(
-                            path: AppRoutes.importFileSegment,
-                            builder: (_, _) => const ImportScreen(),
-                          ),
-                        if (child == AppDestination.moneyAccounts)
-                          _accountDetailRoute(
-                            child,
-                            ':${AppRoutes.moneyAccountIdParameter}',
-                          ),
-                        if (child == AppDestination.householdMembers)
-                          GoRoute(
-                            path: ':${AppRoutes.memberUidParameter}',
-                            builder: (_, state) => MemberDetailScreen(
-                              memberUid:
-                                  state.pathParameters[AppRoutes
-                                      .memberUidParameter]!,
-                            ),
-                          ),
-                      ],
+                if (tab == AppDestination.accounts) ...[
+                  // Before the account ID, which would match it.
+                  GoRoute(
+                    path: AppDestination.funds.childSegment,
+                    builder: (_, _) => DestinationPage(
+                      destination: AppDestination.funds,
+                      body: accountsSegmentBody(
+                        AccountsSegment.funds,
+                        fundsBody,
+                      ),
+                      actions: const [FundsActions()],
                     ),
+                  ),
+                  _accountDetailRoute(
+                    AppDestination.accounts,
+                    ':${AppRoutes.moneyAccountIdParameter}',
+                  ),
+                ],
               ],
             ),
           ],
@@ -793,6 +921,11 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   from the sign-in and consent screens to Home. S3 stays where it is: it
 ///   opens from S9 to create another household, and goes Home by itself
 ///   once the household it created is shown.
+/// - Signed in with a household, at S11 for a new transaction
+///   ([isNewTransactionPath]): a viewer or a Recorder whose writes are locked
+///   ([canRecord] `false`) goes Home; while the role is not known
+///   ([canRecord] `null`) the splash screen waits, keeping [location] in
+///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -803,6 +936,7 @@ String? authRedirect({
   required Uri location,
   String? pendingInviteCode,
   bool signingOut = false,
+  bool? canRecord = true,
 }) {
   if (signingOut) return null;
   final path = location.path;
@@ -840,12 +974,26 @@ String? authRedirect({
     return onCreateHousehold ? null : AppRoutes.createHousehold;
   }
   if (onSplash) {
-    return _safeFrom(location.queryParameters[AppRoutes.fromParameter]) ??
-        AppRoutes.home;
+    final from = _safeFrom(location.queryParameters[AppRoutes.fromParameter]);
+    // The role is not known yet: wait here; the redirect runs again once it
+    // is, and then opens `from`.
+    if (from != null &&
+        canRecord == null &&
+        isNewTransactionPath(Uri.parse(from).path)) {
+      return null;
+    }
+    return from ?? AppRoutes.home;
   }
   if (onSignIn || onConsent) return AppRoutes.home;
+  if (isNewTransactionPath(path)) {
+    if (canRecord == null) return _toSplash(location);
+    if (!canRecord) return AppRoutes.home;
+  }
   return null;
 }
+
+/// Whether [path] is S11 for a new transaction: `/transaction/new/<kind>`.
+bool isNewTransactionPath(String path) => path.startsWith('/transaction/new/');
 
 /// The splash screen keeping [location] in its `from` parameter, or `null`
 /// when [location] is the splash screen already.
@@ -912,6 +1060,18 @@ String? _safeFrom(String? from) {
 void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
     router.go(AppRoutes.home);
 
+/// Counts the times the router sent a viewer, or a Recorder whose writes are
+/// locked, from S11 to Home (Story 12.2): the app shows "Vai trò Người xem
+/// không ghi được Giao dịch" each time it changes.
+@Riverpod(keepAlive: true)
+class RecordBlockedNotice extends _$RecordBlockedNotice {
+  @override
+  int build() => 0;
+
+  /// Counts one more refusal.
+  void notify() => state++;
+}
+
 /// The app's single [GoRouter]. It opens on [AppRoutes.home] (a deep link,
 /// such as `/reports` on the web, opens its own route instead), and
 /// [authRedirect] sends it to the splash, sign-in, consent, S3 or S4 screen
@@ -936,6 +1096,8 @@ GoRouter router(Ref ref) {
   );
   final household = ValueNotifier<AsyncValue<String?>>(const AsyncLoading());
   final signingOut = ValueNotifier<bool>(false);
+  // Whether the user may record, `null` while the role is not known.
+  final canRecord = ValueNotifier<bool?>(null);
   // The location of the last redirect.
   Uri? lastLocation;
   ref
@@ -955,6 +1117,13 @@ GoRouter router(Ref ref) {
       fireImmediately: true,
     )
     ..listen(
+      currentHouseholdProvider,
+      (_, next) => canRecord.value = next.value?.can(
+        HouseholdPermission.recordTransactions,
+      ),
+      fireImmediately: true,
+    )
+    ..listen(
       signOutControllerProvider,
       (_, next) => signingOut.value = next == SignOutPhase.signingOut,
       fireImmediately: true,
@@ -963,7 +1132,13 @@ GoRouter router(Ref ref) {
     initialLocation: AppRoutes.home,
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
-    refreshListenable: Listenable.merge([auth, consent, household, signingOut]),
+    refreshListenable: Listenable.merge([
+      auth,
+      consent,
+      household,
+      signingOut,
+      canRecord,
+    ]),
     redirect: (_, state) {
       final location = state.uri;
       final pending = ref.read(pendingInviteCodeProvider);
@@ -981,14 +1156,26 @@ GoRouter router(Ref ref) {
           }
         });
       }
-      return authRedirect(
+      final target = authRedirect(
         auth: auth.value,
         consent: consent.value,
         household: household.value,
         location: location,
         pendingInviteCode: code ?? pending,
         signingOut: signingOut.value,
+        canRecord: canRecord.value,
       );
+      if (arrived &&
+          target == AppRoutes.home &&
+          canRecord.value == false &&
+          isNewTransactionPath(location.path)) {
+        scheduleMicrotask(() {
+          if (ref.mounted) {
+            ref.read(recordBlockedNoticeProvider.notifier).notify();
+          }
+        });
+      }
+      return target;
     },
   );
   ref.onDispose(() {
@@ -997,6 +1184,7 @@ GoRouter router(Ref ref) {
     consent.dispose();
     household.dispose();
     signingOut.dispose();
+    canRecord.dispose();
   });
   return router;
 }

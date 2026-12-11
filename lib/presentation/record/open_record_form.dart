@@ -12,6 +12,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -42,7 +43,9 @@ Future<void> openRecordForm(
   CalendarDay? date,
   String? accountId,
 }) async {
-  if (windowClassOf(context) == WindowClass.expanded) {
+  final expanded = windowClassOf(context) == WindowClass.expanded;
+  final hub = _hubOf(context, expanded);
+  if (expanded) {
     await showDialog<void>(
       context: context,
       builder: (_) => RecordFormPanel(
@@ -66,6 +69,26 @@ Future<void> openRecordForm(
       ),
     );
   }
+  _returnFocus(hub, returnFocus);
+}
+
+/// The hub of the app for a form opened in a panel (Story 11.5), with the
+/// row saved last forgotten; `null` for a full-screen form.
+KeyboardHub? _hubOf(BuildContext context, bool expanded) {
+  if (!expanded) return null;
+  final hub = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(keyboardHubProvider)..savedTransactionId = null;
+  return hub;
+}
+
+/// Gives the focus back once a form closed: to the row the panel just saved,
+/// when the table shows it, otherwise to [returnFocus].
+void _returnFocus(KeyboardHub? hub, FocusNode? returnFocus) {
+  final saved = hub?.savedTransactionId;
+  if (hub != null) hub.savedTransactionId = null;
+  if (saved != null && hub!.focusRow(saved)) return;
   if (returnFocus != null && returnFocus.context != null) {
     returnFocus.requestFocus();
   }
@@ -97,6 +120,40 @@ Future<void> openEditForm(
   }
 }
 
+/// Opens S11 as a copy of the saved transaction [transactionId] (Story 11.1,
+/// "Sao chép Giao dịch"): filled and not saved. With [keepDate] it starts on
+/// the day and time of the original, otherwise on now. On an expanded window
+/// the `record-form-panel` dialog, otherwise the full-screen route. Once the
+/// form closes the focus goes back to [returnFocus].
+Future<void> openCopyForm(
+  BuildContext context, {
+  required String transactionId,
+  required bool keepDate,
+  FocusNode? returnFocus,
+}) async {
+  final expanded = windowClassOf(context) == WindowClass.expanded;
+  final hub = _hubOf(context, expanded);
+  if (expanded) {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => RecordFormPanel(
+        kind: TransactionKind.expense,
+        copyOfId: transactionId,
+        copyKeepDate: keepDate,
+      ),
+    );
+  } else {
+    await context.push<void>(
+      AppRoutes.newTransaction(
+        TransactionKind.expense,
+        copyOfId: transactionId,
+        keepDate: keepDate,
+      ),
+    );
+  }
+  _returnFocus(hub, returnFocus);
+}
+
 /// DESIGN `record-form-panel` as a dialog (S11 opened on an expanded
 /// window): `surface-container-lowest`, `rounded.xl` corners, `space-lg`
 /// padding and the `level-3` shadow, at most [recordFormPanelMaxWidth]
@@ -112,7 +169,15 @@ class RecordFormPanel extends StatelessWidget {
     this.transferPrefill,
     this.date,
     this.accountId,
+    this.copyOfId,
+    this.copyKeepDate = false,
   });
+
+  /// The saved transaction a new one is copied from, or `null`.
+  final String? copyOfId;
+
+  /// Whether the copy keeps the day and time of the original.
+  final bool copyKeepDate;
 
   /// The tab the form opens on.
   final TransactionKind kind;
@@ -147,9 +212,11 @@ class RecordFormPanel extends StatelessWidget {
         scopesRoute: true,
         namesRoute: true,
         explicitChildNodes: true,
-        label: transactionId == null
-            ? AppLocalizations.of(context).recordFormTitle
-            : AppLocalizations.of(context).recordEditTitle,
+        label: transactionId != null
+            ? AppLocalizations.of(context).recordEditTitle
+            : copyOfId != null
+            ? AppLocalizations.of(context).recordCopyTitle
+            : AppLocalizations.of(context).recordFormTitle,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: recordFormPanelMaxWidth,
@@ -174,6 +241,8 @@ class RecordFormPanel extends StatelessWidget {
                     transferPrefill: transferPrefill,
                     date: date,
                     accountId: accountId,
+                    copyOfId: copyOfId,
+                    copyKeepDate: copyKeepDate,
                   ),
                 ),
               ),

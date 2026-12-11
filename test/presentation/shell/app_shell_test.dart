@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,11 +12,12 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/home_body.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -86,6 +88,11 @@ void _expectHouseholdInTopBar() {
   );
 }
 
+/// Matches [label] alone (the sidebar) or with its place in the bottom bar
+/// ("Tài khoản, tab 5 trên 5").
+RegExp _navLabel(String label) =>
+    RegExp('^${RegExp.escape(label)}(, tab \\d+ trên \\d+)?\$');
+
 /// Expects the semantics node labelled [label] inside [container] to be a
 /// button that is [selected] or not.
 void _expectSelected(
@@ -95,12 +102,16 @@ void _expectSelected(
   bool selected = true,
 }) {
   final node = tester.getSemantics(
-    find.descendant(of: container, matching: find.bySemanticsLabel(label)),
+    find.descendant(
+      of: container,
+      matching: find.bySemanticsLabel(_navLabel(label)),
+    ),
   );
+  expect(node.label, matches(_navLabel(label)));
   expect(
     node,
     isSemantics(
-      label: label,
+      label: node.label,
       isButton: true,
       hasTapAction: true,
       isSelected: selected,
@@ -118,6 +129,28 @@ void main() {
     en = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
+  testWidgets('leaving the book clears its search; staying keeps it', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      location: '/book',
+      ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    container.read(bookFilterProvider.notifier).setQuery('an');
+
+    await tester.tap(_inBottomNav(find.byIcon(Symbols.menu_book_rounded)));
+    await tester.pumpAndSettle();
+    expect(container.read(bookFilterProvider).hasQuery, isTrue);
+
+    await tester.tap(_inBottomNav(find.byIcon(Symbols.home_rounded)));
+    await tester.pumpAndSettle();
+    expect(container.read(bookFilterProvider).hasQuery, isFalse);
+  });
+
   group('compact', () {
     testWidgets('top bar and five-slot bottom bar, Home selected', (
       tester,
@@ -132,31 +165,37 @@ void main() {
       expect(_sidebar, findsNothing);
       expect(_shownDestination(tester), AppDestination.home);
 
-      // Trang chủ · Sổ · [+] · Báo cáo · Hộ, left to right.
+      // Trang chủ · Sổ · [+] · Báo cáo · Tài khoản, left to right.
       final xs = [
         tester.getCenter(_inBottomNav(find.text('Trang chủ'))).dx,
         tester.getCenter(_inBottomNav(find.text('Sổ'))).dx,
         tester.getCenter(find.byType(FabRecord)).dx,
         tester.getCenter(_inBottomNav(find.text('Báo cáo'))).dx,
-        tester.getCenter(_inBottomNav(find.text('Hộ'))).dx,
+        tester.getCenter(_inBottomNav(find.text('Tài khoản'))).dx,
       ];
       expect(xs, orderedEquals([...xs]..sort()));
       expect(xs[2], closeTo(compactSize.width / 2, 0.01));
 
       _expectSelected(tester, _bottomNav, 'Trang chủ');
-      for (final label in ['Sổ', 'Báo cáo', 'Hộ']) {
+      for (final label in ['Sổ', 'Báo cáo', 'Tài khoản']) {
         _expectSelected(tester, _bottomNav, label, selected: false);
       }
       semantics.dispose();
     });
 
-    testWidgets('screen readers go Trang chủ, Sổ, [+], Báo cáo, Hộ', (
+    testWidgets('screen readers go Trang chủ, Sổ, [+], Báo cáo, Tài khoản', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       await pumpShell(tester);
 
-      const bar = ['Trang chủ', 'Sổ', 'Ghi Giao dịch', 'Báo cáo', 'Hộ'];
+      const bar = [
+        'Trang chủ, tab 1 trên 5',
+        'Sổ, tab 2 trên 5',
+        'Ghi Giao dịch',
+        'Báo cáo, tab 4 trên 5',
+        'Tài khoản, tab 5 trên 5',
+      ];
       final order = [
         for (final node in tester.semantics.simulatedAccessibilityTraversal())
           if (bar.contains(node.label) &&
@@ -201,15 +240,18 @@ void main() {
     });
 
     testWidgets('content uses the 16 margin', (tester) async {
-      await pumpShell(tester, location: '/household/trash');
+      await pumpShell(tester, location: '/accounts/funds');
 
       final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(emptyState.padding.left, AppSpacing.margin);
       expect(emptyState.padding.right, AppSpacing.margin);
-      // Clear of the top bar and the bottom bar at rest.
+      // The segments sit clear of the top bar, the content clear of the
+      // bottom bar at rest.
       expect(
-        emptyState.padding.top,
-        moreOrLessEquals(tester.getSize(_topBar).height),
+        tester
+            .getTopLeft(find.byKey(const ValueKey('accounts-segment-funds')))
+            .dy,
+        greaterThan(tester.getSize(_topBar).height),
       );
       expect(
         emptyState.padding.bottom,
@@ -317,7 +359,7 @@ void main() {
     testWidgets('crossing 600 keeps the screen and switches the margin', (
       tester,
     ) async {
-      final router = await pumpShell(tester, location: '/household/funds');
+      final router = await pumpShell(tester, location: '/accounts/funds');
       final page = tester.element(find.byType(DestinationPage));
       double left() =>
           tester.widget<EmptyState>(find.byType(EmptyState)).padding.left;
@@ -327,7 +369,7 @@ void main() {
       expect(left(), AppSpacing.marginTablet);
       expect(_bottomNav, findsOneWidget);
       expect(tester.element(find.byType(DestinationPage)), same(page));
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
 
       await resizeView(tester, compactSize);
       expect(left(), AppSpacing.margin);
@@ -337,7 +379,7 @@ void main() {
     testWidgets('medium centres 680 between the system insets', (tester) async {
       await pumpShell(
         tester,
-        location: '/household/trash',
+        location: '/accounts/funds',
         size: const Size(800, 800),
       );
       tester.view
@@ -359,7 +401,7 @@ void main() {
     ) async {
       await pumpShell(
         tester,
-        location: '/household/trash',
+        location: '/accounts/funds',
         size: const Size(700, 800),
       );
 
@@ -381,7 +423,7 @@ void main() {
   });
 
   group('expanded', () {
-    testWidgets('sidebar with eight items, no top or bottom bar', (
+    testWidgets('sidebar with five items, no top or bottom bar', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -400,7 +442,7 @@ void main() {
           tester.getCenter(_inSidebar(find.text(label))).dy,
       ];
       expect(ys, orderedEquals([...ys]..sort()));
-      expect(ys.toSet(), hasLength(8));
+      expect(ys.toSet(), hasLength(5));
 
       _expectSelected(tester, _sidebar, 'Trang chủ');
       for (final label in labels.skip(1)) {
@@ -463,9 +505,9 @@ void main() {
             .color,
         Colors.transparent,
       );
-      // The household switcher, "+ Ghi giao dịch", the eight items and the
+      // The household switcher, "+ Ghi giao dịch", the five items and the
       // account menu button of the footer.
-      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(11));
+      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(8));
     });
 
     testWidgets('page has the destination heading and margin 32', (
@@ -569,15 +611,18 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('tapping a household item opens it in the Hộ branch', (
-      tester,
-    ) async {
+    testWidgets('tapping Tài khoản and Hộ và Cài đặt opens them; Tài khoản '
+        'stays selected on the funds segment', (tester) async {
       final router = await pumpShell(tester, size: expandedSize);
 
-      await tester.tap(_inSidebar(find.text('Quỹ')));
+      await tester.tap(_inSidebar(find.text('Tài khoản')));
       await tester.pumpAndSettle();
+      expect(currentPath(router), '/accounts');
+      expect(_shownDestination(tester), AppDestination.accounts);
 
-      expect(currentPath(router), '/household/funds');
+      await tester.tap(find.byKey(const ValueKey('accounts-segment-funds')));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/accounts/funds');
       expect(_shownDestination(tester), AppDestination.funds);
       expect(find.byType(BackButton), findsNothing);
 
@@ -585,9 +630,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(currentPath(router), '/book');
 
-      await tester.tap(_inSidebar(find.text('Hộ & Thành viên')));
+      await tester.tap(_inSidebar(find.text('Hộ và Cài đặt')));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/members');
+      expect(currentPath(router), '/household');
+      expect(_sidebar, findsOneWidget);
+      expect(_topBar, findsNothing);
+    });
+
+    testWidgets('the top bar has no ⚙ (the sidebar has the item)', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: expandedSize);
+      expect(find.byKey(const ValueKey('hub-button')), findsNothing);
+      expect(find.byTooltip('Hộ và Cài đặt'), findsNothing);
     });
   });
 
@@ -711,54 +766,52 @@ void main() {
 
   group('navigation', () {
     testWidgets('switching tabs keeps each branch stack', (tester) async {
-      final router = await pumpShell(tester, location: '/household/funds');
+      final router = await pumpShell(tester, location: '/accounts/funds');
 
       await tester.tap(_inBottomNav(find.text('Sổ')));
       await tester.pumpAndSettle();
       expect(currentPath(router), '/book');
       expect(_shownDestination(tester), AppDestination.book);
 
-      await tester.tap(_inBottomNav(find.text('Hộ')));
+      await tester.tap(_inBottomNav(find.text('Tài khoản')));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
       expect(_shownDestination(tester), AppDestination.funds);
     });
 
     testWidgets('tapping the selected tab returns to its root', (tester) async {
-      final router = await pumpShell(tester, location: '/household/funds');
+      final router = await pumpShell(tester, location: '/accounts/funds');
 
-      await tester.tap(_inBottomNav(find.text('Hộ')));
+      await tester.tap(_inBottomNav(find.text('Tài khoản')));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/household');
-      expect(_shownDestination(tester), AppDestination.household);
+      expect(currentPath(router), '/accounts');
+      expect(_shownDestination(tester), AppDestination.accounts);
     });
 
-    testWidgets('child screen: back button, title, Hộ selected, back to hub', (
-      tester,
-    ) async {
+    testWidgets('funds segment: Tài khoản selected, no back button, the '
+        'household in the top bar, the segments switch', (tester) async {
       final semantics = tester.ensureSemantics();
-      final router = await pumpShell(tester, location: '/household/funds');
+      final router = await pumpShell(tester, location: '/accounts/funds');
 
       expect(_bottomNav, findsOneWidget);
-      _expectSelected(tester, _bottomNav, 'Hộ');
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(_topBarTitle(tester), 'Quỹ');
+      _expectSelected(tester, _bottomNav, 'Tài khoản');
+      expect(find.byType(BackButton), findsNothing);
+      _expectHouseholdInTopBar();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byKey(const ValueKey('accounts-segment-accounts')));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/household');
-      expect(_shownDestination(tester), AppDestination.household);
+      expect(currentPath(router), '/accounts');
+      expect(_shownDestination(tester), AppDestination.accounts);
       _expectHouseholdInTopBar();
-      expect(find.byType(BackButton), findsNothing);
       semantics.dispose();
     });
 
     testWidgets('full-screen page: no bottom bar, ✕ returns with state', (
       tester,
     ) async {
-      final router = await pumpShell(tester, location: '/household/funds');
+      final router = await pumpShell(tester, location: '/accounts/funds');
       final before = tester.element(find.byType(DestinationPage));
 
       unawaited(router.push(testEditPath));
@@ -774,7 +827,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(FullScreenPage), findsNothing);
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
       expect(_bottomNav, findsOneWidget);
       expect(tester.element(find.byType(DestinationPage)), same(before));
     });
@@ -783,44 +836,164 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      final router = await pumpShell(tester, size: expandedSize);
-      await tester.tap(_inSidebar(find.text('Quỹ')));
-      await tester.pumpAndSettle();
+      final router = await pumpShell(
+        tester,
+        size: expandedSize,
+        location: '/accounts/funds',
+      );
       final page = tester.element(find.byType(DestinationPage));
-      _expectSelected(tester, _sidebar, 'Quỹ');
+      _expectSelected(tester, _sidebar, 'Tài khoản');
 
       await resizeView(tester, compactSize);
 
       expect(_sidebar, findsNothing);
       expect(_bottomNav, findsOneWidget);
-      _expectSelected(tester, _bottomNav, 'Hộ');
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(_topBarTitle(tester), 'Quỹ');
+      _expectSelected(tester, _bottomNav, 'Tài khoản');
       expect(tester.element(find.byType(DestinationPage)), same(page));
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
 
       await resizeView(tester, expandedSize);
-      _expectSelected(tester, _sidebar, 'Quỹ');
+      _expectSelected(tester, _sidebar, 'Tài khoản');
       expect(tester.element(find.byType(DestinationPage)), same(page));
-
-      // The stack survived both moves: back on compact leads to the hub.
-      await resizeView(tester, compactSize);
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(currentPath(router), '/household');
       semantics.dispose();
     });
 
-    testWidgets('household hub on expanded selects Hộ & Thành viên', (
-      tester,
-    ) async {
+    testWidgets('the hub on expanded selects Hộ và Cài đặt', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpShell(tester, location: '/household');
+      await pumpShell(tester, location: '/household/trash');
 
       await resizeView(tester, expandedSize);
 
-      _expectSelected(tester, _sidebar, 'Hộ & Thành viên');
-      expect(_shownDestination(tester), AppDestination.household);
+      _expectSelected(tester, _sidebar, 'Hộ và Cài đặt');
+      expect(_shownDestination(tester), AppDestination.trash);
+      semantics.dispose();
+    });
+  });
+
+  group('the ⚙ button and the hub (Story 4.19)', () {
+    const hubButton = ValueKey('hub-button');
+
+    for (final (path, destination) in [
+      ('/home', AppDestination.home),
+      ('/book', AppDestination.book),
+      ('/reports', AppDestination.reports),
+      ('/accounts', AppDestination.accounts),
+      ('/accounts/funds', AppDestination.funds),
+    ]) {
+      testWidgets('$path: ⚙ at the end of the top bar, opens the hub with '
+          'no bottom bar, Back returns', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final router = await pumpShell(tester, location: path);
+        expect(_shownDestination(tester), destination);
+
+        final button = find.descendant(
+          of: _topBar,
+          matching: find.byKey(hubButton),
+        );
+        expect(button, findsOneWidget);
+        expect(find.byTooltip('Hộ và Cài đặt'), findsOneWidget);
+        // The last button of the bar.
+        final buttons = find.descendant(
+          of: _topBar,
+          matching: find.byType(IconButton),
+        );
+        expect(
+          tester.getTopLeft(button).dx,
+          tester.getTopLeft(buttons.last).dx,
+        );
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(currentPath(router), '/household');
+        expect(_bottomNav, findsNothing);
+        expect(find.byType(FabRecord), findsNothing);
+        expect(find.byType(HouseholdHub), findsOneWidget);
+        expect(find.byType(BackButton), findsOneWidget);
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(currentPath(router), path);
+        expect(_bottomNav, findsOneWidget);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('a hub screen has no bottom bar and Back returns to the hub', (
+      tester,
+    ) async {
+      final router = await pumpShell(tester, location: '/accounts');
+      await tester.tap(find.byKey(hubButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.navCategories));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/categories');
+      expect(_bottomNav, findsNothing);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/accounts');
+    });
+
+    testWidgets('Back with nothing below goes to Home, or to the hub', (
+      tester,
+    ) async {
+      final router = await pumpShell(tester, location: '/household');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/home');
+
+      router.go('/household/trash');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household');
+    });
+
+    testWidgets('the ⚙ is there for every role', (tester) async {
+      for (final role in HouseholdRole.values) {
+        await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+        );
+        expect(find.byKey(hubButton), findsOneWidget, reason: role.name);
+      }
+    });
+
+    testWidgets('the ⚙ stays on screen at 200% text and 360 wide', (
+      tester,
+    ) async {
+      for (final path in ['/home', '/book', '/reports', '/accounts']) {
+        await pumpShell(tester, location: path, textScale: 2);
+        expect(tester.takeException(), isNull, reason: path);
+        final box = tester.getRect(find.byKey(hubButton));
+        expect(box.right, lessThanOrEqualTo(compactSize.width), reason: path);
+        expect(box.left, greaterThanOrEqualTo(0), reason: path);
+      }
+    });
+
+    testWidgets('a viewer has four tabs: Tài khoản reads "tab 4 of 4"', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.viewer),
+        ),
+      );
+      expect(find.bySemanticsLabel('Tài khoản, tab 4 trên 4'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a writer: Tài khoản reads "tab 5 of 5"', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(tester);
+      expect(find.bySemanticsLabel('Tài khoản, tab 5 trên 5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Trang chủ, tab 1 trên 5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Báo cáo, tab 4 trên 5'), findsOneWidget);
       semantics.dispose();
     });
   });
@@ -848,34 +1021,37 @@ void main() {
                 continue;
               }
               if (destination == AppDestination.book) {
-                // The book since Story 3.10: no ledger here, so the Period
-                // card at 0 and the empty period.
+                // The book since Story 3.10: no ledger here, so the totals
+                // strip at 0 and the empty period.
                 expect(find.byType(BookBody), findsOneWidget);
-                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.byType(SummaryStrip), findsOneWidget);
                 expect(find.text(l10n.bookEmptyPeriodTitle), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.reports) {
                 // The reports since Story 4.6: no ledger here, so the
-                // card at 0 and "Không có Giao dịch trong khoảng này".
+                // strip at 0 and "Không có Giao dịch trong khoảng này".
                 expect(find.byType(ReportsBody), findsOneWidget);
-                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.byType(SummaryStrip), findsOneWidget);
                 expect(find.text(l10n.reportsEmptyTitle), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.home) {
                 // Home of the household since Story 2.1.
                 expect(find.byType(HomeBody), findsOneWidget);
-                expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+                expect(
+                  find.byKey(const ValueKey('period-card-eyebrow')),
+                  findsOneWidget,
+                );
                 continue;
               }
-              if (destination == AppDestination.household) {
+              if (destination == AppDestination.householdHub) {
                 // The hub since Story 2.3.
                 expect(find.byType(HouseholdHub), findsOneWidget);
                 expect(find.byType(EmptyState), findsNothing);
                 continue;
               }
-              if (destination == AppDestination.moneyAccounts) {
+              if (destination == AppDestination.accounts) {
                 // S24 since Story 3.4: no ledger here, so its own empty
                 // state, with the owner's button.
                 expect(find.byType(MoneyAccountsBody), findsOneWidget);
@@ -944,6 +1120,7 @@ void main() {
           );
           expect(tester.takeException(), isNull);
         }
+        await pumpShell(tester, locale: locale, textScale: 2);
         for (final tab in AppDestination.bottomTabs) {
           final label = _inBottomNav(find.text(tab.label(l10n)));
           expect(label, findsOneWidget);
@@ -978,20 +1155,20 @@ void main() {
     testWidgets('200% text at 360: a label keeps its size when selected', (
       tester,
     ) async {
-      double householdScale() => tester
-          .widget<Text>(_inBottomNav(find.text(en.navHousehold)))
+      double accountsScale() => tester
+          .widget<Text>(_inBottomNav(find.text(en.navAccounts)))
           .textScaler!
           .scale(1);
 
       await pumpShell(tester, locale: const Locale('en'), textScale: 2);
-      final atRest = householdScale();
+      final atRest = accountsScale();
       await pumpShell(
         tester,
-        location: '/household',
+        location: '/accounts',
         locale: const Locale('en'),
         textScale: 2,
       );
-      expect(householdScale(), atRest);
+      expect(accountsScale(), atRest);
     });
 
     testWidgets('a word too wide for its item is scaled down to fit', (
@@ -1028,7 +1205,7 @@ void main() {
     });
 
     testWidgets('bars are translucent and blurred by default', (tester) async {
-      await pumpShell(tester, location: '/household/funds');
+      await pumpShell(tester, location: '/accounts/funds');
       _expectBar(tester, _topBar, opacity: topAppBarOpacity, blurred: true);
       _expectBar(tester, _bottomNav, opacity: bottomNavOpacity, blurred: true);
     });
@@ -1036,7 +1213,7 @@ void main() {
     testWidgets('high contrast makes both bars solid surface, no blur', (
       tester,
     ) async {
-      await pumpShell(tester, location: '/household/funds', highContrast: true);
+      await pumpShell(tester, location: '/accounts/funds', highContrast: true);
       _expectBar(tester, _topBar, opacity: 1, blurred: false);
       _expectBar(tester, _bottomNav, opacity: 1, blurred: false);
     });
@@ -1088,7 +1265,7 @@ void main() {
     ]) {
       testWidgets('$name meets the tap target guidelines', (tester) async {
         final semantics = tester.ensureSemantics();
-        await pumpShell(tester, location: '/household/funds', size: size);
+        await pumpShell(tester, location: '/accounts/funds', size: size);
 
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -1098,7 +1275,7 @@ void main() {
   });
 
   group('record button by role (Story 2.2)', () {
-    const tabLabels = ['Trang chủ', 'Sổ', 'Báo cáo', 'Hộ'];
+    const tabLabels = ['Trang chủ', 'Sổ', 'Báo cáo', 'Tài khoản'];
 
     /// Expects the four-item bar of a member who may not record: every
     /// tab, no [+], nothing greyed out in its place.
@@ -1140,25 +1317,31 @@ void main() {
         });
       }
 
-      testWidgets('$name: screen readers go Trang chủ, Sổ, Báo cáo, Hộ', (
-        tester,
-      ) async {
-        final semantics = tester.ensureSemantics();
-        await pumpShell(
-          tester,
-          households: FakeHouseholdRepository.owner(household),
-        );
+      testWidgets(
+        '$name: screen readers go Trang chủ, Sổ, Báo cáo, Tài khoản',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await pumpShell(
+            tester,
+            households: FakeHouseholdRepository.owner(household),
+          );
 
-        final order = [
-          for (final node in tester.semantics.simulatedAccessibilityTraversal())
-            if (tabLabels.contains(node.label) &&
-                node.getSemanticsData().hasAction(SemanticsAction.tap))
-              node.label,
-        ];
-        expect(order, tabLabels);
-        expect(find.bySemanticsLabel('Ghi Giao dịch'), findsNothing);
-        semantics.dispose();
-      });
+          final spoken = [
+            for (final (index, label) in tabLabels.indexed)
+              '$label, tab ${index + 1} trên 4',
+          ];
+          final order = [
+            for (final node
+                in tester.semantics.simulatedAccessibilityTraversal())
+              if (spoken.contains(node.label) &&
+                  node.getSemanticsData().hasAction(SemanticsAction.tap))
+                node.label,
+          ];
+          expect(order, spoken);
+          expect(find.bySemanticsLabel('Ghi Giao dịch'), findsNothing);
+          semantics.dispose();
+        },
+      );
     }
 
     testWidgets('a locked editor keeps the "Người ghi" chip', (tester) async {
@@ -1276,7 +1459,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpShell(
         tester,
-        location: '/household/funds',
+        location: '/accounts/funds',
         households: FakeHouseholdRepository.owner(
           testHousehold(role: HouseholdRole.viewer),
         ),

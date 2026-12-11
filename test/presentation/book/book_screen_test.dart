@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,7 @@ import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_text.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -36,8 +37,8 @@ const Set<String> _goldenPlatforms = {'linux', 'windows'};
 String _money(int minor, AmountTone tone) =>
     formatSignedMoney(Money(minor, 'VND'), tone, AppLanguage.vi);
 
-Finder _inPeriodCard(Finder matching) =>
-    find.descendant(of: find.byType(PeriodCard), matching: matching);
+Finder _inSummaryStrip(Finder matching) =>
+    find.descendant(of: find.byType(SummaryStrip), matching: matching);
 
 Finder _inHeader(Finder matching) =>
     find.descendant(of: find.byType(DayGroupHeader), matching: matching);
@@ -57,12 +58,14 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('a screen without actions has none in its top bar', (
+  testWidgets('a screen without actions has only the ⚙ in its top bar', (
     tester,
   ) async {
     await pumpBook(tester, location: '/home');
 
-    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, isNull);
+    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, [
+      isA<HubButton>(),
+    ]);
     expect(find.byKey(const ValueKey('book-more')), findsNothing);
   });
 
@@ -110,30 +113,29 @@ void main() {
     });
   }
 
-  testWidgets('one day: the Period card, the day heading with today and its '
+  testWidgets('one day: the totals strip, the day heading with today and its '
       'totals, the rows newest first, no fee row', (tester) async {
     await pumpBook(tester, size: tallCompactSize);
 
     expect(find.byType(BookBody), findsOneWidget);
     expect(
-      _inPeriodCard(find.text(_money(5000000, AmountTone.income))),
+      _inSummaryStrip(find.text(_money(5000000, AmountTone.income))),
       findsOneWidget,
     );
     expect(
-      _inPeriodCard(find.text(_money(395300, AmountTone.expense))),
+      _inSummaryStrip(find.text(_money(395300, AmountTone.expense))),
       findsOneWidget,
     );
     expect(
-      _inPeriodCard(
+      _inSummaryStrip(
         find.text(formatMoney(const Money(4604700, 'VND'), AppLanguage.vi)),
       ),
       findsOneWidget,
     );
-    expect(_inPeriodCard(find.text(vi.homePeriodScopeTransfers)), findsOne);
-    expect(
-      _inPeriodCard(find.text(vi.homePeriodScopePrivateFunds)),
-      findsOneWidget,
-    );
+    // The scope note leaves the pinned strip: it opens the list.
+    expect(_inSummaryStrip(find.text(vi.scopeNoteLine)), findsNothing);
+    expect(find.text(vi.scopeNoteLine), findsOne);
+    expect(find.byKey(const ValueKey('scope-note-info')), findsOneWidget);
 
     expect(find.byType(DayGroupHeader), findsOneWidget);
     expect(_inHeader(find.text('24')), findsOneWidget);
@@ -154,7 +156,7 @@ void main() {
     // The day heading sits above its rows.
     expect(
       tester.getBottomLeft(find.byType(DayGroupHeader)).dy,
-      lessThan(tester.getTopLeft(bookRow('tx-chi')).dy),
+      lessThanOrEqualTo(tester.getTopLeft(bookRow('tx-chi')).dy),
     );
   });
 
@@ -266,13 +268,19 @@ void main() {
       testHousehold(periodStartDay: 5),
     );
     await pumpBook(tester, households: households);
-    expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data,
+      '05/11/2026 – 04/12/2026',
+    );
 
     households.emit([testHousehold(periodStartDay: 25)]);
     await tester.pumpAndSettle();
 
-    expect(_inPeriodCard(find.text('25/10/2026 – 24/11/2026')), findsOneWidget);
-    expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data,
+      '25/10/2026 – 24/11/2026',
+    );
+    expect(_inSummaryStrip(find.text('05/11/2026 – 04/12/2026')), findsNothing);
   });
 
   testWidgets('the day heading is a heading and a button for who may record; '
@@ -388,7 +396,7 @@ void main() {
 
     expect(_rowIds(tester), ['tx-chi', 'tx-ck', 'tx-thu']);
     expect(
-      _inPeriodCard(find.text(_money(395300, AmountTone.expense))),
+      _inSummaryStrip(find.text(_money(395300, AmountTone.expense))),
       findsOneWidget,
     );
   });
@@ -406,7 +414,7 @@ void main() {
       expect(find.byType(BookSkeleton), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.byType(TransactionRow), findsNothing);
-      expect(find.byType(PeriodCard), findsNothing);
+      expect(find.byType(SummaryStrip), findsNothing);
       expect(find.bySemanticsLabel(vi.bookLoading), findsOneWidget);
       expect(vi.bookLoading, 'Đang tải Sổ');
       final fade = find.descendant(
@@ -472,9 +480,9 @@ void main() {
         ledger: TestLedger(bookLedger(const [])),
       );
 
-      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(find.byType(SummaryStrip), findsOneWidget);
       expect(
-        _inPeriodCard(find.text(_money(0, AmountTone.income))),
+        _inSummaryStrip(find.text(_money(0, AmountTone.income))),
         findsNWidgets(3),
       );
       expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
@@ -600,6 +608,31 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         'goldens/${Platform.operatingSystem}/book_day_compact_dark.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('S13 compact dark golden, sakura: one day', (tester) async {
+    await pumpBook(
+      tester,
+      brightness: Brightness.dark,
+      colorTheme: FlexScheme.sakura,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_day_compact_dark_sakura.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('S13 compact light golden at 200% text: one day', (tester) async {
+    await pumpBook(tester, textScale: 2);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_day_compact_200.png',
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));

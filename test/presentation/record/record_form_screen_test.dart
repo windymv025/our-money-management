@@ -127,9 +127,9 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
-      recordDate,
       recordNote,
       recordTags,
+      recordDate,
     ];
     for (var i = 1; i < order.length; i++) {
       expect(top(order[i]), greaterThan(top(order[i - 1])), reason: '$i');
@@ -159,8 +159,8 @@ void main() {
     expect(_focused([recordAmount]), recordAmount);
   });
 
-  testWidgets('Tab goes amount → Danh mục → Tài khoản tiền → Ngày giờ → '
-      'Ghi chú → Tag → Lưu; Shift+Tab from the amount reaches the type', (
+  testWidgets('Tab goes amount → Danh mục → Tài khoản tiền → Ghi chú → Tag → '
+      'Ảnh → Ngày giờ → Lưu; Shift+Tab from the amount reaches the type', (
     tester,
   ) async {
     seedLastUsed(server, walletId);
@@ -175,15 +175,16 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
+      recordNote,
+      recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordSave,
     ];
     final seen = <Key?>[_focused(keys)];
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 9; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       seen.add(_focused(keys));
@@ -192,11 +193,12 @@ void main() {
       recordAmount,
       recordCategory,
       recordAccount,
+      recordNote,
+      recordTags,
+      recordPhotos,
       recordDatePrev,
       recordDate,
       recordDateNext,
-      recordNote,
-      recordTags,
       recordSave,
     ]);
     await tapShown(tester, find.byKey(recordAmount));
@@ -286,7 +288,7 @@ void main() {
     expect(created['category_id'], salaryId);
     expect(created['account_id'], bankId);
     expect(_snackText(tester).data, vi.recordSaved('Thu', _vnd(5000000)));
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickIncome));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickIncome));
     expect(button.focusNode!.hasFocus, isTrue);
   });
 
@@ -756,7 +758,7 @@ void main() {
 
     expect(find.byType(RecordFormPanel), findsNothing);
     expect(_snackText(tester).data, vi.recordSaved('Chi', _vnd(5000)));
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickExpense));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickExpense));
     expect(button.focusNode!.hasFocus, isTrue);
   });
 

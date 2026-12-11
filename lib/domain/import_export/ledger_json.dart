@@ -12,6 +12,7 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -321,6 +322,18 @@ String encodeLedgerJson(
           'deleted_at': _momentOrNull(plan.deletedAt),
         },
     ],
+    'day_notes': [
+      for (final note in _byId(snapshot.dayNotes, (n) => n.id))
+        {
+          'id': note.id,
+          'occurred_on': note.occurredOn,
+          'text': note.text,
+          'color': note.color,
+          'created_by': note.createdBy,
+          'edited_at': _moment(note.editedAt),
+          'deleted_at': _momentOrNull(note.deletedAt),
+        },
+    ],
     'history': [
       for (final entry in _byId(snapshot.history, (h) => h.id))
         {
@@ -433,6 +446,7 @@ final class _Reader {
           document,
           'installment_plans',
         ).map(_installmentPlan),
+        dayNotes: _optionalList(document, 'day_notes').map(_dayNote),
         history: _list(document, 'history').map(_historyEntry),
         privateZone: defaultReceivingFundId == null
             ? null
@@ -642,6 +656,23 @@ final class _Reader {
       deletedAt: _momentOrNullOf(map, 'deleted_at'),
     );
     return switch (validateInstallmentPlan(plan)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
+  DayNote _dayNote(Object? value) {
+    final map = _object(value);
+    final note = DayNote(
+      id: _string(map, 'id'),
+      occurredOn: _string(map, 'occurred_on'),
+      text: _string(map, 'text'),
+      color: _stringOrNull(map, 'color'),
+      createdBy: _string(map, 'created_by'),
+      editedAt: _momentOf(map, 'edited_at'),
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateDayNote(note)) {
       Ok(:final value) => value,
       Err() => _invalid(),
     };

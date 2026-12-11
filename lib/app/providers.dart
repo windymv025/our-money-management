@@ -1,4 +1,5 @@
 import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
@@ -8,19 +9,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
+import 'package:our_money/data/memory/memory_app_lock_repository.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/applock/app_lock.dart';
+import 'package:our_money/domain/applock/app_lock_repository.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
+import 'package:our_money/domain/attachments/attachment_uploader.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/budgets/budget_use_cases.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
@@ -37,6 +45,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
+import 'package:our_money/domain/reminders/reminder_settings_repository.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
@@ -48,6 +57,7 @@ import 'package:our_money/domain/sync/sync_issues.dart'
     show syncReview;
 import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
 import 'package:our_money/domain/templates/template_use_cases.dart';
+import 'package:our_money/domain/transactions/bulk_edit.dart';
 import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
@@ -55,8 +65,11 @@ import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
+import 'package:our_money/services/app_shortcuts.dart';
+import 'package:our_money/services/attachment_storage.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
@@ -64,9 +77,22 @@ import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/file_picker/system_import_file_picker.dart';
 import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
+import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
+import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
+import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
+import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
+import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
+import 'package:our_money/services/pending_photo_store.dart';
+import 'package:our_money/services/photo_compressor.dart';
+import 'package:our_money/services/photo_picker.dart';
+import 'package:our_money/services/photo_saver.dart';
 import 'package:our_money/services/push_service.dart';
+import 'package:our_money/services/quick_notification.dart';
+import 'package:our_money/services/quick_record_surface.dart';
+import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:our_money/services/secure_window.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -585,6 +611,14 @@ AppLanguage appLanguage(Ref ref) => appLanguageFor(
   deviceLanguageCodes: ref.watch(deviceLanguagesProvider),
 );
 
+/// How category icons are coloured (`category_icon_style`, Story 4.21): the
+/// signed-in user's choice, [CategoryIconStyle.byCategory] until they choose
+/// or for a value this app does not know. Every `CategoryIcon` watches it, so
+/// a change shows at once on every screen.
+@Riverpod(keepAlive: true)
+CategoryIconStyle categoryIconStyle(Ref ref) =>
+    ref.watch(currentUserSettingsProvider.select((s) => s.categoryIconStyle));
+
 /// Keeps the language of the Firebase Auth emails (verification, password
 /// reset) in line with the language the app is shown in.
 ///
@@ -770,10 +804,26 @@ Stream<bool> isOnline(Ref ref) =>
 LocalDataRepository localDataRepository(Ref ref) =>
     throw UnimplementedError('localDataRepositoryProvider must be overridden.');
 
-/// The app's single [PushService]: [NoopPushService] until push
-/// notifications exist (Story 12.3).
+/// The app's single [PushService] (Story 12.3): removes this browser's Web
+/// Push token, from the reminder settings of this device and from the
+/// browser. Nothing to remove where the reminder is not Web Push.
 @Riverpod(keepAlive: true)
-PushService pushService(Ref ref) => const NoopPushService();
+PushService pushService(Ref ref) => DevicePushService(
+  scheduler: ref.watch(reminderSchedulerProvider),
+  clearStoredToken: () async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    final id = await ref.read(deviceIdStoreProvider).read();
+    // No token in the document: nothing to remove (and no document to
+    // update, which the rules refuse).
+    final saved = await ref
+        .read(reminderSettingsRepositoryProvider)
+        .watch(uid, id)
+        .first;
+    if (saved.pushToken == null) return;
+    await ref.read(reminderSettingsRepositoryProvider).clearPushToken(uid, id);
+  },
+);
 
 /// Reloads the web page; does nothing on other platforms.
 typedef PageReloader = void Function();
@@ -804,6 +854,62 @@ AppRestarter appRestarter(Ref ref) =>
 @Riverpod(keepAlive: true)
 HomeScreenHintService homeScreenHintService(Ref ref) =>
     const NoHomeScreenHintService();
+
+/// Where the device keeps the app lock (FR-2, Story 12.1): in memory by
+/// default; `bootstrap` overrides it with `shared_preferences`. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+AppLockRepository appLockRepository(Ref ref) => MemoryAppLockRepository();
+
+/// The app lock read from the device before the app runs, so the first frame
+/// is already covered: `null` (no lock) by default; `bootstrap` overrides it.
+@Riverpod(keepAlive: true)
+AppLockConfig? initialAppLock(Ref ref) => null;
+
+/// The device's biometrics, for the app lock: none by default; `bootstrap`
+/// overrides it. Tests override it.
+@Riverpod(keepAlive: true)
+BiometricAuthenticator biometricAuthenticator(Ref ref) =>
+    const NoBiometricAuthenticator();
+
+/// The Android window protection of the app lock (`FLAG_SECURE`): none by
+/// default; `bootstrap` overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+SecureWindow secureWindow(Ref ref) => const NoSecureWindow();
+
+/// The daily reminder of this device (Story 12.2): no local reminders by
+/// default (web, tests); `bootstrap` overrides it on Android. Tests override
+/// it.
+@Riverpod(keepAlive: true)
+ReminderScheduler reminderScheduler(Ref ref) => const NoReminderScheduler();
+
+/// The surface outside the app that starts a quick record, the Android widget
+/// (Story 12.4): none by default; `bootstrap` overrides it on Android. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+QuickRecordSurface quickRecordSurface(Ref ref) => const NoQuickRecordSurface();
+
+/// The shortcuts of the app icon (Story 12.8): none by default; `bootstrap`
+/// overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+AppShortcuts appShortcuts(Ref ref) => const NoAppShortcuts();
+
+/// The ongoing quick-record notification (Story 12.6): none by default;
+/// `bootstrap` overrides it on Android. Tests override it.
+@Riverpod(keepAlive: true)
+QuickNotification quickNotification(Ref ref) => const NoQuickNotification();
+
+/// Where the reminder of this user on this device is kept
+/// (`users/{uid}/devices/{deviceId}`): in memory by default; `bootstrap`
+/// overrides it with the Firestore adapter. Tests override it.
+@Riverpod(keepAlive: true)
+ReminderSettingsRepository reminderSettingsRepository(Ref ref) =>
+    MemoryReminderSettingsRepository();
+
+/// Where this device keeps its ID (a UUID v7): a fixed one by default;
+/// `bootstrap` overrides it with `shared_preferences`. Tests override it.
+@Riverpod(keepAlive: true)
+DeviceIdStore deviceIdStore(Ref ref) => const MemoryDeviceIdStore();
 
 /// The app's single [FeatureFlags]: [BundledFeatureFlags] (the bundled
 /// defaults) unless `bootstrap` overrides it with Remote Config. Tests
@@ -999,6 +1105,18 @@ TransactionUseCases? transactionUseCases(Ref ref) {
   );
 }
 
+/// The bulk edit use case (Story 11.2) on the [ledgerWriterProvider] for the
+/// user of the [ledgerScopeProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+BulkEditTransactions? bulkEditTransactions(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  if (writer == null) return null;
+  return BulkEditTransactions(
+    writer,
+    uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
+}
+
 /// The transaction template use cases (Story 3.14) on the
 /// [ledgerWriterProvider]: `null` while there is no writer.
 @Riverpod(keepAlive: true)
@@ -1013,6 +1131,14 @@ TemplateUseCases? templateUseCases(Ref ref) {
 BudgetUseCases? budgetUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : BudgetUseCases(writer);
+}
+
+/// The day note use cases (Story 11.3) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+DayNoteUseCases? dayNoteUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : DayNoteUseCases(writer);
 }
 
 /// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:
@@ -1310,4 +1436,134 @@ RecurringGenerator? recurringGenerator(Ref ref) {
   );
   ref.onDispose(() => unawaited(generator.dispose()));
   return generator;
+}
+
+/// The camera and gallery of the record form (Story 11.4). Tests override it.
+@Riverpod(keepAlive: true)
+PhotoPicker photoPicker(Ref ref) => const SystemPhotoPicker();
+
+/// Shrinks a receipt photo before it is kept and uploaded (Story 11.4).
+/// Tests override it.
+@Riverpod(keepAlive: true)
+PhotoCompressor photoCompressor(Ref ref) => const ImagePhotoCompressor();
+
+/// Saves a receipt photo to the device (Story 11.4). Tests override it.
+@Riverpod(keepAlive: true)
+PhotoSaver photoSaver(Ref ref) => const FilePickerPhotoSaver();
+
+/// Where the compressed bytes of a photo wait for their upload (Story 11.4):
+/// files in the app folder, memory on the web. Tests override it.
+@Riverpod(keepAlive: true)
+PendingPhotoStore pendingPhotoStore(Ref ref) => createPendingPhotoStore();
+
+/// The file store of receipt photos (Story 11.4): nothing until `bootstrap`
+/// overrides it with Cloud Storage. Tests override it.
+@Riverpod(keepAlive: true)
+AttachmentStorage attachmentStorage(Ref ref) => const NoAttachmentStorage();
+
+/// The photos shown so far, by attachment ID, so a thumbnail does not read
+/// its file again each time it is built; at most [attachmentBytesCacheSize].
+/// A new ledger scope (sign-out, another household or user) starts it empty,
+/// so no photo of a private zone outlives its holder's session.
+@Riverpod(keepAlive: true)
+Map<String, Uint8List> attachmentBytesCache(Ref ref) {
+  ref.watch(ledgerScopeProvider);
+  return {};
+}
+
+/// How many photos [attachmentBytesCacheProvider] keeps.
+const int attachmentBytesCacheSize = 40;
+
+/// The bytes of receipt photo [id]: the ones kept on the device while the
+/// upload waits, otherwise the file at [path] in Storage; `null` when
+/// neither can be read (offline and never opened). [status] is the wire name
+/// of the photo status: a change (it became uploaded) reads again.
+@riverpod
+Future<Uint8List?> attachmentBytes(
+  Ref ref,
+  String id,
+  String path,
+  String status,
+) async {
+  final cache = ref.watch(attachmentBytesCacheProvider);
+  final cached = cache[id];
+  if (cached != null) return cached;
+  final pending = ref.watch(pendingPhotoStoreProvider);
+  var bytes = await pending.read(id);
+  if (bytes == null && status == AttachmentStatus.pendingMove.wireName) {
+    // A photo moved before its upload finished: its bytes wait on the
+    // device under the ID of the document it moved from (`path` is that
+    // document's file).
+    final from = ref
+        .read(ledgerStoreProvider)
+        ?.current
+        .snapshot
+        .attachments
+        .where((other) => other.path == path)
+        .firstOrNull;
+    if (from != null) bytes = await pending.read(from.id);
+  }
+  bytes ??= await ref.watch(attachmentStorageProvider).download(path);
+  if (bytes != null) {
+    cache[id] = bytes;
+    while (cache.length > attachmentBytesCacheSize) {
+      cache.remove(cache.keys.first);
+    }
+  }
+  return bytes;
+}
+
+/// Uploads the receipt photos this device holds ([AttachmentUploader], Story
+/// 11.4); `null` while there is no [backgroundTaskRunnerProvider],
+/// [ledgerWriterProvider] or ledger scope, and while the user may not record
+/// transactions (a viewer, or writes locked), whose writes the rules would
+/// refuse. A new household, user or right, or sign-out, disposes the old one.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+AttachmentUploader? attachmentUploader(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final household = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value == null
+          ? null
+          : (
+              id: household.value!.id,
+              canRecord: household.value!.can(
+                HouseholdPermission.recordTransactions,
+              ),
+            ),
+    ),
+  );
+  if (runner == null ||
+      store == null ||
+      writer == null ||
+      scope == null ||
+      household == null ||
+      !household.canRecord ||
+      household.id != scope.householdId) {
+    return null;
+  }
+  final uploader = AttachmentUploader(
+    store: store,
+    runner: runner,
+    writer: writer,
+    storage: ref.watch(attachmentStorageProvider),
+    photos: ref.watch(pendingPhotoStoreProvider),
+    uid: scope.uid,
+    online: ref.watch(connectivityServiceProvider).watchOnline(),
+  );
+  ref.onDispose(() => unawaited(uploader.dispose()));
+  return uploader;
+}
+
+/// The IDs of the receipt photos this device could not upload (Story 11.4):
+/// "Chưa tải được" with a retry. Empty while there is no uploader.
+@Riverpod(keepAlive: true)
+Stream<Set<String>> attachmentFailures(Ref ref) {
+  final uploader = ref.watch(attachmentUploaderProvider);
+  return uploader == null ? Stream.value(const {}) : uploader.watchFailed();
 }

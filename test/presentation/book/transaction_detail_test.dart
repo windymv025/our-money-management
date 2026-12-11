@@ -50,6 +50,7 @@ const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
 const ValueKey<String> _edit = ValueKey('transaction-detail-edit');
 const ValueKey<String> _delete = ValueKey('transaction-detail-delete');
+const ValueKey<String> _copy = ValueKey('transaction-detail-copy');
 const ValueKey<String> _repin = ValueKey('transaction-detail-repin');
 const ValueKey<String> _privateReason = ValueKey(
   'transaction-detail-private-reason',
@@ -275,9 +276,10 @@ void main() {
     }
     expect(_inDetail(find.text('#chợ')), findsOneWidget);
     expect(_inDetail(find.textContaining(RegExp('^Lan · '))), findsOneWidget);
-    expect(_inDetail(find.textContaining(RegExp('^Minh · '))), findsOneWidget);
+    expect(_inDetail(find.textContaining(RegExp('^Minh · '))), findsNothing);
     expect(_inDetail(find.text(vi.transactionDetailCreatedBy)), findsOneWidget);
-    expect(_inDetail(find.text(vi.transactionDetailEditedBy)), findsOneWidget);
+    // Who edited last is in "Lịch sử sửa" only (Story 4.17).
+    expect(find.text('Người sửa cuối'), findsNothing);
     expect(_inDetail(find.text(vi.recordFromLabel)), findsNothing);
     semantics.dispose();
   });
@@ -288,20 +290,149 @@ void main() {
       await pumpDetail(tester, role: role);
       for (final key in [_edit, _delete]) {
         expect(find.byKey(key), findsOneWidget, reason: '$role');
-        await tester.ensureVisible(find.byKey(key));
-        expect(
-          tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed,
-          isNotNull,
-        );
+        expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
       }
-      expect(find.text(vi.transactionDetailEdit), findsOneWidget);
-      expect(find.text(vi.commonDelete), findsOneWidget);
+      // Icon buttons of the top bar, read as "Sửa/Xoá Giao dịch".
+      expect(find.byTooltip(vi.transactionDetailEdit), findsOneWidget);
+      expect(find.byTooltip(vi.transactionDetailDelete), findsOneWidget);
+      expect(find.text(vi.commonDelete), findsNothing);
     }
 
     await pumpDetail(tester, role: HouseholdRole.viewer);
     expect(_detail, findsOneWidget);
     expect(find.byKey(_edit), findsNothing);
     expect(find.byKey(_delete), findsNothing);
+  });
+
+  testWidgets('"Sao chép Giao dịch" (Story 11.1): a recorder sees it with a '
+      'menu of two choices, a viewer does not; none for a fee', (tester) async {
+    for (final role in [HouseholdRole.owner, HouseholdRole.editor]) {
+      await pumpDetail(tester, role: role);
+      expect(find.byKey(_copy), findsOneWidget, reason: '$role');
+      expect(find.byTooltip(vi.transactionDetailCopy), findsOneWidget);
+      await tester.tap(find.byKey(_copy));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.transactionCopyKeepDate), findsOneWidget);
+      expect(find.text(vi.transactionCopyToday), findsOneWidget);
+    }
+
+    await pumpDetail(tester, role: HouseholdRole.viewer);
+    expect(find.byKey(_copy), findsNothing);
+
+    await pumpDetail(tester, id: 'tx-ck-fee');
+    expect(find.byKey(_copy), findsNothing);
+  });
+
+  testWidgets('"Sao chép" opens S11 as a copy', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(_copy));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(vi.transactionCopyKeepDate));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.recordCopyTitle), findsOneWidget);
+  });
+
+  for (final (label, keep) in [
+    ('Giữ ngày gốc', true),
+    ('Lấy hôm nay', false),
+  ]) {
+    testWidgets('"$label" pushes a copy location '
+        '${keep ? 'with' : 'without'} keepDate=1', (tester) async {
+      final router = await pumpDetail(tester);
+      await tester.tap(find.byKey(_copy));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(keep ? vi.transactionCopyKeepDate : vi.transactionCopyToday),
+      );
+      await tester.pumpAndSettle();
+      final location = router.state.uri.toString();
+      expect(location, contains('copy=tx-chi'));
+      expect(location.contains('keepDate=1'), keep);
+    });
+  }
+
+  testWidgets('a balance adjustment has no copy button', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'tx-adj',
+      ledger: TestLedger(
+        bookLedger([
+          (_taggedExpense as Expense).copyWith(
+            id: 'tx-adj',
+            origin: TransactionOrigin.adjustment,
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_copy), findsNothing);
+  });
+
+  testWidgets("a transaction on another member's private fund can be copied "
+      'but not changed', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'to-pf',
+      ledger: TestLedger(
+        bookLedger([
+          (bookTransfer as Transfer).copyWith(
+            id: 'to-pf',
+            to: const AccountRef.privateFundOf('m-lan'),
+            createdBy: 'uid-lan',
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_copy), findsOneWidget);
+    expect(find.byKey(_edit), findsNothing);
+    expect(find.byKey(_delete), findsNothing);
+  });
+
+  testWidgets('"Sửa Giao dịch" and "Xoá Giao dịch" are icon buttons in the top '
+      'bar, after the title, and not in the body (Story 4.17)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpDetail(tester);
+
+    final bar = find.byType(AppTopBar);
+    expect(
+      find.descendant(of: bar, matching: find.byKey(_edit)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: bar, matching: find.byKey(_delete)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _detail, matching: find.byKey(_edit)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: _detail, matching: find.byKey(_delete)),
+      findsNothing,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(_edit)).dx,
+      greaterThan(tester.getTopLeft(find.text(vi.transactionDetailTitle)).dx),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(_delete)).dx,
+      greaterThan(tester.getTopLeft(find.byKey(_edit)).dx),
+    );
+    expect(
+      tester.getSemantics(find.byTooltip(vi.transactionDetailEdit)).tooltip,
+      contains(vi.transactionDetailEdit),
+    );
+    expect(
+      tester.getSemantics(find.byTooltip(vi.transactionDetailDelete)).tooltip,
+      contains(vi.transactionDetailDelete),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a viewer has no gap in the top bar: only the title', (
+    tester,
+  ) async {
+    await pumpDetail(tester, role: HouseholdRole.viewer);
+    expect(tester.getSize(find.byType(TransactionDetailActions)), Size.zero);
   });
 
   testWidgets('a transfer with a fee: Nguồn, Đích, "3.300 ₫ · Phí", no '

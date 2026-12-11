@@ -38,8 +38,8 @@ const double _itemsTopPadding = AppSpacing.spaceSm;
 /// transparent and lets taps beside the button through.
 const double _fabOverhang = -(_itemsTopPadding + fabRecordOffsetY);
 
-/// DESIGN `bottom-nav`: Trang chủ · Sổ · `[+]` · Báo cáo · Hộ on compact and
-/// medium windows.
+/// DESIGN `bottom-nav`: Trang chủ · Sổ · `[+]` · Báo cáo · Tài khoản on compact
+/// and medium windows.
 ///
 /// The selected tab ([currentIndex], an index into
 /// [AppDestination.bottomTabs]) has the `primary` pill behind its filled
@@ -86,14 +86,21 @@ class AppBottomNav extends StatelessWidget {
     // The strip above the bar that the raised record button needs.
     final overhang = onRecord == null ? 0.0 : _fabOverhang;
 
-    Widget item(int index, double sortOrder) => Expanded(
-      child: _BottomNavItem(
-        destination: tabs[index],
-        selected: index == currentIndex,
-        sortOrder: sortOrder,
-        onTap: () => onTabSelected(index),
-      ),
-    );
+    // The record button's slot counts as a tab place: "tab 5 of 5".
+    final slotCount = onRecord == null ? tabs.length : tabs.length + 1;
+    Widget item(int index, double sortOrder) {
+      final slot = onRecord != null && index >= 2 ? index + 2 : index + 1;
+      return Expanded(
+        child: _BottomNavItem(
+          destination: tabs[index],
+          selected: index == currentIndex,
+          sortOrder: sortOrder,
+          position: slot,
+          count: slotCount,
+          onTap: () => onTabSelected(index),
+        ),
+      );
+    }
 
     final background = DecoratedBox(
       decoration: BoxDecoration(boxShadow: context.appElevation.barBottom),
@@ -184,24 +191,31 @@ class _BottomNavItem extends StatelessWidget {
     required this.destination,
     required this.selected,
     required this.sortOrder,
+    required this.position,
+    required this.count,
     required this.onTap,
   });
 
   final AppDestination destination;
   final bool selected;
   final double sortOrder;
+
+  /// The place of the tab among the [count] places of the bar, from 1.
+  final int position;
+  final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final label = destination.label(AppLocalizations.of(context));
+    final l10n = AppLocalizations.of(context);
+    final label = destination.label(l10n);
     const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     return Semantics(
       container: true,
       button: true,
       selected: selected,
-      label: label,
+      label: l10n.navTabPosition(label, position, count),
       sortKey: OrdinalSortKey(sortOrder),
       child: FocusRing(
         borderRadius: radius,

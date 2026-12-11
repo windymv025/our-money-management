@@ -211,16 +211,14 @@ void main() {
     expect(_create, findsNothing);
   });
 
-  testWidgets('expanded: the sidebar shows Settings selected, and Settings '
-      'links to the recurring transactions', (tester) async {
+  testWidgets('expanded: the sidebar shows Hộ và Cài đặt selected, and the '
+      'hub links to the recurring transactions', (tester) async {
     final router = await _pump(tester, _seeded(), size: expandedSize);
     expect(find.byType(RecurringBody), findsOneWidget);
     final sidebar = tester.widget<AppSidebarNav>(find.byType(AppSidebarNav));
-    expect(sidebar.selected, AppDestination.settings);
+    expect(sidebar.selected, AppDestination.householdHub);
 
-    router.go(AppDestination.settings.path);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(_vi.navRecurring));
+    router.go(AppDestination.householdHub.path);
     await tester.pumpAndSettle();
     await tester.tap(find.text(_vi.navRecurring));
     await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -115,6 +116,77 @@ void main() {
     }
   }
 
+  // Story 4.13: the pairs of the totals strip, the scope note and the hairline
+  // of the day block, in every theme, light and dark.
+  for (final theme in colorThemes) {
+    for (final brightness in Brightness.values) {
+      test('${theme.name} ${brightness.name}: strip, scope note and day '
+          'block contrast', () {
+        final base = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        final colors = base.withColorScheme(
+          colorSchemeFor(theme.scheme, brightness),
+        );
+        for (final (name, foreground, background, minimum) in [
+          (
+            'strip label',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLow,
+            4.5,
+          ),
+          ('strip Thu', colors.incomeText, colors.surfaceContainerLow, 4.5),
+          (
+            'strip Chi and a negative Còn lại',
+            colors.expenseText,
+            colors.surfaceContainerLow,
+            4.5,
+          ),
+          ('strip Còn lại', colors.onSurface, colors.surfaceContainerLow, 4.5),
+          // Story 4.16: the bar under the chosen Chi or Thu cell.
+          (
+            'selected cell bar of the strip',
+            colors.primary,
+            colors.surfaceContainerLow,
+            3.0,
+          ),
+          ('scope note text', colors.onSurfaceVariant, colors.surface, 4.5),
+          (
+            'scope note text on a card',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          ('info icon', colors.onSurfaceVariant, colors.surface, 3.0),
+          (
+            'row meta on the day block',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          (
+            'row amount on the day block',
+            colors.expenseText,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          (
+            'the hairline is seen on the day block',
+            colors.outlineVariant,
+            colors.surfaceContainerLowest,
+            1.1,
+          ),
+        ]) {
+          expect(
+            contrastRatio(foreground, background),
+            greaterThanOrEqualTo(minimum),
+            reason: '$name in ${theme.name} ${brightness.name}',
+          );
+        }
+      });
+    }
+  }
+
   test('the meaning tokens do not change with the theme', () {
     for (final theme in colorThemes) {
       final colors = AppColors.light.withColorScheme(
@@ -137,6 +209,69 @@ void main() {
           AppColors.light[key],
           reason: '$key in ${theme.name}',
         );
+      }
+    }
+  });
+
+  // Story 4.14: the count badge of the filter button, `on-primary` on
+  // `primary`, in every theme, light and dark.
+  for (final theme in colorThemes) {
+    for (final brightness in Brightness.values) {
+      test('${theme.name} ${brightness.name}: the filter badge contrast', () {
+        final base = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        final colors = base.withColorScheme(
+          colorSchemeFor(theme.scheme, brightness),
+        );
+        expect(
+          contrastRatio(colors.onPrimary, colors.primary),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
+  }
+
+  // The group headings of the settings lists (`settings-row`
+  // `groupHeaderColor`) are `primary` on the screen background.
+  group('settings group heading, primary on the screen', () {
+    for (final theme in colorThemes.where((theme) => !theme.paid)) {
+      for (final brightness in Brightness.values) {
+        test('${theme.name}, ${brightness.name}', () {
+          final built = buildAppTheme(brightness, colorTheme: theme.scheme);
+          final colors = built.extension<AppColors>()!;
+          expect(
+            contrastRatio(colors.primary, built.scaffoldBackgroundColor),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
+      }
+    }
+  });
+
+  // The text of the announcement banner (`announcement-banner`, Story 12.9)
+  // sits on `surface-container-low`: the title in `on-surface`, the body in
+  // `on-surface-variant`, the button and the icon in `primary`.
+  group('announcement-banner text, in every free colour theme', () {
+    for (final theme in colorThemes.where((theme) => !theme.paid)) {
+      for (final brightness in Brightness.values) {
+        test('${theme.name}, ${brightness.name}', () {
+          final built = buildAppTheme(brightness, colorTheme: theme.scheme);
+          final colors = built.extension<AppColors>()!;
+          for (final foreground in [
+            colors.onSurface,
+            colors.onSurfaceVariant,
+            colors.primary,
+          ]) {
+            expect(
+              contrastRatio(foreground, colors.surfaceContainerLow),
+              greaterThanOrEqualTo(4.5),
+            );
+          }
+          // The border only frames the card: 3:1 for a boundary is not
+          // asked of a card with its own fill; the ✕ in on-surface-variant
+          // is covered above.
+        });
       }
     }
   });

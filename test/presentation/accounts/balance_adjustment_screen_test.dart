@@ -26,6 +26,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 
+import '../../support/account_detail_actions.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
@@ -37,7 +38,7 @@ import '../../support/shell_harness.dart';
 /// (CI).
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
-const String _detailPath = '/household/accounts/$bookWalletId';
+const String _detailPath = '/accounts/$bookWalletId';
 
 const String _adjustPath = '/money-account/adjust/$bookWalletId';
 
@@ -121,7 +122,7 @@ void main() {
     final server = _server();
     final router = await _pump(tester, server);
 
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
     expect(currentPath(router), _adjustPath);
     expect(find.byType(BalanceAdjustmentScreen), findsOneWidget);
     expect(find.text(vi.balanceAdjustmentTitle), findsOneWidget);
@@ -178,7 +179,7 @@ void main() {
   ) async {
     final server = _server();
     await _pump(tester, server);
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
 
     await typeOnKeypad(tester, '−20k');
     await tester.pumpAndSettle();
@@ -210,7 +211,7 @@ void main() {
     final server = _server();
     final router = await _pump(tester, server);
     server.reachable = false;
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
 
     await typeOnKeypad(tester, '1100k');
     await tester.pumpAndSettle();
@@ -273,7 +274,7 @@ void main() {
     tester,
   ) async {
     final router = await _pump(tester, _server());
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
     await typeOnKeypad(tester, '5');
 
     await tester.tap(find.byIcon(Symbols.close_rounded));
@@ -292,7 +293,7 @@ void main() {
 
   testWidgets('✕ before typing closes at once', (tester) async {
     final router = await _pump(tester, _server());
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
 
     await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
@@ -354,18 +355,18 @@ void main() {
     final router = await _pump(
       tester,
       server,
-      location: '/household/accounts/P',
+      location: '/accounts/P',
       role: HouseholdRole.editor,
     );
 
-    await tapShown(tester, _key('account-detail-adjust'));
+    await tapAdjustBalance(tester);
     expect(currentPath(router), '/money-account/adjust/P');
     expect(find.byType(WriteAccessLostBand), findsNothing);
     await typeOnKeypad(tester, '600k');
     await tester.pumpAndSettle();
     await tapShown(tester, _key('balance-adjustment-save'));
 
-    expect(currentPath(router), '/household/accounts/P');
+    expect(currentPath(router), '/accounts/P');
     expect(_transactions(server), isEmpty);
     const privatePrefix =
         'households/$testHouseholdId/private/$testMembershipId/transactions/';

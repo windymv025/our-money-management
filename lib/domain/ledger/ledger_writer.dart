@@ -2,10 +2,12 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -531,6 +533,115 @@ final class BudgetChange extends LedgerChange {
   String toString() => 'BudgetChange(${op.wireName}, $id)';
 }
 
+/// A change to a day note (Story 11.3), always in the shared book. The writer
+/// writes create, update and delete (soft); it refuses a restore.
+final class DayNoteChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; the writer writes
+  /// create, update and delete and refuses any other [op] (restore).
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [note].
+  const new create(DayNote note)
+    : op = WriteOp.create,
+      after = note,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required DayNote this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [note] (as stored).
+  const new delete(DayNote note)
+    : op = WriteOp.delete,
+      after = note,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored note an update starts from; `null` for other operations.
+  final DayNote? before;
+
+  /// The note to write: the new one for create and update, the stored one
+  /// for delete.
+  final DayNote after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DayNoteChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'DayNoteChange(${op.wireName}, $id)';
+}
+
+/// A change to a receipt photo of a transaction (Story 11.4), in the zone of
+/// that transaction.
+///
+/// As a companion of a transaction change (create, update or move), the
+/// writer picks the zone: a create goes in the zone the transaction is
+/// written to (its `membershipId` and `path` are set by the writer), a
+/// delete names a stored photo of the zone the transaction leaves or keeps.
+/// Alone, an update (the upload service marks a photo uploaded) or a delete
+/// (removing a photo) of a stored photo; it never touches the transaction.
+/// The writer refuses a restore.
+final class AttachmentChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [attachment]; the writer sets its zone and path.
+  const new create(Attachment attachment)
+    : op = WriteOp.create,
+      after = attachment,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID,
+  /// transaction and path.
+  const new update({required Attachment this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [attachment] (as stored).
+  const new delete(Attachment attachment)
+    : op = WriteOp.delete,
+      after = attachment,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored attachment an update starts from; `null` for other
+  /// operations.
+  final Attachment? before;
+
+  /// The attachment to write: the new one for create and update, the stored
+  /// one for delete.
+  final Attachment after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachmentChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'AttachmentChange(${op.wireName}, $id)';
+}
+
 /// A change to the writer's private zone document
 /// (`private/{membership_id}`, Story 6.1): its default receiving fund. The
 /// writer refuses the zone of another member ([PermissionDeniedFailure]).
@@ -726,7 +837,8 @@ final class LedgerOperation {
   /// operation, the live subcategories of a category that is deleted or
   /// restored (Story 3.18), with the same operation, or the writer's private
   /// zone document when [primary] changes one of the writer's private funds
-  /// (Story 6.1).
+  /// (Story 6.1); or the receipt photos a created, updated or moved
+  /// transaction gets or loses ([AttachmentChange], Story 11.4), any number.
   final List<LedgerChange> companions;
 
   /// [primary] followed by [companions].
