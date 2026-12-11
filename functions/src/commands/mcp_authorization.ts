@@ -48,7 +48,7 @@ import {
   MCP_OAUTH_REQUESTS_COLLECTION,
   MCP_TOKEN_PEPPER,
 } from './mcp_token_store.ts';
-import { requireMcpAllowed } from './mcp_tokens.ts';
+import { MAX_LIVE_TOKENS, requireMcpAllowed } from './mcp_tokens.ts';
 import { hasExactKeys, isOneOf, isPlainObject, UUID_V7 } from './request_checks.ts';
 
 /** The decisions of `approveMcpAuthorization`. */
@@ -130,6 +130,18 @@ export const approveMcpAuthorization = defineCommand<ApproveMcpAuthorizationRequ
       permission: 'read_book',
     });
     await requireMcpAllowed(db, writes, uid, hid);
+
+    const grants = await writes.query(
+      db.collection(MCP_OAUTH_GRANTS_COLLECTION).where('uid', '==', uid).where('hid', '==', hid),
+    );
+    const liveGrants = grants.docs.filter((doc) => {
+      const revoked: unknown = doc.get('revoked_at');
+      const expires = (doc.get('refresh_expires_at') as Timestamp | undefined)?.toMillis() ?? 0;
+      return (revoked === undefined || revoked === null) && expires > nowMs;
+    });
+    if (liveGrants.length >= MAX_LIVE_TOKENS) {
+      throw new HttpsError('resource-exhausted', 'Too many live AI connections.');
+    }
 
     const code = newAuthorizationCode();
     const clientName: unknown = request.get('client_name');

@@ -578,6 +578,19 @@ describe('mcp oauth', () => {
       await assert.rejects(approve(started, seeded, owner), { code: 'failed-precondition' });
     });
 
+    it('refuses a sixth live connection, as createMcpToken does', async () => {
+      const seeded = await seedReady();
+      const owner = seeded.uids.owner!;
+      const later = Timestamp.fromMillis(Date.now() + 3_600_000);
+      for (let i = 0; i < 5; i += 1) {
+        await getFirestore()
+          .collection(MCP_OAUTH_GRANTS_COLLECTION)
+          .doc(uuidv7())
+          .set({ uid: owner, hid: seeded.hid, revoked_at: null, refresh_expires_at: later });
+      }
+      await assert.rejects(approve(await start(), seeded, owner), { code: 'resource-exhausted' });
+    });
+
     it('cannot be answered twice', async () => {
       const seeded = await seedReady();
       const started = await start();
