@@ -5399,7 +5399,7 @@ Gia đình ghi lại từng Đám tiệc (cưới, đám hỏi, sinh nhật, đ�
 
 **FRs:** FR-62, FR-63, FR-64, FR-65 (và phần mở rộng của FR-24, FR-25, FR-31) · **UJ:** UJ-7 · **NFR:** NFR riêng của Đám tiệc (PRD §4.17), NFR-1, NFR-11 · **Kiến trúc:** AD-2, AD-3, AD-6, AD-7, AD-8, AD-11, AD-12, AD-15, AD-20, AD-21, AD-25, AD-30 · **UX-DR:** UX-DR497–UX-DR502, UX-DR456, UX-DR457, UX-DR464; component `event-card`, `event-chip`, `event-summary`, `guest-row`, `chart-frame`, `budget-bar`, `primary-tabs`, `input-chip`, `filter-chip`
 
-**Quy tắc chung của epic:** không có Command mới; mọi lần ghi Đám tiệc, Khách mời và Giao dịch gắn Đám tiệc đi qua `LedgerWriter`; mọi tổng là hàm thuần trong `domain/events/`; Analytics, log, báo cáo lỗi không mang tên Đám tiệc, địa điểm, tên hay Tiền mừng của Khách mời; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem.
+**Quy tắc chung của epic:** không có Command mới; mọi lần ghi Đám tiệc, Khách mời và Giao dịch gắn Đám tiệc đi qua `LedgerWriter`; mọi tổng là hàm thuần trong `domain/events/`; Analytics, log, báo cáo lỗi không mang tên Đám tiệc, địa điểm, tên hay Tiền mừng của Khách mời; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem. **Giao diện (Calm Layers, Sprint Change Proposal 11/12/2026):** epic chạy sau Epic 19; màn mới dùng widget của Story 19.2 — nhóm nội dung là `GroupedList` (tiêu đề nhóm ngoài thẻ, hàng trong thẻ trắng), nút phụ `TonalButton`, hành động xoá trong `DangerZone` bằng `DangerTonalButton`, bộ chọn chế độ `SegmentedControl`, ô nhập lõm; không `OutlinedButton`, không token màu mới (DESIGN Quy tắc Calm Layers, UX-DR486–UX-DR491).
 
 ### Story 15.1: Dữ liệu Đám tiệc, Khách mời và liên kết Giao dịch
 
@@ -5447,7 +5447,7 @@ So that cả nhà cùng theo dõi một đám cưới hay tang lễ từ lúc ch
 
 **Given** hub "Hộ và Cài đặt" (compact/medium: nút ⚙ trên thanh trên; expanded: mục sidebar "Hộ và Cài đặt"; Story 4.19)
 **When** mở mục "Đám tiệc" (giữa Cài đặt Hộ và Danh mục; route `/household/events`, màn con của hub theo UX-DR444) [ASSUMPTION: UX-Q29]
-**Then** S48 hiện hai nhóm **Sắp tới** (ngày gần nhất trước) và **Đã qua / Đã xong** (mới nhất trước), mỗi hàng là `event-card` (icon loại, tên, loại · ngày · địa điểm, `row-tag` trạng thái); Hộ chưa có Đám tiệc → `empty-state` "Chưa có Đám tiệc nào." kèm "Tạo Đám tiệc" (FR-62, UX-DR497, UX-DR456)
+**Then** S48 hiện hai nhóm `GroupedList` **Sắp tới** (ngày gần nhất trước) và **Đã qua / Đã xong** (mới nhất trước), mỗi hàng là `event-card` trong thẻ của nhóm (icon loại, tên, loại · ngày · địa điểm, `row-tag` trạng thái); Hộ chưa có Đám tiệc → `empty-state` "Chưa có Đám tiệc nào." kèm "Tạo Đám tiệc" (FR-62, UX-DR497, UX-DR456)
 **And** Người xem và Người ghi tạm khoá không thấy nút tạo, sửa, xoá (ẩn, không mờ) (FR-5)
 
 **Given** Chủ hộ hoặc Người ghi chạm "Tạo Đám tiệc"
@@ -5456,14 +5456,14 @@ So that cả nhà cùng theo dõi một đám cưới hay tang lễ từ lúc ch
 
 **Given** một Đám tiệc có ngày tổ chức đã qua
 **When** mở S48
-**Then** hàng ghi "Đã qua" cho tới khi người dùng chọn "Đánh dấu đã xong" ở S50; Đám tiệc đã xong vẫn sửa được và "Mở lại" được (FR-62) [ASSUMPTION]
+**Then** hàng ghi "Đã qua" cho tới khi người dùng chọn "Đánh dấu đã xong" (`TonalButton`) ở S50; Đám tiệc đã xong vẫn sửa được và "Mở lại" được (FR-62) [ASSUMPTION]
 
 **Given** chạm một hàng ở S48
 **When** S49 mở
 **Then** S49 là màn con của hub (toàn màn, quay lại, không bottom-nav, như mọi màn con của hub; mở từ `event-chip` cũng vậy): thanh trên quay lại + tên + menu ⋮ (Sửa, cùng các mục của story sau), đầu màn loại, ngày, trạng thái, địa điểm (chạm mở đủ thông tin, dịch vụ, ghi chú); `primary-tabs` **Tổng quan · Chi phí · Khách mời**; ở story này tab Tổng quan hiện Ngân sách và các khoản dự kiến, hai tab còn lại hiện `empty-state` cho tới Story 15.3, 15.4; expanded hai cột (UX-DR498)
 
 **Given** S50 của một Đám tiệc đã có
-**When** chạm "Xoá Đám tiệc" và xác nhận `confirm-dialog` ("12 Giao dịch đã gắn vẫn ở lại Sổ. Khôi phục được trong 30 ngày.")
+**When** chạm "Xoá Đám tiệc" (`DangerTonalButton` trong nhóm "Vùng nguy hiểm" cuối S50, cách xa nút Lưu) và xác nhận `confirm-dialog` ("12 Giao dịch đã gắn vẫn ở lại Sổ. Khôi phục được trong 30 ngày.")
 **Then** Đám tiệc bị xoá mềm (một document); nó biến khỏi S48 và có trong S48 › ⋮ › "Đám tiệc đã xoá", nơi Khôi phục được trong 30 ngày (FR-62, AD-12, AD-30)
 
 **Given** trình đọc màn hình và cỡ chữ 200%
@@ -5530,7 +5530,7 @@ So that nhà mình biết ai đã mừng bao nhiêu và tra lại được khi �
 **And** với 1.000 Khách mời, cuộn và tìm không giật trên máy Android tầm trung (đo trong test hiệu năng widget hoặc kiểm tay, ghi vào spec) [ASSUMPTION]
 
 **Given** Chủ hộ hoặc Người ghi chạm "Thêm Khách mời"
-**When** điền S51: họ tên, quan hệ (chip gợi ý theo loại Đám tiệc — Bạn cô dâu, Bạn chú rể chỉ ở Cưới, Đám hỏi — cộng quan hệ đã dùng trong Hộ, cộng "Khác…" gõ tên), Tiền mừng (ô số tiền, phím `000`, có thể 0), số người đi cùng (− 0 +), Có đến (Có · Không · Chưa rõ; mặc định Chưa rõ trước ngày tổ chức, Có từ ngày tổ chức), hình thức nhận (Tiền mặt · Chuyển khoản · bỏ trống), quà hiện vật (chữ tuỳ chọn ≤ 200, ví dụ "1 bộ chén", "2 chỉ vàng"), ghi chú
+**When** điền S51: họ tên, quan hệ (chip gợi ý theo loại Đám tiệc — Bạn cô dâu, Bạn chú rể chỉ ở Cưới, Đám hỏi — cộng quan hệ đã dùng trong Hộ, cộng "Khác…" gõ tên), Tiền mừng (ô số tiền, phím `000`, có thể 0), số người đi cùng (− 0 +), Có đến (`SegmentedControl` Có · Không · Chưa rõ; mặc định Chưa rõ trước ngày tổ chức, Có từ ngày tổ chức), hình thức nhận (`SegmentedControl` Tiền mặt · Chuyển khoản, chạm lại để bỏ trống), quà hiện vật (chữ tuỳ chọn ≤ 200, ví dụ "1 bộ chén", "2 chỉ vàng"), ghi chú
 **Then** Khách mời được ghi qua `LedgerWriter`, kể cả khi mất mạng; quan hệ tự gõ hiện lại làm gợi ý; họ tên trống hoặc quá dài báo `field-error` (FR-64, UX-DR500, AD-30) [ASSUMPTION: mặc định Có đến]
 
 **Given** một Khách mời có quà hiện vật
@@ -5578,7 +5578,7 @@ So that cả nhà nhìn lại đám cưới bằng con số rõ ràng.
 
 **Given** tổng Tiền mừng theo danh sách Khách mời khác Tiền mừng đã ghi sổ
 **When** xem Tổng quan
-**Then** dải đối chiếu ghi "Danh sách Khách mời: 268.000.000 ₫ · Đã ghi sổ: 250.000.000 ₫ · Chênh 18.000.000 ₫" và nút "Ghi phần chênh vào sổ" (Chủ hộ, Người ghi); chạm → nếu Khách mời có hình thức nhận thì đề xuất tách theo Tiền mặt / Chuyển khoản, rồi mở S11 tab Thu điền sẵn số tiền, Đám tiệc và Danh mục Thu đã dùng lần trước cho Tiền mừng của Đám tiệc này (lần đầu để trống; Chủ hộ có "Tạo Danh mục Tiền mừng" trong picker); không tự ghi gì khi chưa bấm Lưu (FR-64, UX-DR498) [ASSUMPTION]
+**Then** dải đối chiếu ghi "Danh sách Khách mời: 268.000.000 ₫ · Đã ghi sổ: 250.000.000 ₫ · Chênh 18.000.000 ₫" và `TonalButton` "Ghi phần chênh vào sổ" (Chủ hộ, Người ghi); chạm → nếu Khách mời có hình thức nhận thì đề xuất tách theo Tiền mặt / Chuyển khoản, rồi mở S11 tab Thu điền sẵn số tiền, Đám tiệc và Danh mục Thu đã dùng lần trước cho Tiền mừng của Đám tiệc này (lần đầu để trống; Chủ hộ có "Tạo Danh mục Tiền mừng" trong picker); không tự ghi gì khi chưa bấm Lưu (FR-64, UX-DR498) [ASSUMPTION]
 **And** chênh âm (đã ghi sổ nhiều hơn danh sách) chỉ hiện dòng thông tin, không có nút
 
 **Given** tab Tổng quan có dữ liệu
@@ -5655,7 +5655,7 @@ Gia đình lập Tài khoản vàng giữ số vàng theo chỉ, lượng hay gr
 
 **FRs:** FR-66, FR-67, FR-68 (và phần mở rộng của FR-7, FR-8, FR-10, FR-11, FR-13, FR-31, FR-57, FR-64) · **NFR:** NFR riêng của vàng và giá thị trường (PRD §4.18), NFR-1, NFR-11 · **Kiến trúc:** AD-5, AD-6, AD-7, AD-10, AD-11, AD-12, AD-15, AD-20, AD-26, AD-30, AD-31 · **UX-DR:** UX-DR458–UX-DR463, UX-DR465; component `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, `account-card`, `amount-input`, `collapsible-field`, `toggle-switch`, `checkbox`, `row-tag`
 
-**Quy tắc chung của epic:** vàng là tiền tệ hàng hoá (mã `XAU-<CHI|LUONG|GRAM>-<UUID v7>`, AD-31), số lượng là `Money` số nguyên, không `double`, không trường số lượng riêng; mọi đổi đơn vị và quy đổi chỉ trong `domain/money/`; mọi lần ghi sổ đi qua `LedgerWriter`; tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác của Chủ hộ (AD-10); app không gọi nguồn giá bên ngoài; test của Functions dùng file mẫu và `fetch` giả, không bao giờ gọi nguồn thật; Analytics, log, báo lỗi không mang số lượng vàng, giá trị hay tên Loại vàng; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem.
+**Quy tắc chung của epic:** vàng là tiền tệ hàng hoá (mã `XAU-<CHI|LUONG|GRAM>-<UUID v7>`, AD-31), số lượng là `Money` số nguyên, không `double`, không trường số lượng riêng; mọi đổi đơn vị và quy đổi chỉ trong `domain/money/`; mọi lần ghi sổ đi qua `LedgerWriter`; tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác của Chủ hộ (AD-10); app không gọi nguồn giá bên ngoài; test của Functions dùng file mẫu và `fetch` giả, không bao giờ gọi nguồn thật; Analytics, log, báo lỗi không mang số lượng vàng, giá trị hay tên Loại vàng; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem. **Giao diện (Calm Layers, Sprint Change Proposal 11/12/2026):** epic chạy sau Epic 19; màn mới dùng widget của Story 19.2 — nhóm nội dung là `GroupedList` (tiêu đề nhóm ngoài thẻ, hàng trong thẻ trắng), nút phụ `TonalButton`, hành động xoá trong `DangerZone` bằng `DangerTonalButton`, bộ chọn chế độ `SegmentedControl`, ô nhập lõm; không `OutlinedButton`, không token màu mới (DESIGN Quy tắc Calm Layers, UX-DR486–UX-DR491).
 
 ### Story 16.1: Vàng là một tiền tệ: Loại vàng, mã vàng và định giá trong lõi
 
@@ -5708,7 +5708,7 @@ So that cả nhà biết vàng đang ở đâu, bao nhiêu và đáng bao nhiêu
 **Acceptance Criteria:**
 
 **Given** Chủ hộ ở S25 chọn loại **Vàng**
-**When** điền Tên, chọn Loại vàng (hoặc "Thêm Loại vàng…" mở S54: tên, đơn vị Chỉ · Lượng (cây) · Gram, nguồn giá thị trường hoặc "Chỉ nhập tay", giá quy đổi cho 1 đơn vị), Số lượng ban đầu bằng `quantity-input`, Nhóm (mặc định "Vàng"), Tính vào tổng, rồi Lưu
+**When** điền Tên, chọn Loại vàng (hoặc "Thêm Loại vàng…" mở S54: tên, đơn vị `SegmentedControl` Chỉ · Lượng (cây) · Gram, nguồn giá thị trường hoặc "Chỉ nhập tay", giá quy đổi cho 1 đơn vị), Số lượng ban đầu bằng `quantity-input`, Nhóm (mặc định "Vàng"), Tính vào tổng, rồi Lưu
 **Then** Tài khoản vàng được ghi qua `LedgerWriter`, kể cả khi mất mạng; form không có trường tiền tệ, không có "Chuyển khoản tính như Chi"; S54 khoá đơn vị sau khi lưu kèm chú thích "Không đổi được đơn vị sau khi tạo" (FR-66, FR-67, UX-DR459, AD-31)
 **And** Người ghi, Người xem không thấy "Thêm Loại vàng" và không tạo được Tài khoản vàng (FR-5); Người ghi vẫn tạo được Quỹ riêng bằng vàng cho chính mình (xem dưới)
 
@@ -5734,7 +5734,7 @@ So that cả nhà biết vàng đang ở đâu, bao nhiêu và đáng bao nhiêu
 
 **Given** S23 Cài đặt Hộ
 **When** mở mục **Tiền tệ và vàng** (thay "Tiền tệ phụ")
-**Then** có hai nhóm "Tiền tệ phụ" và "Loại vàng", mỗi hàng tên và giá hiện hành; Chủ hộ có "Thêm tiền tệ", "Thêm Loại vàng"; chạm một Loại vàng mở S54 để sửa tên, nguồn, giá (FR-11, FR-67, UX-DR459)
+**Then** có hai nhóm `GroupedList` "Tiền tệ phụ" và "Loại vàng", mỗi hàng tên và giá hiện hành; Chủ hộ có `TonalButton` "+ Thêm Tiền tệ phụ", "+ Thêm Loại vàng" trong thẻ của nhóm; chạm một Loại vàng mở S54 để sửa tên, nguồn, giá (FR-11, FR-67, UX-DR459)
 
 **Given** Chủ hộ hoặc Người ghi ở S25 loại Quỹ › Riêng (HV-19)
 **When** chọn tiền tệ là một Loại vàng (nhóm "Loại vàng" dưới các tiền tệ: Loại vàng của Hộ, Loại vàng riêng của mình), nhập số lượng ban đầu bằng `quantity-input`, rồi Lưu
@@ -5820,7 +5820,7 @@ So that giá trị vàng và tỷ giá khi ghi luôn sát giá thật mà Giao d
 
 **Given** giá thị trường khác giá hiện hành của một Loại vàng hay Tiền tệ phụ
 **When** Chủ hộ mở S52, S23 › Tiền tệ và vàng, hoặc S24
-**Then** S52 có `price-update-banner` "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" + "Áp dụng"; S23 hiện `price-freshness` trên từng hàng và nút "Cập nhật giá"; S24 (tab Tài khoản) có dải dưới hàng tài sản ròng "Có giá mới cho N mục · cập nhật …" + "Xem" + "Để sau" (ẩn tới ảnh chụp mới hơn); Vai trò khác chỉ thấy dòng thông tin, không có nút (FR-68, UX-DR460, UX-DR461) [ASSUMPTION — UX-Q31]
+**Then** S52 có `price-update-banner` "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" + "Áp dụng"; S23 hiện `price-freshness` trên từng hàng và `TonalButton` "Cập nhật giá" cuối thẻ "Loại vàng"; S24 (tab Tài khoản) có dải dưới hàng tài sản ròng "Có giá mới cho N mục · cập nhật …" + "Xem" + "Để sau" (ẩn tới ảnh chụp mới hơn); Vai trò khác chỉ thấy dòng thông tin, không có nút (FR-68, UX-DR460, UX-DR461) [ASSUMPTION — UX-Q31]
 **And** Quỹ riêng bằng vàng có Loại vàng riêng gắn `price_key`: chỉ chủ Quỹ thấy `price-update-banner` "Giá mới … · cập nhật …" + "Áp dụng" ở chi tiết Quỹ; Áp dụng ghi `fx_to_main`, `rate_source: market`, `rate_source_at` vào `private/{membership_id}/currencies/{code}` qua `LedgerWriter`, chạy offline; Loại vàng riêng không có ở S53, dải S24 của Chủ hộ hay Tự áp dụng của Hộ `[ASSUMPTION: Loại vàng riêng chỉ áp giá bằng tay]`; unit test và Rules test cho các trường này (FR-68, AD-31)
 
 **Given** Chủ hộ mở S53 "Cập nhật giá"

@@ -1385,6 +1385,114 @@ components:
     titleTypography: '{typography.label-md}'
     figureTypography: '{typography.label-lg}'
     buttonStyle: '{components.quick-record-button}'
+  # Đám tiệc (Epic 15, S48–S51) and Vàng và giá thị trường (Epic 16, S52–S54): added 08/12/2026, drawn with
+  # Calm Layers (11/12/2026). Existing tokens only: no new colour or typography token, no gold or amber colour.
+  event-card:
+    # One row of S48 inside a grouped-list ("Sắp tới", "Đã qua – Đã xong"); no card of its own.
+    background: transparent                     # the grouped-list card gives the surface
+    radius: '0'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    minHeight: 64px
+    iconSize: 40px
+    iconBackground: '{colors.surface-container-high}'
+    iconForeground: '{colors.on-surface-variant}'
+    nameTypography: '{typography.label-lg}'
+    nameColor: '{colors.on-surface}'
+    metaTypography: '{typography.body-sm}'      # "Cưới · 20/03/2027 · Nhà hàng Hoa Sen"
+    metaColor: '{colors.on-surface-muted}'
+    totalTypography: '{typography.currency-body}'
+    totalPositiveColor: '{colors.income-text}'
+    totalNegativeColor: '{colors.expense-text}'
+    totalZeroColor: '{colors.on-surface}'
+    statusTag: '{components.row-tag}'           # Sắp tới / Đã qua / Đã xong
+    container: '{components.grouped-list}'
+  event-chip:
+    # row-tag with an icon on a transaction row, S12 and book-table; opens S49.
+    base: '{components.row-tag}'
+    icon: celebration
+    iconSize: 14px
+    maxLabelChars: 24
+    minTouchTarget: '{spacing.min-touch-target}'
+  event-summary:
+    # White card at the top of S49 › Tổng quan (not a hero-card: hero is only on Home, S24 and S12).
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'               # none in dark mode
+    incomeColor: '{colors.income-text}'
+    expenseColor: '{colors.expense-text}'
+    figureTypography: '{typography.currency-display}'
+    figurePositiveColor: '{colors.income-text}'
+    figureNegativeColor: '{colors.expense-text}'
+    figureZeroColor: '{colors.on-surface}'
+    labelTypography: '{typography.body-sm}'
+    labelColor: '{colors.on-surface-muted}'
+    valueTypography: '{typography.currency-body}'
+    budget: '{components.budget-bar}'
+    reconcileBackground: '{colors.surface-container-low}'   # recessed band inside the card
+    reconcileRadius: '{rounded.md}'
+    reconcileAction: '{components.button-tonal}'           # "Ghi phần chênh vào sổ"
+    scopeTypography: '{typography.body-sm}'
+    scopeColor: '{colors.on-surface-muted}'
+  guest-row:
+    # One row of the Khách mời list inside a grouped-list card.
+    background: transparent
+    radius: '0'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    minHeight: 56px
+    nameTypography: '{typography.body-lg}'
+    nameColor: '{colors.on-surface}'
+    metaTypography: '{typography.body-sm}'      # "Bạn chú rể · +2 người · Tiền mặt"
+    metaColor: '{colors.on-surface-muted}'
+    giftTypography: '{typography.currency-body}'
+    giftColor: '{colors.on-surface}'            # unsigned, never an income/expense colour
+    tag: '{components.row-tag}'                 # "Không đến"
+    noteIconSize: 16px
+    container: '{components.grouped-list}'
+  gold-account-row:
+    # account-card variant for a gold account or a private gold fund.
+    base: '{components.account-card}'
+    icon: toll
+    quantityTypography: '{typography.currency-body}'
+    quantityColor: '{colors.on-surface}'
+    valueTypography: '{typography.body-sm}'     # "≈ 106.500.000 ₫"
+    valueColor: '{colors.on-surface-muted}'
+    privateBadge: '{components.private-fund-badge}'
+    container: '{components.grouped-list}'
+  quantity-input:
+    # amount-input variant for a gold quantity: same recessed field, unit suffix, decimal keypad, no 000 key.
+    base: '{components.amount-input}'
+    suffixTypography: '{typography.body-lg}'
+    suffixColor: '{colors.on-surface-variant}'
+    valueHintTypography: '{typography.body-sm}' # "≈ 17.040.000 ₫" under the field
+    valueHintColor: '{colors.on-surface-muted}'
+  price-freshness:
+    typography: '{typography.body-sm}'
+    color: '{colors.on-surface-muted}'
+    staleTag: '{components.row-tag}'            # "Có thể đã cũ" after 24 h, no warning colour
+  price-update-banner:
+    # White card like announcement-banner (Calm Layers).
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    shadow: '{elevation.level-0}'
+    icon: update
+    iconColor: '{colors.primary}'
+    textTypography: '{typography.body-md}'
+    textColor: '{colors.on-surface}'
+    action: '{components.button-tonal}'         # "Áp dụng" / "Xem"
+    dismiss: '{components.button-text}'         # "Để sau"
+  price-update-sheet:
+    base: '{components.bottom-sheet}'
+    rowCheckbox: '{components.checkbox}'
+    changeTypography: '{typography.body-sm}'    # "+0,9%", never green or red
+    changeColor: '{colors.on-surface-muted}'
+    action: '{components.button-primary}'       # "Áp dụng N giá"
+    autoApply: '{components.toggle-switch}'
 ---
 
 > Tài liệu này ghi quyết định thị giác; hành vi nằm ở EXPERIENCE.md, nội dung sản phẩm ở PRD trong `sources`. Tham chiếu thị giác đã duyệt nằm ở `mockups/` (9 màn chính, bảng chủ đề màu, bảng màu biểu đồ) và được link tại đúng mục bên dưới. **Từ 11/12/2026, [mockups/calm-layers.html](mockups/calm-layers.html) là tham chiếu thị giác chính** (rà soát, 6 nguyên tắc, trước/sau 8 màn, tối, web; [sprint-change-proposal-2026-12-11-calm-layers.md](../../sprint-change-proposal-2026-12-11-calm-layers.md)); các mock `key-*` cũ vẫn đúng về bố cục và nội dung nhưng không còn đúng về bề mặt, nút, ô nhập và font. Mục 2 và 3 của calm-layers.html còn ghi bảng màu nháp (`#EDF0F5`, `#3F4856`, `#566070`, `#384150`, `#0D1117`, `#171C24`); frontmatter thắng. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng không bao giờ được dịch (FR-44). Điều giữ và điều từ chối nằm ở EXPERIENCE.md › Inspiration & Anti-patterns.
@@ -1809,19 +1917,19 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 **Khoá app (S6)**
 - **pin-pad** — tiêu đề, hàng chấm số đã nhập (chấm đặc / chấm viền, không hiện chữ số), lưới phím tròn 64, nút sinh trắc khi có, "Quên PIN?" dạng `button-text`.
 
-**Đám tiệc (S48–S51)** — thêm 08/12/2026 (FR-62…FR-65, EXPERIENCE §Đám tiệc). Chỉ dùng token, bậc bề mặt, bảng màu biểu đồ và typography đã có; không thêm token màu hay chữ mới. Chưa có mock `[ASSUMPTION]`.
-- **event-card** — hàng của S48, thẻ trắng `{rounded.md}` như `account-card`: icon loại Đám tiệc (Material Symbols Rounded: Cưới `favorite`, Đám hỏi `diamond`, Sinh nhật `cake`, Đầy tháng/Thôi nôi `child_care`, Tân gia `home`, Tang lễ `local_florist`, Khác và loại tự thêm `celebration`) trong vòng tròn 40 `{colors.surface-container-high}`; dòng 1 tên `{typography.label-lg}`; dòng 2 "Cưới · 20/03/2027 · Nhà hàng Hoa Sen" `{typography.body-sm}` `{colors.on-surface-variant}`; bên phải Tổng = Thu − Chi có dấu (`+32.000.000 ₫` màu `{colors.income-text}`, `−5.000.000 ₫` màu `{colors.expense-text}`, `0 ₫` màu `{colors.on-surface}`; chưa có Giao dịch thì "—"; không nhãn "lời/lỗ"), dưới là `row-tag` trạng thái "Sắp tới" / "Đã qua" / "Đã xong". Không thanh tiến độ màu trên hàng.
+**Đám tiệc (S48–S51)** — thêm 08/12/2026 (FR-62…FR-65, EXPERIENCE §Đám tiệc); theo Quy tắc Calm Layers từ 11/12/2026 (ba tầng, `grouped-list`, `button-tonal`, ô lõm, không `hero-card` vì hero chỉ ở Home, S24, S12). Chỉ dùng token, bậc bề mặt, bảng màu biểu đồ và typography đã có; không thêm token màu hay chữ mới. Chưa có mock `[ASSUMPTION]`.
+- **event-card** — hàng của S48 trong `grouped-list` (tiêu đề nhóm "Sắp tới" / "Đã qua – Đã xong" ngoài thẻ, các hàng cách nhau bằng đường mảnh thụt tới chữ, như hàng `account-card` trong nhóm Tài khoản tiền): icon loại Đám tiệc (Material Symbols Rounded: Cưới `favorite`, Đám hỏi `diamond`, Sinh nhật `cake`, Đầy tháng/Thôi nôi `child_care`, Tân gia `home`, Tang lễ `local_florist`, Khác và loại tự thêm `celebration`) trong vòng tròn 40 `{colors.surface-container-high}`; dòng 1 tên `{typography.label-lg}`; dòng 2 "Cưới · 20/03/2027 · Nhà hàng Hoa Sen" `{typography.body-sm}` `{colors.on-surface-muted}`; bên phải Tổng = Thu − Chi có dấu (`+32.000.000 ₫` màu `{colors.income-text}`, `−5.000.000 ₫` màu `{colors.expense-text}`, `0 ₫` màu `{colors.on-surface}`; chưa có Giao dịch thì "—"; không nhãn "lời/lỗ"), dưới là `row-tag` trạng thái "Sắp tới" / "Đã qua" / "Đã xong". Không thanh tiến độ màu trên hàng.
 - **event-chip** — `row-tag` có icon `celebration` 14px + tên Đám tiệc (cắt một dòng, tối đa 24 ký tự hiện), ở tầng 1 của `transaction-row` gọn cạnh tag khác (xuống tầng 2 khi không vừa, như mọi tag từ Story 4.13), hàng `book-table` và S12; chạm được (vùng chạm 48) mở S49; Đám tiệc đã xoá: chữ "(đã xoá)", không chạm được. Không màu thương hiệu, không amber. Đây là thứ **duy nhất** Đám tiệc thêm vào dòng Giao dịch ở Sổ, S12, S14 và Báo cáo: dòng giữ Danh mục, ghi chú, số tiền như thường, không thêm số liệu hay dòng phụ nào (Vuong xác nhận 08/12).
-- **event-summary** — thẻ đầu tab Tổng quan, kiểu `summary-card`: hàng ba số **Thu** (màu `{colors.income-text}`) · **Chi** (màu `{colors.expense-text}`) · **Tổng** = Thu − Chi, Tổng là con số `{typography.currency-display}` có dấu: dương `+` màu `{colors.income-text}`, âm `−` màu `{colors.expense-text}` (`figureNegativeColor` của `summary-card`), 0 màu `{colors.on-surface}` — tức cặp màu Thu/Chi người dùng chọn (Story 13.1); không bao giờ nhãn "Lời", "Lỗ" (Vuong xác nhận 08/12). Dưới là lưới hai cột nhãn/giá trị: Ngân sách · Còn lại (hoặc "Vượt" màu Chi) · Tiền mừng đã ghi sổ · Khách mời · Người dự; `budget-bar` Ngân sách so với Đã chi dưới lưới; chú thích phạm vi `{typography.body-sm}` "Không gồm Quỹ riêng của người khác". Dòng đối chiếu Tiền mừng (khi lệch) là dải `{colors.surface-container-low}` với nút `button-text` "Ghi phần chênh vào sổ". Ở cỡ chữ lớn lưới thành một cột.
-- **guest-row** — hàng danh sách Khách mời, cao tối thiểu 56: dòng 1 họ tên `{typography.body-lg}`; dòng 2 "Bạn chú rể · +2 người · Tiền mặt" `{typography.body-sm}` `{colors.on-surface-variant}`; bên phải Tiền mừng (không dấu, màu `{colors.on-surface}`; 0 ₫ hiện "—"); Có đến = Không: tên giữ màu, thêm `row-tag` "Không đến"; Chưa rõ: không tag. Ghi chú có thì icon `sticky_note_2` 16px cạnh dòng 2.
-- **Biểu đồ Đám tiệc** — dùng `chart-frame`: Chi theo Danh mục là donut theo thứ tự màu `chart-1`… như Báo cáo; Tiền mừng theo quan hệ là thanh ngang một màu `{colors.chart-line}`, nhãn quan hệ bên trái, số tiền và số người bên phải; Ngân sách so với thực chi theo khoản dự kiến là các `budget-bar` xếp dọc. Nhãn và chú giải chỉ dùng Thu, Chi, Tổng.
+- **event-summary** — thẻ trắng đầu tab Tổng quan (thẻ của `grouped-list`, nội dung như `summary-card`; không phải `hero-card`): hàng ba số **Thu** (màu `{colors.income-text}`) · **Chi** (màu `{colors.expense-text}`) · **Tổng** = Thu − Chi, Tổng là con số `{typography.currency-display}` có dấu: dương `+` màu `{colors.income-text}`, âm `−` màu `{colors.expense-text}` (`figureNegativeColor` của `summary-card`), 0 màu `{colors.on-surface}` — tức cặp màu Thu/Chi người dùng chọn (Story 13.1); không bao giờ nhãn "Lời", "Lỗ" (Vuong xác nhận 08/12). Dưới là lưới hai cột nhãn/giá trị: Ngân sách · Còn lại (hoặc "Vượt" màu Chi) · Tiền mừng đã ghi sổ · Khách mời · Người dự; `budget-bar` Ngân sách so với Đã chi dưới lưới; chú thích phạm vi `{typography.body-sm}` "Không gồm Quỹ riêng của người khác". Dòng đối chiếu Tiền mừng (khi lệch) là dải lõm `{colors.surface-container-low}` bo `{rounded.md}` trong thẻ, với `button-tonal` "Ghi phần chênh vào sổ" (hành động của nhóm). Ở cỡ chữ lớn lưới thành một cột.
+- **guest-row** — hàng danh sách Khách mời trong thẻ của `grouped-list` (đường mảnh thụt giữa các hàng), cao tối thiểu 56: dòng 1 họ tên `{typography.body-lg}`; dòng 2 "Bạn chú rể · +2 người · Tiền mặt" `{typography.body-sm}` `{colors.on-surface-muted}`; bên phải Tiền mừng (không dấu, màu `{colors.on-surface}`; 0 ₫ hiện "—"); Có đến = Không: tên giữ màu, thêm `row-tag` "Không đến"; Chưa rõ: không tag. Ghi chú có thì icon `sticky_note_2` 16px cạnh dòng 2.
+- **Biểu đồ Đám tiệc** — dùng `chart-frame` (thẻ trắng như khung biểu đồ của Báo cáo từ Calm Layers): Chi theo Danh mục là donut theo thứ tự màu `chart-1`… như Báo cáo; Tiền mừng theo quan hệ là thanh ngang một màu `{colors.chart-line}`, nhãn quan hệ bên trái, số tiền và số người bên phải; Ngân sách so với thực chi theo khoản dự kiến là các `budget-bar` xếp dọc. Nhãn và chú giải chỉ dùng Thu, Chi, Tổng.
 
-**Vàng và giá thị trường (S52–S54)** — thêm 08/12/2026 (FR-66…FR-68, EXPERIENCE §Vàng và giá thị trường). Chỉ dùng token, bậc bề mặt và typography đã có; không thêm token màu hay chữ mới, không màu vàng kim hay amber. Chưa có mock `[ASSUMPTION]`.
-- **gold-account-row** — biến thể của `account-card` cho Tài khoản vàng: icon `toll` (Material Symbols Rounded) `[ASSUMPTION — UX-Q32]`; dòng loại ghi tên Loại vàng ("SJC miếng"); bên phải số lượng kèm đơn vị ("12,5 chỉ") kiểu Số dư, dưới là "≈ 106.500.000 ₫" `{typography.body-sm}` `{colors.on-surface-variant}`. Tổng nhóm "Vàng" (`account-group-header`) là tổng giá trị quy đổi theo Tiền chính. Quỹ riêng bằng vàng (Vuong xác nhận 08/12; chỉ chủ Quỹ thấy): cùng hàng, nằm trong nhóm của Quỹ, thêm `private-fund-badge` biến thể chủ Quỹ trên dòng loại ("SJC miếng · Quỹ riêng"); không thêm token. Đầu màn chi tiết của nó dùng đầu S52 với `price-freshness` (chỉ đọc với Loại vàng của Hộ; Loại vàng riêng có `price-update-banner` "Áp dụng" cho chủ Quỹ). S54 biến thể "Loại vàng riêng": cùng bố cục S54, thêm dòng chú thích `{typography.body-sm}` `{colors.on-surface-variant}` có icon `lock` 16px.
-- **quantity-input** — biến thể của `amount-input` cho số lượng vàng: hậu tố đơn vị ("chỉ", "lượng", "g") `{typography.body-lg}` `{colors.on-surface-variant}` bên phải số; bàn phím số có dấu thập phân theo Ngôn ngữ giao diện, không có phím `000`; số chữ số lẻ theo đơn vị (chỉ 2, lượng 3, gram 2); dòng phụ "≈ 17.040.000 ₫" dưới ô.
-- **price-freshness** — một dòng `{typography.body-sm}` `{colors.on-surface-variant}`: "Giá quy đổi 8.520.000 ₫/chỉ · áp dụng 09:15 08/12 · Nguồn: SJC"; giá cũ hơn 24 giờ thêm `row-tag` "Có thể đã cũ" (không màu cảnh báo). Có chữ "Giá tham khảo" ở S53 và S52.
-- **price-update-banner** — dải `{colors.surface-container-low}` `{rounded.md}` như dải đối chiếu của `event-summary`: icon `update`, "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" (hoặc "Có giá mới cho 3 mục"), nút `button-text` "Áp dụng" / "Xem" và "Để sau"; không chấm đỏ, không màu Thu/Chi.
-- **price-update-sheet** — `bottom-sheet` (expanded: hộp thoại 560) của S53: mỗi hàng `checkbox` + tên + "hiện hành → mới" + mức đổi bằng chữ ("+0,9%", `{colors.on-surface-variant}`, không xanh/đỏ) + nguồn, giờ; `button-primary` "Áp dụng N giá"; cuối sheet `toggle-switch` "Tự áp dụng giá thị trường" và dòng ghi công nguồn `{typography.body-sm}`.
+**Vàng và giá thị trường (S52–S54)** — thêm 08/12/2026 (FR-66…FR-68, EXPERIENCE §Vàng và giá thị trường); theo Quy tắc Calm Layers từ 11/12/2026. Chỉ dùng token, bậc bề mặt và typography đã có; không thêm token màu hay chữ mới, không màu vàng kim hay amber. Chưa có mock `[ASSUMPTION]`.
+- **gold-account-row** — biến thể của `account-card` cho Tài khoản vàng: icon `toll` (Material Symbols Rounded) `[ASSUMPTION — UX-Q32]`; dòng loại ghi tên Loại vàng ("SJC miếng"); bên phải số lượng kèm đơn vị ("12,5 chỉ") kiểu Số dư, dưới là "≈ 106.500.000 ₫" `{typography.body-sm}` `{colors.on-surface-muted}`. Nằm trong thẻ `grouped-list` của nhóm "Vàng" như mọi nhóm Tài khoản tiền. Tổng nhóm "Vàng" (`account-group-header`) là tổng giá trị quy đổi theo Tiền chính. Quỹ riêng bằng vàng (Vuong xác nhận 08/12; chỉ chủ Quỹ thấy): cùng hàng, nằm trong nhóm của Quỹ, thêm `private-fund-badge` biến thể chủ Quỹ trên dòng loại ("SJC miếng · Quỹ riêng"); không thêm token. Đầu màn chi tiết của nó dùng đầu S52 với `price-freshness` (chỉ đọc với Loại vàng của Hộ; Loại vàng riêng có `price-update-banner` "Áp dụng" cho chủ Quỹ). S54 biến thể "Loại vàng riêng": cùng bố cục S54, thêm dòng chú thích `{typography.body-sm}` `{colors.on-surface-muted}` có icon `lock` 16px.
+- **quantity-input** — biến thể của `amount-input` cho số lượng vàng, cùng kiểu ô lõm Calm Layers (nền `{colors.surface-container-low}`, không viền; tiêu điểm như `text-field`): hậu tố đơn vị ("chỉ", "lượng", "g") `{typography.body-lg}` `{colors.on-surface-variant}` bên phải số; bàn phím số có dấu thập phân theo Ngôn ngữ giao diện, không có phím `000`; số chữ số lẻ theo đơn vị (chỉ 2, lượng 3, gram 2); dòng phụ "≈ 17.040.000 ₫" `{colors.on-surface-muted}` dưới ô.
+- **price-freshness** — một dòng `{typography.body-sm}` `{colors.on-surface-muted}`: "Giá quy đổi 8.520.000 ₫/chỉ · áp dụng 09:15 08/12 · Nguồn: SJC"; giá cũ hơn 24 giờ thêm `row-tag` "Có thể đã cũ" (không màu cảnh báo). Có chữ "Giá tham khảo" ở S53 và S52.
+- **price-update-banner** — thẻ trắng như `announcement-banner` Calm Layers (`{colors.surface-container-lowest}`, viền 1px `{colors.outline-variant}`, `{rounded.lg}`, `{elevation.level-1}`): icon `update` `{colors.primary}`, "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" (hoặc "Có giá mới cho 3 mục"), `button-tonal` "Áp dụng" / "Xem" và `button-text` "Để sau"; không chấm đỏ, không màu Thu/Chi.
+- **price-update-sheet** — `bottom-sheet` (expanded: hộp thoại 560) của S53: mỗi hàng `checkbox` + tên + "hiện hành → mới" + mức đổi bằng chữ ("+0,9%", `{colors.on-surface-muted}`, không xanh/đỏ) + nguồn, giờ; `button-primary` "Áp dụng N giá"; cuối sheet `toggle-switch` "Tự áp dụng giá thị trường" và dòng ghi công nguồn `{typography.body-sm}`.
 - **guest-row (bổ sung)** — Khách mời có quà hiện vật: icon `redeem` 16px + chữ quà ở dòng 2 (cắt một dòng); có vàng mừng (Epic 16): dòng 2 thêm "2 chỉ SJC miếng"; Tiền mừng bên phải giữ nguyên chỉ là tiền.
 
 ## Do's and Don'ts
