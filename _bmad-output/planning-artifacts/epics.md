@@ -474,7 +474,7 @@ FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới m
   - Nội dung chữ thường, giới hạn độ dài, không có dữ liệu sổ của ai; giá Gói được phép. Mọi Vai trò nhận. Thống kê (sau đồng ý) chỉ mang mã thông báo.
 
 FR-69 [P3] Nguồn quyền lợi Gói (thêm 11/12/2026; Vuong chốt: Premium miễn phí cho gia đình, quà tặng khuyến mãi, cấp và thu hồi từ trang quản trị): Gói của Hộ đến từ mua qua cửa hàng, quà tặng của OurMoney (1, 3, 12 tháng hoặc trọn đời, kèm lý do) hay mã ưu đãi; Hộ hưởng Gói cao nhất đang hiệu lực.
-  - Quà tặng và mã đi theo người nhận như Gói mua: áp cho một Hộ người đó là Chủ hộ hoặc Người ghi; rời Hộ → Hộ mất Gói đó (FR-34). [ASSUMPTION — PRD Q-ADM-2]
+  - Quà tặng và mã đi theo người nhận như Gói mua: áp cho một Hộ người đó là Chủ hộ hoặc Người ghi; rời Hộ → Hộ mất Gói đó (FR-34). (Vuong chốt 11/12/2026, PRD Q-ADM-2)
   - Người vận hành thu hồi được quà tặng, mã đã đổi (gian lận); Gói mua thì hoàn tiền, thu hồi trên Google Play Console / RevenueCat.
   - Mọi Thành viên thấy Gói, nguồn và hạn trong cài đặt Hộ.
 FR-70 [P3] Mã ưu đãi (thêm 11/12/2026): người vận hành tạo mã theo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng); Người dùng nhập mã trên web và Android để nhận Premium có thời hạn; mỗi tài khoản một mã mỗi lô; nhập sai nhiều lần bị tạm chặn; cần mạng. [ASSUMPTION cho cách làm]
@@ -528,7 +528,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 | CR-8 | Dữ liệu Thành viên trẻ em (FR-47): Lời mời cần đồng ý của cha mẹ/người giám hộ theo luật, lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. [ASSUMPTION: ngưỡng tuổi — Q12] | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
-| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý chờ PRD Q-ADM-1. Thêm 11/12/2026. | P3 |
+| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý: xử lý cốt lõi (Vuong chốt 11/12/2026, Q-ADM-1). Thêm 11/12/2026. | P3 |
 
 #### User Journeys
 
@@ -1739,7 +1739,7 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - **UX-Q28** — Biểu đồ Báo cáo có theo màu icon Danh mục không (tạm giữ `chart-*`; DESIGN O-11). Owner: Vương. Xem lại sau Story 4.21.
 - Các thẻ khác ở chế độ tối (Period card, `account-card`, `template-chip`, `summary-strip`) chưa đổi nền như khối ngày (DESIGN O-12). Owner: Vương. Xem lại sau Story 4.20.
 - **UX-Q32, UX-Q33, UX-Q34, DESIGN O-13** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
-- **UX-Q35, PRD Q-ADM-1…Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; dấu ngày dùng thuộc xử lý cốt lõi hay cần đồng ý; quà tặng, mã đi theo người nhận hay gắn vào Hộ; giữ dấu 13 tháng. Owner: Vương. Q-ADM-1 trước khi bật `usage_markers_enabled` trên `prod`; Q-ADM-2 trước Story 18.1.
+- **UX-Q35, PRD Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; giữ dấu 13 tháng. Owner: Vương. (Q-ADM-1 và Q-ADM-2 đã quyết Vuong chốt 11/12/2026: dấu ngày dùng là xử lý cốt lõi; quà tặng và mã đi theo người nhận.)
 - Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
 - Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
 - Các `[ASSUMPTION]` hành vi nhỏ khác áp quy tắc mặc định (ví dụ: fab-record chọn Tài khoản tiền dùng gần nhất; snackbar 4 giây; tiêu điểm đầu ở Huỷ; tối thiểu 8 ký tự mật khẩu; S7 chặn cả xem; Nhập chỉ Chủ hộ thấy; tối đa 4 Mẫu trên widget; Chủ hộ cũ thành Người ghi sau chuyển quyền). Owner: Vương, khi làm màn đó.
@@ -5701,11 +5701,11 @@ So that tôi biết app có được dùng thật không mà không phải đọ
 
 **Acceptance Criteria:**
 
-**Given** app đã đăng nhập, `usage_markers_enabled` (Remote Config, mặc định `false` tới khi Vuong quyết PRD Q-ADM-1 và chính sách bảo mật có CR-11)
+**Given** app đã đăng nhập, `usage_markers_enabled` (Remote Config, mặc định `false` tới khi chính sách bảo mật có CR-11; dấu ngày dùng là xử lý cốt lõi, không cần đồng ý riêng — Q-ADM-1)
 **When** app vào foreground và ngày hôm nay (giờ Việt Nam) khác ngày đã ghi trên máy
 **Then** app ghi một lần: `users/{uid}.last_active_on` = `YYYY-MM-DD` và `users/{uid}/activity/{YYYY-MM}` với `days` (`arrayUnion` số ngày) và `platforms` (`arrayUnion` `android` · `web` · `ios`); không số tiền, không nội dung; offline thì ghi khi có mạng; không ghi lặp trong ngày (CR-11, AD-34, UX-DR476)
 **And** Rules: chỉ chính người đó ghi; `last_active_on` trong ±1 ngày của giờ máy chủ; `days` chỉ số 1–31; `platforms` chỉ ba giá trị; trường khác bị từ chối; có test Rules
-**And** nếu Vuong chọn "cần đồng ý riêng" ở Q-ADM-1, dấu chỉ ghi khi có đồng ý Analytics (AD-24) — viết sao cho chỉ đổi một chỗ (hàm `shouldWriteUsageMarker`)
+**And** dấu ngày dùng không phụ thuộc đồng ý Analytics (Q-ADM-1); quyết định ghi hay không nằm ở một hàm thuần `shouldWriteUsageMarker`
 
 **Given** job `aggregateAdminStats` (01:00 giờ Việt Nam)
 **When** chạy cho ngày d (hôm qua)

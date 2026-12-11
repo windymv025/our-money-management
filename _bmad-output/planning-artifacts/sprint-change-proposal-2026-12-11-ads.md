@@ -150,7 +150,7 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
 - **An toàn khi merge:** mọi thứ sau công tắc Remote Config mặc định tắt: `ads_enabled`, `rewarded_enabled`, `plan_source_enabled`, `usage_markers_enabled`. Trang quản trị chỉ hiện với claim `admin`.
 - **Cổng trước khi bật trên `prod`** (mỗi việc là "Ask Vuong"):
   - Quảng cáo: Epic 18 xong; màn Gói (để link "Bỏ quảng cáo" có đích); FR-47 (trang công khai), FR-48 (`app-ads.txt`); chính sách bảo mật có CR-4; tài khoản AdMob và ad unit `prod`; Vuong trả lời Q-ADS-1, Q-ADS-2, O-13.
-  - Dấu ngày dùng và thống kê: Vuong trả lời Q-ADM-1, Q-ADM-3; chính sách bảo mật có CR-11.
+  - Dấu ngày dùng và thống kê: Vuong trả lời Q-ADM-3 (Q-ADM-1 đã quyết: xử lý cốt lõi); chính sách bảo mật có CR-11.
   - Quản trị: chạy `tool/admin/set_admin_claim.ts` trên `prod` cho tài khoản Vuong.
   - Webhook RevenueCat trên `prod` chỉ khi có epic Gói trả phí (màn mua).
 - **Thành công khi:**
@@ -161,7 +161,6 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
   - Mọi test (unit, widget, Command, Rules, `integration_test` với adapter giả) qua.
 - **Rủi ro:**
   - Trung bình: AdMob có thể không chấp nhận nhãn "QC" (O-13) hay đòi bố cục native khác.
-  - Trung bình: dấu ngày dùng có thể cần đồng ý riêng (Q-ADM-1); khi đó thống kê chỉ gồm người đồng ý.
   - Thấp: `effectivePlan` hai bản lệch nhau; giảm bằng bộ ca JSON chung.
   - Thấp: sai lầm vận hành (thu hồi nhầm); giảm bằng lý do bắt buộc, đăng nhập lại, nhật ký.
 
@@ -185,13 +184,13 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
 
 **Quyền lợi Gói, mã ưu đãi, quản trị (Epic 18)**
 
-14. Quà tặng và mã ưu đãi đi theo người nhận như Gói mua; người nhận áp cho một Hộ (Q-ADM-2). Chốt câu hỏi "Gói đi theo người mua" của spine theo hướng đó.
+14. Quà tặng và mã ưu đãi đi theo người nhận như Gói mua; người nhận áp cho một Hộ (Q-ADM-2, **Vuong chốt 11/12/2026**). Chốt câu hỏi "Gói đi theo người mua" của spine theo hướng đó.
 15. Gói hiệu lực = tier cao nhất đang hiệu lực, bằng nhau thì hạn xa nhất; client cũng tính lại để hết hạn có hiệu lực ngay.
 16. Thời hạn quà tặng: 1, 3, 12 tháng hoặc trọn đời; mã ưu đãi: 1, 3, 12 tháng.
 17. Gói mua (`store`) không thu hồi từ OurMoney; trang quản trị dẫn sang Play Console / RevenueCat.
 18. Claim `admin` chỉ đặt bằng script; thao tác thay đổi đòi đăng nhập trong 15 phút.
 19. Trang quản trị chỉ trên bản web (UX-Q35); tìm người dùng theo email, không liệt kê hết; không hiện tên Hộ.
-20. Dấu ngày dùng thuộc xử lý cốt lõi (vận hành, an ninh, chống gian lận), không cần đồng ý riêng (Q-ADM-1); giữ 13 tháng (Q-ADM-3).
+20. Dấu ngày dùng thuộc xử lý cốt lõi (vận hành, an ninh, chống gian lận), không cần đồng ý riêng (Q-ADM-1, **Vuong chốt 11/12/2026**); giữ 13 tháng (Q-ADM-3).
 21. Thống kê tính hằng đêm lúc 01:00 giờ Việt Nam; DAU/WAU/MAU từ `last_active_on`; nhóm tần suất 1, 2–7, 8–20, 21+.
 22. Thời lượng sử dụng không tự đo, chỉ link GA4 (chỉ người đồng ý Analytics); BigQuery / Looker Studio để sau.
 23. Mã ưu đãi lưu dạng HMAC-SHA256 với pepper trong Secret Manager; mã hiện một lần khi tạo; dạng `PREFIX-XXXX-XXXX-XXXX`, 60 bit.
