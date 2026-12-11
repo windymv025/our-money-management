@@ -1867,13 +1867,13 @@ void main() {
     }
   }
 
-  group('Home "Ghi nhanh" and the record buttons (Story 4.11)', () {
+  group('Home "Ghi nhanh" and its three tiles (Story 4.20)', () {
     for (final locale in AppLocalizations.supportedLocales) {
-      for (final width in [320.0, 360.0, 600.0, 1000.0, 1600.0]) {
+      for (final width in [320.0, 360.0, 600.0, 840.0, 1000.0, 1600.0]) {
         for (final scale in [1.0, 1.3, 2.0]) {
           testWidgets(
             '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
-            'the three buttons stay start-aligned and inside the content',
+            'three equal tiles of one height in one row, inside the content',
             (tester) async {
               await pumpShell(
                 tester,
@@ -1882,28 +1882,27 @@ void main() {
                 textScale: scale,
               );
               expect(tester.takeException(), isNull);
-              final expense = find.byKey(
-                const ValueKey('quick-record-expense'),
-              );
-              final income = find.byKey(const ValueKey('quick-record-income'));
-              final transfer = find.byKey(
-                const ValueKey('quick-record-transfer'),
-              );
-              expect(expense, findsOneWidget);
-              final rects = [
-                for (final button in [expense, income, transfer])
-                  tester.getRect(button),
+              final tiles = [
+                for (final kind in ['expense', 'income', 'transfer'])
+                  find.byKey(ValueKey('quick-record-$kind')),
               ];
+              expect(tiles.first, findsOneWidget);
+              final rects = [for (final tile in tiles) tester.getRect(tile)];
               for (final rect in rects) {
                 expect(rect.left, greaterThanOrEqualTo(0));
                 expect(rect.right, lessThanOrEqualTo(width));
+                expect(rect.width, greaterThanOrEqualTo(48));
                 expect(rect.height, greaterThanOrEqualTo(48));
               }
-              // The primary is never below a secondary button.
-              expect(rects[0].top, lessThanOrEqualTo(rects[1].top));
-              expect(rects[0].top, lessThanOrEqualTo(rects[2].top));
-              // Never stretched to the width of the window.
-              expect(rects[0].width, lessThan(width * 0.8));
+              // One row, equal widths, one height, in order.
+              expect(rects[0].top, rects[1].top);
+              expect(rects[1].top, rects[2].top);
+              expect(rects[0].width, moreOrLessEquals(rects[1].width));
+              expect(rects[1].width, moreOrLessEquals(rects[2].width));
+              expect(rects[0].height, rects[1].height);
+              expect(rects[1].height, rects[2].height);
+              expect(rects[0].right, lessThan(rects[1].left));
+              expect(rects[1].right, lessThan(rects[2].left));
             },
           );
         }

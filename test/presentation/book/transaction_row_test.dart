@@ -12,6 +12,7 @@ import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/categories/category_icons.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -94,6 +95,14 @@ void main() {
 
     expect(_inRow('tx-chi', find.byType(DuotoneIcon)), findsOneWidget);
     expect(_inRow('tx-chi', find.text('Đ')), findsNothing);
+    // Story 4.21: by default the glyph takes the colour of its family.
+    final icon = tester.widget<DuotoneIcon>(
+      _inRow('tx-chi', find.byType(DuotoneIcon)),
+    );
+    expect(
+      icon.color,
+      categoryFamilyColor(CategoryIconFamily.amber, dark: false),
+    );
   });
 
   testWidgets('a transfer: "Techcombank → MoMo", the transfer tag, no sign, '

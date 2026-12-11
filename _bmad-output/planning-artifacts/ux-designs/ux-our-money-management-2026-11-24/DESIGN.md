@@ -302,9 +302,7 @@ components:
     minHeight: 56px
     tiers: 2                                   # 1: category + ' · ' + note (one line at 100%); 2: meta
     leadingIconSize: 36px
-    leadingIconBackground: '{colors.surface-container-high}'   # old neutral style; Story 4.21 removes this key and leadingIconColor (and their test line)
-    leadingIconColor: '{colors.on-surface-variant}'
-    leadingIcon: '{components.category-icon}'  # from Story 4.21: colour by the user's category_icon_style
+    leadingIcon: '{components.category-icon}'  # colour by the user's category_icon_style (Story 4.21)
     titleTypography: '{typography.label-lg}'
     titleColor: '{colors.on-surface}'
     noteTypography: '{typography.body-md}'

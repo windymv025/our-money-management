@@ -181,7 +181,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   }
 
   Future<void> _pickIcon() async {
-    final choice = await showCategoryIconPicker(context, current: _icon);
+    final choice = await showCategoryIconPicker(
+      context,
+      current: _icon,
+      kind: transactionKindOfCategory(_kind),
+    );
     if (choice != null && mounted) setState(() => _icon = choice.key);
   }
 
@@ -330,6 +334,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         key: const ValueKey('category-form-icon'),
         name: _name.text,
         iconKey: _icon,
+        kind: _kind,
         onTap: _busy ? null : () => unawaited(_pickIcon()),
       ),
       const SizedBox(height: AppSpacing.spaceMd),
@@ -479,11 +484,13 @@ class _IconRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.iconKey,
+    required this.kind,
     required this.onTap,
   });
 
   final String name;
   final String? iconKey;
+  final CategoryKind kind;
   final VoidCallback? onTap;
 
   @override
@@ -510,7 +517,11 @@ class _IconRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CategoryIcon(name.isEmpty ? '?' : name, iconKey: iconKey),
+              CategoryIcon(
+                name.isEmpty ? '?' : name,
+                kind: transactionKindOfCategory(kind),
+                iconKey: iconKey,
+              ),
               const SizedBox(width: AppSpacing.spaceSm),
               Expanded(
                 child: Text(

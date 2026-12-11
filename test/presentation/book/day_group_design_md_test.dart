@@ -27,7 +27,10 @@ void main() {
       TransactionRowTokens.leadingIconSize,
     );
     expect(row['leadingIconSize'], '36px');
-    expect(row['leadingIconBackground'], '{colors.surface-container-high}');
+    expect(row['leadingIcon'], '{components.category-icon}');
+    // The neutral icon keys are gone (Story 4.21).
+    expect(row.containsKey('leadingIconBackground'), isFalse);
+    expect(row.containsKey('leadingIconColor'), isFalse);
     expect(row['titleTypography'], '{typography.label-lg}');
     expect(row['noteTypography'], '{typography.body-md}');
     expect(row['noteMaxLines'], 1);

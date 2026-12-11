@@ -276,7 +276,7 @@ void main() {
       text.semanticsLabel,
       vi.recordSavedSpoken('Chuyển khoản 2.000.000 đồng'),
     );
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickTransfer));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickTransfer));
     expect(button.focusNode!.hasFocus, isTrue);
     // Home: Techcombank 1.000.000 − 10.000 − 2.000.000 − 3.300; MoMo
     // 2.000.000.

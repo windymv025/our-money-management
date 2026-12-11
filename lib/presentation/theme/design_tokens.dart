@@ -569,6 +569,52 @@ abstract final class RecordButtonTokens {
   static const double sidebarIconSize = 24;
 }
 
+/// Sizes and opacities of the tiles of Home's "Ghi nhanh" (DESIGN
+/// `quick-entry-tile`).
+abstract final class QuickEntryTileTokens {
+  /// Minimum height of a tile on a compact or medium window.
+  static const double minHeight = 88;
+
+  /// Minimum height of a tile on an expanded window.
+  static const double expandedMinHeight = 64;
+
+  /// The three tiles together on an expanded window, at most this wide.
+  static const double expandedMaxWidth = 640;
+
+  /// Diameter of the round icon.
+  static const double iconDiameter = 44;
+
+  /// Size of the glyph on the round icon.
+  static const double iconGlyphSize = 24;
+
+  /// Weight of the glyph on the round icon.
+  static const double iconGlyphWeight = 400;
+
+  /// Opacity of the icon circles of Thu and Chuyển, light.
+  static const double tintOpacity = 0.12;
+
+  /// Opacity of the icon circles of Thu and Chuyển, dark.
+  static const double tintOpacityDark = 0.16;
+
+  /// Opacity of the tint over the whole Chi tile, light.
+  static const double expenseTileBackgroundOpacity = 0.08;
+
+  /// Opacity of the tint over the whole Chi tile, dark.
+  static const double expenseTileBackgroundOpacityDark = 0.12;
+
+  /// Opacity of the label colour on hover.
+  static const double hoverOpacity = 0.08;
+
+  /// Opacity of the label colour on press and splash.
+  static const double pressedOpacity = 0.10;
+
+  /// Opacity of the Chi tile border.
+  static const double expenseTileBorderOpacity = 0.40;
+
+  /// Width of the tile border.
+  static const double borderWidth = 1;
+}
+
 /// Sizes of the day heading of the book and of the money account details
 /// (DESIGN `day-group-header`).
 abstract final class DayGroupHeaderTokens {
@@ -641,4 +687,49 @@ abstract final class BookToolbarTokens {
 abstract final class ScopeNoteTokens {
   /// Size of the `info` icon.
   static const double infoIconSize = 20;
+}
+
+/// Light-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (Story 4.21).
+const Map<String, Color> lightCategoryColorTokens = {
+  'amber': Color(0xFF99600F),
+  'sand': Color(0xFF8A5434),
+  'teal': Color(0xFF11786C),
+  'sky': Color(0xFF1D6E9E),
+  'indigo': Color(0xFF3D56C4),
+  'violet': Color(0xFF6646C2),
+  'pink': Color(0xFFA33D7A),
+  'green': Color(0xFF167A45),
+  'slate': Color(0xFF55606F),
+};
+
+/// Dark-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (family name + `-dark`), copied by
+/// hand, never computed.
+const Map<String, Color> darkCategoryColorTokens = {
+  'amber-dark': Color(0xFFE9B46F),
+  'sand-dark': Color(0xFFD9AC8E),
+  'teal-dark': Color(0xFF6FCABE),
+  'sky-dark': Color(0xFF7FBFE4),
+  'indigo-dark': Color(0xFF9CADF2),
+  'violet-dark': Color(0xFFBBA6EC),
+  'pink-dark': Color(0xFFE6A3C9),
+  'green-dark': Color(0xFF7FD6A2),
+  'slate-dark': Color(0xFFB0B8C6),
+};
+
+/// Sizes and opacities of the round icon of a category (DESIGN
+/// `category-icon`).
+abstract final class CategoryIconTokens {
+  /// Size of the Phosphor glyph.
+  static const double glyphSize = 22;
+
+  /// Opacity of the tinted circle over the card, light.
+  static const double fillOpacity = 0.12;
+
+  /// Opacity of the tinted circle over the card, dark.
+  static const double fillOpacityDark = 0.16;
+
+  /// Opacity of the lighter layer of the duotone glyph.
+  static const double duotoneLayerOpacity = 0.20;
 }

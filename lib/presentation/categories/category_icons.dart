@@ -77,6 +77,37 @@ enum CategoryIconGroup {
   other,
 }
 
+/// The nine colour families of category icons (Story 4.21, DESIGN
+/// `category-colors`). The [name] is the token name of the family.
+enum CategoryIconFamily {
+  /// Ăn uống.
+  amber,
+
+  /// Mua sắm, Gia đình.
+  sand,
+
+  /// Nhà cửa.
+  teal,
+
+  /// Đi lại.
+  sky,
+
+  /// Giáo dục.
+  indigo,
+
+  /// Giải trí.
+  violet,
+
+  /// Sức khoẻ, làm đẹp.
+  pink,
+
+  /// Thu nhập; income categories only.
+  green,
+
+  /// Khác, Chuyển khoản, no icon.
+  slate,
+}
+
 /// The icons by key.
 const Map<String, CategoryIconEntry> categoryIcons = {
   'fork-knife': CategoryIconEntry(
@@ -824,6 +855,96 @@ const Map<CategoryIconGroup, List<String>> categoryIconGroups = {
     'tree',
   ],
 };
+
+/// The colour family of each key of [categoryIcons] (UX-DR452): the colour
+/// of its picker group, with a few exceptions per icon. A constant map, like
+/// the catalog, so a release build tree-shakes it.
+const Map<String, CategoryIconFamily> categoryIconFamilies = {
+  'fork-knife': CategoryIconFamily.amber,
+  'bowl-food': CategoryIconFamily.amber,
+  'hamburger': CategoryIconFamily.amber,
+  'pizza': CategoryIconFamily.amber,
+  'cooking-pot': CategoryIconFamily.amber,
+  'coffee': CategoryIconFamily.amber,
+  'beer-bottle': CategoryIconFamily.amber,
+  'wine': CategoryIconFamily.amber,
+  'orange-slice': CategoryIconFamily.amber,
+  'cake': CategoryIconFamily.amber,
+  'ice-cream': CategoryIconFamily.amber,
+  'bus': CategoryIconFamily.sky,
+  'car': CategoryIconFamily.sky,
+  'taxi': CategoryIconFamily.sky,
+  'train': CategoryIconFamily.sky,
+  'bicycle': CategoryIconFamily.sky,
+  'motorcycle': CategoryIconFamily.sky,
+  'airplane': CategoryIconFamily.sky,
+  'gas-pump': CategoryIconFamily.sky,
+  'house': CategoryIconFamily.teal,
+  'couch': CategoryIconFamily.teal,
+  'bed': CategoryIconFamily.teal,
+  'lightbulb': CategoryIconFamily.teal,
+  'drop': CategoryIconFamily.teal,
+  'lightning': CategoryIconFamily.teal,
+  'wifi-high': CategoryIconFamily.teal,
+  'wrench': CategoryIconFamily.teal,
+  'hammer': CategoryIconFamily.teal,
+  'shopping-cart': CategoryIconFamily.sand,
+  'shopping-bag': CategoryIconFamily.sand,
+  't-shirt': CategoryIconFamily.sand,
+  'sneaker': CategoryIconFamily.sand,
+  'handbag': CategoryIconFamily.sand,
+  'basket': CategoryIconFamily.sand,
+  'sparkle': CategoryIconFamily.pink,
+  'scissors': CategoryIconFamily.pink,
+  'tag': CategoryIconFamily.sand,
+  'heartbeat': CategoryIconFamily.pink,
+  'pill': CategoryIconFamily.pink,
+  'first-aid': CategoryIconFamily.pink,
+  'stethoscope': CategoryIconFamily.pink,
+  'tooth': CategoryIconFamily.pink,
+  'barbell': CategoryIconFamily.pink,
+  'shield': CategoryIconFamily.pink,
+  'graduation-cap': CategoryIconFamily.indigo,
+  'book-open': CategoryIconFamily.indigo,
+  'pencil': CategoryIconFamily.indigo,
+  'backpack': CategoryIconFamily.indigo,
+  'game-controller': CategoryIconFamily.violet,
+  'film-slate': CategoryIconFamily.violet,
+  'popcorn': CategoryIconFamily.violet,
+  'music-notes': CategoryIconFamily.violet,
+  'ticket': CategoryIconFamily.violet,
+  'suitcase': CategoryIconFamily.violet,
+  'umbrella': CategoryIconFamily.violet,
+  'users-three': CategoryIconFamily.sand,
+  'baby': CategoryIconFamily.indigo,
+  'paw-print': CategoryIconFamily.sand,
+  'dog': CategoryIconFamily.sand,
+  'cat': CategoryIconFamily.sand,
+  'gift': CategoryIconFamily.sand,
+  'flower': CategoryIconFamily.sand,
+  'confetti': CategoryIconFamily.sand,
+  'hand-heart': CategoryIconFamily.sand,
+  'money': CategoryIconFamily.green,
+  'coins': CategoryIconFamily.green,
+  'hand-coins': CategoryIconFamily.green,
+  'bank': CategoryIconFamily.green,
+  'briefcase': CategoryIconFamily.green,
+  'trend-up': CategoryIconFamily.green,
+  'piggy-bank': CategoryIconFamily.green,
+  'star': CategoryIconFamily.green,
+  'dots-three-circle': CategoryIconFamily.slate,
+  'receipt': CategoryIconFamily.teal,
+  'wallet': CategoryIconFamily.slate,
+  'credit-card': CategoryIconFamily.slate,
+  'phone': CategoryIconFamily.slate,
+  'device-mobile': CategoryIconFamily.slate,
+  'laptop': CategoryIconFamily.slate,
+  'tree': CategoryIconFamily.slate,
+};
+
+/// The family of [key], or `null` for `null` or a key this app does not know.
+CategoryIconFamily? categoryIconFamilyOf(String? key) =>
+    key == null ? null : categoryIconFamilies[key];
 
 /// The entry of [key], or `null` for `null` or a key this app does not know.
 CategoryIconEntry? categoryIconOf(String? key) =>

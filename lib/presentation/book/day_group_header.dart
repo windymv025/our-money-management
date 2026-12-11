@@ -6,6 +6,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/start_end_layout.dart';
@@ -273,8 +274,8 @@ class _DayGroupHeaderState extends State<DayGroupHeader> {
             onTap: record,
             borderRadius: radius,
             focusColor: Colors.transparent,
-            hoverColor: colors.surfaceContainerLow,
-            highlightColor: colors.surfaceContainerLow,
+            hoverColor: dayGroupHeaderStateBackground(context),
+            highlightColor: dayGroupHeaderStateBackground(context),
             splashFactory: NoSplash.splashFactory,
             child: content,
           ),

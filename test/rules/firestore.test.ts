@@ -608,6 +608,55 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('category_icon_style (Story 4.21)', () => {
+    it('the owner can create it and change it between the three values', async () => {
+      await assertSucceeds(userDoc('u-cis-create').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await seedUser('u-cis', { locale: 'vi' });
+      const ref = userDoc('u-cis');
+      await assertSucceeds(ref.set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'mono' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'by_category' }, { merge: true }));
+      await assertSucceeds(ref.update({ category_icon_style: 'mono' }));
+      await assertSucceeds(ref.update({ category_icon_style: 'by_kind' }));
+    });
+
+    it('refuses another string or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { category_icon_style: 'x' },
+        { category_icon_style: 'BY_KIND' },
+        { category_icon_style: '' },
+        { category_icon_style: null },
+        { category_icon_style: 1 },
+        { category_icon_style: true },
+        { category_icon_style: ['mono'] },
+      ];
+      await seedUser('u-cis-invalid', { category_icon_style: 'mono' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-cis-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-cis-invalid').set(data, { merge: true }));
+        await assertFails(userDoc('u-cis-invalid').update(data));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-cis-remove', { locale: 'vi', category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's read or write and a signed-out write", async () => {
+      await seedUser('u-cis-victim', { category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-victim', 'someone-else').get());
+      await assertFails(userDoc('u-cis-victim', 'someone-else').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-cis-victim').set({ category_icon_style: 'by_kind' }, { merge: true }));
+    });
+
+    it('refuses every write once deleted_at is set', async () => {
+      await seedUser('u-cis-deleted', { category_icon_style: 'mono', deleted_at: new Date() });
+      await assertFails(userDoc('u-cis-deleted').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(userDoc('u-cis-deleted').update({ category_icon_style: 'by_kind' }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';

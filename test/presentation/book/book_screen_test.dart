@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -607,6 +608,20 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         'goldens/${Platform.operatingSystem}/book_day_compact_dark.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('S13 compact dark golden, sakura: one day', (tester) async {
+    await pumpBook(
+      tester,
+      brightness: Brightness.dark,
+      colorTheme: FlexScheme.sakura,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_day_compact_dark_sakura.png',
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));

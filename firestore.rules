@@ -141,6 +141,9 @@ service cloud.firestore {
     // know) and `widget_opacity` (Story 13.3: the opacity of the Android
     // widget background in percent, an int from 80 to 100 in steps of 10,
     // never removed; the app shows 100 for a value it does not know) and
+    // `category_icon_style` (Story 4.21: how category icons are coloured,
+    // `by_category`, `by_kind` or `mono`, never removed; the app shows
+    // `by_category` for a value it does not know) and
     // `note_suggestions_cleared_at` (Story 13.4: when the user cleared their
     // note suggestions, a timestamp, never removed; the harvester ignores
     // transactions edited at or before it).
@@ -152,7 +155,7 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these nine fields, each to a valid value. Other fields
+    // change only these ten fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -179,7 +182,8 @@ service cloud.firestore {
       function settingKeys() {
         return ['locale', 'theme_mode', 'text_scale_percent',
           'last_household_id', 'theme_scheme', 'income_expense_colors',
-          'book_opening_view', 'widget_opacity', 'note_suggestions_cleared_at'];
+          'book_opening_view', 'widget_opacity', 'category_icon_style',
+          'note_suggestions_cleared_at'];
       }
 
       function validValue(key, value) {
@@ -201,6 +205,8 @@ service cloud.firestore {
             && value in ['day', 'calendar'])
           || (key == 'widget_opacity' && value is int
             && value in [80, 90, 100])
+          || (key == 'category_icon_style' && value is string
+            && value in ['by_category', 'by_kind', 'mono'])
           || (key == 'note_suggestions_cleared_at' && value is timestamp);
       }
 
@@ -226,6 +232,7 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'income_expense_colors')
         && absentOrValid(request.resource.data, 'book_opening_view')
         && absentOrValid(request.resource.data, 'widget_opacity')
+        && absentOrValid(request.resource.data, 'category_icon_style')
         && absentOrValid(request.resource.data, 'note_suggestions_cleared_at');
 
       allow update: if isOwner()
@@ -256,6 +263,9 @@ service cloud.firestore {
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
           request.resource.data, 'widget_opacity')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'category_icon_style')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
           request.resource.data, 'note_suggestions_cleared_at');
