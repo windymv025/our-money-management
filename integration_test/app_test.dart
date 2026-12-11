@@ -11399,6 +11399,11 @@ Future<void> _mcpOauthConsent(
     'used_at': null,
   });
 
+  // S43 reads the request through `describeMcpAuthorization`, and Cho phép
+  // calls Commands: where they are not loaded (CI web, see `_aiConnections`)
+  // there is nothing to show.
+  if (!await _commandIsLoaded(describeMcpAuthorizationCallable)) return;
+
   // 1. S43: who asks, where the browser goes back to, the permissions.
   router.go(AppRoutes.mcpAuthorizeWith(requestId));
   await _pumpUntilFound(tester, find.byKey(mcpAuthorizeAllowKey));
@@ -11407,14 +11412,6 @@ Future<void> _mcpOauthConsent(
   expect(find.text(l10n.mcpAuthorizeScopeRead), findsOneWidget);
   expect(find.text(l10n.mcpAuthorizeScopePropose), findsOneWidget);
   await takeScreenshot(binding, tester, '31a-mcp-authorize');
-
-  // Cho phép records the consent (a Command) first: where the Commands are
-  // not loaded (CI web, see `_aiConnections`) the test ends at S43.
-  if (!await _commandIsLoaded(createMcpTokenCommand)) {
-    router.go(AppRoutes.household);
-    await _pumpUntilFound(tester, find.byType(HubLinkRow));
-    return;
-  }
 
   // 2. Cho phép: the consent first when the member has not given it.
   await _tap(tester, find.byKey(mcpAuthorizeAllowKey));
