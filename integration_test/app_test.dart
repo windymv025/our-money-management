@@ -28,6 +28,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
+import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
@@ -36,6 +37,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -155,7 +157,16 @@ import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/ai_connections_screen.dart'
-    show aiConnectionsConsentAcceptKey;
+    show
+        aiConnectionRevokeConfirmKey,
+        aiConnectionsConsentAcceptKey,
+        aiConnectionsCreateConfirmKey,
+        aiConnectionsCreateKey,
+        aiConnectionsNameFieldKey,
+        aiConnectionsSwitchKey,
+        tokenRevealDoneKey,
+        tokenRevealKey,
+        tokenRevealTokenKey;
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -288,6 +299,10 @@ void main() {
     // Every invite text the app shares.
     final sharedTexts = <String>[];
 
+    // Every link the app opens outside itself: the browser would take the
+    // device away from the test (S43 goes back to the AI app this way).
+    final openedLinks = <Uri>[];
+
     // The files of every export (Story 5.1), kept instead of shared.
     final sharedFiles = _KeptFiles();
 
@@ -391,6 +406,19 @@ void main() {
           ),
           householdSettingsRepositoryProvider.overrideWithValue(
             FirestoreHouseholdSettingsRepository(reporter: reporter),
+          ),
+          linkOpenerProvider.overrideWithValue((uri) async {
+            openedLinks.add(uri);
+            return true;
+          }),
+          aiConnectionsRepositoryProvider.overrideWithValue(
+            FirestoreAiConnectionsRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
+          ),
+          proposalRepositoryProvider.overrideWithValue(
+            FirestoreProposalRepository(reporter: reporter),
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
@@ -1102,6 +1130,11 @@ void main() {
     await _dayNotes(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 14.1: S41 turns AI connections on, creates a connection code and
+    // revokes it; it ends on the hub.
+    await _aiConnections(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
     // shows on the Home banner and on S42; Xác nhận puts the transaction in
     // the book with `origin: ai`; it ends on the hub.
@@ -1111,7 +1144,13 @@ void main() {
     // Story 14.5: a claude.ai authorization request (written as the `mcp`
     // function would) opens S43; Cho phép records the decision on the server;
     // it ends on the hub.
-    await _mcpOauthConsent(tester, binding, l10n, householdId: householdId);
+    await _mcpOauthConsent(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+      openedLinks: openedLinks,
+    );
     _expectHub(tester, l10n);
 
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
@@ -11126,6 +11165,81 @@ Future<void> _dayNotes(
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
+/// Story 14.1, S41: the owner turns "Cho phép kết nối AI" on, agrees to the
+/// consent when it is asked, names a connection code and sees it once; the
+/// list shows it, and "Thu hồi" removes it. The Commands run on the
+/// Functions Emulator (`createMcpToken`, `revokeMcpToken`).
+Future<void> _aiConnections(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  const label = 'Claude E2E';
+
+  // 1. S41 with the switch off: the explanation, no create button.
+  router.go(AppRoutes.aiConnections);
+  await _pumpUntilFound(tester, find.byKey(aiConnectionsSwitchKey));
+  expect(find.text(l10n.aiConnectionsOffMessage), findsOneWidget);
+  expect(find.byKey(aiConnectionsCreateKey), findsNothing);
+  await takeScreenshot(binding, tester, '29a-ai-connections-off');
+
+  // 2. The owner turns it on: the create button shows.
+  await _tap(tester, find.byKey(aiConnectionsSwitchKey));
+  await _pumpUntilFound(tester, find.byKey(aiConnectionsCreateKey));
+  expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
+  await takeScreenshot(binding, tester, '29b-ai-connections-on');
+
+  // 3. Consent (once), then the name, then the code shown once.
+  final consentAccept = find.byKey(aiConnectionsConsentAcceptKey);
+  await _pumpUntil(
+    tester,
+    () =>
+        tester.widget<FilledButton>(find.byKey(aiConnectionsCreateKey)).enabled,
+  );
+  await _tap(tester, find.byKey(aiConnectionsCreateKey));
+  await tester.pump(const Duration(seconds: 1));
+  if (consentAccept.evaluate().isNotEmpty) {
+    await takeScreenshot(binding, tester, '29c-ai-connections-consent');
+    await _tap(tester, consentAccept);
+  }
+  final nameField = find.byKey(aiConnectionsNameFieldKey);
+  await _pumpUntilFound(tester, nameField);
+  await tester.enterText(nameField, label);
+  await tester.pump();
+  await takeScreenshot(binding, tester, '29d-ai-connections-name');
+  await _tap(tester, find.byKey(aiConnectionsCreateConfirmKey));
+  await _pumpUntilFound(tester, find.byKey(tokenRevealKey));
+  expect(find.byKey(tokenRevealTokenKey), findsOneWidget);
+  expect(find.text(l10n.aiConnectionsRevealWarning), findsOneWidget);
+  await takeScreenshot(binding, tester, '29e-ai-connections-code');
+  await _tap(tester, find.byKey(tokenRevealDoneKey));
+
+  // 4. The list has the connection; the code is gone.
+  await _pumpUntilFound(tester, find.text(label));
+  expect(find.byKey(tokenRevealKey), findsNothing);
+  await takeScreenshot(binding, tester, '29f-ai-connections-list');
+
+  // 5. Thu hồi: the connection leaves the list.
+  final revoke = find.descendant(
+    of: find.widgetWithText(ListTile, label),
+    matching: find.text(l10n.aiConnectionsRevoke),
+  );
+  await _tap(tester, revoke);
+  await _tap(tester, find.byKey(aiConnectionRevokeConfirmKey));
+  await _pumpUntil(tester, () => find.text(label).evaluate().isEmpty);
+  expect(find.text(l10n.aiConnectionsEmpty), findsOneWidget);
+  await takeScreenshot(binding, tester, '29g-ai-connections-revoked');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
 /// Story 14.4: the box "Đề xuất từ AI". A `pending` proposal is written to
 /// the member's private zone on the Emulator with `Bearer owner`, as the
 /// `mcp` function does with the Admin SDK (the function itself is tested in
@@ -11249,6 +11363,7 @@ Future<void> _mcpOauthConsent(
   IntegrationTestWidgetsFlutterBinding binding,
   AppLocalizations l10n, {
   required String householdId,
+  required List<Uri> openedLinks,
 }) async {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
@@ -11279,7 +11394,7 @@ Future<void> _mcpOauthConsent(
   router.go(AppRoutes.mcpAuthorizeWith(requestId));
   await _pumpUntilFound(tester, find.byKey(mcpAuthorizeAllowKey));
   expect(find.text(l10n.mcpAuthorizeIntro('Claude')), findsOneWidget);
-  expect(find.text(l10n.mcpAuthorizeRedirect('localhost')), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeRedirect('localhost:9')), findsOneWidget);
   expect(find.text(l10n.mcpAuthorizeScopeRead), findsOneWidget);
   expect(find.text(l10n.mcpAuthorizeScopePropose), findsOneWidget);
   await takeScreenshot(binding, tester, '31a-mcp-authorize');
@@ -11302,6 +11417,13 @@ Future<void> _mcpOauthConsent(
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
   expect(request?['used_at'], isNotNull);
+
+  // 4. The browser goes back to the AI app with the one-time code and the
+  // state it sent.
+  expect(openedLinks, hasLength(1));
+  expect(openedLinks.single.host, 'localhost');
+  expect(openedLinks.single.queryParameters['state'], 'e2e-state');
+  expect(openedLinks.single.queryParameters['code'], isNotEmpty);
 
   // Back to the hub.
   router.go(AppRoutes.household);

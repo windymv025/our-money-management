@@ -111,6 +111,11 @@ flutter run -d chrome --dart-define=FLAVOR=dev --dart-define=USE_EMULATOR=true
 npm ci --prefix functions && npm --prefix functions run build
 npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test --flavor dev"
 
+# The Functions Emulator has no Secret Manager: createMcpToken and the OAuth
+# Commands (Epic 14) need a local value in functions/.secret.local (not
+# committed), before the Emulator starts:
+echo "MCP_TOKEN_PEPPER=local-only-$(openssl rand -hex 24)" > functions/.secret.local
+
 # With --only, keep functions in the list, or S2 cannot save consent
 npx firebase-tools@15.37.0 emulators:exec --only auth,firestore,functions,storage --project demo-ourmoney "flutter test integration_test --flavor dev"
 ```
