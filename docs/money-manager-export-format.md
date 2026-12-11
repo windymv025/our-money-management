@@ -5,6 +5,10 @@ that Money Manager (Realbyte) Android 4.13.3 writes from its Excel export. It is
 based on a real export from the family's phone (December 2026: 6,225 rows, from
 November 2022 to November 2026, 34 accounts, 66 categories, 136 subcategories).
 
+The Money Manager backup file (`.mmbak`), which holds much more than this export,
+is described in [`money-manager-backup-format.md`](money-manager-backup-format.md)
+(Story 9.5).
+
 ## Files
 
 - **Real export:** `local/money-manager/money-manager-export-2026-12-06.xlsx`, on
