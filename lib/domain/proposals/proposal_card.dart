@@ -396,7 +396,7 @@ ProposalCard buildProposalCard(
         return blocked(ProposalBlock.noPermission, current: current);
       }
       final base = proposal.baseEditedAt;
-      final changed = base != null && !target.editedAt.isAtSameMomentAs(base);
+      final changed = base == null || !target.editedAt.isAtSameMomentAs(base);
       if (proposal.action == ProposalAction.delete) {
         return ProposalCard(
           proposal: proposal,
