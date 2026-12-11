@@ -3954,6 +3954,24 @@ describe('origin and fee (epic 3 retro)', () => {
     await assertSucceeds(db.doc(txPath(hid, FEE)).set({ amount: 5500, ...stamp('update', OWNER) }, { merge: true }));
   });
 
+  it('origin ai (a confirmed AI proposal) is accepted in the shared book and in a private zone', async () => {
+    const hid = await household('origin-ai', async (admin, id) => {
+      const zone = zoneOf(id, OWNER);
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, OWNER), ...stored('create', OWNER) });
+      await admin.doc(zone).set({ ...storedZoneDocument(membershipIdOf(OWNER), OWNER, FUND) });
+    });
+    const db = dbOf(OWNER);
+    const aiExpense = (id: string, account = ACCOUNT_A): Record<string, unknown> => ({
+      ...newExpense(id, OWNER, account),
+      origin: 'ai',
+      proposal_id: 'proposal-1',
+    });
+    await assertSucceeds(db.doc(txPath(hid, 'ai-shared')).set(aiExpense('ai-shared')));
+    await assertSucceeds(db.doc(`${zoneOf(hid, OWNER)}/transactions/ai-private`).set(aiExpense('ai-private', FUND)));
+    await assertFails(db.doc(txPath(hid, 'ai-bad')).set({ ...aiExpense('ai-bad'), origin: 'robot' }));
+    await assertFails(db.doc(txPath(hid, 'ai-shared')).set({ origin: 'normal', ...stamp('update', OWNER) }, { merge: true }));
+  });
+
   it('only a fee has fee_of, and a fee has one', async () => {
     const hid = await household('fee-shape', seedTransfer);
     const db = dbOf(OWNER);

@@ -84,7 +84,7 @@ final class TransactionChange extends LedgerChange {
   /// A change of any [op]. Prefer the named constructors: the writer takes
   /// `create`, `update`, `delete` and `restore` from here, and a move only
   /// from [TransactionChange.move].
-  const new(this.op, {required this.after, this.before})
+  const new(this.op, {required this.after, this.before, this.via})
     : overTombstone = false;
 
   /// Creates [transaction].
@@ -92,16 +92,22 @@ final class TransactionChange extends LedgerChange {
     : op = WriteOp.create,
       after = transaction,
       before = null,
+      via = null,
       overTombstone = false;
 
   /// Changes [before] (as stored) into [after]; both have the same ID and
-  /// are stored in the same zone ([TransactionChange.move] otherwise).
-  const new update({required Transaction this.before, required this.after})
-    : op = WriteOp.update,
-      overTombstone = false;
+  /// are stored in the same zone ([TransactionChange.move] otherwise). [via]
+  /// names what asked for the change (see [via]).
+  const new update({
+    required Transaction this.before,
+    required this.after,
+    this.via,
+  }) : op = WriteOp.update,
+       overTombstone = false;
 
-  /// Soft-deletes [transaction] (as stored).
-  const new delete(Transaction transaction)
+  /// Soft-deletes [transaction] (as stored). [via] names what asked for it
+  /// (see [via]).
+  const new delete(Transaction transaction, {this.via})
     : op = WriteOp.delete,
       after = transaction,
       before = null,
@@ -112,6 +118,7 @@ final class TransactionChange extends LedgerChange {
     : op = WriteOp.restore,
       after = transaction,
       before = null,
+      via = null,
       overTombstone = false;
 
   /// Changes the live [before] (as stored) into [after], which is stored in
@@ -124,10 +131,16 @@ final class TransactionChange extends LedgerChange {
     required Transaction this.before,
     required this.after,
     required this.overTombstone,
-  }) : op = WriteOp.moveIn;
+  }) : op = WriteOp.moveIn,
+       via = null;
 
   @override
   final WriteOp op;
+
+  /// What asked for an update or a delete when it was not the member
+  /// themselves: `ai` for a confirmed AI proposal (Story 14.4). The writer
+  /// keeps it in the edit history entry; `null` otherwise.
+  final String? via;
 
   /// The stored transaction an update or a move starts from; `null` for
   /// other operations.
@@ -150,10 +163,11 @@ final class TransactionChange extends LedgerChange {
       other.op == op &&
       other.before == before &&
       other.after == after &&
+      other.via == via &&
       other.overTombstone == overTombstone;
 
   @override
-  int get hashCode => Object.hash(op, before, after, overTombstone);
+  int get hashCode => Object.hash(op, before, after, via, overTombstone);
 
   @override
   String toString() => 'TransactionChange(${op.wireName}, $id)';

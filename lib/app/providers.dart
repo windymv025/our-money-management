@@ -37,11 +37,14 @@ import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/installments/installment_use_cases.dart';
+import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/proposals/ai_proposal.dart';
+import 'package:our_money/domain/proposals/confirm_proposal.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
@@ -171,6 +174,20 @@ HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
       'householdSettingsRepositoryProvider must be overridden.',
     );
 
+/// The app's single [AiConnectionsRepository] (S41, Story 14.1).
+/// Overridden in `bootstrap` with the Firebase adapter.
+@Riverpod(keepAlive: true)
+AiConnectionsRepository aiConnectionsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'aiConnectionsRepositoryProvider must be overridden.',
+    );
+
+/// The app's single [ProposalRepository] (S42, Story 14.4). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it has no
+/// proposals.
+@Riverpod(keepAlive: true)
+ProposalRepository proposalRepository(Ref ref) => const NoProposalRepository();
+
 /// The app's single [CurrencyRatesRepository] (S23, Story 7.8). Overridden
 /// in `bootstrap` with the Firestore adapter; without an override it has no
 /// rates and saves nothing.
@@ -219,6 +236,26 @@ class PendingInviteCode extends _$PendingInviteCode {
   }
 
   /// Forgets the code.
+  void clear() {
+    if (state != null) state = null;
+  }
+}
+
+/// The ID of the OAuth request of a `/connect-ai?request=<id>` link (S43)
+/// the user opened before signing in, kept in memory only so S43 opens once
+/// sign-in and consent are done. The router keeps it; S43 clears it when it
+/// opens.
+@Riverpod(keepAlive: true)
+class PendingMcpRequest extends _$PendingMcpRequest {
+  @override
+  String? build() => null;
+
+  /// Keeps [requestId].
+  void set(String requestId) {
+    if (state != requestId) state = requestId;
+  }
+
+  /// Forgets the request.
   void clear() {
     if (state != null) state = null;
   }
@@ -1102,6 +1139,23 @@ TransactionUseCases? transactionUseCases(Ref ref) {
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
     uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
+}
+
+/// The use case that confirms a proposal from an AI (Story 14.4) on the
+/// transaction use cases and the [proposalRepositoryProvider]: `null` while
+/// there is no writer.
+@Riverpod(keepAlive: true)
+ConfirmProposal? confirmProposal(Ref ref) {
+  final useCases = ref.watch(transactionUseCasesProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (useCases == null || scope == null) return null;
+  return ConfirmProposal(
+    useCases,
+    ref.watch(proposalRepositoryProvider),
+    householdId: scope.householdId,
+    membershipId: scope.membershipId,
+    uid: scope.uid,
   );
 }
 

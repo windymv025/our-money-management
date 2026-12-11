@@ -21,6 +21,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/public_delete_account_screen.dart';
@@ -44,11 +45,13 @@ import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/proposals/proposals_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/ai_connections_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -103,6 +106,19 @@ abstract final class AppRoutes {
   /// The location of S4 for the invite [code]: `/join/<code>`.
   static String joinWith(String code) => '$join/${Uri.encodeComponent(code)}';
 
+  /// S43: the page that asks to allow an AI app (OAuth), opened from
+  /// claude.ai with `?request=<id>`.
+  static const String mcpAuthorize = '/connect-ai';
+
+  /// Query parameter of [mcpAuthorize] holding the OAuth request ID.
+  static const String mcpRequestParameter = 'request';
+
+  /// The location of S43 for the OAuth request [requestId].
+  static String mcpAuthorizeWith(String requestId) => Uri(
+    path: mcpAuthorize,
+    queryParameters: {mcpRequestParameter: requestId},
+  ).toString();
+
   /// S8, the public account deletion page (Story 5.5): a root route,
   /// outside the shell, open whatever the sign-in, consent and household
   /// states, so a user without the app can delete their account on the web.
@@ -128,6 +144,20 @@ abstract final class AppRoutes {
 
   /// Path segment of [colorTheme] under S34.
   static const String colorThemeSegment = 'color-theme';
+
+  /// The AI connections screen (S41, Story 14.1), a child of S34.
+  static final String aiConnections =
+      '${AppDestination.settings.path}/$aiConnectionsSegment';
+
+  /// Path segment of [aiConnections] under S34.
+  static const String aiConnectionsSegment = 'ai-connections';
+
+  /// S42, "Đề xuất từ AI" (Story 14.4), under S34.
+  static final String proposals =
+      '${AppDestination.settings.path}/$proposalsSegment';
+
+  /// Path segment of [proposals] under S34.
+  static const String proposalsSegment = 'proposals';
 
   /// The import screen (S35, Story 9.1), a child of S34.
   static final String importFile =
@@ -687,6 +717,12 @@ List<RouteBase> appRoutes() => [
     builder: (_, _) => const PublicDeleteAccountScreen(doneLink: true),
   ),
   GoRoute(
+    path: AppRoutes.mcpAuthorize,
+    builder: (_, state) => McpAuthorizeScreen(
+      requestId: state.uri.queryParameters[AppRoutes.mcpRequestParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.join,
     builder: (_, _) => const JoinHouseholdScreen(),
     routes: [
@@ -773,6 +809,16 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.colorThemeSegment,
                       builder: (_, _) => const ColorThemeScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.aiConnectionsSegment,
+                      builder: (_, _) => const AiConnectionsScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.proposalsSegment,
+                      builder: (_, _) => const ProposalsScreen(),
                     ),
                   if (child == AppDestination.settings)
                     GoRoute(
@@ -907,6 +953,10 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   fails), or the consent state failed: S2, whatever was asked for.
 /// - Signed in with consent, on S4 (`/join`, `/join/<code>`): stay,
 ///   whatever the households.
+/// - Signed in with consent, on S43 (`/connect-ai`): stay, whatever the
+///   households.
+/// - Signed in with consent elsewhere, with a [pendingMcpRequest] (an S43
+///   link opened before sign-in): S43 with that request.
 /// - Signed in with consent elsewhere, with a [pendingInviteCode] (an invite
 ///   link opened before sign-in): S4 with that code; the splash screen
 ///   whose `from` location is S4 opens it too.
@@ -935,6 +985,7 @@ String? authRedirect({
   required AsyncValue<String?> household,
   required Uri location,
   String? pendingInviteCode,
+  String? pendingMcpRequest,
   bool signingOut = false,
   bool? canRecord = true,
 }) {
@@ -957,7 +1008,10 @@ String? authRedirect({
   }
   final state = consent.hasError ? null : consent.value;
   if (requireConsent(state).isErr) return onConsent ? null : AppRoutes.consent;
-  if (onJoin) return null;
+  if (onJoin || isMcpAuthorizePath(path)) return null;
+  if (pendingMcpRequest != null) {
+    return AppRoutes.mcpAuthorizeWith(pendingMcpRequest);
+  }
   if (pendingInviteCode != null) return AppRoutes.joinWith(pendingInviteCode);
   if (onSplash) {
     // S4 asked for before the states were known (a reload of `/join`).
@@ -1016,6 +1070,23 @@ bool isDeleteAccountPath(String path) =>
 /// Whether [path] is S4: `/join` or below it.
 bool isJoinPath(String path) =>
     path == AppRoutes.join || path.startsWith('${AppRoutes.join}/');
+
+/// Whether [path] is S43: `/connect-ai`.
+bool isMcpAuthorizePath(String path) => path == AppRoutes.mcpAuthorize;
+
+/// Longest OAuth request ID the router keeps from a link.
+const int mcpRequestIdMaxLength = 128;
+
+/// The OAuth request ID of an S43 link [location] (`/connect-ai?request=<id>`),
+/// or `null` for any other location, a missing ID or one that is too long.
+String? mcpRequestOf(Uri location) {
+  if (!isMcpAuthorizePath(location.path)) return null;
+  final id = location.queryParameters[AppRoutes.mcpRequestParameter];
+  if (id == null || id.isEmpty || id.length > mcpRequestIdMaxLength) {
+    return null;
+  }
+  return id;
+}
 
 /// Longest invite code segment the router keeps from a link.
 const int joinCodeMaxLength = 64;
@@ -1156,12 +1227,24 @@ GoRouter router(Ref ref) {
           }
         });
       }
+      final pendingMcp = ref.read(pendingMcpRequestProvider);
+      final mcpRequest = mcpRequestOf(location);
+      // Like the invite code: only a new location keeps it, so a request
+      // S43 already took does not come back on a refresh.
+      if (mcpRequest != null && arrived && mcpRequest != pendingMcp) {
+        scheduleMicrotask(() {
+          if (ref.mounted) {
+            ref.read(pendingMcpRequestProvider.notifier).set(mcpRequest);
+          }
+        });
+      }
       final target = authRedirect(
         auth: auth.value,
         consent: consent.value,
         household: household.value,
         location: location,
         pendingInviteCode: code ?? pending,
+        pendingMcpRequest: mcpRequest ?? pendingMcp,
         signingOut: signingOut.value,
         canRecord: canRecord.value,
       );

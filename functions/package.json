@@ -10,16 +10,20 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint . && tsc --noEmit",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "init-app-config": "node scripts/init_app_config.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "express": "5.3.0",
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0",
-    "uuid": "14.0.3"
+    "uuid": "14.0.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/express": "5.0.6",
     "@types/node": "24.19.4",
     "eslint": "10.16.0",
     "firebase-functions-test": "3.5.0",

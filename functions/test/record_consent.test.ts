@@ -245,6 +245,49 @@ describe('recordConsent', () => {
     });
   });
 
+  describe('the mcp purpose (Story 14.1)', () => {
+    function mcpPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      return { policy_version: 1, locale: 'vi', platform: 'web', app_version: '0.1.0+1', purpose: 'mcp', ...overrides };
+    }
+
+    it('writes one accepted record for the purpose alone', async () => {
+      const uid = newUid();
+
+      const response = (await callRecordConsent(request(mcpPayload(), uid))) as { consent_ids: string[] };
+
+      assert.equal(response.consent_ids.length, 1);
+      const records = await consentsOf(uid);
+      assert.equal(records.length, 1);
+      assert.equal(records[0]!.purpose, 'mcp');
+      assert.equal(records[0]!.accepted, true);
+      assert.equal(records[0]!.policy_version, 1);
+      assert.equal(records[0]!.platform, 'web');
+      assert.deepEqual(Object.keys(records[0]!).sort(), [...CONSENT_FIELDS].sort());
+    });
+
+    it('refuses another terms version', async () => {
+      const uid = newUid();
+      await assert.rejects(callRecordConsent(request(mcpPayload({ policy_version: 2 }), uid)), {
+        code: 'failed-precondition',
+      });
+      assert.deepEqual(await consentsOf(uid), []);
+    });
+
+    it('refuses a purpose other than mcp and extra or missing keys', async () => {
+      const uid = newUid();
+      for (const bad of [
+        mcpPayload({ purpose: 'core' }),
+        mcpPayload({ purpose: 'analytics' }),
+        mcpPayload({ extra: 1 }),
+        mcpPayload({ locale: 'fr' }),
+        mcpPayload({ app_version: 'secret value' }),
+      ]) {
+        await assert.rejects(callRecordConsent(request(bad, uid)), { code: 'invalid-argument' });
+      }
+      assert.deepEqual(await consentsOf(uid), []);
+    });
+  });
+
   describe('parseConsentRequest', () => {
     it('returns the typed request', () => {
       assert.deepEqual(parseConsentRequest(payload()), {
