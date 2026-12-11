@@ -13,8 +13,24 @@ import type { CommandWrites } from '../command/define_command.ts';
 /** Root collection of the MCP access tokens. */
 export const MCP_TOKENS_COLLECTION = 'mcp_tokens';
 
+/** Root collections of the OAuth side (Story 14.5): clients, authorization requests, one-time codes, grants. */
+export const MCP_OAUTH_CLIENTS_COLLECTION = 'mcp_oauth_clients';
+export const MCP_OAUTH_REQUESTS_COLLECTION = 'mcp_oauth_requests';
+export const MCP_OAUTH_CODES_COLLECTION = 'mcp_oauth_codes';
+export const MCP_OAUTH_GRANTS_COLLECTION = 'mcp_oauth_grants';
+
 /** Every personal access token starts with this. */
 export const MCP_TOKEN_PREFIX = 'om_pat_';
+
+/** Prefixes of the OAuth secrets (Story 14.5): access token, refresh token, authorization code. */
+export const MCP_OAUTH_ACCESS_PREFIX = 'om_oat_';
+export const MCP_OAUTH_REFRESH_PREFIX = 'om_ort_';
+export const MCP_OAUTH_CODE_PREFIX = 'om_oac_';
+
+/** The scopes of an OAuth grant: read the ledger, and propose changes to it. */
+export const MCP_SCOPE_READ = 'ledger:read';
+export const MCP_SCOPE_PROPOSE = 'ledger:propose';
+export const MCP_SCOPES = [MCP_SCOPE_READ, MCP_SCOPE_PROPOSE] as const;
 
 /** The secret (Secret Manager) mixed into every token HMAC. */
 export const MCP_TOKEN_PEPPER = defineSecret('MCP_TOKEN_PEPPER');
@@ -29,9 +45,12 @@ export function hashMcpToken(token: string, pepper: string): string {
   return createHmac('sha256', pepper).update(token).digest('hex');
 }
 
-/** The tokens of [filter], as a query: `revoked_at` is checked by the caller. */
-function tokensQuery(db: Firestore, filter: { uid?: string; hid?: string }): Query {
-  let query: Query = db.collection(MCP_TOKENS_COLLECTION);
+/** Both kinds of connection of a member: personal tokens and OAuth grants (Story 14.5). */
+const CONNECTION_COLLECTIONS = [MCP_TOKENS_COLLECTION, MCP_OAUTH_GRANTS_COLLECTION] as const;
+
+/** The connections of [filter] in [collection], as a query: `revoked_at` is checked by the caller. */
+function connectionsQuery(db: Firestore, filter: { uid?: string; hid?: string }, collection: string): Query {
+  let query: Query = db.collection(collection);
   if (filter.uid !== undefined) query = query.where('uid', '==', filter.uid);
   if (filter.hid !== undefined) query = query.where('hid', '==', filter.hid);
   return query;
@@ -42,17 +61,21 @@ function isUnrevoked(revokedAt: unknown): boolean {
 }
 
 /**
- * The references of the tokens of [filter] that are not revoked yet, read
- * inside the Command's transaction: call it with the Command's other reads,
- * before the first write.
+ * The references of the tokens and OAuth grants of [filter] that are not
+ * revoked yet, read inside the Command's transaction: call it with the
+ * Command's other reads, before the first write.
  */
 export async function readUnrevokedTokens(
   db: Firestore,
   writes: CommandWrites,
   filter: { uid?: string; hid?: string },
 ): Promise<DocumentReference[]> {
-  const snapshot = await writes.query(tokensQuery(db, filter));
-  return snapshot.docs.filter((doc) => isUnrevoked(doc.get('revoked_at'))).map((doc) => doc.ref);
+  const refs: DocumentReference[] = [];
+  for (const collection of CONNECTION_COLLECTIONS) {
+    const snapshot = await writes.query(connectionsQuery(db, filter, collection));
+    for (const doc of snapshot.docs) if (isUnrevoked(doc.get('revoked_at'))) refs.push(doc.ref);
+  }
+  return refs;
 }
 
 /** Sets `revoked_at` on [refs], inside the Command's transaction. */
@@ -61,20 +84,22 @@ export function revokeTokens(writes: CommandWrites, refs: readonly DocumentRefer
 }
 
 /**
- * Revokes every live token of household [hid] outside a transaction, for the
- * job that deletes a household. Safe to run again.
+ * Revokes every live token and OAuth grant of household [hid] outside a
+ * transaction, for the job that deletes a household. Safe to run again.
  */
 export async function revokeHouseholdTokens(db: Firestore, hid: string): Promise<void> {
-  const snapshot = await tokensQuery(db, { hid }).get();
-  const live = snapshot.docs.filter((doc) => isUnrevoked(doc.get('revoked_at')));
-  for (let start = 0; start < live.length; start += 400) {
-    const batch = db.batch();
-    for (const doc of live.slice(start, start + 400)) {
-      batch.update(doc.ref, {
-        revoked_at: FieldValue.serverTimestamp(),
-        server_updated_at: FieldValue.serverTimestamp(),
-      });
+  for (const collection of CONNECTION_COLLECTIONS) {
+    const snapshot = await connectionsQuery(db, { hid }, collection).get();
+    const live = snapshot.docs.filter((doc) => isUnrevoked(doc.get('revoked_at')));
+    for (let start = 0; start < live.length; start += 400) {
+      const batch = db.batch();
+      for (const doc of live.slice(start, start + 400)) {
+        batch.update(doc.ref, {
+          revoked_at: FieldValue.serverTimestamp(),
+          server_updated_at: FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
     }
-    await batch.commit();
   }
 }

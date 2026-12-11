@@ -35,6 +35,27 @@ class FakeAiConnectionsRepository implements AiConnectionsRepository {
   /// The answer of [revoke] (success by default).
   Result<void, Failure> revokeResult = const Ok(null);
 
+  /// The answer of [describeAuthorization].
+  Result<McpAuthorizationRequest, Failure> describeResult = const Ok(
+    McpAuthorizationRequest(
+      clientName: 'Claude',
+      redirectHost: 'claude.ai',
+      scopes: [McpScope.read, McpScope.propose],
+    ),
+  );
+
+  /// The answer of [decideAuthorization].
+  Result<Uri, Failure> decideResult = Ok(
+    Uri.parse('https://claude.ai/api/mcp/auth_callback?code=abc&state=xyz'),
+  );
+
+  /// The request IDs given to [describeAuthorization].
+  final List<String> describeCalls = [];
+
+  /// The arguments given to [decideAuthorization].
+  final List<({String requestId, String householdId, bool allow})> decideCalls =
+      [];
+
   /// The values given to [setEnabled].
   final List<bool> setEnabledCalls = [];
 
@@ -113,5 +134,27 @@ class FakeAiConnectionsRepository implements AiConnectionsRepository {
     revokeCalls.add(tokenId);
     if (revokeResult is Ok) connections.removeWhere((c) => c.id == tokenId);
     return revokeResult;
+  }
+
+  @override
+  Future<Result<McpAuthorizationRequest, Failure>> describeAuthorization(
+    String requestId,
+  ) async {
+    describeCalls.add(requestId);
+    return describeResult;
+  }
+
+  @override
+  Future<Result<Uri, Failure>> decideAuthorization(
+    String requestId, {
+    required String householdId,
+    required bool allow,
+  }) async {
+    decideCalls.add((
+      requestId: requestId,
+      householdId: householdId,
+      allow: allow,
+    ));
+    return decideResult;
   }
 }

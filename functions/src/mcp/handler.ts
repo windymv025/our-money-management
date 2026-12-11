@@ -9,6 +9,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 
 import { authenticateMcpRequest, McpAuthError, type McpContext } from './auth.ts';
 import { mcpLog } from './log.ts';
+import { requestOrigin, resourceMetadataUrl } from './origin.ts';
 import { takeRateLimitSlot } from './rate_limit.ts';
 import { createMcpServer } from './server.ts';
 
@@ -74,7 +75,11 @@ export async function handleMcpRequest(req: McpRequest, res: ServerResponse, dep
     }
     if (error.status === 401) {
       refuse('unauthorized');
-      const challenge = header(req, 'authorization') === undefined ? CHALLENGE : `${CHALLENGE}, error="invalid_token"`;
+      // The link to the resource metadata (RFC 9728) is how an OAuth client finds where to sign in.
+      const origin = requestOrigin(req);
+      const metadata = origin === undefined ? '' : `, resource_metadata="${resourceMetadataUrl(origin)}"`;
+      const challenge =
+        (header(req, 'authorization') === undefined ? CHALLENGE : `${CHALLENGE}, error="invalid_token"`) + metadata;
       sendJson(res, 401, rpcError(-32001, error.reason), { 'WWW-Authenticate': challenge });
     } else {
       refuse('forbidden', error.tokenId);
@@ -90,7 +95,7 @@ export async function handleMcpRequest(req: McpRequest, res: ServerResponse, dep
 
   let allowed: boolean;
   try {
-    allowed = await takeRateLimitSlot(deps.db, ctx.tokenId, ctx.rateLimitPerMinute);
+    allowed = await takeRateLimitSlot(deps.db, ctx.tokenId, ctx.rateLimitPerMinute, Date.now(), ctx.source);
   } catch {
     failed(ctx.tokenId);
     return;

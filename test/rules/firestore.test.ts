@@ -1943,6 +1943,32 @@ describe('mcp_tokens (Story 14.1, AD-26)', () => {
   }
 });
 
+// OAuth state of the claude.ai connection (Story 14.5, AD-26): server only.
+describe('mcp_oauth_* (Story 14.5, AD-26)', () => {
+  const COLLECTIONS = ['mcp_oauth_clients', 'mcp_oauth_requests', 'mcp_oauth_codes', 'mcp_oauth_grants'];
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      for (const name of COLLECTIONS) {
+        await admin.firestore().doc(`${name}/doc-1`).set({ uid: ALICE, hid: 'h1', client_id: 'c1', revoked_at: null });
+      }
+    });
+  });
+
+  for (const [who, context] of CLIENTS) {
+    for (const name of COLLECTIONS) {
+      it(`refuses every read and write of ${name} (${who})`, async () => {
+        const db = context().firestore();
+        await assertFails(db.doc(`${name}/doc-1`).get());
+        await assertFails(db.collection(name).get());
+        await assertFails(db.collection(name).where('uid', '==', ALICE).get());
+        await assertFails(db.doc(`${name}/doc-new`).set({ uid: ALICE }));
+        await assertFails(db.doc(`${name}/doc-1`).update({ revoked_at: 1 }));
+        await assertFails(db.doc(`${name}/doc-1`).delete());
+      });
+    }
+  }
+});
+
 // Proposals of an AI in a private zone (Story 14.3, AD-26): only the holder
 // reads them; no client creates or deletes one; the holder resolves a pending
 // one with `status` and `resolved_at` alone.

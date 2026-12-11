@@ -79,6 +79,11 @@ const ValueKey<String> tokenRevealDoneKey = ValueKey('token-reveal-done');
 /// Key of the row of connection [id].
 ValueKey<String> aiConnectionRowKey(String id) => ValueKey('ai-connection-$id');
 
+/// Key of the subtitle of an OAuth connection [id], which starts with the
+/// label "claude.ai".
+ValueKey<String> aiConnectionOauthLabelKey(String id) =>
+    ValueKey('ai-connection-oauth-$id');
+
 /// Key of the button that revokes connection [id].
 ValueKey<String> aiConnectionRevokeKey(String id) =>
     ValueKey('ai-connection-revoke-$id');
@@ -231,7 +236,7 @@ class _HouseholdConnections extends ConsumerWidget {
     if (!consent.mcpAccepted) {
       final agreed = await showDialog<bool>(
         context: context,
-        builder: (_) => const _ConsentDialog(),
+        builder: (_) => const AiConnectionsConsentDialog(),
       );
       if (agreed != true || !context.mounted) return;
       final recorded = await repository.recordConsent(
@@ -282,8 +287,11 @@ void _showFailure(BuildContext context, Failure failure) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-class _ConsentDialog extends StatelessWidget {
-  const new();
+/// The consent to `mcp` asked before the first connection (S41, and S43 when
+/// the member allows an AI app without it). Pops `true` on accept.
+class AiConnectionsConsentDialog extends StatelessWidget {
+  /// Creates the dialog.
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -589,7 +597,14 @@ class _ConnectionRow extends ConsumerWidget {
     return ListTile(
       key: aiConnectionRowKey(connection.id),
       title: Text(connection.label),
-      subtitle: Text('$expires · $used'),
+      subtitle: Text(
+        connection.kind == McpConnectionKind.oauth
+            ? '${l10n.aiConnectionsOauthLabel} · $expires · $used'
+            : '$expires · $used',
+        key: connection.kind == McpConnectionKind.oauth
+            ? aiConnectionOauthLabelKey(connection.id)
+            : null,
+      ),
       trailing: TextButton(
         key: aiConnectionRevokeKey(connection.id),
         onPressed: () => unawaited(_revoke(context, ref)),

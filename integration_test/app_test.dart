@@ -96,6 +96,7 @@ import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_controller.dart';
@@ -153,6 +154,8 @@ import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/ai_connections_screen.dart'
+    show aiConnectionsConsentAcceptKey;
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -1103,6 +1106,12 @@ void main() {
     // shows on the Home banner and on S42; Xác nhận puts the transaction in
     // the book with `origin: ai`; it ends on the hub.
     await _aiProposals(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 14.5: a claude.ai authorization request (written as the `mcp`
+    // function would) opens S43; Cho phép records the decision on the server;
+    // it ends on the hub.
+    await _mcpOauthConsent(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
@@ -11224,6 +11233,75 @@ Future<void> _aiProposals(
   expect(stored.origin, TransactionOrigin.ai);
   expect(stored.createdBy, scope.uid);
   expect(stored.note, note);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 14.5, S43: an OAuth request as the `mcp` function's `/authorize`
+/// writes it, with the household's AI connections on. The member opens
+/// `/connect-ai?request=<id>`, sees the AI app name and the redirect domain,
+/// taps "Cho phép" (agreeing to the consent first when it is asked), and the
+/// server marks the request used and holds a one-time code.
+Future<void> _mcpOauthConsent(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final requestId = newId();
+  final now = DateTime.now().toUtc();
+  await rest.set('$householdsCollection/$householdId/settings/integrations', {
+    'mcp_enabled': true,
+    'server_updated_at': now,
+  });
+  await rest.set('mcp_oauth_requests/$requestId', {
+    'id': requestId,
+    'client_id': 'e2e-client',
+    'client_name': 'Claude',
+    'redirect_uri': 'http://localhost:9/callback',
+    'code_challenge': 'e2e-challenge',
+    'state': 'e2e-state',
+    'scopes': ['ledger:read', 'ledger:propose'],
+    'status': 'pending',
+    'created_at': now,
+    'expires_at': now.add(const Duration(minutes: 10)),
+    'used_at': null,
+  });
+
+  // 1. S43: who asks, where the browser goes back to, the permissions.
+  router.go(AppRoutes.mcpAuthorizeWith(requestId));
+  await _pumpUntilFound(tester, find.byKey(mcpAuthorizeAllowKey));
+  expect(find.text(l10n.mcpAuthorizeIntro('Claude')), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeRedirect('localhost')), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeScopeRead), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeScopePropose), findsOneWidget);
+  await takeScreenshot(binding, tester, '31a-mcp-authorize');
+
+  // 2. Cho phép: the consent first when the member has not given it.
+  await _tap(tester, find.byKey(mcpAuthorizeAllowKey));
+  final accept = find.byKey(aiConnectionsConsentAcceptKey);
+  await tester.pump(const Duration(seconds: 1));
+  if (accept.evaluate().isNotEmpty) await _tap(tester, accept);
+  await _pumpUntilFound(tester, find.byKey(mcpAuthorizeDoneKey));
+  expect(find.text(l10n.mcpAuthorizeDoneAllowed), findsOneWidget);
+  await takeScreenshot(binding, tester, '31b-mcp-authorized');
+
+  // 3. The server: the request is used.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? request;
+  while (true) {
+    request = await rest.get('mcp_oauth_requests/$requestId');
+    if (request?['used_at'] != null || DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(request?['used_at'], isNotNull);
 
   // Back to the hub.
   router.go(AppRoutes.household);

@@ -339,4 +339,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AiConnectionsBody), findsOneWidget);
   });
+
+  testWidgets(
+    'a connection made from claude.ai is labeled and can be revoked',
+    (tester) async {
+      final fake = await pump(
+        tester,
+        connections: [
+          _connection('t1'),
+          McpConnection(
+            id: 'g1',
+            label: 'Claude',
+            createdAt: DateTime.utc(2026, 12),
+            expiresAt: DateTime.utc(2027),
+            kind: McpConnectionKind.oauth,
+          ),
+        ],
+      );
+
+      expect(key(aiConnectionOauthLabelKey('g1')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key(aiConnectionRowKey('g1')),
+          matching: find.textContaining(vi.aiConnectionsOauthLabel),
+        ),
+        findsOneWidget,
+      );
+      // A personal code has no such label.
+      expect(key(aiConnectionOauthLabelKey('t1')), findsNothing);
+      expect(
+        find.descendant(
+          of: key(aiConnectionRowKey('t1')),
+          matching: find.textContaining(vi.aiConnectionsOauthLabel),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(key(aiConnectionRevokeKey('g1')));
+      await tester.pumpAndSettle();
+      await tester.tap(key(aiConnectionRevokeConfirmKey));
+      await tester.pumpAndSettle();
+
+      expect(fake.revokeCalls, ['g1']);
+      expect(key(aiConnectionRowKey('g1')), findsNothing);
+    },
+  );
 }

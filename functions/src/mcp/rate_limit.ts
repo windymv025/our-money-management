@@ -2,10 +2,11 @@
 // minute, counted on the token's own document. It also stamps `last_used_at`.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 
-import { MCP_TOKENS_COLLECTION } from '../commands/mcp_token_store.ts';
+import { MCP_OAUTH_GRANTS_COLLECTION, MCP_TOKENS_COLLECTION } from '../commands/mcp_token_store.ts';
 
 /**
- * Counts one call of [tokenId] and returns whether it is within [limit] for
+ * Counts one call of [tokenId] (a personal token, or an OAuth grant when
+ * [source] is `oauth`) and returns whether it is within [limit] for
  * the current minute. Calls over the limit are not counted again.
  */
 export async function takeRateLimitSlot(
@@ -13,8 +14,9 @@ export async function takeRateLimitSlot(
   tokenId: string,
   limit: number,
   nowMs: number = Date.now(),
+  source: 'token' | 'oauth' = 'token',
 ): Promise<boolean> {
-  const ref = db.collection(MCP_TOKENS_COLLECTION).doc(tokenId);
+  const ref = db.collection(source === 'oauth' ? MCP_OAUTH_GRANTS_COLLECTION : MCP_TOKENS_COLLECTION).doc(tokenId);
   const window = Math.floor(nowMs / 60_000);
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);

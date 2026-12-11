@@ -8396,5 +8396,91 @@
         "type": "String"
       }
     }
+  },
+  "aiConnectionsOauthLabel": "claude.ai",
+  "@aiConnectionsOauthLabel": {
+    "description": "S41: label of a connection made from claude.ai with OAuth."
+  },
+  "mcpAuthorizeTitle": "Kết nối ứng dụng AI",
+  "@mcpAuthorizeTitle": {
+    "description": "S43: title of the page that asks to allow an AI app."
+  },
+  "mcpAuthorizeLoading": "Đang tải yêu cầu…",
+  "@mcpAuthorizeLoading": {
+    "description": "S43: shown while the request loads."
+  },
+  "mcpAuthorizeIntro": "{app} muốn kết nối với sổ OurMoney của bạn.",
+  "@mcpAuthorizeIntro": {
+    "description": "S43: who asks; app is the self-declared name of the AI app.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAuthorizeRedirect": "Sau khi chọn, bạn được chuyển về {host}.",
+  "@mcpAuthorizeRedirect": {
+    "description": "S43: the domain the browser returns to.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAuthorizeHouseholdLabel": "Hộ",
+  "@mcpAuthorizeHouseholdLabel": {
+    "description": "S43: label of the household picker."
+  },
+  "mcpAuthorizePermissionsHeading": "Ứng dụng này sẽ có thể",
+  "@mcpAuthorizePermissionsHeading": {
+    "description": "S43: heading of the permission list."
+  },
+  "mcpAuthorizeScopeRead": "Đọc sổ trong phạm vi bạn xem được",
+  "@mcpAuthorizeScopeRead": {
+    "description": "S43: the read permission."
+  },
+  "mcpAuthorizeScopePropose": "Đề xuất thay đổi, bạn xác nhận trong OurMoney",
+  "@mcpAuthorizeScopePropose": {
+    "description": "S43: the propose permission."
+  },
+  "mcpAuthorizeWarning": "Chỉ cho phép nếu bạn vừa bấm kết nối từ ứng dụng AI của mình.",
+  "@mcpAuthorizeWarning": {
+    "description": "S43: warning above the buttons."
+  },
+  "mcpAuthorizeAllow": "Cho phép",
+  "@mcpAuthorizeAllow": {
+    "description": "S43: button that allows the connection."
+  },
+  "mcpAuthorizeDeny": "Từ chối",
+  "@mcpAuthorizeDeny": {
+    "description": "S43: button that denies the connection."
+  },
+  "mcpAuthorizeDisabled": "Kết nối AI đang tắt trong Hộ này. Nhờ Chủ hộ bật rồi thử lại.",
+  "@mcpAuthorizeDisabled": {
+    "description": "S43: the chosen household has AI connections off."
+  },
+  "mcpAuthorizeNoHousehold": "Bạn chưa ở trong Hộ nào. Hãy tạo hoặc tham gia một Hộ trước.",
+  "@mcpAuthorizeNoHousehold": {
+    "description": "S43: the user has no household."
+  },
+  "mcpAuthorizeExpired": "Yêu cầu này đã hết hạn hoặc đã được dùng. Hãy bắt đầu kết nối lại từ ứng dụng AI.",
+  "@mcpAuthorizeExpired": {
+    "description": "S43: the request is gone."
+  },
+  "mcpAuthorizeDoneAllowed": "Đã cho phép. Quay lại ứng dụng AI của bạn.",
+  "@mcpAuthorizeDoneAllowed": {
+    "description": "S43: shown after Allow."
+  },
+  "mcpAuthorizeDoneDenied": "Bạn đã từ chối kết nối.",
+  "@mcpAuthorizeDoneDenied": {
+    "description": "S43: shown after Deny."
+  },
+  "mcpAuthorizeOpenApp": "Mở ứng dụng AI",
+  "@mcpAuthorizeOpenApp": {
+    "description": "S43: button that opens the redirect link again."
+  },
+  "mcpAuthorizeGoHome": "Về OurMoney",
+  "@mcpAuthorizeGoHome": {
+    "description": "S43: button that leaves the page."
   }
 }

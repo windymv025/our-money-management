@@ -123,7 +123,7 @@ export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
       }),
   );
 
-  if (hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
+  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
 
   return server;
 }

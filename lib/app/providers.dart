@@ -241,6 +241,26 @@ class PendingInviteCode extends _$PendingInviteCode {
   }
 }
 
+/// The ID of the OAuth request of a `/connect-ai?request=<id>` link (S43)
+/// the user opened before signing in, kept in memory only so S43 opens once
+/// sign-in and consent are done. The router keeps it; S43 clears it when it
+/// opens.
+@Riverpod(keepAlive: true)
+class PendingMcpRequest extends _$PendingMcpRequest {
+  @override
+  String? build() => null;
+
+  /// Keeps [requestId].
+  void set(String requestId) {
+    if (state != requestId) state = requestId;
+  }
+
+  /// Forgets the request.
+  void clear() {
+    if (state != null) state = null;
+  }
+}
+
 /// The household of this session ([currentHouseholdIdOf]): the one the user
 /// chose in S9, created in S3, or joined or opened in S4; `null` until then.
 /// Kept in memory only, and starts again from `null` whenever the signed-in

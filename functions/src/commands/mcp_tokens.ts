@@ -13,21 +13,22 @@
 // `MCP_TOKEN_PEPPER`), and the response carries the token itself, once. The
 // token never goes into the audit row, the log or the error.
 //
-// `revokeMcpToken` `{token_id}` sets `revoked_at` on the caller's own token;
+// `revokeMcpToken` `{token_id}` (a token's or an OAuth grant's id) sets `revoked_at` on the caller's own token;
 // a token that is not the caller's is `not-found`, one already revoked
 // succeeds without a write.
 import { randomBytes } from 'node:crypto';
 
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
-import { appCheckEnforced, COMMAND_REGION, defineCommand } from '../command/define_command.ts';
+import { appCheckEnforced, COMMAND_REGION, type CommandWrites, defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import {
   hashMcpToken,
+  MCP_OAUTH_GRANTS_COLLECTION,
   MCP_TOKEN_PEPPER,
   MCP_TOKEN_PREFIX,
   MCP_TOKENS_COLLECTION,
@@ -88,6 +89,35 @@ function newToken(): string {
   return `${MCP_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
 }
 
+/**
+ * Checks that [uid] may connect an AI to household [hid] now: the owner
+ * turned AI connections on (`failed-precondition` with
+ * [MCP_DISABLED_DETAILS]) and the caller's latest `mcp` consent accepts the
+ * current terms (`failed-precondition`). Shared by `createMcpToken` and
+ * `approveMcpAuthorization`, so the two ways to connect never differ. Reads
+ * only: call it before the Command's first write.
+ */
+export async function requireMcpAllowed(db: Firestore, writes: CommandWrites, uid: string, hid: string): Promise<void> {
+  const integrations = await writes.get(
+    db.collection(HOUSEHOLDS_COLLECTION).doc(hid).collection('settings').doc('integrations'),
+  );
+  if (integrations.get('mcp_enabled') !== true) {
+    throw new HttpsError('failed-precondition', 'AI connections are off for this household.', MCP_DISABLED_DETAILS);
+  }
+
+  const config = await writes.get(db.collection(APP_CONFIG_PATH.collection).doc(APP_CONFIG_PATH.id));
+  const consents = await writes.query(
+    db.collection(CONSENTS_COLLECTION).where('uid', '==', uid).where('purpose', '==', MCP_CONSENT_PURPOSE),
+  );
+  const latest = consents.docs
+    .map((doc) => ({ doc, time: (doc.get('server_time') as Timestamp | undefined)?.toMillis() }))
+    .filter((entry): entry is { doc: (typeof entry)['doc']; time: number } => entry.time !== undefined)
+    .sort((a, b) => b.time - a.time || (a.doc.id < b.doc.id ? 1 : -1))[0]?.doc;
+  if (latest?.get('accepted') !== true || latest.get('policy_version') !== currentPolicyVersion(config.data())) {
+    throw new HttpsError('failed-precondition', 'Consent to AI connections is needed.');
+  }
+}
+
 /** Creates a token for the caller and returns it once. */
 export const createMcpToken = defineCommand<CreateMcpTokenRequest, CreateMcpTokenResponse>({
   name: 'createMcpToken',
@@ -104,24 +134,7 @@ export const createMcpToken = defineCommand<CreateMcpTokenRequest, CreateMcpToke
       permission: 'read_book',
     });
 
-    const integrations = await writes.get(
-      db.collection(HOUSEHOLDS_COLLECTION).doc(hid).collection('settings').doc('integrations'),
-    );
-    if (integrations.get('mcp_enabled') !== true) {
-      throw new HttpsError('failed-precondition', 'AI connections are off for this household.', MCP_DISABLED_DETAILS);
-    }
-
-    const config = await writes.get(db.collection(APP_CONFIG_PATH.collection).doc(APP_CONFIG_PATH.id));
-    const consents = await writes.query(
-      db.collection(CONSENTS_COLLECTION).where('uid', '==', uid).where('purpose', '==', MCP_CONSENT_PURPOSE),
-    );
-    const latest = consents.docs
-      .map((doc) => ({ doc, time: (doc.get('server_time') as Timestamp | undefined)?.toMillis() }))
-      .filter((entry): entry is { doc: (typeof entry)['doc']; time: number } => entry.time !== undefined)
-      .sort((a, b) => b.time - a.time || (a.doc.id < b.doc.id ? 1 : -1))[0]?.doc;
-    if (latest?.get('accepted') !== true || latest.get('policy_version') !== currentPolicyVersion(config.data())) {
-      throw new HttpsError('failed-precondition', 'Consent to AI connections is needed.');
-    }
+    await requireMcpAllowed(db, writes, uid, hid);
 
     const tokens = await writes.query(
       db.collection(MCP_TOKENS_COLLECTION).where('uid', '==', uid).where('hid', '==', hid),
@@ -169,21 +182,25 @@ export function parseRevokeMcpTokenRequest(data: unknown): RevokeMcpTokenRequest
   return { tokenId };
 }
 
-/** Revokes one of the caller's tokens. */
+/**
+ * Revokes one of the caller's connections: a personal token or, since Story
+ * 14.5, an OAuth grant (both ids are listed by `listMcpTokens`). A grant's
+ * access and refresh tokens both end with it.
+ */
 export const revokeMcpToken = defineCommand<RevokeMcpTokenRequest, Record<string, never>>({
   name: 'revokeMcpToken',
   parse: parseRevokeMcpTokenRequest,
   async handler({ data, db, uid, writes, setHouseholdId }) {
-    const ref = db.collection(MCP_TOKENS_COLLECTION).doc(data.tokenId);
-    const token = await writes.get(ref);
-    if (!token.exists || token.get('uid') !== uid) {
-      throw new HttpsError('not-found', 'Token not found.');
-    }
-    const hid: unknown = token.get('hid');
+    const tokenRef = db.collection(MCP_TOKENS_COLLECTION).doc(data.tokenId);
+    const grantRef = db.collection(MCP_OAUTH_GRANTS_COLLECTION).doc(data.tokenId);
+    const [token, grant] = [await writes.get(tokenRef), await writes.get(grantRef)];
+    const found = token.exists && token.get('uid') === uid ? token : grant.exists && grant.get('uid') === uid ? grant : undefined;
+    if (found === undefined) throw new HttpsError('not-found', 'Token not found.');
+    const hid: unknown = found.get('hid');
     if (typeof hid === 'string') setHouseholdId(hid);
-    const revoked: unknown = token.get('revoked_at');
+    const revoked: unknown = found.get('revoked_at');
     if (revoked === undefined || revoked === null) {
-      writes.update(ref, { revoked_at: FieldValue.serverTimestamp() });
+      writes.update(found.ref, { revoked_at: FieldValue.serverTimestamp() });
     }
     return {};
   },
@@ -191,7 +208,10 @@ export const revokeMcpToken = defineCommand<RevokeMcpTokenRequest, Record<string
 
 /** One live token as `listMcpTokens` returns it: never the token or its hash. */
 export interface McpTokenSummary {
+  /** The id `revokeMcpToken` takes: a token's, or an OAuth grant's. */
   readonly token_id: string;
+  /** `token`: a personal access token; `oauth`: a connection made from claude.ai (Story 14.5). */
+  readonly kind: 'token' | 'oauth';
   readonly label: string;
   /** ISO 8601, UTC. */
   readonly created_at: string;
@@ -222,29 +242,33 @@ export const listMcpTokens = onCall(
     if (typeof hid !== 'string' || !UUID_V7.test(hid)) throw invalid();
 
     const app = getApps().find((candidate) => candidate.name === '[DEFAULT]') ?? initializeApp();
-    const snapshot = await getFirestore(app)
-      .collection(MCP_TOKENS_COLLECTION)
-      .where('uid', '==', uid)
-      .where('hid', '==', hid)
-      .get();
+    const db = getFirestore(app);
+    const [tokenDocs, grantDocs] = await Promise.all([
+      db.collection(MCP_TOKENS_COLLECTION).where('uid', '==', uid).where('hid', '==', hid).get(),
+      db.collection(MCP_OAUTH_GRANTS_COLLECTION).where('uid', '==', uid).where('hid', '==', hid).get(),
+    ]);
     const nowMs = Date.now();
     const tokens: McpTokenSummary[] = [];
-    for (const doc of snapshot.docs) {
+    const add = (doc: QueryDocumentSnapshot, kind: McpTokenSummary['kind'], expiryField: string, labelField: string): void => {
       const revoked: unknown = doc.get('revoked_at');
-      const expiresAt = isoOf(doc.get('expires_at'));
+      const expiresAt = isoOf(doc.get(expiryField));
       const createdAt = isoOf(doc.get('created_at'));
-      const label: unknown = doc.get('label');
-      if (revoked !== undefined && revoked !== null) continue;
-      if (expiresAt === null || createdAt === null || typeof label !== 'string') continue;
-      if (new Date(expiresAt).getTime() <= nowMs) continue;
+      const label: unknown = doc.get(labelField);
+      if (revoked !== undefined && revoked !== null) return;
+      if (expiresAt === null || createdAt === null || typeof label !== 'string') return;
+      if (new Date(expiresAt).getTime() <= nowMs) return;
       tokens.push({
         token_id: doc.id,
+        kind,
         label,
         created_at: createdAt,
         expires_at: expiresAt,
         last_used_at: isoOf(doc.get('last_used_at')),
       });
-    }
+    };
+    for (const doc of tokenDocs.docs) add(doc, 'token', 'expires_at', 'label');
+    // A grant lives as long as its refresh token; its label is the AI app's name.
+    for (const doc of grantDocs.docs) add(doc, 'oauth', 'refresh_expires_at', 'client_name');
     tokens.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
     return { tokens };
   },

@@ -57,8 +57,17 @@ bool isMcpTokenLabel(String label) {
   return trimmed.isNotEmpty && trimmed.runes.length <= mcpTokenLabelMaxLength;
 }
 
-/// One live connection code of the signed-in member (S41). Never holds the
-/// code itself: the server keeps only its hash.
+/// How a connection was made.
+enum McpConnectionKind {
+  /// A personal code the member created in S41 (`om_pat_…`).
+  token,
+
+  /// A grant the member gave from claude.ai through S43 (OAuth).
+  oauth,
+}
+
+/// One live connection of the signed-in member (S41): a personal code or an
+/// OAuth grant. Never holds the code itself: the server keeps only its hash.
 @immutable
 final class McpConnection {
   /// Creates a connection.
@@ -68,9 +77,10 @@ final class McpConnection {
     required this.createdAt,
     required this.expiresAt,
     this.lastUsedAt,
+    this.kind = McpConnectionKind.token,
   });
 
-  /// The `token_id`, used to revoke it.
+  /// The `token_id` (or grant ID), used to revoke it.
   final String id;
 
   /// The name the member gave it, user data (never logged or reported).
@@ -85,9 +95,13 @@ final class McpConnection {
   /// When an AI last used it, or `null` when never.
   final DateTime? lastUsedAt;
 
+  /// Whether it is a personal code or an OAuth grant (labeled "claude.ai").
+  final McpConnectionKind kind;
+
   @override
   bool operator ==(Object other) =>
       other is McpConnection &&
+      other.kind == kind &&
       other.id == id &&
       other.label == label &&
       other.createdAt == createdAt &&
@@ -95,7 +109,8 @@ final class McpConnection {
       other.lastUsedAt == lastUsedAt;
 
   @override
-  int get hashCode => Object.hash(id, label, createdAt, expiresAt, lastUsedAt);
+  int get hashCode =>
+      Object.hash(id, label, createdAt, expiresAt, lastUsedAt, kind);
 
   // The label is user data: kept out of logs.
   @override
@@ -129,6 +144,81 @@ final class NewMcpToken {
 
   @override
   String toString() => 'NewMcpToken($id)';
+}
+
+/// The permission an AI app asks for in S43.
+enum McpScope {
+  /// `ledger:read`.
+  read('ledger:read'),
+
+  /// `ledger:propose`.
+  propose('ledger:propose');
+
+  new(this.value);
+
+  /// The scope string of the OAuth request.
+  final String value;
+
+  /// The scope named [value], or `null` for an unknown one.
+  static McpScope? parse(String value) {
+    for (final scope in values) {
+      if (scope.value == value) return scope;
+    }
+    return null;
+  }
+}
+
+/// What S43 shows about an OAuth request (`describeMcpAuthorization`).
+@immutable
+final class McpAuthorizationRequest {
+  /// Creates the description.
+  const new({
+    required this.clientName,
+    required this.redirectHost,
+    required this.scopes,
+  });
+
+  /// The name the AI app gave itself: untrusted text, never logged or
+  /// reported.
+  final String clientName;
+
+  /// The domain the browser goes back to.
+  final String redirectHost;
+
+  /// The permissions asked for.
+  final List<McpScope> scopes;
+
+  @override
+  bool operator ==(Object other) =>
+      other is McpAuthorizationRequest &&
+      other.clientName == clientName &&
+      other.redirectHost == redirectHost &&
+      _sameScopes(other.scopes, scopes);
+
+  @override
+  int get hashCode => Object.hash(clientName, redirectHost, scopes.length);
+
+  // The name is untrusted user data: kept out of logs.
+  @override
+  String toString() => 'McpAuthorizationRequest()';
+}
+
+bool _sameScopes(List<McpScope> a, List<McpScope> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Whether the app may open [url] after S43: `https`, or `http` on the
+/// loopback host, the only redirects the server accepts.
+bool isSafeMcpRedirect(Uri url) {
+  if (url.scheme == 'https') return url.host.isNotEmpty;
+  if (url.scheme == 'http') {
+    return url.host == 'localhost' || url.host == '127.0.0.1';
+  }
+  return false;
 }
 
 /// Reads and changes the AI connections of a household (S41, FR-58): the
@@ -178,4 +268,23 @@ abstract interface class AiConnectionsRepository {
   /// Revokes the code [tokenId]. Needs a connection. Revoking a code that is
   /// already revoked succeeds. Never throws.
   Future<Result<void, Failure>> revoke(String tokenId);
+
+  /// What the OAuth request [requestId] asks for (S43). Needs a connection.
+  /// Fails with [NotFoundFailure] when the request expired or was used.
+  /// Never throws.
+  Future<Result<McpAuthorizationRequest, Failure>> describeAuthorization(
+    String requestId,
+  );
+
+  /// Allows ([allow] `true`) or denies the OAuth request [requestId] for
+  /// [householdId] and gives the address to send the browser to. Needs a
+  /// connection. Fails with [PermissionDeniedFailure] when the household's
+  /// AI connections are off or the user is not a member,
+  /// [ConsentRequiredFailure] without the member's consent,
+  /// [NotFoundFailure] when the request expired or was used. Never throws.
+  Future<Result<Uri, Failure>> decideAuthorization(
+    String requestId, {
+    required String householdId,
+    required bool allow,
+  });
 }

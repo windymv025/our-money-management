@@ -519,7 +519,8 @@ describe('listMcpTokens', () => {
       [second.token_id, first.token_id],
     );
     for (const token of response.tokens) {
-      assert.deepEqual(Object.keys(token).sort(), ['created_at', 'expires_at', 'label', 'last_used_at', 'token_id']);
+      assert.deepEqual(Object.keys(token).sort(), ['created_at', 'expires_at', 'kind', 'label', 'last_used_at', 'token_id']);
+      assert.equal(token.kind, 'token');
       assert.equal(token.label, 'Claude trên laptop');
       assert.equal(token.last_used_at, null);
     }

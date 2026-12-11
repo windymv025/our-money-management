@@ -115,6 +115,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // OAuth state of the claude.ai connection (Story 14.5, AD-26): registered
+    // clients, authorization requests, one-time codes and grants (hashed
+    // access and refresh tokens). Server only: no client reads or writes any
+    // of them, the member who approved a request included.
+    match /mcp_oauth_clients/{clientId} {
+      allow read, write: if false;
+    }
+    match /mcp_oauth_requests/{requestId} {
+      allow read, write: if false;
+    }
+    match /mcp_oauth_codes/{codeId} {
+      allow read, write: if false;
+    }
+    match /mcp_oauth_grants/{grantId} {
+      allow read, write: if false;
+    }
+
     // One row per Command call (AD-5). Server only.
     match /audit_log/{entryId} {
       allow read, write: if false;

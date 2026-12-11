@@ -79,11 +79,33 @@ Claude Desktop starts local servers from `claude_desktop_config.json`, so reach 
 
 Restart Claude Desktop after saving. Keep the token out of shared files and screenshots; if it leaks, revoke it on S41.
 
+## Connect from claude.ai (OAuth)
+
+claude.ai (web and phone) cannot paste a token, so the `mcp` function is also an OAuth 2.1 server (Story 14.5). The member never handles a code.
+
+1. In claude.ai, add a custom connector and enter the server URL below (the `*.run.app` or `cloudfunctions.net` URL of the `mcp` function; the connector reads `/.well-known/oauth-protected-resource` there).
+2. claude.ai registers itself (`/register`, dynamic client registration), then sends the browser to `/authorize`. The function stores the request and redirects to the app's consent screen, `<config/app.web_origin>/connect-ai?request=<id>` (S43).
+3. The member signs in, picks the household, reads the AI app's name, the domain the browser returns to and the permissions (read, propose), and taps Allow or Deny. Allow needs the same things as creating a token: AI connections on for the household, and the member's consent to AI connections. Deny returns `error=access_denied`.
+4. claude.ai exchanges the one-time code (10 minutes, one use, PKCE `S256` required) at `/token` for an access token (1 hour, `om_oat_…`) and a refresh token (30 days, `om_ort_…`, rotated on every use). Using an old refresh token again, or a code twice, revokes the whole grant.
+5. The connection appears on S41 labeled "claude.ai" and is revoked there like a token. Leaving or being removed from the household, deleting the account or the household, and `revokeMcpToken` revoke it too. `/revoke` (RFC 7009) also works.
+
+Scopes are `ledger:read` (always) and `ledger:propose`; without the second, the `propose_*` tools are not listed. Every request is checked again exactly as for a personal token.
+
+Setup, once per environment:
+
+- Set `config/app.web_origin` to the web app's origin: `https` (or `http://localhost` / `http://127.0.0.1` on the Emulator), no path. Without it `/authorize` answers a `server_error`. Use the `dev` web origin for `dev` and the production origin for `prod`.
+- The issuer is taken from the request's host (`https`, or `http` for `localhost` / `127.0.0.1`), so no other setting is needed; the function must be called at its own URL, not through a path prefix.
+- Redirect URIs are limited to `https` and `http` to `localhost` / `127.0.0.1`; an exact match is required (only the port may change on loopback).
+- `cleanupMcpOAuth` runs daily and deletes expired requests and codes, grants whose refresh token expired or that were revoked over 30 days ago, and clients unused for 30 days.
+- Server only: `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes` and `mcp_oauth_grants` are closed to every client by `firestore.rules`. Tokens and codes are stored as HMAC-SHA256 with `MCP_TOKEN_PEPPER` only. Dynamic registration is open by design, limited to 20 registrations an hour per address by the SDK.
+
+Manual check by Vuong after a `dev` deploy: add the connector with the `dev` server URL, allow it in the app, ask Claude to read the book and to propose a transaction, then revoke it on S41 and see the next call fail. Record the result in the Verification section of the story.
+
 ## Errors
 
 | Status | Meaning |
 |--------|---------|
-| 401 | No token, or the token is wrong, expired or revoked. `WWW-Authenticate: Bearer` is set. |
+| 401 | No token, or the token is wrong, expired or revoked. `WWW-Authenticate: Bearer` is set, with `resource_metadata` pointing at the OAuth discovery document. |
 | 403 | The token is fine but the member may not connect now (left, removed, account or household deleted, AI connections off). The body says which. |
 | 405 | Only `POST` is served. |
 | 429 | Over the rate limit; try again in a minute. |
@@ -96,4 +118,4 @@ A tool that gets a bad argument (a range over 366 days, a date that is not `YYYY
 - The token HMAC uses the `MCP_TOKEN_PEPPER` secret (see `docs/firebase-environments.md`).
 - The function has no App Check (an outside client has no token for it) and no CORS.
 - `expireProposals` runs every 60 minutes and sets `expired` on pending proposals past `expires_at`. It needs the collection-group index on `proposals` (`status`, `expires_at`) in `firestore.indexes.json`; deploy the indexes before, or together with, the Functions, and check the first run in the logs.
-- `config/app` may set `mcp_rate_limit_per_minute` (default 60) and `mcp_max_pending_proposals` (default 100).
+- `config/app` may set `web_origin` (OAuth, see above), `mcp_rate_limit_per_minute` (default 60) and `mcp_max_pending_proposals` (default 100).

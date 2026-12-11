@@ -241,4 +241,175 @@ void main() {
     );
     expect(fixture.functions.names, isEmpty);
   });
+
+  test('list reads the kind of each connection', () async {
+    final fixture = _setUp(
+      data: {
+        'tokens': [
+          {
+            'token_id': 't1',
+            'label': 'Laptop',
+            'kind': 'token',
+            'created_at': '2026-12-11T01:00:00.000Z',
+            'expires_at': '2027-03-11T01:00:00.000Z',
+          },
+          {
+            'token_id': 'g1',
+            'label': 'Claude',
+            'kind': 'oauth',
+            'created_at': '2026-12-11T01:00:00.000Z',
+            'expires_at': '2027-01-10T01:00:00.000Z',
+          },
+          {
+            'token_id': 'old',
+            'label': 'No kind',
+            'created_at': '2026-12-11T01:00:00.000Z',
+            'expires_at': '2027-03-11T01:00:00.000Z',
+          },
+        ],
+      },
+    );
+    final result = await fixture.repository.list('h1');
+    final kinds = [
+      for (final c in (result as Ok<List<McpConnection>, Failure>).value)
+        c.kind,
+    ];
+    expect(kinds, [
+      McpConnectionKind.token,
+      McpConnectionKind.oauth,
+      McpConnectionKind.token,
+    ]);
+  });
+
+  test('describeAuthorization calls the callable and reads it', () async {
+    final fixture = _setUp(
+      data: {
+        'client_name': 'Claude',
+        'redirect_host': 'claude.ai',
+        'scopes': ['ledger:read', 'ledger:propose', 'other'],
+      },
+    );
+    final result = await fixture.repository.describeAuthorization('r1');
+    expect(fixture.functions.names, ['describeMcpAuthorization']);
+    expect(fixture.functions.callable.payloads, [
+      {'request_id': 'r1'},
+    ]);
+    expect(
+      result,
+      const Ok<McpAuthorizationRequest, Failure>(
+        McpAuthorizationRequest(
+          clientName: 'Claude',
+          redirectHost: 'claude.ai',
+          scopes: [McpScope.read, McpScope.propose],
+        ),
+      ),
+    );
+  });
+
+  test('describeAuthorization: a gone request is not found', () async {
+    for (final code in ['not-found', 'failed-precondition']) {
+      final fixture = _setUp(
+        error: FirebaseFunctionsException(code: code, message: 'x'),
+      );
+      expect(
+        await fixture.repository.describeAuthorization('r1'),
+        const Err<McpAuthorizationRequest, Failure>(NotFoundFailure()),
+        reason: code,
+      );
+    }
+  });
+
+  test('describeAuthorization reports a wrong answer', () async {
+    final fixture = _setUp(data: {'client_name': 'Claude'});
+    expect(
+      await fixture.repository.describeAuthorization('r1'),
+      const Err<McpAuthorizationRequest, Failure>(SyncRejectedFailure()),
+    );
+    expect(fixture.reporter.recorded, hasLength(1));
+  });
+
+  test('decideAuthorization calls the Command and reads the address', () async {
+    final fixture = _setUp(
+      data: {'redirect_url': 'https://claude.ai/cb?code=c&state=s'},
+    );
+    final result = await fixture.repository.decideAuthorization(
+      'r1',
+      householdId: 'h1',
+      allow: true,
+    );
+    expect(fixture.functions.names, ['approveMcpAuthorization']);
+    expect(fixture.functions.callable.payloads, [
+      {'request_id': 'r1', 'household_id': 'h1', 'decision': 'allow'},
+    ]);
+    expect(
+      result,
+      Ok<Uri, Failure>(Uri.parse('https://claude.ai/cb?code=c&state=s')),
+    );
+    await fixture.repository.decideAuthorization(
+      'r1',
+      householdId: 'h1',
+      allow: false,
+    );
+    expect(
+      (fixture.functions.callable.payloads.last! as Map)['decision'],
+      'deny',
+    );
+  });
+
+  test('decideAuthorization refuses an address the app may not open', () async {
+    for (final url in [
+      'javascript:alert(1)',
+      'http://evil.com/cb',
+      'ftp://x/y',
+      '',
+    ]) {
+      final fixture = _setUp(data: {'redirect_url': url});
+      expect(
+        await fixture.repository.decideAuthorization(
+          'r1',
+          householdId: 'h1',
+          allow: true,
+        ),
+        const Err<Uri, Failure>(SyncRejectedFailure()),
+        reason: url,
+      );
+    }
+  });
+
+  test('decideAuthorization maps the refusals', () async {
+    final cases = <(FirebaseFunctionsException, Failure)>[
+      (
+        FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'x',
+          details: mcpDisabledDetails,
+        ),
+        const PermissionDeniedFailure(),
+      ),
+      (
+        FirebaseFunctionsException(code: 'failed-precondition', message: 'x'),
+        const ConsentRequiredFailure(),
+      ),
+      (
+        FirebaseFunctionsException(code: 'not-found', message: 'x'),
+        const NotFoundFailure(),
+      ),
+      (
+        FirebaseFunctionsException(code: 'permission-denied', message: 'x'),
+        const PermissionDeniedFailure(),
+      ),
+    ];
+    for (final (error, failure) in cases) {
+      final fixture = _setUp(error: error);
+      expect(
+        await fixture.repository.decideAuthorization(
+          'r1',
+          householdId: 'h1',
+          allow: true,
+        ),
+        Err<Uri, Failure>(failure),
+        reason: error.code,
+      );
+    }
+  });
 }

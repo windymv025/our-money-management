@@ -35,6 +35,12 @@ const String revokeMcpTokenCommand = 'revokeMcpToken';
 /// row.
 const String listMcpTokensCallable = 'listMcpTokens';
 
+/// See [createMcpTokenCommand]: the OAuth consent page's read (S43).
+const String describeMcpAuthorizationCallable = 'describeMcpAuthorization';
+
+/// See [createMcpTokenCommand]: allows or denies an OAuth request (S43).
+const String approveMcpAuthorizationCommand = 'approveMcpAuthorization';
+
 /// `details` of the `failed-precondition` that `createMcpToken` gives when the
 /// household's AI connections are off.
 const String mcpDisabledDetails = 'mcp_disabled';
@@ -133,7 +139,38 @@ McpConnection? mcpConnectionFrom(Object? data) {
     createdAt: createdAt,
     expiresAt: expiresAt,
     lastUsedAt: _dateOf(data['last_used_at']),
+    kind: data['kind'] == 'oauth'
+        ? McpConnectionKind.oauth
+        : McpConnectionKind.token,
   );
+}
+
+/// The [McpAuthorizationRequest] of the `describeMcpAuthorization` answer, or
+/// `null` when it does not look right.
+McpAuthorizationRequest? mcpAuthorizationRequestFrom(Object? data) {
+  if (data is! Map) return null;
+  final name = data['client_name'];
+  final host = data['redirect_host'];
+  final scopes = data['scopes'];
+  if (name is! String || host is! String || scopes is! List) return null;
+  return McpAuthorizationRequest(
+    clientName: name,
+    redirectHost: host,
+    scopes: [
+      for (final scope in scopes)
+        if (scope is String) ?McpScope.parse(scope),
+    ],
+  );
+}
+
+/// The address of the `approveMcpAuthorization` answer, or `null` when it is
+/// missing or not one the app may open ([isSafeMcpRedirect]).
+Uri? mcpRedirectFrom(Object? data) {
+  if (data is! Map) return null;
+  final url = data['redirect_url'];
+  if (url is! String) return null;
+  final uri = Uri.tryParse(url);
+  return uri != null && isSafeMcpRedirect(uri) ? uri : null;
 }
 
 /// The [NewMcpToken] of the `createMcpToken` answer, or `null` when it does
@@ -342,6 +379,54 @@ class FirestoreAiConnectionsRepository implements AiConnectionsRepository {
       Err(:final error) => Err(error),
       Ok() => const Ok(null),
     };
+  }
+
+  @override
+  Future<Result<McpAuthorizationRequest, Failure>> describeAuthorization(
+    String requestId,
+  ) async {
+    final result = await _call(describeMcpAuthorizationCallable, {
+      'request_id': requestId,
+    });
+    switch (result) {
+      // Here `failed-precondition` is a request that cannot be used any more,
+      // never a missing consent.
+      case Err(:final error) when error is ConsentRequiredFailure:
+        return const Err(NotFoundFailure());
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        final request = mcpAuthorizationRequestFrom(value);
+        if (request == null) {
+          _report(AiConnectionsFailedError.unexpectedCode);
+          return const Err(SyncRejectedFailure());
+        }
+        return Ok(request);
+    }
+  }
+
+  @override
+  Future<Result<Uri, Failure>> decideAuthorization(
+    String requestId, {
+    required String householdId,
+    required bool allow,
+  }) async {
+    final result = await _call(approveMcpAuthorizationCommand, {
+      'request_id': requestId,
+      'household_id': householdId,
+      'decision': allow ? 'allow' : 'deny',
+    });
+    switch (result) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        final url = mcpRedirectFrom(value);
+        if (url == null) {
+          _report(AiConnectionsFailedError.unexpectedCode);
+          return const Err(SyncRejectedFailure());
+        }
+        return Ok(url);
+    }
   }
 
   /// Reports a failure with the error [code] only: never the exception, its
