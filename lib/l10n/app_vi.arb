@@ -8082,5 +8082,164 @@
   "settingsClearNoteSuggestionsConfirm": "Xoá gợi ý",
   "@settingsClearNoteSuggestionsConfirm": {
     "description": "Confirm button of the dialog that clears the user's note suggestions."
+  },
+  "settingsAiConnectionsRow": "Kết nối AI",
+  "@settingsAiConnectionsRow": {
+    "description": "Settings: row that opens S41, where members connect an AI such as Claude to the ledger."
+  },
+  "aiConnectionsTitle": "Kết nối AI",
+  "@aiConnectionsTitle": {
+    "description": "S41 title."
+  },
+  "aiConnectionsEnableLabel": "Cho phép kết nối AI trong Hộ",
+  "@aiConnectionsEnableLabel": {
+    "description": "S41: owner's switch that turns AI connections on for the household."
+  },
+  "aiConnectionsEnableHelper": "Khi bật, mỗi Thành viên có thể nối AI của mình để đọc sổ trong phạm vi người đó được thấy. Khi tắt, mọi kết nối của Hộ dừng ngay.",
+  "@aiConnectionsEnableHelper": {
+    "description": "S41: helper under the owner's switch."
+  },
+  "aiConnectionsOwnerOnly": "Chỉ Chủ hộ bật hoặc tắt được.",
+  "@aiConnectionsOwnerOnly": {
+    "description": "S41: line shown to members who are not the owner."
+  },
+  "aiConnectionsOffMessage": "Kết nối AI đang tắt trong Hộ này. Nhờ Chủ hộ bật để tạo mã kết nối.",
+  "@aiConnectionsOffMessage": {
+    "description": "S41: shown when AI connections are off."
+  },
+  "aiConnectionsCreate": "Tạo mã kết nối",
+  "@aiConnectionsCreate": {
+    "description": "S41: button that starts creating a connection code."
+  },
+  "aiConnectionsListHeading": "Kết nối của bạn",
+  "@aiConnectionsListHeading": {
+    "description": "S41: heading of the list of the member's live connection codes."
+  },
+  "aiConnectionsEmpty": "Bạn chưa có kết nối nào.",
+  "@aiConnectionsEmpty": {
+    "description": "S41: empty list."
+  },
+  "aiConnectionsLoading": "Đang tải kết nối…",
+  "@aiConnectionsLoading": {
+    "description": "S41: shown while the list loads."
+  },
+  "aiConnectionsRetry": "Thử lại",
+  "@aiConnectionsRetry": {
+    "description": "S41: button that loads the list again after an error."
+  },
+  "aiConnectionsExpires": "Hết hạn {date}",
+  "@aiConnectionsExpires": {
+    "description": "S41: when a connection code stops working.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionsLastUsed": "Dùng lần cuối {date}",
+  "@aiConnectionsLastUsed": {
+    "description": "S41: when an AI last used a connection code.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionsNeverUsed": "Chưa dùng",
+  "@aiConnectionsNeverUsed": {
+    "description": "S41: a connection code no AI has used yet."
+  },
+  "aiConnectionsRevoke": "Thu hồi",
+  "@aiConnectionsRevoke": {
+    "description": "S41: button that revokes a connection code."
+  },
+  "aiConnectionsRevokeTitle": "Thu hồi kết nối này?",
+  "@aiConnectionsRevokeTitle": {
+    "description": "S41: title of the confirmation dialog of a revoke."
+  },
+  "aiConnectionsRevokeMessage": "AI dùng mã này sẽ không đọc được sổ nữa. Việc này không hoàn tác được.",
+  "@aiConnectionsRevokeMessage": {
+    "description": "S41: body of the confirmation dialog of a revoke."
+  },
+  "aiConnectionsConsentTitle": "Dữ liệu sổ đi tới nhà cung cấp AI",
+  "@aiConnectionsConsentTitle": {
+    "description": "S41: title of the consent dialog before the first code."
+  },
+  "aiConnectionsConsentBody": "Khi bạn nối một AI (ví dụ Claude), dữ liệu sổ mà bạn được thấy (Tài khoản tiền, Danh mục, Giao dịch, kể cả ghi chú) sẽ được gửi tới nhà cung cấp AI do bạn chọn, theo chính sách của họ. OurMoney không kiểm soát dữ liệu sau khi đã gửi. Bạn có thể thu hồi kết nối bất cứ lúc nào.",
+  "@aiConnectionsConsentBody": {
+    "description": "S41: body of the consent dialog before the first code."
+  },
+  "aiConnectionsConsentAccept": "Đồng ý và tiếp tục",
+  "@aiConnectionsConsentAccept": {
+    "description": "S41: button of the consent dialog."
+  },
+  "aiConnectionsNameTitle": "Tạo mã kết nối",
+  "@aiConnectionsNameTitle": {
+    "description": "S41: title of the sheet where the member names the code and picks its lifetime."
+  },
+  "aiConnectionsNameLabel": "Tên kết nối",
+  "@aiConnectionsNameLabel": {
+    "description": "S41: label of the name field."
+  },
+  "aiConnectionsNameHint": "Claude trên laptop",
+  "@aiConnectionsNameHint": {
+    "description": "S41: example name."
+  },
+  "aiConnectionsLifetimeLabel": "Hạn dùng",
+  "@aiConnectionsLifetimeLabel": {
+    "description": "S41: label of the lifetime choice."
+  },
+  "aiConnectionsLifetimeDays": "{count} ngày",
+  "@aiConnectionsLifetimeDays": {
+    "description": "S41: one lifetime choice.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiConnectionsCreateConfirm": "Tạo mã",
+  "@aiConnectionsCreateConfirm": {
+    "description": "S41: button that creates the code."
+  },
+  "aiConnectionsLimitReached": "Bạn đã có tối đa 5 kết nối còn hiệu lực. Thu hồi một kết nối rồi tạo lại.",
+  "@aiConnectionsLimitReached": {
+    "description": "S41: shown when the server refuses a sixth code."
+  },
+  "aiConnectionsRevealTitle": "Mã kết nối của bạn",
+  "@aiConnectionsRevealTitle": {
+    "description": "S41: title of token-reveal."
+  },
+  "aiConnectionsRevealWarning": "Mã chỉ hiện một lần. Đóng cửa sổ này là không xem lại được. Đừng chia sẻ mã cho ai.",
+  "@aiConnectionsRevealWarning": {
+    "description": "S41: warning in token-reveal."
+  },
+  "aiConnectionsCopy": "Sao chép",
+  "@aiConnectionsCopy": {
+    "description": "S41: button that copies the code or a command."
+  },
+  "aiConnectionsCopied": "Đã sao chép",
+  "@aiConnectionsCopied": {
+    "description": "S41: snackbar after copying."
+  },
+  "aiConnectionsClaudeCodeHeading": "Claude Code",
+  "@aiConnectionsClaudeCodeHeading": {
+    "description": "S41: heading of the Claude Code instructions."
+  },
+  "aiConnectionsClaudeCodeHelp": "Chạy lệnh này trong terminal:",
+  "@aiConnectionsClaudeCodeHelp": {
+    "description": "S41: line above the Claude Code command."
+  },
+  "aiConnectionsClaudeDesktopHeading": "Claude Desktop",
+  "@aiConnectionsClaudeDesktopHeading": {
+    "description": "S41: heading of the Claude Desktop instructions."
+  },
+  "aiConnectionsClaudeDesktopHelp": "Thêm vào tệp claude_desktop_config.json, mục mcpServers:",
+  "@aiConnectionsClaudeDesktopHelp": {
+    "description": "S41: line above the Claude Desktop settings."
+  },
+  "aiConnectionsDone": "Xong",
+  "@aiConnectionsDone": {
+    "description": "S41: button that closes token-reveal."
   }
 }

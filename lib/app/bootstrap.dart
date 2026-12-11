@@ -16,6 +16,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
+import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
@@ -301,6 +302,12 @@ void bootstrap(
             householdSettingsRepositoryProvider.overrideWithValue(
               householdSettings ??
                   FirestoreHouseholdSettingsRepository(reporter: errorReporter),
+            ),
+            aiConnectionsRepositoryProvider.overrideWithValue(
+              FirestoreAiConnectionsRepository(
+                reporter: errorReporter,
+                connectivity: connectivityService,
+              ),
             ),
             currencyRatesRepositoryProvider.overrideWithValue(
               currencyRates ??

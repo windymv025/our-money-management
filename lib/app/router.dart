@@ -49,6 +49,7 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/ai_connections_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -128,6 +129,13 @@ abstract final class AppRoutes {
 
   /// Path segment of [colorTheme] under S34.
   static const String colorThemeSegment = 'color-theme';
+
+  /// The AI connections screen (S41, Story 14.1), a child of S34.
+  static final String aiConnections =
+      '${AppDestination.settings.path}/$aiConnectionsSegment';
+
+  /// Path segment of [aiConnections] under S34.
+  static const String aiConnectionsSegment = 'ai-connections';
 
   /// The import screen (S35, Story 9.1), a child of S34.
   static final String importFile =
@@ -773,6 +781,11 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.colorThemeSegment,
                       builder: (_, _) => const ColorThemeScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.aiConnectionsSegment,
+                      builder: (_, _) => const AiConnectionsScreen(),
                     ),
                   if (child == AppDestination.settings)
                     GoRoute(

@@ -1864,6 +1864,85 @@ describe('households/{hid}/settings/display carry_over_enabled (Story 8.4)', () 
   });
 });
 
+describe('households/{hid}/settings/integrations (Story 14.1)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `integ-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function integrations(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/integrations`);
+  }
+  const mcp = (enabled: unknown): Record<string, unknown> => ({
+    mcp_enabled: enabled,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner creates the document and changes the switch', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(integrations(owner, hid).set(mcp(true), { merge: true }));
+    await assertSucceeds(integrations(owner, hid).set(mcp(false), { merge: true }));
+    await assertSucceeds(integrations(owner, hid).update(mcp(true)));
+  });
+
+  it('every active member reads it; an editor or a viewer cannot write it', async () => {
+    const hid = await freshHousehold();
+    await assertSucceeds(integrations(ROLE_UIDS.owner, hid).set(mcp(true), { merge: true }));
+    for (const uid of [ROLE_UIDS.owner, ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertSucceeds(integrations(uid, hid).get());
+    }
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(integrations(uid, hid).set(mcp(false), { merge: true }));
+      await assertFails(integrations(uid, hid).update(mcp(false)));
+    }
+    await assertFails(signedOut().firestore().doc(`households/${hid}/settings/integrations`).get());
+  });
+
+  it('refuses a value that is not a bool, other keys, a missing server time and a delete', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of ['true', 1, null]) {
+      await assertFails(integrations(owner, hid).set(mcp(bad), { merge: true }));
+    }
+    await assertFails(integrations(owner, hid).set({ ...mcp(true), extra: 1 }, { merge: true }));
+    await assertFails(integrations(owner, hid).set({ mcp_enabled: true }, { merge: true }));
+    await assertSucceeds(integrations(owner, hid).set(mcp(true), { merge: true }));
+    for (const bad of ['true', 1, null]) {
+      await assertFails(integrations(owner, hid).update(mcp(bad)));
+    }
+    await assertFails(integrations(owner, hid).update({ ...mcp(true), extra: 1 }));
+    await assertFails(integrations(owner, hid).delete());
+  });
+});
+
+describe('mcp_tokens (Story 14.1, AD-26)', () => {
+  const TOKEN = 'token-1';
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`mcp_tokens/${TOKEN}`).set({
+        uid: ALICE,
+        hid: 'h1',
+        token_hash: 'hash',
+        revoked_at: null,
+      });
+    });
+  });
+
+  for (const [who, context] of CLIENTS) {
+    it(`refuses every read and write (${who})`, async () => {
+      const db = context().firestore();
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).get());
+      await assertFails(db.collection('mcp_tokens').get());
+      await assertFails(db.collection('mcp_tokens').where('uid', '==', ALICE).get());
+      await assertFails(db.doc('mcp_tokens/token-new').set({ uid: ALICE }));
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).update({ revoked_at: 1 }));
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).delete());
+    });
+  }
+});
+
 // The period start day and the first day of the week (Story 4.1): the owner
 // changes `settings/period`, one field at a time, as the app merges it.
 describe('households/{hid}/settings/period (Story 4.1)', () => {

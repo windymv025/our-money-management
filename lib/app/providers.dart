@@ -37,6 +37,7 @@ import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/installments/installment_use_cases.dart';
+import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -169,6 +170,14 @@ HouseholdRepository householdRepository(Ref ref) =>
 HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
     throw UnimplementedError(
       'householdSettingsRepositoryProvider must be overridden.',
+    );
+
+/// The app's single [AiConnectionsRepository] (S41, Story 14.1).
+/// Overridden in `bootstrap` with the Firebase adapter.
+@Riverpod(keepAlive: true)
+AiConnectionsRepository aiConnectionsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'aiConnectionsRepositoryProvider must be overridden.',
     );
 
 /// The app's single [CurrencyRatesRepository] (S23, Story 7.8). Overridden

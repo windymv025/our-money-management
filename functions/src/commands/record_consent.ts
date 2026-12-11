@@ -1,6 +1,7 @@
 // `recordConsent` (Story 1.6, AD-24): stores the user's consent as evidence,
 // one `consents/{id}` document per purpose (`core`, `analytics`,
-// `error_reports`), each with who (`uid`), when (`server_time`, the server's
+// `error_reports`; and `mcp`, Story 14.1, AD-26, recorded alone by a second
+// request shape), each with who (`uid`), when (`server_time`, the server's
 // clock), which terms (`policy_version`), and the language, platform and app
 // version of the screen the user saw.
 //
@@ -26,6 +27,9 @@ export const CONSENT_PURPOSES = ['core', 'analytics', 'error_reports'] as const;
 /** One purpose of [CONSENT_PURPOSES]. */
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
+/** The purpose of AI connections (MCP): asked on its own, when a member first creates a token. */
+export const MCP_CONSENT_PURPOSE = 'mcp';
+
 /** The terms version when `config/app.policy_version` is missing or not valid. */
 export const DEFAULT_POLICY_VERSION = 1;
 
@@ -37,6 +41,7 @@ const PLATFORMS = ['android', 'web'] as const;
 const APP_VERSION = /^[0-9A-Za-z.+-]{1,32}$/;
 const REQUEST_KEYS = ['app_version', 'choices', 'locale', 'platform', 'policy_version'];
 const CHOICE_KEYS = ['analytics', 'core', 'error_reports'];
+const MCP_REQUEST_KEYS = ['app_version', 'locale', 'platform', 'policy_version', 'purpose'];
 
 /** A checked `recordConsent` request. */
 export interface ConsentRequest {
@@ -44,8 +49,10 @@ export interface ConsentRequest {
   readonly locale: (typeof LOCALES)[number];
   readonly platform: (typeof PLATFORMS)[number];
   readonly appVersion: string;
-  /** Whether each purpose was accepted; `core` is always `true`. */
-  readonly choices: Readonly<Record<ConsentPurpose, boolean>>;
+  /** Whether each purpose was accepted; `core` is always `true`. Absent for an `mcp` request. */
+  readonly choices?: Readonly<Record<ConsentPurpose, boolean>>;
+  /** Set for the request that records the `mcp` consent alone. */
+  readonly purpose?: typeof MCP_CONSENT_PURPOSE;
 }
 
 /** What `recordConsent` returns: the IDs of the records, in purpose order. */
@@ -62,12 +69,29 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+/** Checks the `mcp` request: `{policy_version, locale, platform, app_version, purpose: 'mcp'}`. */
+function parseMcpConsentRequest(data: Record<string, unknown>): ConsentRequest {
+  const { policy_version: policyVersion, locale, platform, app_version: appVersion, purpose } = data;
+  if (
+    purpose !== MCP_CONSENT_PURPOSE ||
+    !isPositiveInteger(policyVersion) ||
+    !isOneOf(LOCALES, locale) ||
+    !isOneOf(PLATFORMS, platform) ||
+    typeof appVersion !== 'string' ||
+    !APP_VERSION.test(appVersion)
+  ) {
+    throw invalid();
+  }
+  return { policyVersion, locale, platform, appVersion, purpose };
+}
+
 /**
  * Checks a `recordConsent` request: exactly `{policy_version, locale,
  * platform, app_version, choices: {core, analytics, error_reports}}`, with
  * `core` accepted. Throws `invalid-argument` otherwise.
  */
 export function parseConsentRequest(data: unknown): ConsentRequest {
+  if (isPlainObject(data) && hasExactKeys(data, MCP_REQUEST_KEYS)) return parseMcpConsentRequest(data);
   if (!isPlainObject(data) || !hasExactKeys(data, REQUEST_KEYS)) throw invalid();
   const { policy_version: policyVersion, locale, platform, app_version: appVersion, choices } = data;
   if (
@@ -113,13 +137,18 @@ export const recordConsent = defineCommand<ConsentRequest, ConsentResponse>({
     if (data.policyVersion !== currentPolicyVersion(config.data())) {
       throw new HttpsError('failed-precondition', 'The terms changed. Consent again.');
     }
-    const ids = CONSENT_PURPOSES.map((purpose) => {
+    const choices = data.choices;
+    const records: [string, boolean][] =
+      choices === undefined
+        ? [[MCP_CONSENT_PURPOSE, true]]
+        : CONSENT_PURPOSES.map((purpose) => [purpose, choices[purpose]]);
+    const ids = records.map(([purpose, accepted]) => {
       const id = uuidv7();
       writes.create(db.collection(CONSENTS_COLLECTION).doc(id), {
         id,
         uid,
         purpose,
-        accepted: data.choices[purpose],
+        accepted,
         policy_version: data.policyVersion,
         locale: data.locale,
         platform: data.platform,

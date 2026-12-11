@@ -107,6 +107,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // MCP access tokens (Story 14.1, AD-26): only the HMAC of a token is
+    // stored, by `createMcpToken`; `revokeMcpToken` and the Commands that end
+    // a membership set `revoked_at`. Server only: no client reads or writes
+    // one, its holder included.
+    match /mcp_tokens/{tokenId} {
+      allow read, write: if false;
+    }
+
     // One row per Command call (AD-5). Server only.
     match /audit_log/{entryId} {
       allow read, write: if false;
@@ -476,7 +484,9 @@ service cloud.firestore {
       // them, one known field at a time, with `server_updated_at`. `display`
       // has no document until the owner first changes it, so the owner may
       // also create it, with only its known field. No client deletes a
-      // settings document. An update may change `server_updated_at` alone:
+      // settings document. `integrations` (Story 14.1, FR-58) holds
+      // `mcp_enabled` (bool), the owner's switch for AI connections; like
+      // `display` it has no document until the owner first sets it. An update may change `server_updated_at` alone:
       // that is Firestore sending again a write the server already applied
       // (its answer was lost), which must not be refused (AD-12).
       match /settings/{settingId} {
@@ -484,15 +494,18 @@ service cloud.firestore {
 
         allow create: if isHouseholdOwner(hid)
           && stampedNow()
-          && settingId == 'display'
-          && request.resource.data.keys()
-            .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
-          && request.resource.data.keys()
-            .hasAny(['subcategories_enabled', 'carry_over_enabled'])
-          && (!('subcategories_enabled' in request.resource.data)
-            || request.resource.data.subcategories_enabled is bool)
-          && (!('carry_over_enabled' in request.resource.data)
-            || request.resource.data.carry_over_enabled is bool);
+          && ((settingId == 'display'
+              && request.resource.data.keys()
+                .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
+              && request.resource.data.keys()
+                .hasAny(['subcategories_enabled', 'carry_over_enabled'])
+              && (!('subcategories_enabled' in request.resource.data)
+                || request.resource.data.subcategories_enabled is bool)
+              && (!('carry_over_enabled' in request.resource.data)
+                || request.resource.data.carry_over_enabled is bool))
+            || (settingId == 'integrations'
+              && request.resource.data.keys().hasOnly(['mcp_enabled', 'server_updated_at'])
+              && request.resource.data.mcp_enabled is bool));
 
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
@@ -516,7 +529,10 @@ service cloud.firestore {
               && (!('subcategories_enabled' in request.resource.data)
                 || request.resource.data.subcategories_enabled is bool)
               && (!('carry_over_enabled' in request.resource.data)
-                || request.resource.data.carry_over_enabled is bool)));
+                || request.resource.data.carry_over_enabled is bool))
+            || (settingId == 'integrations'
+              && changedKeys().hasOnly(['mcp_enabled', 'server_updated_at'])
+              && request.resource.data.mcp_enabled is bool));
       }
 
       // Secondary currencies (Story 7.8; AD-10): one document per currency,

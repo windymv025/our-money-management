@@ -1601,6 +1601,11 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
     call (`command_succeeded` plus `command_failed`). The alert fires when
     there are 5 failures or more **and** more than 5% of calls fail within
     10 minutes, and emails the address Vuong chooses.
+  - Secret `MCP_TOKEN_PEPPER` (Story 14.1, AD-26) on each project, before
+    `createMcpToken` is deployed there: a random value of at least 32 bytes
+    (`firebase functions:secrets:set MCP_TOKEN_PEPPER --project <project>`).
+    Never reuse a value between `dev` and `prod`, and never change it while
+    tokens exist: every token would stop working.
   - Secret Manager (`defineSecret`) and a least-privilege runtime service
     account per Command, added with the first Command that needs them.
   - Optional spend cap on the budgets (Cloud Billing "Budgets & caps"), which

@@ -309,6 +309,7 @@ class _SettingsContent extends ConsumerWidget {
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
               const _DataSection(),
+              const _AiConnectionsSection(),
               SettingsGroupHeading(l10n.settingsAboutHeading),
               SettingsRow(
                 key: const ValueKey('settings-privacy-policy'),
@@ -583,6 +584,25 @@ class _DataSection extends ConsumerWidget {
             onTap: () => unawaited(context.push(AppRoutes.importFile)),
           ),
       ],
+    );
+  }
+}
+
+/// "Kết nối AI" (`settings-ai-connections`, S41, Story 14.1): opens the AI
+/// connections screen; nothing while no household is open.
+class _AiConnectionsSection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    if (household == null) return const SizedBox.shrink();
+    return SettingsRow(
+      key: const ValueKey('settings-ai-connections'),
+      icon: Symbols.hub_rounded,
+      label: AppLocalizations.of(context).settingsAiConnectionsRow,
+      trailingIcon: Symbols.chevron_right_rounded,
+      onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
     );
   }
 }

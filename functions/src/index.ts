@@ -10,6 +10,7 @@ export { createHousehold } from './commands/create_household.ts';
 export { deleteAccount } from './commands/delete_account.ts';
 export { deleteHousehold } from './commands/delete_household.ts';
 export { leaveHousehold } from './commands/leave_household.ts';
+export { createMcpToken, listMcpTokens, revokeMcpToken } from './commands/mcp_tokens.ts';
 export { recordConsent } from './commands/record_consent.ts';
 export { redeemInvite } from './commands/redeem_invite.ts';
 export { removeMember } from './commands/remove_member.ts';
