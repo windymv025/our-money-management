@@ -27,6 +27,8 @@ export interface CommandLogEntry {
   /** Scheduled Commands (`sendDueReminders`): how many sends succeeded and failed in one run. */
   readonly sent_count?: number;
   readonly failed_count?: number;
+  /** `expireProposals`: how many proposals one run set to `expired`. */
+  readonly expired_count?: number;
 }
 
 /**

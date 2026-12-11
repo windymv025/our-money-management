@@ -252,17 +252,20 @@ describe('mcp endpoint', () => {
   });
 
   describe('tools', () => {
-    it('lists only the three read tools, for every role', async () => {
+    it('lists the three read tools for every role, and the propose tools only for who may record', async () => {
       const { tokens } = await seedReady();
-      for (const name of ['owner', 'editor', 'locked', 'viewer']) {
+      const read = ['list_accounts', 'list_categories', 'list_transactions'];
+      const propose = ['propose_delete', 'propose_edit', 'propose_transaction'];
+      for (const [name, expected] of [
+        ['owner', [...read, ...propose]],
+        ['editor', [...read, ...propose]],
+        ['locked', read],
+        ['viewer', read],
+      ] as const) {
         const client = await connect(tokens[name]!.token);
         const listed = await client.listTools();
         await client.close();
-        assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), [
-          'list_accounts',
-          'list_categories',
-          'list_transactions',
-        ]);
+        assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), [...expected].sort(), name);
       }
     });
 
@@ -509,6 +512,347 @@ describe('mcp endpoint', () => {
       const next = await post(`Bearer ${tokens.owner!.token}`);
       // Right at a minute boundary the window may have moved on.
       assert.ok(next.status === 429 || Math.floor(Date.now() / 60_000) !== now);
+    });
+  });
+
+  describe('propose tools (Story 14.3)', () => {
+    interface Book {
+      readonly ready: Ready;
+      readonly house: ReturnType<typeof householdDoc>;
+      readonly zone: (name: string) => ReturnType<typeof householdDoc>;
+    }
+
+    /** A household with accounts and categories. */
+    async function seedBook(): Promise<Book> {
+      const ready = await seedReady();
+      const { seeded } = ready;
+      const house = householdDoc(seeded.hid);
+      const zone = (name: string) => house.collection('private').doc(seeded.membershipIds[name]!);
+      const accounts = house.collection('accounts');
+      await accounts.doc('acc-1').set({ name: 'Ví', type: 'cash', currency: 'VND' });
+      await accounts.doc('acc-2').set({ name: 'Bank', type: 'bank', currency: 'VND' });
+      await accounts.doc('acc-usd').set({ name: 'USD', type: 'cash', currency: 'USD' });
+      await accounts.doc('acc-hidden').set({ name: 'Ẩn', type: 'cash', currency: 'VND', hidden: true });
+      await accounts.doc('acc-gone').set({ name: 'Xoá', type: 'cash', currency: 'VND', deleted_at: Timestamp.now() });
+      await zone('editor').collection('accounts').doc('fund-mine').set({ name: 'Quỹ', type: 'fund', currency: 'VND' });
+      await zone('owner').collection('accounts').doc('fund-theirs').set({ name: 'Quỹ khác', type: 'fund', currency: 'VND' });
+      const categories = house.collection('categories');
+      await categories.doc('cat-exp').set({ name: 'Ăn', kind: 'expense', parent_id: null, hidden: false });
+      await categories.doc('cat-inc').set({ name: 'Lương', kind: 'income', parent_id: null, hidden: false });
+      await categories.doc('cat-hidden').set({ name: 'Ẩn', kind: 'expense', hidden: true });
+      return { ready, house, zone };
+    }
+
+    const proposalsOf = async (book: Book, name: string) =>
+      (await book.zone(name).collection('proposals').get()).docs.map((doc) => doc.data());
+
+    async function refused(token: string, tool: string, args: Record<string, unknown>, pattern: RegExp): Promise<void> {
+      const result = (await call(token, tool, args)) as { error?: string };
+      assert.match(result.error ?? 'no error', pattern, JSON.stringify(args));
+    }
+
+    /** Calls [tool] once per case on one connection (a new one per call would hit the rate limit). */
+    async function refusedAll(token: string, tool: string, cases: [Record<string, unknown>, RegExp][]): Promise<void> {
+      const client = await connect(token);
+      try {
+        for (const [args, pattern] of cases) {
+          const result = await client.callTool({ name: tool, arguments: args });
+          const text = (result.content as { text: string }[])[0]?.text ?? '';
+          assert.equal(result.isError, true, JSON.stringify(args));
+          assert.match(text, pattern, JSON.stringify(args));
+        }
+      } finally {
+        await client.close();
+      }
+    }
+
+    const expense = { kind: 'expense', amount: 45000, account_id: 'acc-1', category_id: 'cat-exp', occurred_on: '2026-12-05' };
+
+    it('stores a valid proposal as pending, writes no transaction and one audit row without data', async () => {
+      const book = await seedBook();
+      const { tokens, seeded } = book.ready;
+      const before = Date.now();
+      const receipt = (await call(tokens.editor!.token, 'propose_transaction', {
+        ...expense,
+        time: '08:30',
+        note: 'phở bò riêng tư',
+      })) as { proposal_id: string; status: string; message: string };
+      assert.equal(receipt.status, 'pending');
+      assert.match(receipt.message, /chờ xác nhận trong app/);
+
+      const stored = (await book.zone('editor').collection('proposals').doc(receipt.proposal_id).get()).data()!;
+      assert.equal(stored.action, 'create');
+      assert.equal(stored.status, 'pending');
+      assert.equal(stored.target_id, null);
+      assert.equal(stored.base_edited_at, null);
+      assert.equal(stored.resolved_at, null);
+      assert.equal(stored.token_id, tokens.editor!.id);
+      assert.deepEqual(stored.payload, {
+        kind: 'expense',
+        amount: 45000,
+        account_id: 'acc-1',
+        to_account_id: null,
+        category_id: 'cat-exp',
+        occurred_on: '2026-12-05',
+        occurred_time: '08:30',
+        note: 'phở bò riêng tư',
+        currency: 'VND',
+      });
+      const lifetime = (stored.expires_at as Timestamp).toMillis() - (stored.created_at as Timestamp).toMillis();
+      assert.equal(lifetime, 7 * DAY_MS);
+      assert.ok((stored.created_at as Timestamp).toMillis() >= before - 1000);
+
+      assert.equal((await book.house.collection('transactions').get()).size, 0);
+      assert.equal((await book.zone('editor').collection('transactions').get()).size, 0);
+      assert.equal((await proposalsOf(book, 'owner')).length, 0);
+
+      const audit = await getFirestore().collection('audit_log').where('target_ids', 'array-contains', receipt.proposal_id).get();
+      assert.equal(audit.size, 1);
+      const row = audit.docs[0]!.data();
+      assert.equal(row.command, 'propose_transaction');
+      assert.equal(row.uid, seeded.uids.editor);
+      assert.deepEqual(row.target_ids, [receipt.proposal_id, tokens.editor!.id]);
+      const text = JSON.stringify(row) + JSON.stringify(logs);
+      for (const secret of ['45000', 'phở bò', 'Ví']) assert.equal(text.includes(secret), false, secret);
+    });
+
+    it('stores the AI app name of the token, and null when the token has none', async () => {
+      const book = await seedBook();
+      const named = await seedToken(book.ready.seeded, 'editor', { client_name: 'Claude Desktop' });
+      const first = (await call(named.token, 'propose_transaction', expense)) as { proposal_id: string };
+      const second = (await call(book.ready.tokens.editor!.token, 'propose_transaction', expense)) as { proposal_id: string };
+      const proposals = book.zone('editor').collection('proposals');
+      assert.equal((await proposals.doc(first.proposal_id).get()).get('client_name'), 'Claude Desktop');
+      assert.equal((await proposals.doc(second.proposal_id).get()).get('client_name'), null);
+    });
+
+    it('takes the pending limit from config/app.mcp_max_pending_proposals', async () => {
+      const book = await seedBook();
+      const config = getFirestore().collection('config').doc('app');
+      await config.set({ mcp_max_pending_proposals: 2 }, { merge: true });
+      try {
+        const token = book.ready.tokens.owner!.token;
+        await call(token, 'propose_transaction', expense);
+        await call(token, 'propose_transaction', expense);
+        await refused(token, 'propose_transaction', expense, /already 2 proposals/);
+        await config.set({ mcp_max_pending_proposals: 0 }, { merge: true });
+        const receipt = (await call(token, 'propose_transaction', expense)) as { status?: string };
+        assert.equal(receipt.status, 'pending');
+      } finally {
+        await config.update({ mcp_max_pending_proposals: FieldValue.delete() });
+      }
+    });
+
+    it('accepts an income, a transfer and a use of the own private fund', async () => {
+      const book = await seedBook();
+      const { tokens } = book.ready;
+      await call(tokens.owner!.token, 'propose_transaction', {
+        kind: 'income',
+        amount: 9000000,
+        account_id: 'acc-1',
+        category_id: 'cat-inc',
+        occurred_on: '2026-12-01',
+      });
+      await call(tokens.editor!.token, 'propose_transaction', {
+        kind: 'transfer',
+        amount: 100000,
+        account_id: 'acc-1',
+        to_account_id: 'fund-mine',
+        occurred_on: '2026-12-02',
+      });
+      await call(tokens.editor!.token, 'propose_transaction', { ...expense, account_id: 'fund-mine', category_id: undefined });
+      assert.equal((await proposalsOf(book, 'owner')).length, 1);
+      assert.equal((await proposalsOf(book, 'editor')).length, 2);
+    });
+
+    it('refuses what the app would not save, and stores nothing', async () => {
+      const book = await seedBook();
+      const token = book.ready.tokens.editor!.token;
+      const transfer = { kind: 'transfer', amount: 1, account_id: 'acc-1', to_account_id: 'acc-2', occurred_on: '2026-12-01' };
+      const cases: [Record<string, unknown>, RegExp][] = [
+        [{ ...expense, account_id: 'nope' }, /not one of your accounts/],
+        [{ ...expense, account_id: 'fund-theirs' }, /not one of your accounts/],
+        [{ ...expense, account_id: 'pf:someone' }, /ID from list_accounts/],
+        [{ ...expense, account_id: 'acc-gone' }, /not one of your accounts/],
+        [{ ...expense, account_id: 'acc-hidden' }, /hidden/],
+        [{ ...expense, amount: 0 }, /non-zero integer/],
+        [{ ...expense, amount: 10.5 }, /non-zero integer/],
+        [{ ...expense, category_id: 'cat-inc' }, /income category/],
+        [{ ...expense, category_id: 'cat-hidden' }, /not a category you can use/],
+        [{ ...expense, category_id: 'nope' }, /not a category you can use/],
+        [{ ...expense, to_account_id: 'acc-2' }, /Only a transfer/],
+        [{ ...expense, kind: 'adjustment' }, /not supported/],
+        [{ ...expense, occurred_on: '2026-13-40' }, /YYYY-MM-DD/],
+        [{ ...expense, time: '25:00' }, /HH:MM/],
+        [{ ...expense, note: 'x'.repeat(1001) }, /at most 1000/],
+        [{ ...transfer, to_account_id: undefined }, /needs to_account_id/],
+        [{ ...transfer, amount: -1 }, /above zero/],
+        [{ ...transfer, to_account_id: 'acc-1' }, /two different/],
+        [{ ...transfer, category_id: 'cat-exp' }, /no category/],
+        [{ ...transfer, to_account_id: 'acc-usd' }, /different currencies/],
+        [{ ...transfer, to_account_id: 'fund-theirs' }, /not one of your accounts/],
+      ];
+      await refusedAll(token, 'propose_transaction', cases);
+      assert.equal((await proposalsOf(book, 'editor')).length, 0);
+    });
+
+    it('says the first version does not support fees, installments, recurring, splits, photos or adjustments', async () => {
+      const book = await seedBook();
+      const token = book.ready.tokens.owner!.token;
+      for (const field of ['fee', 'installment', 'recurring', 'splits', 'photos', 'attachments', 'balance_adjustment']) {
+        await refused(token, 'propose_transaction', { ...expense, [field]: 1 }, /not supported in this version/);
+      }
+      await refused(token, 'propose_edit', { target_id: 't-1', changes: { fee: 5 } }, /not supported in this version/);
+      assert.equal((await proposalsOf(book, 'owner')).length, 0);
+    });
+
+    it('refuses a role that cannot record: the tools are not there', async () => {
+      const book = await seedBook();
+      for (const name of ['locked', 'viewer']) {
+        const result = (await call(book.ready.tokens[name]!.token, 'propose_transaction', expense)) as { error?: string };
+        assert.ok(result.error !== undefined, name);
+        assert.equal((await proposalsOf(book, name)).length, 0);
+      }
+    });
+
+    it('refuses a new proposal when 100 are pending, and takes one again after one is resolved', async () => {
+      const book = await seedBook();
+      const zone = book.zone('owner').collection('proposals');
+      const batch = getFirestore().batch();
+      for (let i = 0; i < 100; i++) batch.set(zone.doc(`p-${i}`), { status: 'pending', expires_at: Timestamp.now() });
+      await batch.commit();
+      const token = book.ready.tokens.owner!.token;
+      await refused(token, 'propose_transaction', expense, /already 100 proposals/);
+      await zone.doc('p-0').update({ status: 'dismissed' });
+      const receipt = (await call(token, 'propose_transaction', expense)) as { status?: string };
+      assert.equal(receipt.status, 'pending');
+    });
+
+    describe('edit and delete', () => {
+      async function seedTargets(book: Book): Promise<void> {
+        const { seeded } = book.ready;
+        const edited = Timestamp.fromMillis(1_700_000_000_000);
+        const shared = book.house.collection('transactions');
+        await shared.doc('t-1').set(transactionData({ edited_at: edited, created_by: seeded.uids.owner }));
+        await shared.doc('t-gone').set(transactionData({ deleted_at: Timestamp.now() }));
+        await shared.doc('t-moved').set({ id: 't-moved', moved: true, deleted_at: Timestamp.now() });
+        await shared.doc('t-adj').set(transactionData({ origin: 'adjustment' }));
+        await shared.doc('t-fee').set(transactionData({ origin: 'fee' }));
+        await shared.doc('t-usd').set(
+          transactionData({ kind: 'transfer', category_id: null, to_account_id: 'acc-usd', to_currency: 'USD', to_amount: 5 }),
+        );
+        // A transfer by the owner into the owner's private fund: the editor holds neither side.
+        await shared.doc('t-other-fund').set(
+          transactionData({
+            kind: 'transfer',
+            category_id: null,
+            to_account_id: `pf:${seeded.membershipIds.owner}`,
+            created_by: seeded.uids.owner,
+          }),
+        );
+        // A transfer by the owner into the editor's fund: the editor holds the destination.
+        await shared.doc('t-my-fund').set(
+          transactionData({
+            kind: 'transfer',
+            category_id: null,
+            to_account_id: `pf:${seeded.membershipIds.editor}`,
+            created_by: seeded.uids.owner,
+          }),
+        );
+        await book.zone('editor').collection('transactions').doc('t-private').set(transactionData({ account_id: 'fund-mine', edited_at: edited }));
+        await book.zone('owner').collection('transactions').doc('t-owner-private').set(transactionData({ account_id: 'fund-theirs' }));
+      }
+
+      it('stores an edit with only the changed fields and the base edited_at', async () => {
+        const book = await seedBook();
+        await seedTargets(book);
+        const token = book.ready.tokens.editor!.token;
+        const receipt = (await call(token, 'propose_edit', {
+          target_id: 't-1',
+          changes: { amount: 60000, note: 'sửa', category_id: null, time: '09:15' },
+        })) as { proposal_id: string };
+        const stored = (await book.zone('editor').collection('proposals').doc(receipt.proposal_id).get()).data()!;
+        assert.equal(stored.action, 'edit');
+        assert.equal(stored.target_id, 't-1');
+        assert.equal(stored.target_zone, 'shared');
+        assert.equal((stored.base_edited_at as Timestamp).toMillis(), 1_700_000_000_000);
+        assert.deepEqual(stored.payload, { amount: 60000, category_id: null, occurred_time: '09:15', note: 'sửa' });
+        // The transaction itself is untouched.
+        assert.equal((await book.house.collection('transactions').doc('t-1').get()).get('amount'), 50000);
+
+        const other = (await call(token, 'propose_edit', { target_id: 't-1', changes: { account_id: 'acc-usd' } })) as {
+          proposal_id: string;
+        };
+        const otherDoc = (await book.zone('editor').collection('proposals').doc(other.proposal_id).get()).data()!;
+        assert.deepEqual(otherDoc.payload, { account_id: 'acc-usd', currency: 'USD' });
+
+        const own = (await call(token, 'propose_edit', { target_id: 't-private', changes: { time: null, note: 'quỹ' } })) as {
+          proposal_id: string;
+        };
+        const ownDoc = (await book.zone('editor').collection('proposals').doc(own.proposal_id).get()).data()!;
+        assert.equal(ownDoc.target_zone, 'private');
+        assert.deepEqual(ownDoc.payload, { occurred_time: null, note: 'quỹ' });
+      });
+
+      it('lets the holder of a private fund side change a transfer into it', async () => {
+        const book = await seedBook();
+        await seedTargets(book);
+        const result = (await call(book.ready.tokens.editor!.token, 'propose_edit', {
+          target_id: 't-my-fund',
+          changes: { amount: 7 },
+        })) as { status?: string };
+        assert.equal(result.status, 'pending');
+      });
+
+      it('refuses an edit the app would not allow', async () => {
+        const book = await seedBook();
+        await seedTargets(book);
+        const token = book.ready.tokens.editor!.token;
+        const cases: [string, Record<string, unknown>, RegExp][] = [
+          ['missing', { note: 'x' }, /no such transaction/],
+          ['t-gone', { note: 'x' }, /no such transaction/],
+          ['t-owner-private', { note: 'x' }, /no such transaction/],
+          ['t-adj', { note: 'x' }, /adjustments and transfer fees/],
+          ['t-fee', { note: 'x' }, /adjustments and transfer fees/],
+          ['t-usd', { amount: 6 }, /between currencies/],
+          ['t-other-fund', { note: 'x' }, /not allowed to change/],
+          ['t-my-fund', { account_id: 'acc-2' }, /private fund cannot be changed/],
+          ['t-moved', { note: 'x' }, /no such transaction/],
+          ['t-private', { account_id: 'acc-1' }, /same place/],
+          ['t-1', { account_id: 'fund-mine' }, /same place/],
+          ['t-1', {}, /at least one field/],
+          ['t-1', { amount: 0 }, /non-zero integer/],
+          ['t-1', { category_id: 'cat-inc' }, /income category/],
+          ['t-1', { account_id: 'acc-hidden' }, /hidden/],
+          ['t-1', { to_account_id: 'acc-2' }, /Only a transfer/],
+          ['t-1', { occurred_on: 'tomorrow' }, /YYYY-MM-DD/],
+        ];
+        await refusedAll(
+          token,
+          'propose_edit',
+          cases.map(([target, changes, pattern]) => [{ target_id: target, changes }, pattern]),
+        );
+        assert.equal((await proposalsOf(book, 'editor')).length, 0);
+      });
+
+      it('stores a delete with the base edited_at, and refuses the same targets', async () => {
+        const book = await seedBook();
+        await seedTargets(book);
+        const token = book.ready.tokens.editor!.token;
+        const receipt = (await call(token, 'propose_delete', { target_id: 't-1' })) as { proposal_id: string };
+        const stored = (await book.zone('editor').collection('proposals').doc(receipt.proposal_id).get()).data()!;
+        assert.equal(stored.action, 'delete');
+        assert.equal(stored.target_id, 't-1');
+        assert.deepEqual(stored.payload, {});
+        assert.equal((stored.base_edited_at as Timestamp).toMillis(), 1_700_000_000_000);
+        assert.equal((await book.house.collection('transactions').doc('t-1').get()).exists, true);
+        for (const target of ['missing', 't-gone', 't-owner-private']) {
+          await refused(token, 'propose_delete', { target_id: target }, /no such transaction/);
+        }
+        await refused(token, 'propose_delete', { target_id: 't-other-fund' }, /not allowed to change/);
+        await refused(token, 'propose_delete', { target_id: 't-adj' }, /adjustments and transfer fees/);
+        assert.equal((await proposalsOf(book, 'editor')).length, 1);
+      });
     });
   });
 

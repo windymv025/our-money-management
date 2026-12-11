@@ -1,6 +1,6 @@
 # OurMoney MCP server
 
-The `mcp` HTTP function lets a member's AI (Claude) read the book. It speaks MCP over Streamable HTTP, without sessions, and answers in JSON (AD-26). This version only reads; the tools that propose changes come with Story 14.3.
+The `mcp` HTTP function lets a member's AI (Claude) read the book. It speaks MCP over Streamable HTTP, without sessions, and answers in JSON (AD-26). It reads the book and proposes changes; only the member, in the app, decides what goes into the book.
 
 ## What the AI can see
 
@@ -9,6 +9,20 @@ The AI sees what the member sees in the app, and no more:
 - `list_accounts`: the money accounts and funds of the shared book, and the member's own private funds. IDs, names, types and currencies, never balances.
 - `list_categories`: the categories that are not hidden, two levels (`parent_id` is `null` for a top-level one), with IDs.
 - `list_transactions(from, to, cursor, filter)`: transactions of the shared book and of the member's own private zone, by `occurred_on` (`YYYY-MM-DD`). At most 366 days per call and 500 rows per page; pass `next_cursor` back as `cursor` for the next page. `filter` takes `kind` (`income`, `expense`, `transfer`), `account_id` and `category_id`. Amounts are integers in the currency's minor unit, with the ISO 4217 code. A transfer to another member's private fund shows as "Quỹ riêng của <name>"; nothing of their private zone is read.
+
+## What the AI can propose
+
+Three more tools, listed only for an owner or an editor who may record (a viewer or a temporarily locked editor sees just the three read tools):
+
+- `propose_transaction(kind, amount, account_id, to_account_id?, category_id?, occurred_on, time?, note?)`: a new income, expense or transfer. IDs come from `list_accounts` and `list_categories`. The server checks that the accounts are yours and not hidden, that the amount is a non-zero integer, that the category is of the right kind, and that a transfer has two different accounts of one currency and no category. The currency is the account's.
+- `propose_edit(target_id, changes)`: changes to a transaction you may edit in the app (`target_id` from `list_transactions`); only the fields in `changes` change, and `category_id: null` takes the category off.
+- `propose_delete(target_id)`: the delete of such a transaction.
+
+A proposal is only stored, as `pending`, in the member's private zone (`private/{membership_id}/proposals`); nothing reaches the book until the member confirms it in the app. It expires after 7 days (a scheduled job sets `expired`). At most 100 proposals may wait per member (`config/app.mcp_max_pending_proposals`). An edit or delete keeps the transaction's `edited_at` so the app can warn if it changed since. Each proposal writes one `audit_log` row with the tool, the token ID and the proposal ID, never an amount or a note.
+
+The server checks a proposal only when it is made. The app must check it again when the member confirms (accounts, categories and the transaction may have changed since), and may not resolve one after its `expires_at`. A proposal is not removed when its token is revoked; the member still sees it, with the name of the AI app, and can dismiss it.
+
+Not supported yet, and refused with a clear message: transfer fees, installments, recurring rules, splits, photos and balance adjustments; transfers between currencies; changing a transfer fee or an adjustment; any transaction the member may not change in the app; and moving a transaction between the shared book and a private fund.
 
 Every request is checked again: the token must be valid, the member still active in the household, the household and the account not deleted, and AI connections on, both for the household (Settings › AI connections, owner only) and for the service (`config/app.mcp_enabled`; only an explicit `false` switches it off). A token can make 60 calls a minute by default (`config/app.mcp_rate_limit_per_minute`).
 
@@ -63,10 +77,12 @@ Restart Claude Desktop after saving. Keep the token out of shared files and scre
 | 405 | Only `POST` is served. |
 | 429 | Over the rate limit; try again in a minute. |
 
-A tool that gets a bad argument (a range over 366 days, a date that is not `YYYY-MM-DD`) answers with an error result, not an HTTP error.
+A tool that gets a bad argument (a range over 366 days, a date that is not `YYYY-MM-DD`, an unknown account) answers with an error result, not an HTTP error.
 
 ## Operators
 
 - Logs are structured and carry only `token_id`, the tool, the row count, the result and the duration; never the token, amounts, notes or names.
 - The token HMAC uses the `MCP_TOKEN_PEPPER` secret (see `docs/firebase-environments.md`).
 - The function has no App Check (an outside client has no token for it) and no CORS.
+- `expireProposals` runs every 60 minutes and sets `expired` on pending proposals past `expires_at`. It needs the collection-group index on `proposals` (`status`, `expires_at`) in `firestore.indexes.json`; deploy the indexes before, or together with, the Functions, and check the first run in the logs.
+- `config/app` may set `mcp_rate_limit_per_minute` (default 60) and `mcp_max_pending_proposals` (default 100).

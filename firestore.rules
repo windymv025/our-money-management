@@ -1710,6 +1710,24 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // Proposals of an AI the holder connected (Story 14.3, AD-26). The
+        // `mcp` function creates them with the Admin SDK and a scheduled job
+        // expires them; no client creates or deletes one. Only the holder
+        // reads them, and changes a pending one that has not expired by
+        // `status` (`confirmed` or `dismissed`) and `resolved_at` (the time
+        // of the write) alone.
+        match /proposals/{proposalId} {
+          allow get, list: if holdsZone();
+          allow create, delete: if false;
+          allow update: if holdsZone()
+            && resource.data.get('status', null) == 'pending'
+            && resource.data.get('expires_at', null) is timestamp
+            && resource.data.expires_at > request.time
+            && request.resource.data.status in ['confirmed', 'dismissed']
+            && request.resource.data.resolved_at == request.time
+            && changedKeys().hasOnly(['status', 'resolved_at']);
+        }
+
         function transferSideKeys() {
           return ['id', 'side', 'fund_id', 'to_amount', 'to_currency',
             'to_fx_to_main', 'created_by', 'created_at'].concat(protocolKeys());

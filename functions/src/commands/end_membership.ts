@@ -62,6 +62,7 @@ export const PRIVATE_ZONE_COLLECTIONS = [
   'history',
   'recurring_rules',
   'templates',
+  'proposals',
 ] as const;
 
 /**

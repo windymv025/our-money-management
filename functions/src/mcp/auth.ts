@@ -36,10 +36,21 @@ export interface McpContext {
   readonly access: HouseholdAccess;
   /** `config/app.mcp_rate_limit_per_minute`, or the default. */
   readonly rateLimitPerMinute: number;
+  /** `config/app.mcp_max_pending_proposals`, or the default. */
+  readonly maxPendingProposals: number;
+  /** The AI app the token was named for, when it was. */
+  readonly clientName: string | null;
 }
 
 /** Calls a token may make per minute when `config/app` sets no limit. */
 export const DEFAULT_RATE_LIMIT_PER_MINUTE = 60;
+
+/** Proposals that may wait at once, per member, when `config/app` sets no limit. */
+export const DEFAULT_MAX_PENDING_PROPOSALS = 100;
+
+function positiveInt(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
 
 const BEARER = /^Bearer ([^\s]+)$/i;
 
@@ -124,7 +135,7 @@ export async function authenticateMcpRequest(
     throw new McpAuthError(403, 'AI connections are off for this household.', doc.id);
   }
 
-  const limit: unknown = config.get('mcp_rate_limit_per_minute');
+  const clientName: unknown = doc.get('client_name');
   const typedRole = role as HouseholdRole;
   const displayName: unknown = member.get('display_name');
   return {
@@ -135,7 +146,8 @@ export async function authenticateMcpRequest(
     displayName: typeof displayName === 'string' ? displayName : '',
     role: typedRole,
     access: accessOf(typedRole, member.get('write_locked') === true),
-    rateLimitPerMinute:
-      typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : DEFAULT_RATE_LIMIT_PER_MINUTE,
+    rateLimitPerMinute: positiveInt(config.get('mcp_rate_limit_per_minute'), DEFAULT_RATE_LIMIT_PER_MINUTE),
+    maxPendingProposals: positiveInt(config.get('mcp_max_pending_proposals'), DEFAULT_MAX_PENDING_PROPOSALS),
+    clientName: typeof clientName === 'string' && clientName !== '' ? clientName : null,
   };
 }

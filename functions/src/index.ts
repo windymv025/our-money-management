@@ -9,6 +9,7 @@ export { changeRole } from './commands/change_role.ts';
 export { createHousehold } from './commands/create_household.ts';
 export { deleteAccount } from './commands/delete_account.ts';
 export { deleteHousehold } from './commands/delete_household.ts';
+export { expireProposals } from './commands/expire_proposals.ts';
 export { leaveHousehold } from './commands/leave_household.ts';
 export { createMcpToken, listMcpTokens, revokeMcpToken } from './commands/mcp_tokens.ts';
 export { mcp } from './commands/mcp.ts';

@@ -1,15 +1,17 @@
 // The MCP server of one request (Story 14.2, AD-26): created fresh for every
 // call, so nothing is kept between requests. The tools it lists follow the
 // caller's role, read again for this request: the read tools are open to
-// every active member (FR-5 `read_book`); the `propose_*` tools of Story 14.3
-// will be added only for a role that may record.
+// every active member (FR-5 `read_book`); the `propose_*` tools
+// are added only for a role that may record (Story 14.3).
 import type { Firestore } from 'firebase-admin/firestore';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
+import { hasPermission } from '../command/household_access.ts';
 import type { McpContext } from './auth.ts';
 import { mcpLog } from './log.ts';
+import { proposeDelete, proposeEdit, proposeTransaction, UNSUPPORTED_FIELDS } from './propose_tools.ts';
 import { listAccounts, listCategories, listTransactions, McpToolInputError } from './read_tools.ts';
 
 /** Name and version the server reports to a client. */
@@ -121,5 +123,83 @@ export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
       }),
   );
 
+  if (hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
+
   return server;
+}
+
+/** Shapes for the inputs a proposal does not support yet, so they are refused, not dropped. */
+const unsupportedShape = Object.fromEntries(
+  UNSUPPORTED_FIELDS.map((name) => [name, z.unknown().optional().describe('Not supported in this version.')]),
+);
+
+const PROPOSAL_NOTE =
+  'This only creates a proposal; nothing is written to the book until the member confirms it in the OurMoney app.';
+
+const fieldShapes = {
+  amount: z.number().describe('Integer in the currency minor unit, not zero.'),
+  account_id: z.string().describe('ID from list_accounts.'),
+  to_account_id: z.string().describe('Destination ID from list_accounts (transfer only).'),
+  category_id: z.string().describe('ID from list_categories, of the same kind (income or expense).'),
+  occurred_on: z.string().describe('Day, YYYY-MM-DD.'),
+  time: z.string().describe('Time of day, HH:MM (24 hours).'),
+  note: z.string().describe('Note, at most 1000 characters.'),
+};
+
+/** The `propose_*` tools: they create proposals and write nothing else (AD-26). */
+function registerProposeTools(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'propose_transaction',
+    {
+      description:
+        'Proposes a new income, expense or transfer (same currency, no category on a transfer). ' +
+        'Transfer fees, installments, recurring rules, splits, photos and balance adjustments are not supported yet. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        kind: z.string().describe('income, expense or transfer.'),
+        ...fieldShapes,
+        to_account_id: fieldShapes.to_account_id.optional(),
+        category_id: fieldShapes.category_id.optional(),
+        time: fieldShapes.time.optional(),
+        note: fieldShapes.note.optional(),
+        ...unsupportedShape,
+      },
+    },
+    (args) => logged(ctx, 'propose_transaction', async () => ({ rows: 1, payload: await proposeTransaction(db, ctx, args) })),
+  );
+
+  server.registerTool(
+    'propose_edit',
+    {
+      description:
+        'Proposes changes to an existing transaction (target_id from list_transactions). ' +
+        'Only the fields in changes are changed. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        target_id: z.string().describe('ID of the transaction.'),
+        changes: z.object({
+          amount: fieldShapes.amount.optional(),
+          account_id: fieldShapes.account_id.optional(),
+          to_account_id: fieldShapes.to_account_id.optional(),
+          category_id: fieldShapes.category_id.nullable().optional(),
+          occurred_on: fieldShapes.occurred_on.optional(),
+          time: fieldShapes.time.nullable().optional(),
+          note: fieldShapes.note.optional(),
+          ...unsupportedShape,
+        }),
+      },
+    },
+    ({ target_id: targetId, changes }) =>
+      logged(ctx, 'propose_edit', async () => ({ rows: 1, payload: await proposeEdit(db, ctx, targetId, changes) })),
+  );
+
+  server.registerTool(
+    'propose_delete',
+    {
+      description: `Proposes deleting a transaction (target_id from list_transactions). ${PROPOSAL_NOTE}`,
+      inputSchema: { target_id: z.string().describe('ID of the transaction.') },
+    },
+    ({ target_id: targetId }) =>
+      logged(ctx, 'propose_delete', async () => ({ rows: 1, payload: await proposeDelete(db, ctx, targetId) })),
+  );
 }

@@ -149,7 +149,7 @@ export interface McpTransactionPage {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function dayNumber(value: string, name: string): number {
+export function dayNumber(value: string, name: string): number {
   const time = DATE.test(value) ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
   if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value) {
     throw new McpToolInputError(`${name} must be a date as YYYY-MM-DD.`);

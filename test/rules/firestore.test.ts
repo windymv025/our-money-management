@@ -1943,6 +1943,96 @@ describe('mcp_tokens (Story 14.1, AD-26)', () => {
   }
 });
 
+// Proposals of an AI in a private zone (Story 14.3, AD-26): only the holder
+// reads them; no client creates or deletes one; the holder resolves a pending
+// one with `status` and `resolved_at` alone.
+describe('private/{membershipId}/proposals (Story 14.3, AD-26)', () => {
+  let count = 0;
+  const PROPOSAL = 'prop-1';
+
+  async function freshZone(status = 'pending', expiresInMs = 60_000): Promise<{ hid: string; path: string }> {
+    const hid = `proposals-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    const path = `households/${hid}/private/${membershipIdOf(ROLE_UIDS.owner)}/proposals`;
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`${path}/${PROPOSAL}`).set({
+        id: PROPOSAL,
+        action: 'create',
+        status,
+        payload: { kind: 'expense', amount: 1000 },
+        token_id: 't1',
+        created_at: Timestamp.fromMillis(1),
+        expires_at: Timestamp.fromMillis(Date.now() + expiresInMs),
+        resolved_at: null,
+      });
+    });
+    return { hid, path };
+  }
+
+  const resolve = (status: unknown): Record<string, unknown> => ({ status, resolved_at: serverTimestamp() });
+
+  it('only the holder reads, even the owner of the household cannot read another zone', async () => {
+    const { hid, path } = await freshZone();
+    await assertSucceeds(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).get());
+    await assertSucceeds(as(ROLE_UIDS.owner).collection(path).get());
+    const other = `households/${hid}/private/${membershipIdOf(ROLE_UIDS.editor)}/proposals/${PROPOSAL}`;
+    await assertFails(as(ROLE_UIDS.owner).doc(other).get());
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer, ROLE_UIDS.left, ROLE_UIDS.removed, ROLE_UIDS.outsider]) {
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).get());
+      await assertFails(as(uid).collection(path).get());
+    }
+  });
+
+  it('no client creates or deletes one', async () => {
+    const { path } = await freshZone();
+    const data = { id: 'prop-new', action: 'create', status: 'pending', payload: {} };
+    for (const uid of [ROLE_UIDS.owner, ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(as(uid).doc(`${path}/prop-new`).set(data));
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).delete());
+    }
+  });
+
+  it('the holder resolves a pending one as confirmed or dismissed, with the server time', async () => {
+    for (const status of ['confirmed', 'dismissed']) {
+      const { path } = await freshZone();
+      await assertSucceeds(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve(status)));
+    }
+  });
+
+  it('refuses any other change', async () => {
+    const { path } = await freshZone();
+    const doc = as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`);
+    await assertFails(doc.update(resolve('expired')));
+    await assertFails(doc.update(resolve('pending')));
+    await assertFails(doc.update({ status: 'confirmed' }));
+    await assertFails(doc.update({ status: 'confirmed', resolved_at: Timestamp.fromMillis(5) }));
+    await assertFails(doc.update({ ...resolve('confirmed'), payload: { kind: 'expense', amount: 1 } }));
+    await assertFails(doc.update({ ...resolve('confirmed'), expires_at: Timestamp.fromMillis(9) }));
+    await assertFails(doc.update({ payload: { kind: 'expense', amount: 1 } }));
+  });
+
+  it('a resolved or expired one stays as it is', async () => {
+    for (const status of ['confirmed', 'dismissed', 'expired']) {
+      const { path } = await freshZone(status);
+      await assertFails(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve('dismissed')));
+    }
+  });
+
+  it('a pending one past its expiry can no longer be resolved, before the job marks it expired', async () => {
+    const { path } = await freshZone('pending', -60_000);
+    for (const status of ['confirmed', 'dismissed']) {
+      await assertFails(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve(status)));
+    }
+  });
+
+  it('another member cannot resolve it', async () => {
+    const { path } = await freshZone();
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer, ROLE_UIDS.outsider]) {
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).update(resolve('dismissed')));
+    }
+  });
+});
+
 // The period start day and the first day of the week (Story 4.1): the owner
 // changes `settings/period`, one field at a time, as the app merges it.
 describe('households/{hid}/settings/period (Story 4.1)', () => {
