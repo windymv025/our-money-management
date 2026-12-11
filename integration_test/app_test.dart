@@ -11194,6 +11194,15 @@ Future<void> _aiConnections(
   expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
   await takeScreenshot(binding, tester, '29b-ai-connections-on');
 
+  // CI web does not build functions/ (and the Functions Emulator has no
+  // Secret Manager there), so `recordConsent` and `createMcpToken` are not
+  // loaded: the rest runs where they are (Android, a local web run).
+  if (!await _commandIsLoaded(createMcpTokenCommand)) {
+    router.go(AppRoutes.household);
+    await _pumpUntilFound(tester, find.byType(HubLinkRow));
+    return;
+  }
+
   // 3. Consent (once), then the name, then the code shown once.
   final consentAccept = find.byKey(aiConnectionsConsentAcceptKey);
   await _pumpUntil(
@@ -11398,6 +11407,14 @@ Future<void> _mcpOauthConsent(
   expect(find.text(l10n.mcpAuthorizeScopeRead), findsOneWidget);
   expect(find.text(l10n.mcpAuthorizeScopePropose), findsOneWidget);
   await takeScreenshot(binding, tester, '31a-mcp-authorize');
+
+  // Cho phép records the consent (a Command) first: where the Commands are
+  // not loaded (CI web, see `_aiConnections`) the test ends at S43.
+  if (!await _commandIsLoaded(createMcpTokenCommand)) {
+    router.go(AppRoutes.household);
+    await _pumpUntilFound(tester, find.byType(HubLinkRow));
+    return;
+  }
 
   // 2. Cho phép: the consent first when the member has not given it.
   await _tap(tester, find.byKey(mcpAuthorizeAllowKey));
