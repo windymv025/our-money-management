@@ -1683,13 +1683,6 @@ UX-DR452: **Bảng màu icon Danh mục** (Story 4.21; Vuong chốt 10/12/2026) 
 UX-DR453: **category-icon ba kiểu** (Story 4.21) — Theo danh mục (mặc định; họ màu của icon; không icon hoặc khoá lạ → chữ cái đầu màu slate; Chuyển khoản `swap_horiz` slate; Danh mục Chi có icon họ green → slate) · Theo loại giao dịch (Chi glyph `expense-text` trên `expense` nhạt, Thu `income-text` trên `income` nhạt, Chuyển khoản `primary` trên `primary` nhạt) · Đơn sắc (vòng đặc `surface-container-highest`, glyph `on-surface`); màu không lưu trên Danh mục, Danh mục cũ có màu ngay; trình đọc màn hình bỏ qua icon. FR-12, FR-25. (DESIGN `category-icon`)
 UX-DR454: **Cài đặt › Hiển thị › Màu icon danh mục** (S34, Story 4.21) — `settings-row` ngay sau "Chủ đề màu"; sheet (expanded: hộp thoại) ba lựa chọn radio có mô tả và hàng xem trước năm icon thật; "Theo danh mục" có nhãn "Mặc định"; chọn là áp ngay mọi màn, tiêu điểm về hàng; theo Người dùng, lưu `users/{uid}.category_icon_style` (`by_category` | `by_kind` | `mono`), đồng bộ giữa các thiết bị của người đó, không ảnh hưởng Thành viên khác; giá trị lạ → hiện Theo danh mục, không xoá; mọi Vai trò, Android và web. FR-25, FR-43. (EXPERIENCE §Danh mục bề mặt › Màu icon Danh mục)
 UX-DR455: **Nơi áp màu icon Danh mục** (Story 4.21) — mọi chỗ vẽ icon Danh mục: hàng Giao dịch (Sổ, Giao dịch gần đây, S26, S27, kết quả tìm/lọc), picker Danh mục (S11, Bộ lọc, Danh mục phí), S30 (form và bộ chọn icon), danh sách và chú giải "Chi tiết theo Danh mục" của Báo cáo, Ngân sách, Thùng rác; biểu đồ (thanh xếp chồng, chấm chú giải) giữ `chart-*` [ASSUMPTION — UX-Q28, Vuong chưa quyết]. FR-12, FR-24. (DESIGN `category-icon`, O-11)
-*UX-DR497–UX-DR502 (Epic 15) đánh số lại 11/12/2026 từ UX-DR450–UX-DR455, vì main đã dùng các số đó cho Story 4.20, 4.21.*
-UX-DR497: **S48 Đám tiệc** — ⚙ › Đám tiệc (hub "Hộ và Cài đặt", giữa Cài đặt Hộ và Danh mục; expanded: mục sidebar "Hộ và Cài đặt" › Đám tiệc; Story 4.19): nhóm Sắp tới / Đã qua – Đã xong, `event-card`, "Tạo Đám tiệc" (Chủ hộ, Người ghi), Tra cứu Khách mời, ⋮ Tải file mẫu, Đám tiệc đã xoá; trống có `empty-state`. FR-62, FR-64. (EXPERIENCE §Đám tiệc)
-UX-DR498: **S49 Chi tiết Đám tiệc** — màn con của hub (toàn màn, quay lại, không bottom-nav như mọi màn con của hub; Story 4.19); `primary-tabs` Tổng quan · Chi phí · Khách mời; Tổng quan có `event-summary`, dải đối chiếu Tiền mừng + "Ghi phần chênh vào sổ", ba `chart-frame`; Chi phí là khối ngày `day-group` + `transaction-row` như Sổ (UX-DR430) + khoản dự kiến "Ghi vào sổ"; Khách mời có tóm tắt, tìm, lọc, sắp xếp, `guest-row` ảo hoá; expanded hai cột, Khách mời dạng bảng. FR-62…FR-65. (EXPERIENCE §Đám tiệc)
-UX-DR499: **S50 Form Đám tiệc** — loại (chip + "Loại khác…"), tên, ngày (+ ngày kết thúc), địa điểm, dịch vụ, Ngân sách, khoản dự kiến, ghi chú; "Đánh dấu đã xong"/"Mở lại", "Xoá Đám tiệc" với `confirm-dialog` nêu số Giao dịch ở lại Sổ. FR-62. (EXPERIENCE §Đám tiệc)
-UX-DR500: **S51 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-64. (EXPERIENCE §Đám tiệc)
-UX-DR501: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-65. (EXPERIENCE §Đám tiệc)
-UX-DR502: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); trường lọc Đám tiệc sau Tag trong sheet / popover Bộ lọc (UX-DR432, UX-DR433; chip chỉ hiện khi đang lọc); bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-63. (EXPERIENCE §Đám tiệc, §Component Patterns)
 UX-DR456: **event-card, event-chip, event-summary, guest-row, biểu đồ Đám tiệc** theo DESIGN §Components › Đám tiệc; không token màu hay chữ mới; tổng kết hiện Thu, Chi, Tổng = Thu − Chi (dương `income-text`, âm `expense-text`, 0 trung tính), không chữ "lời/lỗ". (DESIGN)
 UX-DR457: **Riêng tư Đám tiệc** — khoản Thu/Chi gắn Đám tiệc trong Quỹ riêng của người khác không có dòng, không vào tổng; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện trên tổng kết; Khách mời cả Hộ thấy, kể cả Người xem (Vuong xác nhận 08/12). FR-13, FR-64. (EXPERIENCE §Quyền riêng tư)
 UX-DR458: **S52 Chi tiết Tài khoản vàng** — biến thể S26: số lượng lớn, "≈ giá trị", quy đổi đơn vị, `price-freshness`, `price-update-banner` (Chủ hộ có "Áp dụng"), Ngày/Tháng/Năm theo số lượng; ⋮ Sửa, Điều chỉnh số dư, Mua vàng, Bán vàng. FR-66, FR-67, FR-68. (EXPERIENCE §Vàng)
@@ -1700,6 +1693,30 @@ UX-DR462: **S11 với vàng và giá thị trường** — `quantity-input` (h�
 UX-DR463: **gold-account-row, quantity-input, price-freshness, price-update-banner, price-update-sheet** theo DESIGN §Components › Vàng và giá thị trường; Quỹ riêng bằng vàng (chỉ chủ Quỹ thấy) dùng `gold-account-row` kèm `private-fund-badge`; icon `toll` [ASSUMPTION — UX-Q32]; không token màu hay chữ mới, không màu vàng kim/amber. (DESIGN)
 UX-DR464: **Quà hiện vật của Khách mời** (Epic 15) — S51 ô "Quà hiện vật" (≤ 200 ký tự, "Chỉ ghi chú, không tính vào Tiền mừng"); `guest-row` icon `redeem` + chữ quà; không vào tổng nào; cột "Quà hiện vật" trong Excel Đám tiệc. FR-64. (EXPERIENCE §Đám tiệc, §Vàng)
 UX-DR465: **Vàng mừng ở Đám tiệc** (Epic 16) — S51 "Mừng vàng" (Loại vàng + số lượng) khi Hộ có Loại vàng; dải tóm tắt "Vàng: 5 chỉ SJC miếng"; S49 đối chiếu vàng theo số lượng + "Ghi phần vàng chênh vào sổ" mở S11 Thu trên Tài khoản vàng. FR-64, FR-66. (EXPERIENCE §Vàng)
+*UX-DR456–UX-DR480 đã được các PR đang mở dùng (Epic 15–18, Story 9.5); Calm Layers bắt đầu ở UX-DR481.*
+UX-DR481: **Ba tầng Calm Layers** (Epic 19; Vuong chốt 11/12/2026) — nền màn `surface` (sáng `#F2F2F5` · tối `#111214`) → thẻ `surface-container-lowest` (`#FFFFFF` · `#1C1D21`) chứa **mọi** nhóm nội dung, viền 1px `outline-variant`, bóng `level-1` ở chế độ sáng, không bóng ở chế độ tối → ô nhập lõm `surface-container-low` (`#F2F2F5` · `#26282D`) chỉ nằm trong thẻ; không có tầng thứ tư; thẻ tách nền 1.12:1 sáng, 1.11:1 tối. FR-25, NFR-11. (DESIGN Brand & Style, Colors › Bề mặt, Elevation; mockup `mockups/calm-layers.html`)
+UX-DR482: **Chủ đề màu chỉ đổi màu nhấn** (Story 19.1) — giữ bộ chọn, 5 chủ đề miễn phí + 6 Premium, mặc định deepBlue, lưu theo Người dùng; chủ đề chỉ đổi `primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant` (nút chính, nền nút tonal, nav đang chọn, công tắc, tiêu điểm, gradient hero); mọi vai trò bề mặt, chữ, đường viền cố định theo frontmatter (`blendLevel` 0 + ghi đè bề mặt); bỏ cách vá tối của Story 4.20; chấm thứ ba của ô xem trước chủ đề thành hero tí hon; mỗi chủ đề: `primary` ≥ 4.5:1 trên `#FFFFFF`, `primary-dark` ≥ 4.5:1 trên `#1C1D21` (đo 11/12: 6.43–6.50 và 9.86–9.93, không chủ đề nào phải bỏ). **Primary sáng = màu seed của chủ đề nhờ `keepPrimary` (Vuong chốt 11/12/2026, DESIGN O-13): deepBlue navy `#223A5E`, trắng trên đó 11.44:1; chủ đề có seed < 4.5:1 trên `#FFFFFF` giữ primary tông 40 của key colours; tối giữ key colours (`#A8C8FF`).** FR-25. (DESIGN Colors › Chủ đề màu)
+UX-DR483: **Chữ tương phản cao** (Story 19.1) — chữ chính `on-surface` `#141A24` · `#EEF1F5`; chữ phụ `on-surface-variant` `#3C3C44` · `#C4CCD7`; meta `on-surface-muted` `#5C5C66` · `#A7B0BE`; tiêu đề nhóm `group-title` `#3A3A42` · `#C9D1DC` đậm 700; mọi cặp chữ trung tính và chữ của nút ≥ 5.5:1 trên đúng bề mặt (bảng DESIGN › Độ tương phản, 38 hàng sáng, 39 hàng tối); màu Thu/Chi giữ ngưỡng 4.5. NFR-11. (DESIGN Colors › Chữ, Độ tương phản)
+UX-DR484: **Font Inter** (Story 19.1) — Inter cho mọi vai trò, đóng gói trong `assets/fonts/` (400/500/600/700/800, SIL OFL 1.1), không tải mạng; thay Plus Jakarta Sans; chữ số bằng chiều rộng cho mọi số tiền; thang mới: body 15, meta 12.5/500, tiêu đề hàng và nút 15/600, tiêu đề nhóm `group-title` 13/700 (token mới, 14 token), số chính `currency-display` 34/800 −0.02em, số khác `currency-body` 15/700; kiểm dấu tiếng Việt ở 100% và 200%. NFR-11. (DESIGN Typography)
+UX-DR485: **Bo góc và bóng Calm Layers** (Story 19.1) — `rounded` sm 4 · DEFAULT 10 · md 14 (ô nhập, nút) · lg 18 (thẻ) · xl 22 (hero, hộp thoại, sheet) · full; bóng trung tính không pha màu chủ đề: `level-1` thẻ, `level-1-row` núm và phím, `level-2` nút chính, `level-hero`; chế độ tối không bóng ở tầng nghỉ. (DESIGN Elevation, Shapes)
+UX-DR486: **grouped-list** (Story 19.2) — tiêu đề nhóm nhỏ đậm `group-title` ngoài thẻ; các hàng trong một thẻ trắng `rounded.lg`, cách nhau bằng đường mảnh `outline-variant` thụt tới chữ; hành động của nhóm là nút tonal trong thẻ; ghi chú dưới thẻ `body-sm` `on-surface-muted`; tiêu đề nhóm là heading cho trình đọc màn hình. (DESIGN `grouped-list`; EXPERIENCE Component Patterns)
+UX-DR487: **button-tonal, bỏ nút chỉ có viền** (Story 19.2) — nút phụ nền `primary` 10% trên thẻ (tối `primary-container`), chữ `primary` (tối `on-primary-container`), không viền, không bóng, bo 14, cao ≥ 48; thay mọi `OutlinedButton` / `button-secondary`; nút chính đặc có bóng `level-2`, tắt = cùng nút mờ 40% (không nền xám); chữ nút tonal ≥ 5.5:1 ở cả 11 chủ đề (đo 11/12: 5.54–5.62 sáng, 7.20–7.31 tối). (DESIGN `button-primary`, `button-tonal`)
+UX-DR488: **Nút nguy hiểm và Vùng nguy hiểm** (Story 19.2, 19.3) — `button-danger-tonal` nền `danger-tonal` `#FCE8EC`, chữ `on-danger-tonal` `#AD2045` (5.83:1; tối `#3A1C25` / `#FDA4AF` 8.09:1); hành động phá huỷ ở nhóm `danger-zone` "Vùng nguy hiểm" cuối màn (S21 Rời Hộ, Xoá Hộ; S34 Xoá tài khoản `[ASSUMPTION]`; chi tiết Tài khoản tiền), không bao giờ sát nút chính; hộp thoại xác nhận không đổi. FR-6, FR-31. (DESIGN `button-danger-tonal`, `danger-zone`; EXPERIENCE HV-21)
+UX-DR489: **Ô nhập lõm** (Story 19.2) — `text-field`, `date-time-field`, `amount-input`: nền `surface-container-low`, không viền, bo 14; nhãn luôn hiện trong ô (`body-sm` `on-surface-muted` khi có giá trị); tiêu điểm: nền trắng + viền 1.5px `primary` + quầng 4px `primary` 10%; lỗi: viền 1.5px `error` + `field-error`; giới hạn ô / thẻ 1.12:1 đã ghi (DESIGN O-14). (DESIGN `text-field`)
+UX-DR490: **Một kiểu bộ chọn chế độ** (Story 19.2) — `segmented-control` rãnh xám `surface-container-high` (tối `surface-container-low`), núm trắng nổi (tối `surface-container-highest`), nhãn đang chọn 700 `on-surface`, đoạn khác 600 `on-surface-variant`; dùng cho S11 Chi/Thu/Chuyển khoản (nhãn đang chọn theo màu loại), Sổ Ngày/Lịch/Tuần/Tháng/Tổng kết/Notes, Tài khoản tiền/Quỹ, S16, Ngày/Tháng/Năm, Chi/Thu ở S30 (bỏ chip cam); ←/→ đổi đoạn; cuộn ngang khi không đủ chỗ; tab gạch chân chỉ cho Báo cáo · Xu hướng · Ngân sách. (DESIGN `segmented-control`; EXPERIENCE Component Patterns)
+UX-DR491: **hero-card** (Story 19.2) — một cái mỗi màn, cho con số chính: gradient tròn từ `on-primary-fixed-variant` của chủ đề (sáng 12% ở góc trên cuối, gốc ở 45%, tối 35% ở cuối; bảng màu sáng ở cả hai chế độ), viền 1px champagne `hero-accent` 45%, bo 22, bóng `level-hero` (tối không); chữ trắng (eyebrow 80%), số 34/800 có dấu, chip trắng 10%, thanh tiến độ champagne trang trí; chữ trắng ≥ 5.5:1 trên gốc ở mọi chủ đề; giảm độ trong suốt → nền đặc. (DESIGN `hero-card`)
+UX-DR492: **S12 Chi tiết Giao dịch** (Story 19.4) — đầu màn `hero-card` (ô icon Danh mục, "Chi · Ăn uống", số tiền, ngày giờ); nhóm "Thông tin" (Tài khoản tiền, Quỹ, Ghi chú, Tag, Người tạo…) và "Lịch sử sửa" là `grouped-list`; Sao chép giữ trên thanh trên; Sửa và Xoá xuống `bottom-action-bar` (Xoá `button-danger-tonal` đầu, "Sửa Giao dịch" `button-primary` cuối) trên bottom-nav; cùng quyền, cùng luồng, nhãn đọc như Story 4.17. FR-14, FR-15. (DESIGN `bottom-action-bar`; EXPERIENCE S12)
+UX-DR493: **Cài đặt, hub và màn con theo nhóm thẻ** (Story 19.3) — S34, S20, S21, S22, S23, S30–S35, S41 và màn Ngân sách dùng `grouped-list`; tiêu đề nhóm `group-title` (không còn màu `primary`); hàng `label-lg` 15/600 + giá trị `body-md` 500; nút có viền thành nút tonal; Cài đặt Hộ nhóm Kỳ và tuần · Ghi sổ · Tiền tệ. FR-11, FR-12, FR-25. (EXPERIENCE §Danh mục bề mặt › S34; mockup calm-layers A, H, web)
+UX-DR494: **Home, Sổ và Form ghi theo Calm Layers** (Story 19.4) — Period card thành `hero-card`; ô Ghi nhanh là thẻ trắng (Chi giữ phủ màu Chi); "Giao dịch gần đây", khối ngày, `summary-strip` là thẻ trắng; tiêu đề phần là `group-title`; S11 ô lõm, `segmented-control` loại, phím số trắng nổi, phím phép tính tonal. FR-16, FR-25. (mockup calm-layers C, D, E)
+UX-DR495: **Báo cáo, Tài khoản và web theo Calm Layers** (Story 19.5) — Báo cáo: tab gạch chân cấp trang, khung biểu đồ và danh sách Danh mục là thẻ; S24: `hero-card` tài sản ròng (chạm mở biểu đồ như hàng tóm tắt cũ), mỗi nhóm Tài khoản tiền là một `grouped-list` có tổng ở tiêu đề; expanded: sidebar là thẻ trắng, nội dung trong cột 680 (màn một cột) / 1200, bảng Sổ và `record-form-panel` theo token mới; widget S38 nút phụ tonal. FR-10, FR-24. (mockup calm-layers F, G, web)
+UX-DR496: **Rà chế độ tối và 200%** (Story 19.5) — mọi màn đã đổi ở 19.3–19.5 có golden tối và golden 200%; tối tách tầng bằng tông, không bóng; `contrast_test` qua cho cả 11 chủ đề; mọi chuỗi kiểm dấu tiếng Việt không bị cắt với Inter. NFR-11. (DESIGN Elevation, Typography)
+*UX-DR497–UX-DR502 (Epic 15) đánh số lại 11/12/2026 từ UX-DR450–UX-DR455, vì main đã dùng các số đó cho Story 4.20, 4.21.*
+UX-DR497: **S48 Đám tiệc** — ⚙ › Đám tiệc (hub "Hộ và Cài đặt", giữa Cài đặt Hộ và Danh mục; expanded: mục sidebar "Hộ và Cài đặt" › Đám tiệc; Story 4.19): nhóm Sắp tới / Đã qua – Đã xong, `event-card`, "Tạo Đám tiệc" (Chủ hộ, Người ghi), Tra cứu Khách mời, ⋮ Tải file mẫu, Đám tiệc đã xoá; trống có `empty-state`. FR-62, FR-64. (EXPERIENCE §Đám tiệc)
+UX-DR498: **S49 Chi tiết Đám tiệc** — màn con của hub (toàn màn, quay lại, không bottom-nav như mọi màn con của hub; Story 4.19); `primary-tabs` Tổng quan · Chi phí · Khách mời; Tổng quan có `event-summary`, dải đối chiếu Tiền mừng + "Ghi phần chênh vào sổ", ba `chart-frame`; Chi phí là khối ngày `day-group` + `transaction-row` như Sổ (UX-DR430) + khoản dự kiến "Ghi vào sổ"; Khách mời có tóm tắt, tìm, lọc, sắp xếp, `guest-row` ảo hoá; expanded hai cột, Khách mời dạng bảng. FR-62…FR-65. (EXPERIENCE §Đám tiệc)
+UX-DR499: **S50 Form Đám tiệc** — loại (chip + "Loại khác…"), tên, ngày (+ ngày kết thúc), địa điểm, dịch vụ, Ngân sách, khoản dự kiến, ghi chú; "Đánh dấu đã xong"/"Mở lại", "Xoá Đám tiệc" với `confirm-dialog` nêu số Giao dịch ở lại Sổ. FR-62. (EXPERIENCE §Đám tiệc)
+UX-DR500: **S51 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-64. (EXPERIENCE §Đám tiệc)
+UX-DR501: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-65. (EXPERIENCE §Đám tiệc)
+UX-DR502: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); trường lọc Đám tiệc sau Tag trong sheet / popover Bộ lọc (UX-DR432, UX-DR433; chip chỉ hiện khi đang lọc); bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-63. (EXPERIENCE §Đám tiệc, §Component Patterns)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -2068,6 +2085,10 @@ Gia đình ghi một đám cưới, thôi nôi, tân gia hay tang lễ: Ngân s�
 ### Epic 16: Vàng và giá thị trường — Tài khoản vàng, giá quy đổi, giá vàng và tỷ giá tự động
 Gia đình lập Tài khoản vàng theo chỉ, lượng hay gram, thấy số vàng đáng bao nhiêu tiền; mua, bán, nhận, mừng vàng ghi như mọi Giao dịch; app gợi ý giá vàng và tỷ giá lấy từ nguồn công khai, Chủ hộ áp dụng hoặc bật tự áp dụng; Giao dịch cũ không đổi; vàng mừng ở Đám tiệc vào Tài khoản vàng. Thêm 08/12/2026, chạy sau Epic 15 (chỉ Story 16.5 cần Epic 15); chỉ có ở OurMoney.
 **FRs covered:** FR-66, FR-67, FR-68 (và phần vàng của FR-64, Quỹ riêng bằng vàng theo FR-13)
+
+### Epic 19: Giao diện Calm Layers
+Làm mới thị giác cả app theo "Calm Layers" (Vuong chốt 11/12/2026): ba tầng nền → thẻ → ô nhập, mọi nhóm nội dung trong thẻ, nút tách khỏi ô nhập, chữ tương phản cao, một con số chính mỗi màn với thẻ hero, một kiểu bộ chọn, chủ đề màu chỉ đổi màu nhấn, font Inter. Chỉ thị giác: không đổi hành vi, dữ liệu hay tính năng PRD. *(Epic 15–18 do các PR đang mở dùng; số 19 để tránh trùng.)*
+**FRs covered:** FR-25 (phần hiển thị), NFR-11; không có FR mới
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -5858,3 +5879,177 @@ So that vàng cưới nằm đúng trong sổ, tính vào Thu và Tổng của �
 **Given** `integration_test` trên Emulator (UJ-7 có vàng)
 **When** chạy
 **Then** luồng: Hộ có Loại vàng "SJC miếng" và Tài khoản vàng → S51 thêm Khách mời mừng 2 chỉ → S49 thấy chênh 2 chỉ → "Ghi phần vàng chênh vào sổ" → Lưu → chênh về 0, Thu và Tổng tăng theo giá đã lưu, S52 thấy +2 chỉ có `event-chip`; có `takeScreenshot` ở S51 có vàng, S49 trước và sau
+
+## Epic 19: Giao diện Calm Layers
+
+Làm mới thị giác cả app theo "Calm Layers": ba tầng (nền màn → thẻ trắng chứa mọi nhóm nội dung → ô nhập lõm), nút tách khỏi ô nhập (nút chính đặc, nút phụ tonal, nút nguy hiểm tonal hồng, bỏ nút chỉ có viền), chữ tương phản cao (≥ 5.5:1), một con số chính mỗi màn với `hero-card` navy viền champagne, một kiểu bộ chọn chế độ, chủ đề màu chỉ đổi màu nhấn, font Inter đóng gói trong app. Quyết định của chủ sản phẩm, 11/12/2026 (sprint-change-proposal-2026-12-11-calm-layers.md; mockup `ux-designs/.../mockups/calm-layers.html`). Money Manager parity: không áp dụng — đây là cách vẽ riêng của OurMoney; hành vi theo Money Manager giữ nguyên.
+
+**Phạm vi chung cho mọi story của epic:** **chỉ thị giác**. Không đổi logic, use case, `LedgerStore`, `LedgerWriter`, Firestore, Rules, Functions, mô hình dữ liệu, ARB key hiện có (chỉ thêm chuỗi mới khi cần, ví dụ "Vùng nguy hiểm"), quyền theo Vai trò, luồng điều hướng hay tính năng PRD. Màu ngữ nghĩa (`income*`, `expense*`, `transfer`, `pending*`, `error*`, `chart-*`, `category-colors`) không đổi. Golden **đổi có chủ đích**: trong mỗi story chụp lại golden Windows; golden Linux chụp ở bước QA của epic (`run_epic.sh --batch`, `BATCH_BUILD_RULES`). Thứ tự story là thứ tự làm; 19.1 phải đi trước mọi story khác.
+
+**FRs:** FR-25 (phần hiển thị), FR-6, FR-31 (vị trí nút, không đổi hành vi) · **NFR:** NFR-11 · **Kiến trúc:** không AD mới; chỉ `lib/presentation/` và `assets/fonts/` · **UX-DR:** UX-DR481–UX-DR496; component mới `grouped-list`, `danger-zone`, `segmented-control`, `hero-card`, `button-tonal`, `button-danger-tonal`, `bottom-action-bar`; `button-secondary` bỏ
+
+### Story 19.1: Token Calm Layers, chủ đề chỉ đổi màu nhấn và font Inter
+
+As a Thành viên,
+I want app có nền, thẻ và chữ rõ ràng, giống nhau ở mọi chủ đề màu, với font dễ đọc,
+So that tôi đọc nhanh, không thấy chỗ nổi chỗ chìm, và đổi chủ đề chỉ đổi màu nhấn.
+
+*Nguồn: Sprint Change Proposal 11/12/2026 (Calm Layers), quyết định 1, 2, 3, 7, 8. UX-DR481–UX-DR485.*
+
+**Acceptance Criteria:**
+
+**Given** frontmatter DESIGN.md đã đổi trong PR tài liệu Calm Layers (47 + 47 màu, 14 token typography, `rounded` mới, `elevation` 8 + 8 có `level-hero`)
+**When** làm story này
+**Then** **cùng một thay đổi** (cùng PR) cập nhật hằng số trong `lib/presentation/theme/` (`design_tokens.dart`, `app_colors.dart`, `app_typography.dart`, `app_elevation.dart`, `app_theme.dart`) **và** mọi test đọc DESIGN.md: `test/support/design_md.dart` (nếu cần), `design_tokens_test.dart` (47 + 47 màu, 14 typography, font `Inter`, `rounded` 6 token mới, `elevation` 8 + 8), `contrast_test.dart` (38 hàng sáng, 39 hàng tối; bốn giới hạn sáng đã chấp nhận giữ nguyên tên cặp), các `*_design_md_test.dart` đọc khối component đã đổi (`book_toolbar`, `day_group`, `day_group_header`, `home`, `quick_entry_tile`, `settings_row`, `shell`, `amount`, `announcement_banner`, `category_colors`…), để `flutter test` xanh ngay sau merge; vì PR chỉ có tài liệu không chạy CI, story này không được tách khỏi PR mang token, và không PR code nào khác được merge vào `main` giữa hai việc đó (UX-DR481)
+
+**Given** `color_themes.dart` (`flex_color_scheme` 9.0.0)
+**When** dựng `ColorScheme` cho mọi chủ đề, sáng và tối
+**Then** `blendLevel` 0 thay `levelSurfacesLowScaffold` blend 4; mọi vai trò bề mặt, chữ, đường viền (`surface`, `surfaceContainer*`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `inverseSurface`, `onInverseSurface`) được ghi đè bằng token frontmatter; `AppColors.withColorScheme` chỉ lấy từ scheme sáu vai trò nhấn (`primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant`); `on-surface-muted`, `group-title`, `danger-tonal`, `on-danger-tonal`, `hero-accent` (và `-dark`) là token cố định; test mới: với cả 11 chủ đề, mọi màu bề mặt và chữ của `AppColors` bằng đúng token frontmatter (UX-DR482)
+**And** bộ chọn chủ đề (S34 › Chủ đề màu) giữ nguyên danh sách, thứ tự, khoá Premium, mặc định deepBlue, lưu `users/{uid}.theme_scheme` như cũ; chấm thứ ba của ô xem trước thành hero tí hon (ô bo `rounded.DEFAULT`, gradient hero của chủ đề, viền champagne 1px) (UX-DR482)
+**And** cách vá tối của Story 4.20 bỏ đi: khối `day-group`, hàng đang chọn, hover tiêu đề ngày dùng cùng token ở hai chế độ như frontmatter (`backgroundDark` = `surface-container-lowest`, `selectedBackgroundDark` = `surface-container`, `hoverBackgroundDark` = `surface-container-low`); test tách tầng tối đo thẻ / nền ≥ 1.10 (đo 1.11) thay ngưỡng 1.12 cũ
+
+**Given** `contrast_test.dart` và test mới cho từng chủ đề
+**When** chạy với cả 11 chủ đề, sáng và tối
+**Then** mọi hàng "pass" của hai bảng DESIGN đạt ngưỡng của hàng; thêm test: `primary` / `#FFFFFF` ≥ 4.5 (đo 6.43–6.50), `primary-dark` / `#1C1D21` ≥ 4.5 (9.86–9.93), `primary` / nền tonal (primary 10% trên thẻ) ≥ 5.5 (5.54–5.62), `on-primary-container-dark` / `primary-container-dark` ≥ 5.5 (7.20–7.31), trắng / gốc hero (`on-primary-fixed-variant`, bảng sáng) ≥ 5.5 (deepBlue 9.35), trắng 80% / gốc hero ≥ 5.5 (6.64), trắng / chip hero ≥ 5.5 (7.16); chủ đề nào trượt thì nâng một tông hoặc bỏ khỏi danh sách, ghi vào Design Notes `[ASSUMPTION]`; bảng màu icon Danh mục (Story 4.21) đo lại trên thẻ mới `#FFFFFF` / `#1C1D21`, vẫn ≥ 3:1 (UX-DR483)
+
+**Given** font
+**When** app chạy trên Android, web, offline
+**Then** Inter (400/500/600/700/800, SIL OFL 1.1, giấy phép trong repo) nằm ở `assets/fonts/` và `pubspec.yaml` thay Plus Jakarta Sans; `appFontFamily` = Inter; không gọi Google Fonts lúc chạy; token `currency-*` và `display-*` có `FontFeature.tabularFigures()`, mọi chỗ hiện số tiền bằng kiểu chữ khác cũng có; Plus Jakarta Sans bị xoá khỏi asset (UX-DR484)
+**And** golden kiểm dấu ở 100% và 200% với "Ở Ễ Ậ Ỗ Ữ Ỷ", "CHUYỂN KHOẢN NỘI BỘ", "Điều chỉnh số dư", "Quỹ riêng của Lan" cho mọi token typography (gồm `group-title`, `currency-display` 34/800): không dấu nào bị cắt; nếu cắt thì nâng `lineHeight` trong DESIGN.md và hằng số cùng lúc (UX-DR484, NFR-11)
+
+**Given** `ThemeData` (`app_theme.dart`)
+**When** dựng theme
+**Then** nền `Scaffold` là `surface`; `Card` mặc định trắng, viền `outline-variant`, bo 18, bóng `level-1` (tối: không bóng); `InputDecorationTheme` filled `surface-container-low`, không viền, tiêu điểm nền trắng + viền 1.5px `primary`; `FilledButton` bo 14 có bóng `level-2`; `OutlinedButton` không còn được theme hoá như nút phụ (Story 19.2 thay mọi chỗ dùng); thang bo góc mới (DEFAULT 10, md 14, lg 18, xl 22) (UX-DR485)
+
+**Given** golden
+**When** chạy `flutter test`
+**Then** mọi golden đổi do token được chụp lại (Windows trong story; Linux ở QA của epic; khoảng 86 ảnh mỗi nền tảng ở `test/presentation/**/goldens`), kèm golden mới `theme_calm_layers_light`, `theme_calm_layers_dark`, `theme_calm_layers_200` (một trang mẫu: nền, thẻ, ô nhập, chữ ba bậc, tiêu đề nhóm), `theme_picker_hero_preview`; `layout_stress_test` vẫn qua ở 320 × 200%
+**And** story này **không đổi logic hay dữ liệu**: không file nào ngoài `lib/presentation/theme/`, `assets/fonts/`, `pubspec.yaml`, chỗ dùng font/token trực tiếp trong `lib/presentation/` và test thay đổi; `dart run tool/check_imports.dart` và `color_literal_scan_test` vẫn qua
+
+### Story 19.2: Thành phần dùng chung Calm Layers
+
+As a Thành viên,
+I want nút trông ra nút, ô nhập trông ra ô nhập, và mọi bộ chọn chế độ giống nhau,
+So that tôi dùng theo thói quen mà không phải đoán chỗ nào chạm được.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 4, 5, 6. UX-DR486–UX-DR491.*
+
+**Acceptance Criteria:**
+
+**Given** `lib/presentation/common/` (hoặc nơi spine đặt widget dùng chung)
+**When** làm story
+**Then** có widget dùng chung, mỗi cái đọc token từ `AppColors` / `design_tokens.dart`, không mã hex viết thẳng: `GroupedList` (+ `GroupedListSection`: tiêu đề ngoài thẻ, thẻ, hàng, đường mảnh thụt, ghi chú dưới, nút tonal trong thẻ), `DangerZone`, `SegmentedControl<T>`, `HeroCard` (biến thể Kỳ, tài sản ròng, chi tiết Giao dịch), `TonalButton`, `DangerTonalButton`, `BottomActionBar`; `text-field`, `date-time-field`, `amount-input` theo kiểu lõm qua theme và widget hiện có (UX-DR486–UX-DR491)
+
+**Given** mọi `OutlinedButton` và chỗ dùng `button-secondary` trong `lib/` (36 chỗ đếm 11/12/2026, ví dụ `book_toolbar`, `transaction_detail`, `members_screen`, `currency_rates_section`, `template_row`, `categories_screen`, `account_detail_screen`)
+**When** thay
+**Then** nút phụ thành `TonalButton`, nút phá huỷ (Rời Hộ, Xoá Hộ, Xoá Tài khoản tiền, Xoá Giao dịch…) thành `DangerTonalButton`; `OutlinedButton` không còn trong `lib/presentation/` (thêm luật vào `tool/check_imports.dart` hoặc một test quét); nhãn, key, semantics, thứ tự tiêu điểm và hành động không đổi (UX-DR487, UX-DR488)
+**And** nút chính tắt vẫn là nút đặc `primary` mờ 40%, vẫn nhận tiêu điểm và đọc lý do như cũ (UX-DR487)
+
+**Given** mọi bộ chọn chế độ (S11 loại, Sổ cách xem, Tài khoản tiền · Quỹ, S16 breakdown, Ngày/Tháng/Năm, Chi/Thu ở S30)
+**When** thay bằng `SegmentedControl`
+**Then** cùng một kiểu: rãnh `surface-container-high` (tối `surface-container-low`) bo 14 đệm 4, núm trắng (tối `surface-container-highest`) bo 10 bóng `level-1-row` (tối không), nhãn chọn 700 `on-surface`, nhãn khác 600 `on-surface-variant`; S11 nhãn đang chọn Chi `expense-text`, Thu `income-text`; chip cam Chi/Thu ở S30 không còn; giá trị đang chọn, provider, sự kiện đổi và key test giữ nguyên; ←/→ đổi đoạn, đọc "<tên>, đã chọn, i trên n"; không đủ chỗ thì cuộn ngang và đoạn đang chọn cuộn vào tầm nhìn; núm trượt 200 ms, tắt khi giảm chuyển động; `primary-tabs` (Báo cáo · Xu hướng · Ngân sách) giữ gạch chân (UX-DR490)
+
+**Given** `HeroCard`
+**When** dựng với chủ đề bất kỳ, sáng và tối
+**Then** gradient lấy từ `on-primary-fixed-variant` của bảng màu **sáng** của chủ đề (12% trắng ở góc trên cuối, gốc ở 45%, 35% đen ở cuối), viền 1px `hero-accent` 45%, bo 22, bóng `level-hero` (tối không); chữ trắng, eyebrow trắng 80%; số `currency-display` luôn có dấu; thanh tiến độ champagne có `ExcludeSemantics`; giảm độ trong suốt / tương phản cao → nền đặc gốc; test tương phản cho 11 chủ đề (UX-DR491)
+
+**Given** test thành phần
+**When** chạy
+**Then** mỗi widget mới có widget test (dựng, chạm, bàn phím, semantics, 200%) và golden Windows sáng, tối, 200%: `grouped_list_light|dark|200`, `segmented_control_light|dark|200` (gồm bản cuộn ngang 320 px), `hero_card_period_light|dark`, `hero_card_sakura_light`, `buttons_calm_layers_light|dark` (chính, tắt, tonal, nguy hiểm, chữ), `text_field_filled_states_light|dark` (trống, có giá trị, tiêu điểm, lỗi); test so khối component trong DESIGN.md với hằng số (`GroupedListTokens`, `SegmentedControlTokens`, `HeroCardTokens`, `ButtonTonalTokens`…); tương phản: nhãn trên núm, nhãn đoạn khác, chữ nút tonal và nguy hiểm, chữ hero — mỗi chủ đề, sáng và tối
+**And** story này **không đổi logic hay dữ liệu**; màn nào chỉ đổi nút / bộ chọn / ô nhập thì golden của màn đó chụp lại (Windows), bố cục màn đổi ở 19.3–19.5
+
+### Story 19.3: Cài đặt, Hộ, Danh mục, Ngân sách và Thành viên theo nhóm thẻ
+
+As a Chủ hộ hay Thành viên,
+I want mọi màn cài đặt gom thành nhóm thẻ rõ ràng, và nút nguy hiểm nằm riêng,
+So that tôi tìm đúng mục bằng mắt và không lỡ tay Rời Hộ hay Xoá Hộ.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 4. UX-DR486, UX-DR488, UX-DR493. Mockup calm-layers A (Cài đặt Hộ), H (Cài đặt tối), web.*
+
+**Acceptance Criteria:**
+
+**Given** S34 Cài đặt, S20 hub "Hộ và Cài đặt", S23 Cài đặt Hộ, S30 Danh mục (danh sách và form), S31 Mẫu, S32 Định kỳ, S33 Thùng rác, S35 Nhập, S41 Kết nối AI, màn Ngân sách (danh sách và sửa), S21 Thành viên & Lời mời, S22 Chi tiết Thành viên
+**When** hiển thị ở compact, medium, expanded, sáng và tối
+**Then** mỗi nhóm hiện có là một `grouped-list`: tiêu đề nhóm `group-title` 13/700 `group-title` ngoài thẻ (S34 không còn tiêu đề màu `primary`), hàng trong một thẻ trắng có đường mảnh thụt, `settings-row` tên `label-lg` 15/600 + giá trị `body-md` 500 `on-surface-variant` ở cuối hàng (xuống dòng dưới tên khi thiếu chỗ và từ 130%), mô tả `body-sm` `on-surface-muted`; thứ tự nhóm, thứ tự hàng, nhãn, key, sheet chọn, công tắc và tiêu điểm không đổi (UX-DR493)
+**And** S23 Cài đặt Hộ: nhóm "Kỳ và tuần" (Ngày bắt đầu Kỳ, Ngày đầu tuần), "Ghi sổ" (Danh mục con, Chuyển số dư sang Kỳ sau — công tắc + mô tả một dòng), "Tiền tệ" (Tiền chính khoá, Tiền tệ phụ + nút tonal "+ Thêm Tiền tệ phụ" rộng hết trong thẻ) như mockup A; S30 Chi/Thu là `segmented-control`, mỗi hàng Danh mục không lặp link "Thêm Danh mục con" xuống dòng (giữ hành động ở chỗ hiện có trong menu/hàng mở) `[ASSUMPTION — chỉ đổi cách vẽ, hành động vẫn tới được bằng cùng số chạm]` (UX-DR490, UX-DR493)
+
+**Given** S21 Thành viên & Lời mời và S34
+**When** hiển thị hành động phá huỷ
+**Then** Rời Hộ và Xoá Hộ (Chủ hộ) nằm trong nhóm cuối "Vùng nguy hiểm" (en "Danger zone", ARB mới `vi`, `en`) cách nhóm trên 32, mỗi hàng tên + một dòng hậu quả + `DangerTonalButton`; "Tạo Lời mời" (nút chính / thanh trên) không đứng cạnh chúng; S34 nhóm cuối "Vùng nguy hiểm" chứa Xoá tài khoản `[ASSUMPTION]`, Đăng xuất giữ ở nhóm Tài khoản; mọi hộp thoại xác nhận, bước Chủ hộ chọn người kế nhiệm và điều kiện hiện nút theo Vai trò như HV-21 (UX-DR488)
+**And** từ 130% cỡ chữ nút xuống dưới chữ, căn đầu; ở 200% không cắt nhãn
+
+**Given** expanded (≥ 840)
+**When** mở các màn trên
+**Then** nội dung trong cột đọc 680 căn đầu như `page-layout`; nhóm ngắn có thể đứng hai cột như mockup web `[ASSUMPTION]`; sidebar là một thẻ trắng (Story 19.5 làm sidebar, story này chỉ đặt nội dung)
+
+**Given** test
+**When** chạy
+**Then** golden Windows sáng, tối, 200% cho: `settings_compact`, `settings_compact_dark`, `household_hub_compact`, `household_settings_compact` (+ `_dark`, `_200`), `members_danger_zone_compact` (+ `_200`), `categories_expense_compact` (segmented), `budget_list_compact`, `settings_expanded`; các golden settings/household/categories/budgets/templates/recurring/trash/import hiện có chụp lại; widget test: hàng Vùng nguy hiểm mở đúng hộp thoại như trước, tiêu đề nhóm là heading; `layout_stress_test` thêm S23 và S21 ở 320 × 200%; tương phản tiêu đề nhóm ≥ 5.5 mọi chủ đề
+**And** `integration_test/app_test.dart` (Emulator): mở ⚙ › Cài đặt › Cài đặt Hộ → `takeScreenshot` ("calm_settings", "calm_household_settings"); ⚙ › Thành viên & Lời mời cuộn tới "Vùng nguy hiểm" → `takeScreenshot`; bật chế độ tối → Cài đặt → `takeScreenshot`; các bước cũ tìm theo key vẫn chạy
+**And** story này **không đổi logic hay dữ liệu**
+
+### Story 19.4: Trang chủ, Sổ, Chi tiết Giao dịch và Form ghi theo Calm Layers
+
+As a Chủ hộ hoặc Người ghi,
+I want Home có một con số chính nổi bật, Sổ và chi tiết Giao dịch gọn trong thẻ, form ghi có ô nhập rõ ràng,
+So that tôi liếc là thấy còn bao nhiêu, ghi nhanh và sửa, xoá đúng chỗ.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 5, 6. UX-DR491, UX-DR492, UX-DR494. Mockup calm-layers B, C, D, E, H.*
+
+**Acceptance Criteria:**
+
+**Given** Home (compact, medium, expanded; sáng và tối)
+**When** hiển thị
+**Then** Period card là `HeroCard` biến thể Kỳ: eyebrow "Kỳ này · <dải> · Ngày N/M", nhãn "Còn lại", số `currency-display` trắng có dấu, thanh tiến độ Kỳ champagne (trang trí), hai chip Thu / Chi trắng có dấu, `scope-note` trắng 80%; nội dung, thứ tự phần, banner đề xuất AI và thông báo chung giữ như hiện nay; ba ô Ghi nhanh là thẻ trắng (ô Chi giữ phủ `expense` 8%/12% và viền `expense` 40%, vòng icon tròn); "Giao dịch gần đây" và "Số dư" là thẻ, tiêu đề phần `group-title` (link "Xem Sổ ›" `primary` ở cuối tiêu đề) (UX-DR494)
+
+**Given** Sổ (mọi cách xem), S26, S27, kết quả tìm/lọc
+**When** hiển thị
+**Then** `view-switcher` là `segmented-control` (cuộn ngang trên compact); `summary-strip` là thẻ trắng; mỗi `day-group` là thẻ trắng bo 18 ở cả hai chế độ (không còn nền `surface-container` tối); meta hàng `on-surface-muted`; các nút ‹ › của `period-selector` và nút tìm/lọc giữ chỗ, vùng chạm 48; dòng Carry-over, Ghi chú theo ngày, lịch, tuần, tháng, tổng kết giữ nội dung (UX-DR494)
+
+**Given** S12 Chi tiết Giao dịch, Vai trò được sửa và xoá
+**When** mở
+**Then** đầu màn là `HeroCard` biến thể chi tiết: ô icon Danh mục 56 (glyph trắng trên trắng 12%), "<Loại> · <Danh mục>", số tiền 34/800 trắng có dấu, ngày giờ; dưới là `grouped-list` "Thông tin" (Tài khoản tiền / Nguồn → Đích, Quỹ, Ghi chú, Tag, Người tạo, ảnh, Trả góp — đúng các trường hiện có, nhãn `on-surface-muted`, giá trị `on-surface` 600) và "Lịch sử sửa"; "Sao chép" giữ trên thanh trên; Sửa và Xoá rời thanh trên xuống `BottomActionBar` trên bottom-nav: "Xoá" `DangerTonalButton` ở đầu, "Sửa Giao dịch" `button-primary` ở cuối; Sửa mở S11 sửa như trước, Xoá mở hộp thoại xác nhận như trước, xoá xong S12 đóng và tiêu điểm tới hàng kế tiếp như trước (UX-DR492)
+**And** Vai trò không được sửa/xoá (Người xem, Giao dịch chạm Quỹ riêng người khác theo EXPERIENCE §Quyền riêng tư, Người ghi tạm khoá): không có nút đó; không còn nút nào → không có thanh; nhãn đọc giữ "Sửa Giao dịch", "Xoá Giao dịch"; thứ tự tiêu điểm quay lại → tiêu đề → Sao chép → nội dung → Xoá → Sửa; expanded: hai nút ở cuối cột nội dung, Xoá trái, Sửa phải; 200%: hai nút rộng hết, Sửa trên, Xoá dưới
+
+**Given** S11 Form Giao dịch (màn toàn phần và `record-form-panel`)
+**When** ghi hoặc sửa
+**Then** loại là `segmented-control` (nhãn đang chọn theo màu loại); ô số tiền, Danh mục, Tài khoản tiền, Ghi chú, Ngày giờ, trường điều kiện là ô lõm trong một thẻ, nhãn luôn hiện, tiêu điểm nền trắng + viền `primary` + quầng; thứ tự trường và việc xếp dọc (Danh mục và Tài khoản tiền không cạnh nhau) giữ như EXPERIENCE §S11 dù mockup E vẽ cạnh nhau; phím số trắng nổi, phím phép tính tonal; nút Lưu `button-primary` rộng hết kèm số tiền; "Lưu & ghi tiếp" (nếu có) là nút tonal (UX-DR489, UX-DR494)
+
+**Given** test
+**When** chạy
+**Then** golden Windows chụp lại và thêm: `home_hero_compact_light|dark|200`, `home_hero_compact_sakura`, `home_expanded`, `book_day_compact` (+ `_dark`, `_200`), `book_toolbar_segmented_320`, `transaction_detail_compact` (+ `_dark`, `_200`, `_viewer`), `record_form_expense_compact` (+ `_dark`, `_200`), `record_form_panel_expanded`; widget test: S12 nút theo Vai trò, thứ tự tiêu điểm, Xoá → hộp thoại → đóng S12 như trước; tương phản chữ hero và chữ trong ô nhập ≥ 5.5 mọi chủ đề; `layout_stress_test` có Home, S12, S11 ở 320 × 200% và 840 × 200%
+**And** `integration_test/app_test.dart` (Emulator): Home → `takeScreenshot` ("calm_home"); Sổ › Ngày → chạm một hàng → S12 → `takeScreenshot` ("calm_transaction_detail"); chạm "Sửa Giao dịch" → S11 → đóng; ghi một Chi bằng phím số → `takeScreenshot` ("calm_record_form"); chế độ tối Home và S12 → `takeScreenshot`; bước cũ của Story 4.17 tìm Sửa/Xoá bằng key vẫn chạy (key giữ, chỉ vị trí đổi)
+**And** story này **không đổi logic hay dữ liệu**
+
+### Story 19.5: Báo cáo, Tài khoản, bản web và rà chế độ tối
+
+As a Thành viên dùng điện thoại hay máy tính,
+I want Báo cáo, Tài khoản và bản web cùng một hệ thẻ, cả ở chế độ tối,
+So that cả app nhìn như một, sạch và cao cấp, ở mọi kích thước màn.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 2, 5, 6. UX-DR491, UX-DR495, UX-DR496. Mockup calm-layers F, G, H, web.*
+
+**Acceptance Criteria:**
+
+**Given** Báo cáo (S16, S17, S18)
+**When** hiển thị
+**Then** `primary-tabs` Báo cáo · Xu hướng · Ngân sách giữ gạch chân (bộ gạch chân duy nhất của app); `period-selector`, `summary-strip` chọn Thu/Chi (Story 4.16, giữ hành vi), biểu đồ trong `chart-frame` thẻ trắng; breakdown S16 là `segmented-control`; danh sách "Chi tiết theo <tab>" là `grouped-list` (hàng mở/gập Danh mục con như cũ); Ngân sách: mỗi `budget-bar` trong thẻ; màu biểu đồ `chart-*` và icon Danh mục không đổi (UX-DR495)
+
+**Given** S24 Tài khoản (đoạn Tài khoản tiền) và S29 (đoạn Quỹ)
+**When** hiển thị
+**Then** đầu S24 là `HeroCard` biến thể tài sản ròng ("Tài sản ròng", số, dòng tăng/giảm so với Kỳ trước) thay hàng tóm tắt `net-worth-chart`; chạm (Enter/Space) mở/gập biểu đồ tại chỗ như hàng tóm tắt cũ, ít hơn 3 Kỳ thì không chạm được; mỗi nhóm Tài khoản tiền là một `grouped-list`, tiêu đề nhóm có tổng ở cuối (âm `expense-text` có `−`), mỗi `account-card` là một hàng (icon trên nền tonal, tên, dòng loại `on-surface-muted`, Số dư); thu gọn/mở nhóm, nhóm "Đã ẩn", tag và điều hướng tới S26/S27 như cũ; S26, S27 đầu màn giữ `summary-card` (không thêm hero thứ hai) `[ASSUMPTION]` (UX-DR491, UX-DR495)
+
+**Given** expanded (≥ 840) trên web
+**When** mở mọi màn
+**Then** `sidebar-nav` là một thẻ trắng (mục đang chọn `primary-container` như cũ), nút "+ Ghi giao dịch" là `button-primary`; nền nội dung `surface`; màn một cột giữ cột 680, Home hai cột, Book `book-table` thẻ trắng bo 18 viền `outline-variant`, `book-header-actions` "Chuyển khoản" tonal, Bộ lọc tonal; `record-form-panel` và hộp thoại bo 22 (UX-DR495)
+**And** widget Android S38: nút phụ Thu và Chuyển khoản theo kiểu tonal (nền `primary` 10%, không viền), nút chính giữ; màu ghi vào kho widget theo chủ đề như cũ
+
+**Given** chế độ tối, cả 11 chủ đề
+**When** rà mọi màn đã đổi ở 19.3–19.5
+**Then** nền `#111214`, thẻ `#1C1D21`, ô nhập `#26282D`, không bóng ở tầng nghỉ, hero không bóng; `contrast_test` (39 hàng tối) và test tương phản của từng thành phần qua cho 11 chủ đề; không còn token hay hằng số nào của Story 4.20 dành riêng cho tối; DESIGN O-12 đóng (UX-DR496)
+
+**Given** test
+**When** chạy
+**Then** golden Windows chụp lại và thêm: `reports_category_compact` (+ `_dark`, `_200`), `reports_trend_compact`, `budget_compact`, `accounts_net_worth_hero_compact` (+ `_dark`, `_200`), `accounts_groups_compact_dark`, `shell_expanded`, `book_table_expanded` (+ `_dark`), `household_settings_expanded`; `layout_stress_test` có S16, S24 ở 320 × 200% và 840 × 200%; golden Linux của **cả epic** chụp ở bước QA của epic
+**And** `integration_test/app_test.dart` (Emulator, web headless như CI): Báo cáo → `takeScreenshot` ("calm_reports"); Tài khoản → chạm hero → biểu đồ mở → `takeScreenshot` ("calm_accounts"); bản web 1280 × 800: Cài đặt Hộ, Sổ, Báo cáo → `takeScreenshot`; chế độ tối Báo cáo và Tài khoản → `takeScreenshot`; GIF của PR epic cho thấy trước/sau
+**And** story này **không đổi logic hay dữ liệu**
