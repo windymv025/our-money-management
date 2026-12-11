@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -522,13 +522,22 @@ Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Dan
 **Mô tả:** Người dùng mang dữ liệu vào và mang ra được; xoá được khi muốn. Một phần là yêu cầu pháp lý (§7). Realizes UJ-1, UJ-3.
 
 #### FR-30: Nhập từ Money Manager (F15)
-Chủ hộ có thể nhập file xuất Excel/CSV của Money Manager (Realbyte): Tài khoản tiền, Danh mục, Giao dịch.
+Chủ hộ có thể nhập dữ liệu Money Manager (Realbyte) từ một trong hai nguồn: file xuất Excel, hoặc file sao lưu `.mmbak` (thêm 11/12/2026, Sprint Change Proposal 11/12/2026): Tài khoản tiền, Danh mục, Giao dịch.
 - Trước khi ghi, app hiện bản xem trước, số dòng hợp lệ, và từng dòng lỗi với lý do.
 - Danh mục/Tài khoản tiền chưa có được đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản của Money Manager ánh xạ được thành Quỹ chung (FR-13). `[ASSUMPTION]`
 - Nhập lại cùng một file không tạo Giao dịch trùng. `[ASSUMPTION]`
 - **Được nhập** (theo file xuất thật của Money Manager Android 4.13.3, 06/12/2026; định dạng ở `docs/money-manager-export-format.md`): file chỉ có một bảng Giao dịch. Nhập được tên Tài khoản tiền, Danh mục và Danh mục con đã dùng, Thu, Chi, Chuyển khoản, điều chỉnh số dư (thành Giao dịch điều chỉnh, FR-8), ghi chú, ngày giờ, tiền tệ và số tiền theo Tiền chính (suy ra tỷ giá, FR-11). Mỗi Chuyển khoản là **một** dòng trong file (Tài khoản tiền đích nằm ở cột Danh mục) và thành một Chuyển khoản nội bộ, bỏ qua Danh mục (FR-14).
 - **File không có, khai trong bản xem trước:** loại, nhóm, tiền tệ (khi không chắc) và Tính vào tổng của từng Tài khoản tiền; số dư ban đầu (Chủ hộ nhập Số dư đang thấy ở Money Manager, app tính ra số dư ban đầu). File cũng không có phí Chuyển khoản, số tiền âm hay dấu Trả góp: phí cũ và khoản Chi trả góp vào sổ đúng như đã ghi ở Money Manager, là khoản Chi thường. `[ASSUMPTION: cách khai Tài khoản tiền và số dư ban đầu]`
 - **Không nhập được, khai lại bằng tay sau khi nhập:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt sao kê, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại này. `[ASSUMPTION: file xuất của Money Manager không chứa các phần này]`
+- **Nguồn file sao lưu `.mmbak`** (định dạng ở `docs/money-manager-backup-format.md`, rút từ file sao lưu thật ngày 10/12/2026): file là cơ sở dữ liệu SQLite của Money Manager, đọc chỉ-đọc **trên máy**, không bao giờ gửi lên máy chủ. File có đủ những gì file Excel thiếu, nên nhập được thêm:
+  - Tiền tệ phụ kèm tỷ giá hiện hành; tiền tệ người dùng tự tạo không có mã ISO (ví dụ đơn vị vàng): trước Epic 16, Tài khoản tiền và Giao dịch bằng tiền tệ đó được giữ lại không nhập (mặc định) hoặc nhập theo giá trị Tiền chính; sau Epic 16 thành Loại vàng (FR-66). `[ASSUMPTION]`
+  - Nhóm Tài khoản tiền và thứ tự; loại Tài khoản tiền theo loại nhóm; ẩn; Chuyển khoản tính như Chi; thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt sao kê, ngày thanh toán); thẻ ghi nợ và tài khoản liên kết. Tính vào tổng: file chưa chắc có, xem trước cho khai. `[ASSUMPTION]`
+  - Cả cây Danh mục, kể cả Danh mục chưa dùng; Danh mục đã xoá ở Money Manager mà còn Giao dịch thì nhập thành Danh mục đã ẩn. `[ASSUMPTION]`
+  - Chuyển khoản từ cặp dòng đi/đến thành **một** Chuyển khoản nội bộ, giữ số tiền hai phía khi khác tiền tệ; phí Chuyển khoản thành khoản Chi phí gắn với Chuyển khoản (FR-14); điều chỉnh số dư thành Giao dịch điều chỉnh (FR-8); Tag.
+  - Số dư: file không lưu số dư nào; Số dư ở Money Manager là tổng các dòng, nên nhập đủ các dòng với số dư ban đầu 0 là khớp, Chủ hộ không phải gõ Số dư Money Manager (vẫn nhập được để đối chiếu). `[ASSUMPTION: Vuong kiểm tra với file thật]`
+  - Cài đặt (ngày bắt đầu Kỳ, ngày đầu tuần, Carry-over, Danh mục con, màu Thu/Chi, màn mở đầu của Sổ) được **đề xuất**, Chủ hộ chọn áp dụng hay không; không tự áp.
+  - Nhập lại không trùng nhờ ID dòng của Money Manager (UUID v5 từ ID đó, AD-7), kể cả khi nhập một bản sao lưu mới hơn: dòng đã nhập được bỏ qua, dòng mới được thêm. `[ASSUMPTION: dòng sửa ở Money Manager sau lần nhập đầu không được cập nhật]`
+  - Danh sách việc cần khai lại chỉ còn những gì file sao lưu không có hoặc OurMoney chưa nhập: Trả góp đang chạy, Giao dịch định kỳ, Mẫu, Ngân sách, Ghi chú theo ngày (chỉ khi bảng tương ứng của file có dữ liệu), ảnh, và Tính vào tổng để kiểm lại. `[ASSUMPTION]`
 
 #### FR-57: Nhập hàng loạt từ file Excel theo mẫu
 Chủ hộ có thể tải file Excel mẫu trong app, điền Giao dịch vào đó (từ bất kỳ nguồn nào, không chỉ Money Manager) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
@@ -909,7 +918,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 | Giới hạn Thành viên của Gói Miễn phí làm Hộ bỏ đi thay vì trả tiền | Không có doanh thu, mất người dùng | Theo dõi SM-C2; giới hạn chỉnh từ xa được |
 | **Nền tảng và chuyển đổi** | | |
 | Người lớn dùng iPhone phải ghi qua bản web ở P1–P2 (offline, khoá app, thông báo, nhắc ghi sổ kém hơn app; không có widget) | Bỏ dở, kẹt SM-1 | Tiêu chí ghi nhanh trên điện thoại ở FR-21; ghim bản web lên màn hình chính (cũng là điều kiện để nhận nhắc trên iPhone, FR-56); đưa app iOS lên sớm hơn nếu cổng P2 kẹt vì lý do này |
-| Định dạng file xuất Money Manager khác dự kiến | Không chuyển được dữ liệu cũ, kẹt SM-1 | Lấy file mẫu thật từ máy đang dùng trước khi làm FR-30 (đã có 06/12/2026; FR-30 đã sửa theo file thật) |
+| Định dạng file xuất Money Manager khác dự kiến | Không chuyển được dữ liệu cũ, kẹt SM-1 | Lấy file mẫu thật từ máy đang dùng trước khi làm FR-30 (đã có 06/12/2026; FR-30 đã sửa theo file thật). File sao lưu `.mmbak` thật (10/12/2026) đã phân tích cấu trúc; nghĩa một số cột còn là giả định, Vuong kiểm trên máy (`docs/money-manager-backup-format.md`, mục Open questions) |
 | Hành vi Money Manager PRD giả định nhưng chưa kiểm tra (các chỗ gắn `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`: FR-7, FR-9, FR-10, FR-11, FR-17, FR-23, FR-25, FR-50, FR-54) | Làm sai so với thói quen của gia đình, kẹt SM-1 | Chủ sản phẩm kiểm tra trên máy đang dùng Money Manager: FR-9 (số phải trả khi có Trả góp) và FR-50 **trước bước kiến trúc** vì quyết định cách tính báo cáo; các chỗ còn lại trước khi làm FR đó |
 | Phạm vi P1 lớn hơn nhiều sau khi thêm tính năng ngang bằng Money Manager | P1 ra chậm, trái nguyên tắc 1 (§1.1) | **Chấp nhận** (quyết định của chủ sản phẩm, 25/11/2026): P1 phát hành cho gia đình một lần khi đủ phạm vi, không chia bản. Giảm bằng: chủ sản phẩm tự dùng bản đang làm trên máy mình song song với Money Manager trước khi đưa cả nhà `[ASSUMPTION]`; danh sách ngang bằng ở §9.1 làm danh sách kiểm tra trước phát hành; thứ tự làm bên trong P1 theo năm tầng (Q14), mốc tự dùng ở cuối tầng 2; không cắt phạm vi kể cả khi kéo dài (chủ sản phẩm, 26/11/2026); cổng SM-1 giữ nguyên |
 | Báo cáo khác nhau theo người xem vì Quỹ riêng (FR-13) | Vợ chồng thấy hai con số tổng khác nhau, nghi sổ sai | Báo cáo ghi rõ con số không gồm Quỹ riêng của người khác (FR-13); Chuyển khoản vào/ra Quỹ riêng vẫn hiện với mọi người nên Số dư các Tài khoản tiền chung vẫn khớp |

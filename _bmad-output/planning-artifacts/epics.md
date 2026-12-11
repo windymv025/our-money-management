@@ -265,12 +265,13 @@ FR-28 [P2] Nhắc Giao dịch định kỳ: Thành viên nhận thông báo đ�
 FR-29 [P2] Cảnh báo Ngân sách: Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Danh mục đạt 80% và 100% Ngân sách (tắt được). Số đã chi theo quyền xem của người nhận (FR-13, FR-26).
   - Không hiện số tiền trên màn hình khoá nếu khoá app (FR-2) bật.
 
-FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập file xuất Excel/CSV của Money Manager (Realbyte): Tài khoản tiền, Danh mục, Giao dịch.
+FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập dữ liệu Money Manager (Realbyte) từ file xuất Excel hoặc từ file sao lưu `.mmbak` (thêm 11/12/2026): Tài khoản tiền, Danh mục, Giao dịch.
   - Trước khi ghi: bản xem trước, số dòng hợp lệ, từng dòng lỗi kèm lý do.
   - Danh mục/Tài khoản tiền chưa có → đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản MM ánh xạ được thành Quỹ chung. [ASSUMPTION]
   - Nhập lại cùng file không tạo Giao dịch trùng. [ASSUMPTION]
   - **Được nhập** (theo file xuất thật, 06/12/2026; `docs/money-manager-export-format.md`): file chỉ có một bảng Giao dịch. Nhập được tên Tài khoản tiền, Danh mục và Danh mục con đã dùng, Thu, Chi, Chuyển khoản (mỗi Chuyển khoản là **một** dòng, Tài khoản tiền đích ở cột Danh mục; bỏ qua Danh mục, FR-14), điều chỉnh số dư (`Modified Bal.` → Giao dịch điều chỉnh, FR-8), ghi chú, ngày giờ, tiền tệ và số tiền theo Tiền chính (suy ra tỷ giá, FR-11). File không có thông tin Tài khoản tiền (loại, nhóm, số dư ban đầu, Tính vào tổng), phí Chuyển khoản, số âm hay dấu Trả góp: xem trước cho Chủ hộ khai loại, nhóm, tiền tệ từng Tài khoản tiền và nhập Số dư đang thấy ở Money Manager để tính số dư ban đầu; phí cũ và khoản Chi trả góp vào sổ đúng như đã ghi (khoản Chi thường). [ASSUMPTION: cách khai Tài khoản tiền và số dư ban đầu trong xem trước]
   - **Không nhập được, khai lại bằng tay:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại. [ASSUMPTION: file xuất của Money Manager không chứa các phần này]
+  - **Nguồn file sao lưu `.mmbak`** (thêm 11/12/2026; `docs/money-manager-backup-format.md`): SQLite đọc chỉ-đọc trên máy. Nhập thêm được: Tiền tệ phụ và tỷ giá, tiền tệ tự tạo không mã ISO (trước Epic 16: để lại hoặc nhập theo giá trị Tiền chính; sau Epic 16: Loại vàng), nhóm và thứ tự, loại Tài khoản tiền theo nhóm, Ẩn, Chuyển khoản tính như Chi, cài đặt thẻ tín dụng và thẻ ghi nợ, cả cây Danh mục (kể cả chưa dùng; đã xoá mà còn Giao dịch → ẩn), Chuyển khoản từ cặp dòng (giữ hai số tiền khi khác tiền tệ), phí (`fee_of`), điều chỉnh số dư, Tag; số dư ban đầu 0 vì Số dư Money Manager là tổng các dòng; cài đặt Hộ đề xuất, không tự áp; ID theo uid của Money Manager. Danh sách khai lại ngắn lại. [ASSUMPTION: nghĩa một số cột, xem Open questions của tài liệu định dạng]
   - UJ-1: ngoại lệ Danh mục không khớp → đề xuất tạo mới hoặc gộp vào Danh mục có sẵn trước khi ghi.
   - Q14: làm ở tầng 3, sau khi đã có mọi loại Tài khoản tiền; file xuất mẫu thật đã có (06/12/2026, chỉ trên máy dev).
 
@@ -812,6 +813,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - File xuất/nhập (Excel, CSV, JSON, PDF) tạo và đọc **trên máy**, chỉ từ dữ liệu người đó đọc được; không qua máy chủ. (AD-15)
 - JSON dùng **tên trường kỹ thuật cố định** kèm `schema_version`; Excel/CSV dùng tên cột theo ngôn ngữ giao diện, file xuất và file mẫu cùng bộ cột để nhập lại được, có nhận diện phiên bản mẫu. (AD-15, Addendum §5, §11)
 - Nhập từ Money Manager: file xuất thật (06/12/2026) có một dòng `Transfer-Out` cho mỗi Chuyển khoản (không có gì để ghép), không có phí, số âm, dấu Trả góp hay thông tin Tài khoản tiền; định dạng ở `docs/money-manager-export-format.md`. (Addendum §11)
+- Nhập file sao lưu Money Manager `.mmbak` (Story 9.5): SQLite mở chỉ-đọc trên máy, không bao giờ tải lên; bộ đọc `sqlite3` chỉ ở `lib/data/import_export/`, ánh xạ là hàm thuần ở `domain/`; ID UUID v5 `(hid, nguồn, bảng, uid Money Manager)`; định dạng ở `docs/money-manager-backup-format.md`. (AD-7, AD-15, AD-25)
 - Thư viện Excel chọn trong story FR-30/FR-31/FR-57 (package `excel` không cập nhật từ 8/2024). (Deferred)
 
 ##### Đồng ý & nhật ký (AD-24)
@@ -1990,7 +1992,7 @@ Tiền học của Bin tự hiện mỗi Kỳ; số dư chuyển sang Kỳ sau �
 **FRs covered:** FR-17, FR-54 · **UJ:** UJ-5 (phần P1)
 
 ### Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
-Nhập file Money Manager (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). File xuất mẫu thật đã có (06/12/2026).
+Nhập file Money Manager — file xuất Excel hoặc file sao lưu `.mmbak` (Story 9.5, thêm 11/12/2026) — (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). File xuất mẫu thật đã có (06/12/2026), file sao lưu thật đã phân tích cấu trúc (10/12/2026).
 **FRs covered:** FR-30, FR-57 · **UJ:** UJ-1
 
 **Tầng 4 — Ngang bằng Money Manager**
@@ -4456,9 +4458,9 @@ So that sổ của nhà tôi xem giống hệt cách tôi đã quen trên Money 
 
 ## Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
 
-Chủ hộ nhập file Excel theo mẫu và file xuất của Money Manager vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. File xuất thật của Money Manager đã có (06/12/2026, chỉ trên máy dev, không commit); định dạng ở `docs/money-manager-export-format.md`, bộ test dùng file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx`.
+Chủ hộ nhập file Excel theo mẫu, file xuất và file sao lưu `.mmbak` của Money Manager (Story 9.5, thêm 11/12/2026) vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. File xuất thật của Money Manager đã có (06/12/2026, chỉ trên máy dev, không commit); định dạng ở `docs/money-manager-export-format.md`, bộ test dùng file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx`. File sao lưu: định dạng ở `docs/money-manager-backup-format.md`, file giả `test/fixtures/money_manager/money_manager_backup_sample.mmbak` (sinh bằng `tool/fixtures/make_money_manager_backup.py`).
 
-**FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
+**FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-8, AD-10, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel; phiên bản `sqlite3` cho Story 9.5) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
 **UX-DR bổ sung (rà độ phủ):** UX-DR399, UX-DR400
 
 ### Story 9.1: Nhập hàng loạt từ file Excel theo mẫu
@@ -4560,6 +4562,84 @@ So that tôi nhập lại cho đúng mà không phải xoá tay hàng nghìn dò
 **Given** đã hoàn tác
 **When** nhập lại cùng file
 **Then** các dòng được tạo lại bình thường (xác ghi của lần trước được `restore` hoặc ghi lại theo giao thức AD-12), không bị coi là trùng (AD-12, AD-25)
+
+### Story 9.5: Nhập file sao lưu Money Manager (.mmbak)
+
+As a Chủ hộ đang dùng Money Manager,
+I want nhập thẳng file sao lưu `.mmbak` của Money Manager,
+So that cả nhà chuyển sang OurMoney với đủ Tài khoản tiền, nhóm, thẻ, Danh mục, Chuyển khoản, phí và Tag mà không phải khai lại hay gõ Số dư.
+
+Thêm 11/12/2026 (Sprint Change Proposal 11/12/2026). Định dạng file (Money Manager Android 4.13.3, phân tích cấu trúc file sao lưu thật ngày 10/12/2026, không đọc nội dung) ở `docs/money-manager-backup-format.md`; mọi điểm gắn `[ASSUMPTION]` ở đó và ở đây Vuong kiểm trên máy (mục "Open questions" của tài liệu). File thật chỉ nằm trên máy dev (`local/`, không commit); bộ test dùng file giả cùng schema `test/fixtures/money_manager/money_manager_backup_sample.mmbak`, sinh bằng `python tool/fixtures/make_money_manager_backup.py` (dữ liệu ngẫu nhiên, seed cố định). Dùng lại màn xem trước và ánh xạ của Story 9.2 và bộ máy ghi của Story 9.1; không đổi Story 9.2 (nguồn Excel vẫn giữ).
+
+**Acceptance Criteria:**
+
+**Given** S35, Chủ hộ, có mạng
+**When** chọn nguồn "Money Manager — file sao lưu (.mmbak)" rồi chọn file
+**Then** app đọc file **trên máy, chỉ-đọc**: Android mở bản sao tạm trong thư mục cache của app và xoá ngay khi đọc xong (kể cả khi lỗi), web mở từ byte trong bộ nhớ; file không bao giờ được gửi lên máy chủ; bộ đọc SQLite (`sqlite3`, FFI trên Android, WASM trên web) nằm ở `lib/data/import_export/` và chỉ ở đó (`tool/check_imports.dart` thêm `sqlite3` vào danh sách gói chỉ `lib/data/` được import), trả về bản ghi Dart thuần; mọi ánh xạ là hàm thuần trong `lib/domain/import_export/` trả `Result` (AD-1, AD-15, AD-25)
+**And** phiên bản `sqlite3` (và `sqlite3_flutter_libs` nếu còn cần) được chọn, kiểm pub.dev và ghi vào bảng Stack của spine cùng lý do; WASM web chỉ tải khi chọn nguồn này (Deferred)
+**And** nhận diện file bằng nội dung, không bằng đuôi hay tên: 16 byte đầu `SQLite format 3\0` và có các bảng `INOUTCOME`, `ASSETS`, `ZCATEGORY`, `CURRENCY`, `ASSETGROUP` với đủ cột tài liệu định dạng dùng; file `.xlsx`, zip, SQLite của app khác, file cụt báo "File không đúng định dạng Money Manager" kèm câu hướng dẫn tạo file sao lưu (không có link file mẫu); `user_version` khác 19 mà đủ cột vẫn đọc và xem trước ghi phiên bản `[ASSUMPTION]` (UX-DR267)
+**And** unit test trên file giả: đọc đủ 247 dòng `INOUTCOME`, 12 Tài khoản tiền, 12 nhóm, 42 Danh mục, 3 tiền tệ, 2 Tag, 20 cài đặt; một file `.xlsx`, một file SQLite rỗng, một file thiếu cột, một file cụt đều bị từ chối với `Failure` đúng loại
+
+**Given** dữ liệu đã đọc
+**When** đổi số tiền và ngày
+**Then** số tiền lấy từ chuỗi `IN_ZMONEY` (theo tiền tệ của Tài khoản tiền) đọc bằng số thập phân, kể cả dạng `2.134567E7` và số nguyên `120070`, không qua `double` (bỏ qua cột REAL `AMOUNT_ACCOUNT`); đổi sang đơn vị nhỏ nhất theo số chữ số của tiền tệ, thừa chữ số thập phân là dòng lỗi; `fx_to_main` của dòng khác Tiền chính = `ZMONEY ÷ IN_ZMONEY` dạng chuỗi thập phân qua hàm của `domain/money/` (FR-11, AD-10)
+**And** `occurred_on` = `WDATE` (ngày địa phương Money Manager ghi), `occurred_at` = `ZDATE` (epoch ms); dòng lúc 23:59:59.999 và 00:00:00.000 vào đúng ngày của chúng; `ZDATE` không phải khoá (AD-9)
+**And** dòng `IS_DEL = 1` bị bỏ qua và đếm trong xem trước `[ASSUMPTION]`
+
+**Given** bảng `CURRENCY`
+**When** xem trước phần Tiền tệ
+**Then** Tiền chính của file (`MAIN_ISO`) phải trùng Tiền chính của Hộ, khác thì dừng với lý do rõ (FR-11); tiền tệ có mã ISO chưa có trong Hộ được đề xuất thêm làm Tiền tệ phụ với tỷ giá hiện hành = `RATE` (số đơn vị Tiền chính cho 1 đơn vị, cùng chiều `fx_to_main`, chuỗi thập phân), Hộ đã có thì giữ tỷ giá của Hộ (AD-10)
+**And** tiền tệ người dùng tự tạo (`INSERT_TYPE 'C'`, `ISO` rỗng, ví dụ đơn vị vàng) — **trước Epic 16**: Chủ hộ chọn cho từng tiền tệ (a) "Để lại" (mặc định): Tài khoản tiền và mọi dòng bằng tiền tệ đó không được ghi, Chuyển khoản giữa nó và Tài khoản tiền khác cũng để lại, xem trước nêu số dòng và Story 9.3 có mục "Tài khoản tiền bằng đơn vị tự tạo đã để lại"; hoặc (b) "Nhập theo giá trị VND": Tài khoản tiền thành Tài khoản tiền Tiền chính, mỗi dòng ghi số tiền `ZMONEY`, số lượng gốc và tên đơn vị nối vào ghi chú `[ASSUMPTION]`; xem trước nói rõ (b) không đổi được thành vàng về sau nếu không Hoàn tác lần nhập (Story 9.4)
+**And** **khi Epic 16 đã có** (Loại vàng, mã `XAU-<UNIT>-<UUID v7>`, AD-31): thêm lựa chọn (c) "Thành Loại vàng": Chủ hộ chọn Loại vàng có sẵn hoặc tạo mới, chọn đơn vị và hệ số đổi (ví dụ 1 đơn vị Money Manager = 0,1 chỉ), số lượng đổi qua `domain/money/` không qua `double`; vì ID dòng không phụ thuộc lựa chọn, nhập lại cùng file sau Epic 16 ghi các dòng đã "Để lại" và bỏ qua các dòng đã nhập — đây là cách khuyên dùng; việc thêm (c) thuộc Epic 16 (ghi chú cho Story 16.1/16.2), Story này chỉ bảo đảm (a) không chặn đường đó `[ASSUMPTION]`
+
+**Given** bảng `ASSETGROUP` và `ASSETS`
+**When** xem trước phần Nhóm và Tài khoản tiền
+**Then** mỗi nhóm thành nhóm Tài khoản tiền của Hộ giữ thứ tự `ORDERSEQ` (gộp được vào nhóm có sẵn cùng tên); loại Tài khoản tiền đề xuất theo `TYPE` của nhóm: 1 Ngân hàng, 2 Thẻ tín dụng, 3 Thẻ ghi nợ, 4 Tiết kiệm, 5 Khoản vay, 6 Ví điện tử `[ASSUMPTION]`, 7 Tiền mặt, 8 Đầu tư, 9 Thấu chi `[ASSUMPTION]`, 10 Bảo hiểm, 11 Tiền mặt, 0 (nhóm tự tạo) hỏi, mặc định Tiền mặt; Chủ hộ sửa được loại, kể cả Quỹ chung (FR-7, FR-10, FR-13)
+**And** mỗi Tài khoản tiền mang sẵn từ file: tên, nhóm, tiền tệ, thứ tự (`ORDERSEQ`, trùng thì theo tên), Ẩn khi `ZDATA = '1'` `[ASSUMPTION: có thể là "đã xoá"]`, Chuyển khoản tính như Chi từ `IS_TRANS_EXPENSE` (chỉ khi loại cho phép, FR-50); thẻ tín dụng: Tài khoản tiền thanh toán = `cardAssetUid`, ngày chốt sao kê `CARD_DAY_FIN`, ngày thanh toán `CARD_DAY_PAY` (FR-9); thẻ ghi nợ: tài khoản liên kết = `cardAssetUid` (FR-7); `cardAssetUid` trỏ tới Tài khoản tiền không có hoặc `'0'` là không liên kết; Tính vào tổng mặc định bật, sửa được (`ZDATA2` chưa rõ nghĩa) `[ASSUMPTION]`; Tài khoản tiền không có Giao dịch nào vẫn được đề xuất (mặc định nhập) `[ASSUMPTION]`
+**And** gộp vào Tài khoản tiền có sẵn hoặc tạo mới như Story 9.2; Tài khoản tiền tạo mới có số dư ban đầu **0**: file không lưu số dư nào và Số dư Money Manager là tổng các dòng, nên Chủ hộ không phải gõ Số dư; ô "Số dư ở Money Manager" vẫn có để đối chiếu, khác Số dư tính được thì hàng có chip "Lệch" và Chủ hộ chọn ghi phần chênh làm số dư ban đầu hay bỏ qua `[ASSUMPTION]` (FR-7)
+
+**Given** bảng `ZCATEGORY`
+**When** xem trước phần Danh mục
+**Then** cây Danh mục dựng từ `TYPE` (0 Thu, 1 Chi), `STATUS` (0 cấp cha, 2 cấp con) và `pUid` (`''` hoặc `'0'` là cấp cha), giữ thứ tự `ORDERSEQ`; khớp theo (loại, tên cha, tên con) sau Unicode NFC với Danh mục có sẵn, chưa khớp thì đề xuất tạo mới hoặc gộp như Story 9.2; Danh mục nhập không mang icon (FR-12)
+**And** Danh mục chưa dùng được liệt kê trong nhóm "Chưa dùng", mặc định nhập, tắt được cả nhóm; Danh mục đã xoá ở Money Manager (`C_IS_DEL = 1`): còn Giao dịch thì nhập thành Danh mục **đã ẩn** (FR-12), không còn Giao dịch thì không nhập `[ASSUMPTION]`
+**And** mã Danh mục `'-4'` (Modified Bal.) không phải Danh mục: dòng mang nó là Giao dịch điều chỉnh
+
+**Given** bảng `INOUTCOME`
+**When** chuyển thành Giao dịch OurMoney
+**Then** `DO_TYPE '0'`/`'1'` thành Thu/Chi trên Tài khoản tiền `assetUid` với Danh mục `ctgUid`; ghi chú = `ZCONTENT`, `ZDATA` khác rỗng thì nối vào ghi chú trên một dòng mới (như Story 9.2) (FR-14)
+**And** `DO_TYPE '3'` và `'4'` ghép theo `txUidTrans` chung thành **một** Chuyển khoản nội bộ từ `assetUid` của dòng `'3'` sang `assetUid` của dòng `'4'`, không có Danh mục; hai dòng khác tiền tệ thì số tiền nguồn từ dòng `'3'`, `to_amount` từ dòng `'4'`, `fx_to_main`/`to_fx_to_main` từ `ZMONEY` của từng dòng (FR-11, FR-14, AD-10); dòng thiếu cặp, cặp nhiều hơn hai dòng hay hai Tài khoản tiền không đối xứng là dòng lỗi
+**And** dòng `'1'` có `txUidFee` trùng `txUidFee` của một cặp Chuyển khoản là **phí** của Chuyển khoản đó: bản ghi `fee_of` (`origin: fee`) theo tiền tệ nguồn, giữ Danh mục của dòng phí (AD-8); `txUidFee` không có dòng phí thì bỏ qua (FR-14)
+**And** dòng `ctgUid '-4'` thành Giao dịch điều chỉnh (`origin: adjustment`, FR-8): Thu là điều chỉnh tăng, Chi là điều chỉnh giảm; `DO_TYPE '7'` thành điều chỉnh tăng và hiện trong phần "Cần kiểm tra" của xem trước `[ASSUMPTION: Vuong kiểm trên máy]`; `DO_TYPE` khác là dòng lỗi
+**And** Tag: mỗi liên kết `TX_TAG` còn sống (`isDel = 0`) tới `TAG` còn sống thêm tên Tag vào mảng Tag của Giao dịch (AD-8); Tag không có liên kết nào chỉ liệt kê trong xem trước (OurMoney không lưu danh sách Tag riêng)
+**And** dòng thiếu hoặc sai (Tài khoản tiền, Danh mục không có, số tiền không đọc được, ngày sai dạng) hiện trong danh sách dòng lỗi kèm lý do và không được ghi; Analytics, log, báo lỗi chỉ mang số đếm và mã lỗi, không số tiền, ghi chú, tên (AD-15, AD-17)
+
+**Given** bảng `ZETC`
+**When** xem trước phần Cài đặt đề xuất
+**Then** mỗi cài đặt có tương ứng là một công tắc, **mặc định tắt**, hiện "hiện tại → Money Manager": ngày bắt đầu Kỳ (`start_day`; 29–31 thì hỏi vì Hộ chỉ nhận 1–28), ngày đầu tuần (`week_start_day`, 1 = Chủ nhật, 2 = Thứ Hai `[ASSUMPTION]`), Carry-over (`carry_over`), Danh mục con (`use_sub_category`); các cài đặt theo Người dùng của Epic 13 (màu Thu/Chi từ `money_color`, màn mở đầu của Sổ từ `main_tab_first_view`) chỉ áp cho chính Chủ hộ `[ASSUMPTION: bảng mã giá trị]`; không bật công tắc nào thì không đổi gì (FR-23, FR-54, FR-12)
+**And** các cài đặt không có tương ứng (`month_start_weekend_type`, `card_accounting_type`, `repeat_reflect_type`, SMS, hiển thị) được liệt kê "Không nhập" kèm tên dễ hiểu
+
+**Given** xác nhận nhập
+**When** ghi
+**Then** dùng bộ máy ghi của Story 9.1 (chỉ-cho-tạo, `import_batch_id` trên mọi bản ghi tạo ra kể cả nhóm, Tài khoản tiền, Danh mục, Tiền tệ phụ, tiến độ, theo mốc 25%, cần mạng, chạy tiếp được); ID là UUID v5 `(hid, "money_manager_backup", bảng, uid của Money Manager)`, Chuyển khoản theo `txUidTrans`, phí theo `(id Chuyển khoản, fee)` (AD-7, AD-25)
+**And** nhập lại cùng file, hoặc một file sao lưu mới hơn của cùng máy, không tạo trùng: dòng đã có được bỏ qua và đếm "đã nhập trước", dòng mới được thêm; dòng đã sửa ở Money Manager sau lần nhập trước **không** được cập nhật và xem trước nói rõ điều này `[ASSUMPTION]`
+**And** Hộ đã có lần nhập từ file Excel của Money Manager (Story 9.2) thì xem trước cảnh báo "Có thể trùng với lần nhập ngày …" và đề xuất Hoàn tác lần nhập đó trước (Story 9.4), vì hai nguồn có ID khác nhau
+
+**Given** một lần nhập file sao lưu vừa xong
+**When** S35 hiện màn kết thúc (Story 9.3)
+**Then** danh sách việc cần khai lại ngắn lại: bỏ cài đặt thẻ và Chuyển khoản tính như Chi (đã nhập); Tính vào tổng thành "Kiểm lại Tính vào tổng"; Trả góp đang chạy chỉ hiện khi file có dòng `CARDDIVIDMONTH` > 0 (Trả góp của Money Manager chưa được nhập); Giao dịch định kỳ, Mẫu, Ngân sách, Ghi chú theo ngày chỉ hiện khi bảng `REPEATTRANSACTION`, `FAVTRANSACTION`, `BUDGET`, `MEMO` của file có dòng còn sống; ảnh luôn hiện (file chỉ có đường dẫn ảnh trên máy cũ); thêm mục "Tài khoản tiền bằng đơn vị tự tạo đã để lại" khi có (FR-30, UX-DR378) `[ASSUMPTION]`
+
+**Given** một lần nhập file sao lưu
+**When** Hoàn tác ở S35 (Story 9.4)
+**Then** mọi bản ghi mang `import_batch_id` đó (Giao dịch, phí, Chuyển khoản) bị xoá mềm; nhóm, Tài khoản tiền, Danh mục, Tiền tệ phụ tạo mới trong lần nhập mà không còn Giao dịch nào được đề xuất xoá như Story 9.4; cài đặt Hộ đã áp không tự đổi lại, màn xác nhận liệt kê chúng để Chủ hộ đổi tay `[ASSUMPTION]`; nhập lại cùng file sau đó tạo lại các dòng bình thường (AD-12, AD-25)
+
+**Given** file giả `test/fixtures/money_manager/money_manager_backup_sample.mmbak`
+**When** chạy unit test và contract test trên `memory/` và Emulator
+**Then** có test cho: số dòng theo loại; 47 cặp Chuyển khoản thành 47 Chuyển khoản (3 khác tiền tệ giữ đủ hai số tiền); 3 phí thành `fee_of` và một `txUidFee` không có dòng phí bị bỏ qua; 3 dòng Modified Bal. và một `DO_TYPE '7'` thành điều chỉnh; dòng `IS_DEL = 1` bị bỏ; hai dòng giống hệt cùng thời điểm thành hai Giao dịch; Danh mục con đã xoá còn dùng thành Danh mục ẩn; tiền tệ vàng "Để lại" và "Nhập theo giá trị VND"; Tag từ `TX_TAG` (liên kết đã xoá bị bỏ); Số dư từng Tài khoản tiền sau nhập bằng tổng các dòng tính trực tiếp từ file; nhập hai lần ra cùng ID, không trùng; Hoàn tác rồi nhập lại
+**And** `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md): S35 › nguồn file sao lưu → chọn file giả → xem trước (có `takeScreenshot` ở phần Tóm tắt, Tài khoản tiền, Cài đặt đề xuất) → Nhập → Home hiện Số dư các Tài khoản tiền đã nhập → danh sách việc cần khai lại rút gọn; file giả sinh lại được bằng `python tool/fixtures/make_money_manager_backup.py`, giống từng byte
+
+**Given** file sao lưu thật ở `local/money-manager/` trên máy dev (không chạy trên CI, không commit, không copy vào test, không ghi nội dung vào log)
+**When** Vuong nhập vào một Hộ trên Emulator
+**Then** mọi dòng đúng định dạng đều được đọc; **không gõ Số dư Money Manager**, Số dư từng Tài khoản tiền khớp Money Manager trên máy; Vuong trả lời các câu hỏi mở của `docs/money-manager-backup-format.md` (Ẩn hay đã xoá, Tính vào tổng, `DO_TYPE '7'`, mã cài đặt) và kết quả ghi vào spec của story (chỉ kết luận, không số tiền hay tên)
 
 ## Epic 10: Ngân sách và xu hướng
 

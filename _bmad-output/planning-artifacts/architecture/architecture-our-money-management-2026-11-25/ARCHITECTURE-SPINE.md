@@ -7,7 +7,7 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-12-10'
+updated: '2026-12-11'
 binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
@@ -153,7 +153,7 @@ flowchart LR
   - Mặc định ID là UUID v7 do app sinh. Liên kết bằng ID dạng chuỗi, không dùng document reference.
   - Dùng **UUID v5 xác định** chỉ ở các chỗ sau:
     - lần lặp định kỳ: `(rule_id, ngày lặp)`;
-    - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
+    - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`; với file sao lưu Money Manager (`.mmbak`, Story 9.5) dấu vân tay là `(bảng, uid của Money Manager)`, Chuyển khoản lấy `txUidTrans` chung của hai dòng, nên nhập lại một bản sao lưu mới hơn ra cùng ID;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
     - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa; thay đổi bị từ chối dùng `vai_trò` là `rejected:{write_id}`;
     - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document.
@@ -263,7 +263,8 @@ flowchart LR
 - **Binds:** FR-1, FR-2, FR-6, FR-22, FR-27..FR-31, FR-41, FR-49, FR-56, FR-57, FR-61, NFR-8, CR-9
 - **Prevents:** dữ liệu kín tới máy người khác qua file, thông báo, báo lỗi hay sao lưu đám mây của Android; dữ liệu Hộ còn trên máy sau khi bị xoá khỏi Hộ.
 - **Rule:**
-  - File xuất và nhập (Excel, CSV, JSON, PDF), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
+  - File xuất và nhập (Excel, CSV, JSON, PDF, file sao lưu Money Manager `.mmbak`), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
+  - File `.mmbak` (SQLite) chỉ được mở **chỉ-đọc** trên máy: Android mở bản sao tạm trong thư mục cache của app và xoá ngay khi đọc xong (kể cả khi lỗi); web mở từ byte trong bộ nhớ. File không bao giờ được tải lên Storage, Functions hay dịch vụ nào; đường dẫn, tên file, nội dung không vào log, báo lỗi hay Analytics (chỉ số đếm và mã lỗi).
   - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ.
   - Android:
     - `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app;
@@ -395,6 +396,7 @@ flowchart LR
   - Nhập file và sửa hàng loạt trên 100 Giao dịch đều **cần mạng**.
   - Dòng nhập có ID theo AD-7 và chỉ-cho-tạo, nên nhập lại hoặc chạy tiếp sau khi dừng giữa chừng không tạo trùng.
   - Mọi bản ghi của một lần nhập mang `import_batch_id` để hoàn tác.
+  - Nhập file sao lưu Money Manager (Story 9.5): bộ đọc SQLite nằm ở `lib/data/import_export/` (chỉ nó import `sqlite3`), trả về bản ghi Dart thuần của `domain/import_export/`; mọi ánh xạ (tiền tệ, nhóm, Tài khoản tiền, Danh mục, ghép cặp Chuyển khoản, phí, Tag, cài đặt) là hàm thuần trong `domain/`, rồi đi chung bộ máy ghi của Story 9.1. Phí là bản ghi đi kèm theo AD-7 `(primary_id, fee)`.
   - Chia batch theo AD-20.
 
 ### AD-26 — Máy chủ MCP cho AI bên ngoài
@@ -492,6 +494,7 @@ flowchart LR
 | quick_actions (thêm 07/12/2026: lối tắt biểu tượng app, AD-28; kiểm tra pub.dev 07/12/2026) | 1.1.1 |
 | firebase_messaging (thêm 09/12/2026 ở Story 12.3: token Web Push; Story 12.9 dùng lại cho topic thông báo chung, AD-29; kiểm pub.dev 09/12/2026) | 17.1.0 (cùng dòng FlutterFire với firebase_core 5.2.0) |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
+| sqlite3 (thêm 11/12/2026: đọc file sao lưu Money Manager `.mmbak`, Story 9.5; FFI trên Android, WASM trên web; chỉ `lib/data/`; kèm `sqlite3_flutter_libs` chỉ khi bản `sqlite3` được chọn chưa tự mang thư viện native) | chọn và kiểm pub.dev trong Story 9.5 |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
@@ -632,7 +635,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app, `shortcuts` bản web, nút "Ghi ngay" của nhắc (FR-22, FR-56) | `quick_entry`, `reminders`; `flutter_local_notifications`, `quick_actions`, `TileService` và receiver Kotlin, `web/manifest.json` | AD-1, AD-15, AD-28 |
 | Kỳ, báo cáo, xu hướng, Sổ, Carry-over, ghi chú ngày, Ngân sách (FR-23..FR-26, FR-54, FR-55) | `reports`, `book`, `budgets`, `day_notes` | AD-2, AD-9, AD-10, AD-11 |
 | Nhắc ghi sổ (FR-56); nhắc định kỳ, cảnh báo Ngân sách (FR-28, FR-29, P2) | `reminders`; Android cục bộ, web `sendDueReminders` | AD-5, AD-15 |
-| Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold` | AD-15, AD-25, AD-5, AD-16 |
+| Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold`; đọc `.mmbak` bằng `sqlite3` ở `data/import_export/` | AD-15, AD-25, AD-5, AD-16 |
 | Đồng ý, chính sách, quyền dữ liệu (CR-1..CR-10) | `consent`; `recordConsent`; website công khai (FR-48) | AD-24, AD-17, AD-16 |
 | Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
 | Chủ đề màu (FR-25) | `presentation/theme` + `users/{uid}.theme_scheme` + port `ThemeEntitlement` (adapter P1–P2 luôn Miễn phí) | AD-1, AD-3; P3: AD-5, AD-6 |
@@ -652,6 +655,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
 | Quảng cáo AdMob | P3; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
+| Phiên bản `sqlite3` và cách nạp WASM trên web (file `sqlite3.wasm` trong `web/`, kích thước tải thêm) | Story 9.5; AD-15, AD-25 đã chốt nơi đọc và quy tắc chỉ-đọc trên máy. Chỉ tải WASM khi người dùng chọn nguồn `.mmbak` |
 | Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động) | Story FR-11; AD-10 đã chốt: tỷ giá tự động chỉ là gợi ý |
 | Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
 | App iOS, Sign in with Apple, widget iOS | P3 |

@@ -2,7 +2,7 @@
 title: OurMoney — EXPERIENCE
 status: final
 created: 2026-11-24
-updated: 2026-12-10
+updated: 2026-12-11
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -144,7 +144,7 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S32 | Giao dịch định kỳ: danh sách, form, lần lặp sắp tới, sửa/bỏ qua một lần | ⚙ › Giao dịch định kỳ | Hộ và Cài đặt › Giao dịch định kỳ | FR-17 | UJ-5 |
 | S33 | Thùng rác (Giao dịch đã xoá, 30 ngày) | ⚙ › Thùng rác | Hộ và Cài đặt › Thùng rác | FR-14 | §State |
 | S34 | Cài đặt (theo Người dùng) | ⚙ › Cài đặt | Hộ và Cài đặt › Cài đặt | FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, FR-61, CR-1, CR-2 | bảng S34 bên dưới |
-| S35 | Trình nhập (Money Manager / Excel theo mẫu): xem trước, ánh xạ, dòng lỗi, tiến độ, danh sách việc khai lại | Cài đặt › Nhập | Settings › Import | FR-30, FR-57 | UJ-1, HV-2, 20 |
+| S35 | Trình nhập (Money Manager: file sao lưu `.mmbak` hoặc file xuất Excel / Excel theo mẫu): xem trước, ánh xạ, dòng lỗi, tiến độ, danh sách việc khai lại | Cài đặt › Nhập | Settings › Import | FR-30, FR-57 | UJ-1, HV-2, 20 |
 | S36 | Hộp thoại đăng xuất | Cài đặt › Tài khoản › Đăng xuất | Settings / menu người dùng cuối sidebar | FR-1 | §Đồng bộ |
 | S37 | Luồng xoá tài khoản (hai bước) | Cài đặt › Tài khoản › Xoá tài khoản (3 chạm từ Home: ⚙ › Cài đặt › Xoá tài khoản) | Hộ và Cài đặt › Cài đặt | FR-31, CR-1, CR-10 | HV-21 |
 | S38 | Widget Android: ghi nhanh | màn hình chính Android | — | FR-22 | HV-14 |
@@ -318,7 +318,7 @@ Mở từ [+], nút ghi nhanh, hàng Mẫu, tiêu đề ngày (Sổ › Ngày, S
 | Trống: tài sản ròng < 3 Kỳ | S24 | (Story 4.18.) Chỉ hàng tóm tắt "Tài sản ròng X", không chevron, không biểu đồ; nhãn đọc thêm "cần ít nhất 3 Kỳ để có biểu đồ". |
 | Trống: Mẫu / Định kỳ / Thùng rác / Notes | S31, S32, S33, Notes | Một câu nói danh sách này là gì + nút tạo (nếu Vai trò cho phép). |
 | Lỗi lưu / máy chủ từ chối | S11, S12, dòng | Trên dòng đó: gờ lỗi + `{components.field-error}` nêu lý do và cách xử lý; không âm thầm xoá (FR-1). Thông báo một lần dạng trạng thái: "1 thay đổi bị từ chối: <lý do>". Home: gộp vào "N thay đổi cần xem lại". |
-| Nhập file: tiến độ, lỗi | S35 | Xem trước: từng dòng lỗi kèm lý do; số dòng hợp lệ; không ghi gì tới khi xác nhận (FR-30, FR-57). Đang nhập: thanh tiến độ xác định "Đang nhập 1.204 / 3.500 dòng", thông báo theo mốc 25%. Mất mạng giữa chừng: "Mất mạng khi đang nhập. Chưa có dòng nào được ghi." + "Thử lại" `[ASSUMPTION: nhập là một lần ghi trọn vẹn]`. File không đọc được / sai định dạng: "File không đúng định dạng <nguồn>" + link tải file mẫu. |
+| Nhập file: tiến độ, lỗi | S35 | Xem trước: từng dòng lỗi kèm lý do; số dòng hợp lệ; không ghi gì tới khi xác nhận (FR-30, FR-57). Đang nhập: thanh tiến độ xác định "Đang nhập 1.204 / 3.500 dòng", thông báo theo mốc 25%. Mất mạng giữa chừng: "Mất mạng khi đang nhập. Chưa có dòng nào được ghi." + "Thử lại" `[ASSUMPTION: nhập là một lần ghi trọn vẹn]`. File không đọc được / sai định dạng: "File không đúng định dạng <nguồn>" + link tải file mẫu (nguồn `.mmbak`: không có file mẫu; thay bằng câu "Mở Money Manager › Cài đặt › Sao lưu để tạo file .mmbak" `[ASSUMPTION: câu chữ]`). Hộ đã có một lần nhập từ file Excel của Money Manager: xem trước file sao lưu cảnh báo có thể trùng và đề xuất Hoàn tác lần nhập đó trước (Story 9.4). |
 | Xuất file | S19 | "Đang tạo file…" (tiến độ không xác định); lỗi: "Không tạo được file" + "Thử lại". Xuất từ dữ liệu trên máy, chạy cả offline `[ASSUMPTION]`. |
 | Lời mời hết hạn / đã dùng / bị thu hồi / mã sai | S4 | Nói rõ lý do và "Hỏi Chủ hộ gửi Lời mời mới"; mã sai: "Mã không đúng hoặc đã hết hạn" + nhập lại. |
 | Bị xoá khỏi Hộ / Hộ bị xoá khi đang mở | mọi màn | Ở lần đồng bộ kế tiếp: màn thông báo "Bạn không còn trong Hộ Nhà Minh" (hoặc "Hộ Nhà Minh đã bị xoá"). Nếu còn thay đổi chưa đồng bộ của Hộ đó: nêu số, cho "Xuất ra file" các dòng đó hoặc "Bỏ" `[ASSUMPTION]` — không âm thầm xoá (FR-1). Sau khi xác nhận: dữ liệu Hộ đó bị xoá khỏi máy; chuyển sang Hộ khác trong switcher hoặc S3 ("Tạo Hộ" / "Tham gia bằng mã"). |
@@ -474,7 +474,7 @@ Minh, Chủ hộ, app Android; Lan, Người ghi, iPhone (bản web).
 1. Minh cài app, mở S1, chọn "Tiếp tục với Google".
 2. S2: đọc màn đồng ý (dữ liệu nhạy cảm, link chính sách), xác nhận.
 3. S3: đặt tên Hộ "Nhà Minh", chọn ngày bắt đầu Kỳ = 5, Tiền chính VND → Home của Hộ mới (Danh mục mặc định có sẵn, chưa có Tài khoản tiền).
-4. ⚙ › Cài đặt › Nhập (S35) → nguồn "Money Manager" → chọn file Excel đã xuất.
+4. ⚙ › Cài đặt › Nhập (S35) → nguồn "Money Manager — file sao lưu (.mmbak)" → chọn file sao lưu (hoặc nguồn "Money Manager — file xuất Excel" → chọn file Excel đã xuất).
 5. Xem trước: số dòng hợp lệ, **3 dòng lỗi** kèm lý do; ánh xạ Danh mục và Tài khoản tiền (một tài khoản MM ánh xạ thành Quỹ chung "Quỹ chi tiêu nhà").
 6. Minh sửa ánh xạ Danh mục, chạm "Nhập N dòng" → thanh tiến độ → màn kết thúc hiện danh sách việc cần khai lại (FR-30) — Minh làm sau theo HV-20.
 7. ⚙ › Thành viên & Lời mời (S21) → "Tạo Lời mời" → Vai trò Người ghi → bảng chia sẻ của hệ thống → Zalo cho Lan.
@@ -618,9 +618,10 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 
 | Bước | Hành vi |
 |---|---|
-| Vào nhập | Cài đặt › Nhập (Chủ hộ) → nguồn "Money Manager" (UJ-1) hoặc "Excel theo mẫu". Người không phải Chủ hộ không thấy mục Nhập `[ASSUMPTION]`. |
+| Vào nhập | Cài đặt › Nhập (Chủ hộ) → chọn nguồn, ba hàng radio có dòng mô tả: **"Money Manager — file sao lưu (.mmbak)"** ("Đủ nhất: tài khoản, nhóm, thẻ, danh mục, chuyển khoản, phí, tag"; đặt đầu danh sách, nhãn "Khuyên dùng") · "Money Manager — file xuất Excel" (UJ-1) · "Excel theo mẫu". Chọn nguồn rồi mới mở bộ chọn file; bộ chọn lọc theo đuôi của nguồn (`.mmbak`, `.xlsx`) nhưng vẫn kiểm nội dung file (Story 9.5) `[ASSUMPTION: câu chữ, thứ tự]`. Người không phải Chủ hộ không thấy mục Nhập `[ASSUMPTION]`. |
 | Tải mẫu | "Tải file mẫu" → `.xlsx`, tên cột theo Ngôn ngữ giao diện (FR-57). |
 | Xem trước, nhập | Như UJ-1 bước 5–6; báo dòng trùng sẽ bỏ qua; tiến độ và lỗi: §State › Nhập file. Cần mạng; offline: nút tắt kèm lý do. |
+| Xem trước file sao lưu (.mmbak) | Cùng màn xem trước của Story 9.2, thêm các phần gập/mở theo thứ tự: **Tóm tắt** (số Giao dịch theo loại, khoảng ngày, số dòng trùng sẽ bỏ qua, số dòng lỗi) · **Tiền tệ** (tiền tệ phụ và tỷ giá hiện hành; tiền tệ tự tạo không có mã ISO, ví dụ đơn vị vàng: chọn "Để lại, nhập sau khi có Tài khoản vàng" (mặc định) hoặc "Nhập theo giá trị VND" kèm câu giải thích) · **Nhóm và Tài khoản tiền** (theo nhóm và thứ tự của Money Manager; mỗi hàng: tên, loại đề xuất, tiền tệ, Số dư tính được, chip "Ẩn", "Thẻ · trả từ …", "Chuyển khoản tính như Chi"; chạm mở form khai như Story 9.2 với giá trị điền sẵn từ file; vẫn có ô "Số dư ở Money Manager" để đối chiếu, khác thì hàng có chip "Lệch") · **Danh mục** (cây Thu/Chi, gộp vào Danh mục có sẵn hoặc tạo mới; nhóm "Chưa dùng" bật/tắt nhập cả nhóm; Danh mục đã xoá ở Money Manager mà còn Giao dịch có nhãn "Sẽ ẩn") · **Tag** · **Cài đặt đề xuất** (mỗi cài đặt một công tắc, mặc định tắt, hiện giá trị hiện tại → giá trị Money Manager) · **Cần kiểm tra** (Giao dịch điều chỉnh loại lạ, Chuyển khoản thiếu một phía). Không có số tiền, tên nào ra log hay Analytics `[ASSUMPTION: thứ tự, câu chữ]`. |
 | Xuất | S19 (`{components.bottom-sheet}` "Xuất"): Định dạng Excel (.xlsx) / CSV (JSON chỉ ở Cài đặt); Khoảng: Kỳ đang xem (mặc định, ghi khoảng) / Toàn bộ dữ liệu / Tuỳ chọn; một nút chính nói việc "Xuất CSV · 05/11 – 04/12/2026" → lưu về máy / bảng chia sẻ. Mọi Vai trò (FR-31), theo quyền xem (FR-13). Xuất từ Sổ đang lọc: UX-Q8. |
 
 **HV-3 Chuyển khoản tính như Chi** (FR-50, FR-10)
@@ -735,7 +736,7 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 | Sau | Quỹ hiện trong S29, S24, bộ chọn S11 chỉ của chủ Quỹ, với `{components.private-fund-badge}` biến thể chủ Quỹ. Nạp tiền = Chuyển khoản vào Quỹ. |
 | Lưu trữ | Từ S25 của Quỹ; bỏ lưu trữ ở nhóm "Đã lưu trữ" của S29. Quỹ đang là mặc định: §Quyền riêng tư › Quỹ nhận mặc định. |
 
-**HV-20 Khai lại sau khi nhập** (FR-30, FR-7, FR-9, FR-13, FR-16): màn kết thúc của S35 liệt kê việc cần khai lại, mỗi mục là một liên kết tới đúng màn: cài đặt thẻ (S25), Tính vào tổng (S25), Chuyển khoản tính như Chi (S25), Trả góp đang chạy (HV-1 › Gắn Trả góp), Giao dịch định kỳ (S32), Ngân sách (S18), Ghi chú theo ngày (Sổ), ảnh, Mẫu (S31). Minh tạo Quỹ chung "Quỹ chi tiêu nhà" (nếu chưa ánh xạ) và Mẫu "Đi chợ" — điều kiện của UJ-2. Đánh dấu mục đã làm: `[ASSUMPTION]` tự đánh dấu khi màn đích được lưu. Xem lại danh sách sau này: UX-Q7.
+**HV-20 Khai lại sau khi nhập** (FR-30, FR-7, FR-9, FR-13, FR-16): màn kết thúc của S35 liệt kê việc cần khai lại, mỗi mục là một liên kết tới đúng màn: cài đặt thẻ (S25), Tính vào tổng (S25), Chuyển khoản tính như Chi (S25), Trả góp đang chạy (HV-1 › Gắn Trả góp), Giao dịch định kỳ (S32), Ngân sách (S18), Ghi chú theo ngày (Sổ), ảnh, Mẫu (S31). Minh tạo Quỹ chung "Quỹ chi tiêu nhà" (nếu chưa ánh xạ) và Mẫu "Đi chợ" — điều kiện của UJ-2. Đánh dấu mục đã làm: `[ASSUMPTION]` tự đánh dấu khi màn đích được lưu. Xem lại danh sách sau này: UX-Q7. Nhập từ file sao lưu `.mmbak` (Story 9.5): danh sách ngắn lại — bỏ cài đặt thẻ và Chuyển khoản tính như Chi (đã nhập); Tính vào tổng thành mục "Kiểm lại Tính vào tổng"; Giao dịch định kỳ, Mẫu, Ngân sách, Ghi chú theo ngày chỉ hiện khi bảng tương ứng trong file có dữ liệu; thêm "Tài khoản tiền bằng đơn vị tự tạo (vàng) đã để lại" khi có `[ASSUMPTION]`.
 
 **HV-21 Rời Hộ, chuyển quyền Chủ hộ, xoá Hộ, xoá tài khoản** (FR-6, FR-31, CR-1, CR-10; vị trí H, J)
 
