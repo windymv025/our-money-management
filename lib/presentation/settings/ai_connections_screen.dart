@@ -414,53 +414,57 @@ class _TokenRevealDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    return AlertDialog(
-      key: tokenRevealKey,
-      title: Text(l10n.aiConnectionsRevealTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.aiConnectionsRevealWarning,
-              style: AppTypography.bodyMd.copyWith(color: colors.error),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            SelectableText(
-              token,
-              key: tokenRevealTokenKey,
-              style: AppTypography.bodyMd.copyWith(fontFamily: 'monospace'),
-            ),
-            _CopyButton(
-              key: tokenRevealCopyKey,
-              text: token,
-              label: l10n.aiConnectionsCopy,
-            ),
-            const SizedBox(height: AppSpacing.spaceMd),
-            _Instruction(
-              heading: l10n.aiConnectionsClaudeCodeHeading,
-              help: l10n.aiConnectionsClaudeCodeHelp,
-              text: claudeCodeCommand(url: url, token: token),
-              copyKey: const ValueKey('token-reveal-copy-claude-code'),
-            ),
-            const SizedBox(height: AppSpacing.spaceMd),
-            _Instruction(
-              heading: l10n.aiConnectionsClaudeDesktopHeading,
-              help: l10n.aiConnectionsClaudeDesktopHelp,
-              text: claudeDesktopConfig(url: url, token: token),
-              copyKey: const ValueKey('token-reveal-copy-claude-desktop'),
-            ),
-          ],
+    // The code is shown once: Android back must not lose it.
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        key: tokenRevealKey,
+        title: Text(l10n.aiConnectionsRevealTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.aiConnectionsRevealWarning,
+                style: AppTypography.bodyMd.copyWith(color: colors.error),
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              SelectableText(
+                token,
+                key: tokenRevealTokenKey,
+                style: AppTypography.bodyMd.copyWith(fontFamily: 'monospace'),
+              ),
+              _CopyButton(
+                key: tokenRevealCopyKey,
+                text: token,
+                label: l10n.aiConnectionsCopy,
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              _Instruction(
+                heading: l10n.aiConnectionsClaudeCodeHeading,
+                help: l10n.aiConnectionsClaudeCodeHelp,
+                text: claudeCodeCommand(url: url, token: token),
+                copyKey: const ValueKey('token-reveal-copy-claude-code'),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              _Instruction(
+                heading: l10n.aiConnectionsClaudeDesktopHeading,
+                help: l10n.aiConnectionsClaudeDesktopHelp,
+                text: claudeDesktopConfig(url: url, token: token),
+                copyKey: const ValueKey('token-reveal-copy-claude-desktop'),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            key: tokenRevealDoneKey,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.aiConnectionsDone),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          key: tokenRevealDoneKey,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.aiConnectionsDone),
-        ),
-      ],
     );
   }
 }
