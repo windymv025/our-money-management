@@ -116,6 +116,7 @@ void main() {
         'rule_version': null,
         'generated_by': null,
         'import_batch_id': null,
+        'proposal_id': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': fixedMoment,
@@ -213,6 +214,45 @@ void main() {
       );
       expect(
         TransactionDto.fromMap({...expenseDto.toMap(), 'import_batch_id': 7}),
+        isA<Err<TransactionDto, Failure>>(),
+      );
+    });
+
+    test('an AI transaction keeps its origin and proposal_id (Story 14.4)', () {
+      for (final kind in TransactionKind.values) {
+        final transaction = switch (kind) {
+          TransactionKind.income => income(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.ai,
+          ),
+          TransactionKind.expense => expense(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.ai,
+          ),
+          TransactionKind.transfer => transfer(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.ai,
+          ),
+        }.copyWith(proposalId: 'p-1');
+        final map = TransactionDto.fromTransaction(
+          transaction,
+          accountId: 'A',
+          toAccountId: kind == TransactionKind.transfer ? 'B' : null,
+          stamp: _stamp(),
+        ).toMap();
+        expect(map['origin'], 'ai');
+        expect(map['proposal_id'], 'p-1');
+        final read = _ok(TransactionDto.fromMap(map));
+        expect(read.extra, isEmpty, reason: 'the field is known');
+        final back = _ok(read.toTransaction(AccountRef.owned));
+        expect(back.origin, TransactionOrigin.ai);
+        expect(back.proposalId, 'p-1');
+      }
+      expect(
+        TransactionDto.fromMap({...expenseDto.toMap(), 'proposal_id': 7}),
         isA<Err<TransactionDto, Failure>>(),
       );
     });
@@ -687,6 +727,25 @@ void main() {
       final read = _ok(HistoryDto.fromMap(map));
       expect(read.extra, {'rejected_version': true});
       expect(read.toMap(), map);
+    });
+
+    test('writes via only when the change came from an AI (Story 14.4)', () {
+      expect(entry.toMap().containsKey('via'), isFalse);
+      final viaAi = HistoryDto(
+        id: 'h1',
+        transactionId: 't1',
+        after: const {'note': 'b'},
+        via: 'ai',
+        createdBy: 'u1',
+        createdAt: _edited,
+        stamp: _stamp(op: WriteOp.update),
+      );
+      final map = viaAi.toMap();
+      expect(map['via'], 'ai');
+      final read = _ok(HistoryDto.fromMap(map));
+      expect(read.via, 'ai');
+      expect(read.extra, isEmpty, reason: 'the field is known');
+      expect(_ok(HistoryDto.fromMap(entry.toMap())).via, isNull);
     });
 
     test('refuses a missing or wrong field', () {

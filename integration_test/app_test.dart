@@ -1099,6 +1099,12 @@ void main() {
     await _dayNotes(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 14.4: a proposal from an AI (written as the `mcp` function would)
+    // shows on the Home banner and on S42; Xác nhận puts the transaction in
+    // the book with `origin: ai`; it ends on the hub.
+    await _aiProposals(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
     // upload), S12 shows them and opens the viewer; it ends on the hub.
     await _receiptPhotos(tester, binding, l10n, householdId: householdId);
@@ -11110,6 +11116,123 @@ Future<void> _dayNotes(
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
+
+/// Story 14.4: the box "Đề xuất từ AI". A `pending` proposal is written to
+/// the member's private zone on the Emulator with `Bearer owner`, as the
+/// `mcp` function does with the Admin SDK (the function itself is tested in
+/// `functions/test/`). Home shows the banner, S42 the card; Xác nhận writes
+/// the transaction with `origin: ai` and the proposal ID, and the proposal
+/// is `confirmed` on the server.
+Future<void> _aiProposals(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final scope = container.read(ledgerScopeProvider)!;
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final account = snapshot.accounts.firstWhere(
+    (item) => item.deletedAt == null && !item.hidden,
+  );
+  final category = snapshot.categories.firstWhere(
+    (item) =>
+        item.deletedAt == null &&
+        !item.hidden &&
+        item.parentId == null &&
+        item.kind == CategoryKind.expense,
+  );
+  final proposalId = newId();
+  const note = 'Cà phê từ AI';
+  final now = DateTime.now().toUtc();
+  final today = DateTime.now();
+  final proposalPath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}'
+      '/proposals/$proposalId';
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  await rest.set(proposalPath, {
+    'id': proposalId,
+    'action': 'create',
+    'target_id': null,
+    'target_zone': null,
+    'base_edited_at': null,
+    'payload': {
+      'kind': 'expense',
+      'amount': 45000,
+      'account_id': account.id,
+      'to_account_id': null,
+      'category_id': category.id,
+      'occurred_on': CalendarDay(today.year, today.month, today.day).iso,
+      'occurred_time': '08:15',
+      'note': note,
+      'currency': account.currency,
+    },
+    'client_name': 'Claude Code',
+    'token_id': 'e2e-token',
+    'created_at': now,
+    'expires_at': now.add(const Duration(days: 7)),
+    'status': 'pending',
+    'resolved_at': null,
+  });
+
+  // 1. Home: the banner below the Period card.
+  router.go(AppRoutes.home);
+  final banner = find.byKey(const ValueKey('proposal-banner'));
+  await _pumpUntilFound(tester, banner);
+  expect(find.text(l10n.proposalBannerCount(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '30a-proposal-banner');
+
+  // 2. S42: the card with the action, the AI app and the values.
+  await _tap(tester, banner);
+  final card = find.byKey(ValueKey('proposal-card-$proposalId'));
+  await _pumpUntilFound(tester, card);
+  expect(find.text(l10n.proposalActionCreate), findsOneWidget);
+  expect(find.textContaining(note), findsOneWidget);
+  await takeScreenshot(binding, tester, '30b-proposal-card');
+
+  // 3. Xác nhận: "Đã lưu", the card goes.
+  await _tap(
+    tester,
+    find.descendant(
+      of: card,
+      matching: find.byKey(const ValueKey('proposal-confirm')),
+    ),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.proposalSaved));
+  expect(card, findsNothing);
+  await takeScreenshot(binding, tester, '30c-proposal-confirmed');
+
+  // 4. The server: a transaction with `origin: ai` and the proposal ID, made
+  // by the member who confirmed, and the proposal `confirmed`.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? proposal;
+  while (true) {
+    proposal = await rest.get(proposalPath);
+    if (proposal?['status'] == 'confirmed' ||
+        DateTime.now().isAfter(deadline)) {
+      break;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(proposal?['status'], 'confirmed');
+  expect(proposal?['resolved_at'], isNotNull);
+  final stored = snapshotTransactionsOf(container)
+      .singleWhere((item) => item.proposalId == proposalId);
+  expect(stored.origin, TransactionOrigin.ai);
+  expect(stored.createdBy, scope.uid);
+  expect(stored.note, note);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// The transactions of the ledger the app shows now.
+Iterable<Transaction> snapshotTransactionsOf(ProviderContainer container) =>
+    container.read(ledgerStoreProvider)!.current.snapshot.transactions;
 
 /// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
 /// sách", picks an expense category, types a limit and saves; the tab shows

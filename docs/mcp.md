@@ -22,6 +22,17 @@ A proposal is only stored, as `pending`, in the member's private zone (`private/
 
 The server checks a proposal only when it is made. The app must check it again when the member confirms (accounts, categories and the transaction may have changed since), and may not resolve one after its `expires_at`. A proposal is not removed when its token is revoked; the member still sees it, with the name of the AI app, and can dismiss it.
 
+## How the app confirms a proposal
+
+Home shows a banner "N đề xuất từ AI đang chờ" while any `pending` proposal has not expired; it opens S42 ("Đề xuất từ AI", also under Settings › AI connections). Each card shows the action (Thêm, Sửa, Xoá), the AI app and the time; an edit shows "before → after". The member can edit the amount, account, category, date and note on a card before confirming.
+
+- **Add**: the app records the transaction through `LedgerWriter` with `origin: ai` and `proposal_id` (the proposal ID); the member who confirms is its creator. Then it sets the proposal `confirmed` (`status`, `resolved_at` = server time, the only change the Rules allow). If the ledger already holds a transaction with that `proposal_id` (an earlier confirm wrote it but failed to mark the proposal), only the marking is repeated.
+- **Edit and delete**: an ordinary edit or soft delete; the edit history entry carries `via: ai` ("(qua AI)" on S12). When the transaction's `edited_at` is not the proposal's `base_edited_at`, the card warns, shows the current version, and Confirm works only after "Tôi đã xem lại".
+- **Only Bỏ**: the target is deleted or gone, the member may no longer record or change it, or an account or category the proposal names is deleted or unusable; the card says why.
+- **Bỏ** hides the card and sets `dismissed` after 5 seconds; Hoàn tác inside those 5 seconds brings it back (the Rules do not allow `dismissed` back to `pending`, so leaving the app in the window leaves it `pending`).
+- **Xác nhận tất cả** applies only the cards that can be confirmed and have no warning, and reports how many it left.
+- Offline, a confirm goes to the outbox like any write; the list itself needs the network to be fresh.
+
 Not supported yet, and refused with a clear message: transfer fees, installments, recurring rules, splits, photos and balance adjustments; transfers between currencies; changing a transfer fee or an adjustment; any transaction the member may not change in the app; and moving a transaction between the shared book and a private fund.
 
 Every request is checked again: the token must be valid, the member still active in the household, the household and the account not deleted, and AI connections on, both for the household (Settings › AI connections, owner only) and for the service (`config/app.mcp_enabled`; only an explicit `false` switches it off). A token can make 60 calls a minute by default (`config/app.mcp_rate_limit_per_minute`).

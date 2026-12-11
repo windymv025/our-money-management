@@ -390,6 +390,7 @@ final class OutboxEntry {
                   transactionId: entry.transactionId,
                   before: entry.before,
                   after: entry.after,
+                  via: entry.via,
                   createdBy: entry.createdBy,
                   createdAt: entry.createdAt,
                   stamp: stamp,

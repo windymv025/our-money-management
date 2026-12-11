@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart' show AppRoutes;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -13,6 +16,7 @@ import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/proposals/proposals_providers.dart';
 import 'package:our_money/presentation/settings/ai_connections_providers.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -24,6 +28,11 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// Key of the owner's switch "Cho phép kết nối AI trong Hộ".
 const ValueKey<String> aiConnectionsSwitchKey = ValueKey(
   'ai-connections-switch',
+);
+
+/// Key of the row that opens S42, "Đề xuất từ AI".
+const ValueKey<String> aiConnectionsProposalsKey = ValueKey(
+  'ai-connections-proposals',
 );
 
 /// Key of the button "Tạo mã kết nối".
@@ -134,9 +143,19 @@ class _HouseholdConnections extends ConsumerWidget {
         ref.watch(aiConnectionsEnabledProvider(household.id)).value ?? false;
     // Watched, so the state is read before the first tap.
     final consent = ref.watch(consentStateProvider).value;
+    final waiting = ref.watch(pendingProposalCountProvider);
     return ListView(
       padding: padding,
       children: [
+        // The proposals the member's AI made (S42, Story 14.4).
+        SettingsRow(
+          key: aiConnectionsProposalsKey,
+          icon: Symbols.auto_awesome_rounded,
+          label: l10n.proposalsRowLabel,
+          value: waiting > 0 ? '$waiting' : null,
+          trailingIcon: Symbols.chevron_right_rounded,
+          onTap: () => unawaited(context.push(AppRoutes.proposals)),
+        ),
         SettingsRow(
           key: aiConnectionsSwitchKey,
           label: l10n.aiConnectionsEnableLabel,

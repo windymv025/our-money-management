@@ -53,7 +53,11 @@ enum TransactionOrigin {
   copy('copy'),
 
   /// Imported from a file.
-  import('import');
+  import('import'),
+
+  /// Made by confirming a proposal from an AI (Story 14.4); it carries the
+  /// proposal ID.
+  ai('ai');
 
   new(this.wireName);
 
@@ -95,6 +99,9 @@ enum TransactionOrigin {
 /// [TransactionOrigin.import] and the [importBatchId] of its import; every
 /// other transaction has no [importBatchId].
 ///
+/// A transaction made by confirming an AI proposal (Story 14.4) has `origin`
+/// [TransactionOrigin.ai] and the [proposalId] of that proposal.
+///
 /// No transaction has a fund field, and a transfer has no category.
 @freezed
 sealed class Transaction with _$Transaction {
@@ -118,6 +125,7 @@ sealed class Transaction with _$Transaction {
     int? ruleVersion,
     String? generatedBy,
     String? importBatchId,
+    String? proposalId,
     DateTime? deletedAt,
   }) = Income;
 
@@ -145,6 +153,7 @@ sealed class Transaction with _$Transaction {
     int? ruleVersion,
     String? generatedBy,
     String? importBatchId,
+    String? proposalId,
     DateTime? deletedAt,
   }) = Expense;
 
@@ -173,6 +182,7 @@ sealed class Transaction with _$Transaction {
     int? ruleVersion,
     String? generatedBy,
     String? importBatchId,
+    String? proposalId,
     DateTime? deletedAt,
   }) = Transfer;
 

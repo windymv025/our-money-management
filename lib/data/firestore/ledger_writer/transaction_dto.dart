@@ -70,6 +70,9 @@ abstract final class TransactionFields {
   /// `import_batch_id`: see [TransactionDto.importBatchId].
   static const String importBatchId = 'import_batch_id';
 
+  /// `proposal_id`: see [TransactionDto.proposalId].
+  static const String proposalId = 'proposal_id';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -93,6 +96,7 @@ abstract final class TransactionFields {
     ruleVersion,
     generatedBy,
     importBatchId,
+    proposalId,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -136,6 +140,7 @@ final class TransactionDto {
     this.ruleVersion,
     this.generatedBy,
     this.importBatchId,
+    this.proposalId,
     this.deletedAt,
     this.extra = const {},
   });
@@ -184,6 +189,7 @@ final class TransactionDto {
     ruleVersion: transaction.ruleVersion,
     generatedBy: transaction.generatedBy,
     importBatchId: transaction.importBatchId,
+    proposalId: transaction.proposalId,
     deletedAt: transaction.deletedAt?.toUtc(),
     createdBy: transaction.createdBy,
     createdAt: transaction.createdAt.toUtc(),
@@ -223,6 +229,7 @@ final class TransactionDto {
       ruleVersion: reader.optionalInteger(TransactionFields.ruleVersion),
       generatedBy: reader.optionalString(TransactionFields.generatedBy),
       importBatchId: reader.optionalString(TransactionFields.importBatchId),
+      proposalId: reader.optionalString(TransactionFields.proposalId),
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.string(LedgerFields.createdBy),
       createdAt: reader.time(LedgerFields.createdAt),
@@ -322,6 +329,9 @@ final class TransactionDto {
   /// The import this transaction came from (Story 9.1), or `null`.
   final String? importBatchId;
 
+  /// The AI proposal this transaction was made from (Story 14.4), or `null`.
+  final String? proposalId;
+
   /// When the transaction was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -362,6 +372,7 @@ final class TransactionDto {
     TransactionFields.ruleVersion: ruleVersion,
     TransactionFields.generatedBy: generatedBy,
     TransactionFields.importBatchId: importBatchId,
+    TransactionFields.proposalId: proposalId,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: createdBy,
     LedgerFields.createdAt: createdAt.toUtc(),
@@ -404,6 +415,7 @@ final class TransactionDto {
             ruleVersion: ruleVersion,
             generatedBy: generatedBy,
             importBatchId: importBatchId,
+            proposalId: proposalId,
             deletedAt: deletedAt,
           ),
         );
@@ -430,6 +442,7 @@ final class TransactionDto {
             ruleVersion: ruleVersion,
             generatedBy: generatedBy,
             importBatchId: importBatchId,
+            proposalId: proposalId,
             deletedAt: deletedAt,
           ),
         );
@@ -462,6 +475,7 @@ final class TransactionDto {
             ruleVersion: ruleVersion,
             generatedBy: generatedBy,
             importBatchId: importBatchId,
+            proposalId: proposalId,
             deletedAt: deletedAt,
           ),
         );

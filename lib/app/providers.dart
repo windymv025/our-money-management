@@ -43,6 +43,8 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/proposals/ai_proposal.dart';
+import 'package:our_money/domain/proposals/confirm_proposal.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
@@ -179,6 +181,12 @@ AiConnectionsRepository aiConnectionsRepository(Ref ref) =>
     throw UnimplementedError(
       'aiConnectionsRepositoryProvider must be overridden.',
     );
+
+/// The app's single [ProposalRepository] (S42, Story 14.4). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it has no
+/// proposals.
+@Riverpod(keepAlive: true)
+ProposalRepository proposalRepository(Ref ref) => const NoProposalRepository();
 
 /// The app's single [CurrencyRatesRepository] (S23, Story 7.8). Overridden
 /// in `bootstrap` with the Firestore adapter; without an override it has no
@@ -1111,6 +1119,23 @@ TransactionUseCases? transactionUseCases(Ref ref) {
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
     uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
+}
+
+/// The use case that confirms a proposal from an AI (Story 14.4) on the
+/// transaction use cases and the [proposalRepositoryProvider]: `null` while
+/// there is no writer.
+@Riverpod(keepAlive: true)
+ConfirmProposal? confirmProposal(Ref ref) {
+  final useCases = ref.watch(transactionUseCasesProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (useCases == null || scope == null) return null;
+  return ConfirmProposal(
+    useCases,
+    ref.watch(proposalRepositoryProvider),
+    householdId: scope.householdId,
+    membershipId: scope.membershipId,
+    uid: scope.uid,
   );
 }
 

@@ -86,7 +86,9 @@ class EditHistorySection extends StatelessWidget {
           key: ValueKey('edit-history-${entry.id}'),
           heading: () {
             final line = heading(
-              _actionOf(l10n, entry),
+              entry.via == 'ai'
+                  ? l10n.editHistoryViaAi(_actionOf(l10n, entry))
+                  : _actionOf(l10n, entry),
               entry.editedBy,
               entry.editedAt,
             );
@@ -129,7 +131,9 @@ class EditHistorySection extends StatelessWidget {
       _HistoryBlock(
         key: const ValueKey('edit-history-create'),
         heading: heading(
-          l10n.editHistoryCreate,
+          transaction.origin == TransactionOrigin.ai
+              ? l10n.editHistoryViaAi(l10n.editHistoryCreate)
+              : l10n.editHistoryCreate,
           transaction.createdBy,
           transaction.createdAt,
         ),

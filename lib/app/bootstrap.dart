@@ -25,6 +25,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -308,6 +309,9 @@ void bootstrap(
                 reporter: errorReporter,
                 connectivity: connectivityService,
               ),
+            ),
+            proposalRepositoryProvider.overrideWithValue(
+              FirestoreProposalRepository(reporter: errorReporter),
             ),
             currencyRatesRepositoryProvider.overrideWithValue(
               currencyRates ??

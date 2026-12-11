@@ -12,6 +12,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
@@ -318,6 +319,73 @@ void main() {
         usdDraft(rates: const {'USD': '27000'}),
       );
       expect((kept as Ok<Transaction, Failure>).value.fxToMain, '26000');
+    });
+  });
+
+  group('confirming an AI proposal (Story 14.4)', () {
+    /// The history entries of [id] once the store has read them.
+    Future<List<HistoryEntry>> historyOf(String id) async {
+      final state = await env.store.watch().firstWhere(
+        (state) => state.snapshot.historyOf(id).isNotEmpty,
+      );
+      return state.snapshot.historyOf(id);
+    }
+
+    test(
+      'a draft with origin ai and a proposal ID is stored with both',
+      () async {
+        final base = _draft();
+        final result = await env.record(
+          TransactionDraft(
+            kind: base.kind,
+            amount: base.amount,
+            categoryId: base.categoryId,
+            accountId: base.accountId,
+            occurredOn: base.occurredOn,
+            occurredAt: base.occurredAt,
+            origin: TransactionOrigin.ai,
+            proposalId: 'p1',
+          ),
+        );
+        expect(result.isOk, isTrue);
+        expect(env.doc('tx1')!['origin'], 'ai');
+        expect(env.doc('tx1')!['proposal_id'], 'p1');
+        expect(env.stored('tx1').proposalId, 'p1');
+      },
+    );
+
+    test('an edit with via keeps it in its history entry', () async {
+      final before = await env.recorded(_draft());
+      final result = await env.useCases.update(
+        snapshot: env.snapshot,
+        before: before,
+        draft: _draft(note: 'Qua AI'),
+        via: 'ai',
+      );
+      expect(result.isOk, isTrue);
+      final entries = await historyOf('tx1');
+      expect(entries, hasLength(1));
+      expect(entries.single.via, 'ai');
+      expect(entries.single.op, WriteOp.update);
+    });
+
+    test('a delete with via keeps it in its history entry', () async {
+      final before = await env.recorded(_draft());
+      final result = await env.useCases.delete(
+        snapshot: env.snapshot,
+        transaction: before,
+        via: 'ai',
+      );
+      expect(result.isOk, isTrue);
+      final entries = await historyOf('tx1');
+      expect(entries.single.via, 'ai');
+      expect(entries.single.op, WriteOp.delete);
+    });
+
+    test('an edit without via has none', () async {
+      final before = await env.recorded(_draft());
+      await env.update(before, _draft(note: 'Tay'));
+      expect((await historyOf('tx1')).single.via, isNull);
     });
   });
 

@@ -8241,5 +8241,160 @@
   "aiConnectionsDone": "Xong",
   "@aiConnectionsDone": {
     "description": "S41: button that closes token-reveal."
+  },
+  "proposalBannerCount": "{count, plural, other{{count} đề xuất từ AI đang chờ}}",
+  "@proposalBannerCount": {
+    "description": "Home: banner that opens S42; count is the number of pending proposals.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalsTitle": "Đề xuất từ AI",
+  "@proposalsTitle": {
+    "description": "S42 title."
+  },
+  "proposalsRowLabel": "Đề xuất từ AI",
+  "@proposalsRowLabel": {
+    "description": "S41: row that opens S42."
+  },
+  "proposalsEmpty": "Không có đề xuất nào đang chờ.",
+  "@proposalsEmpty": {
+    "description": "S42: empty state."
+  },
+  "proposalActionCreate": "Thêm",
+  "@proposalActionCreate": {
+    "description": "S42: action of a proposal that adds a transaction."
+  },
+  "proposalActionEdit": "Sửa",
+  "@proposalActionEdit": {
+    "description": "S42: action of a proposal that edits a transaction."
+  },
+  "proposalActionDelete": "Xoá",
+  "@proposalActionDelete": {
+    "description": "S42: action of a proposal that deletes a transaction."
+  },
+  "proposalSource": "{app} · {time}",
+  "@proposalSource": {
+    "description": "S42: the AI app that proposed and when.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalSourceUnknownApp": "Ứng dụng AI",
+  "@proposalSourceUnknownApp": {
+    "description": "S42: name shown when the proposal has no app name."
+  },
+  "proposalConfirm": "Xác nhận",
+  "@proposalConfirm": {
+    "description": "S42: button that applies a proposal to the book."
+  },
+  "proposalDismiss": "Bỏ",
+  "@proposalDismiss": {
+    "description": "S42: button that drops a proposal."
+  },
+  "proposalEditFields": "Sửa trước khi lưu",
+  "@proposalEditFields": {
+    "description": "S42: button that opens the sheet to edit the proposed values."
+  },
+  "proposalConfirmAll": "Xác nhận tất cả",
+  "@proposalConfirmAll": {
+    "description": "S42: button that applies every proposal without a warning."
+  },
+  "proposalReviewed": "Tôi đã xem lại",
+  "@proposalReviewed": {
+    "description": "S42: button that unlocks Confirm on a card with a warning."
+  },
+  "proposalChangedWarning": "Giao dịch này đã được sửa sau khi AI đề xuất. Xem lại bản hiện tại trước khi xác nhận.",
+  "@proposalChangedWarning": {
+    "description": "S42: warning of a card whose target changed."
+  },
+  "proposalCurrentLabel": "Hiện tại",
+  "@proposalCurrentLabel": {
+    "description": "S42: label of the current values of the target."
+  },
+  "proposalBlockTargetGone": "Giao dịch này đã bị xoá, không áp dụng được.",
+  "@proposalBlockTargetGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockNoPermission": "Bạn không còn quyền ghi hoặc sửa giao dịch này.",
+  "@proposalBlockNoPermission": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockAccountGone": "Tài khoản tiền trong đề xuất không còn dùng được.",
+  "@proposalBlockAccountGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockCategoryGone": "Danh mục trong đề xuất không còn dùng được.",
+  "@proposalBlockCategoryGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockInvalid": "Đề xuất này không hợp lệ.",
+  "@proposalBlockInvalid": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalDismissedSnack": "Đã bỏ đề xuất",
+  "@proposalDismissedSnack": {
+    "description": "S42: snackbar after Dismiss, with Undo for 5 seconds."
+  },
+  "proposalUndo": "Hoàn tác",
+  "@proposalUndo": {
+    "description": "S42: snackbar action that brings a dismissed card back."
+  },
+  "proposalSaved": "Đã lưu",
+  "@proposalSaved": {
+    "description": "S42: snackbar after a proposal is confirmed."
+  },
+  "proposalConfirmAllDone": "Đã lưu {count} đề xuất.",
+  "@proposalConfirmAllDone": {
+    "description": "S42: snackbar after Confirm all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalConfirmAllPartial": "Đã lưu {done} đề xuất, còn {skipped} đề xuất chưa áp.",
+  "@proposalConfirmAllPartial": {
+    "description": "S42: snackbar after Confirm all when some cards were skipped.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalEditTitle": "Sửa đề xuất",
+  "@proposalEditTitle": {
+    "description": "S42: title of the sheet that edits the proposed values."
+  },
+  "proposalEditDone": "Xong",
+  "@proposalEditDone": {
+    "description": "S42: button that closes the edit sheet."
+  },
+  "proposalAmountInvalid": "Số tiền không hợp lệ",
+  "@proposalAmountInvalid": {
+    "description": "S42: error of the amount field."
+  },
+  "proposalDeleteSummary": "Xoá giao dịch này",
+  "@proposalDeleteSummary": {
+    "description": "S42: line of a delete proposal."
+  },
+  "editHistoryViaAi": "{action} (qua AI)",
+  "@editHistoryViaAi": {
+    "description": "Edit history: heading of a change confirmed from an AI proposal.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
   }
 }

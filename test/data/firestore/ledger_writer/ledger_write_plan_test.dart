@@ -589,6 +589,42 @@ void main() {
       expect(batch.createsOnly, isFalse);
     });
 
+    test('via goes into the history entry of an update and of a delete only '
+        'when given (Story 14.4)', () {
+      final before = expense('t1', amount: vnd(5));
+      final updated = _plan([
+        LedgerOperation(
+          TransactionChange.update(
+            before: before,
+            after: before.copyWith(note: 'ai'),
+            via: 'ai',
+          ),
+        ),
+      ]).single;
+      final updateEntry = _writeAt(
+        updated,
+        '$_book/history/${companionId('t1', 'history:${updated.writeId}')}',
+      );
+      expect(updateEntry.data['via'], 'ai');
+      expect((updated.changes.single as TransactionChange).via, 'ai');
+
+      final deleted = _plan([
+        LedgerOperation(TransactionChange.delete(before, via: 'ai')),
+      ]).single;
+      final deleteEntry = _writeAt(
+        deleted,
+        '$_book/history/${companionId('t1', 'history:${deleted.writeId}')}',
+      );
+      expect(deleteEntry.data['via'], 'ai');
+
+      final plain = _plan([_update(before, before.copyWith(note: 'x'))]).single;
+      final plainEntry = _writeAt(
+        plain,
+        '$_book/history/${companionId('t1', 'history:${plain.writeId}')}',
+      );
+      expect(plainEntry.data.containsKey('via'), isFalse);
+    });
+
     test('a fee created by an edit of its transfer gets a create entry with '
         'no before; one created with its transfer gets none', () {
       final before = transfer('t1', amount: vnd(1000));

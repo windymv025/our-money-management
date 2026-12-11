@@ -1318,7 +1318,7 @@ service cloud.firestore {
       // (`origin: adjustment`, FR-8) is created in the shared book only by
       // the owner; members who record may still edit or delete one.
       function isOrigin(value) {
-        return value in ['normal', 'adjustment', 'fee', 'recurring', 'copy', 'import'];
+        return value in ['normal', 'adjustment', 'fee', 'recurring', 'copy', 'import', 'ai'];
       }
 
       function validOrigin(isNew) {
