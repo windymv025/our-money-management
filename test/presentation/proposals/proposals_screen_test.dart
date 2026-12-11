@@ -44,7 +44,7 @@ AiProposal _create(
     'currency': 'VND',
   },
   clientName: 'Claude Code',
-  createdAt: DateTime.utc(2026, 11, 23, 2),
+  createdAt: DateTime(2026, 11, 23, 2),
   expiresAt: expiresAt ?? DateTime.utc(2026, 11, 30, 2),
 );
 
@@ -61,7 +61,7 @@ AiProposal _edit(
   baseEditedAt: base ?? seededAt,
   payload: payload,
   clientName: 'Claude Desktop',
-  createdAt: DateTime.utc(2026, 11, 23, 3),
+  createdAt: DateTime(2026, 11, 23, 3),
   expiresAt: DateTime.utc(2026, 11, 30, 3),
 );
 
@@ -74,7 +74,7 @@ AiProposal _delete(String id, {String target = 'tx-thu', DateTime? base}) =>
       baseEditedAt: base ?? seededAt,
       payload: const {},
       clientName: 'Claude Code',
-      createdAt: DateTime.utc(2026, 11, 23, 4),
+      createdAt: DateTime(2026, 11, 23, 4),
       expiresAt: DateTime.utc(2026, 11, 30, 4),
     );
 
