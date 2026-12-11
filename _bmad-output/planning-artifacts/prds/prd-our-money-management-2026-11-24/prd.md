@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -14,7 +14,7 @@ PRD này dành cho chủ sản phẩm (anh Vương) và các bước tiếp theo
 
 Cách đọc:
 - Thuật ngữ ở §3 được dùng đúng nguyên văn trong toàn bộ tài liệu.
-- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-57. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
+- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-57. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số. FR-69…FR-71 (thêm 11/12/2026: nguồn quyền lợi Gói, mã ưu đãi, trang quản trị) nằm ở §4.11; số FR-62…FR-68 để dành cho PR #73.
 - FR không ghi giai đoạn thuộc P1. FR ghi `— P2` hoặc `— P3` ra mắt ở giai đoạn đó. Nhãn giai đoạn ở tiêu đề mục §4.x (ví dụ "§4.10 … — P2") áp cho mọi FR trong mục. Ý nào trong một FR chỉ áp dụng từ giai đoạn sau thì được ghi tại chỗ, ví dụ "(áp dụng từ P3)". Nhãn `— Miễn phí` (FR-11, FR-26) là nhãn giá — có ở mọi Gói — không phải nhãn giai đoạn. Danh sách đầy đủ theo giai đoạn ở §9.
 - Chỗ suy ra mà chưa được xác nhận gắn `[ASSUMPTION]` và được liệt kê lại ở §13. Chỗ chủ sản phẩm cố ý đổi so với tài liệu kỹ thuật được ghi tại chỗ (ví dụ FR-11, FR-13, §4.13).
 - Đầu vào: tài liệu kỹ thuật tổng quan (24/11/2026), bản trích xuất [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md), nghiên cứu thị trường [research-landscape.md](research-landscape.md), so sánh tính năng với Money Manager [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md) (25/11/2026).
@@ -587,7 +587,7 @@ Chủ hộ và Người ghi (kể cả Người ghi tạm khoá, FR-5) có thể
 - Nếu Hộ đã có Gói trả phí đang áp, app cảnh báo Thành viên khác trước khi thanh toán, nói rõ Gói nào, ai mua, ngày hết hạn. Nếu Hộ vẫn được áp hai Gói, Hộ hưởng Gói cao hơn; khi một Gói rời đi hoặc hết hạn, Hộ giữ Gói còn lại. `[ASSUMPTION]`
 - Nâng từ Premium lên AI Ultra Plus có hiệu lực ngay; hạ xuống có hiệu lực từ chu kỳ thanh toán sau, theo quy tắc của cửa hàng. `[ASSUMPTION]`
 - Gói trả phí áp dụng cho mọi Thành viên của Hộ trên mọi thiết bị, kể cả bản web, trong vòng 1 phút sau khi thanh toán thành công hoặc sau khi chuyển Gói.
-- Quyền lợi Gói do máy chủ quyết định sau khi xác minh với cửa hàng; app không tự mở Gói trả phí.
+- Quyền lợi Gói do máy chủ quyết định sau khi xác minh với cửa hàng; app không tự mở Gói trả phí. Ngoài mua qua cửa hàng, Gói còn đến từ quà tặng của OurMoney và mã ưu đãi (FR-69); mọi nguồn theo cùng quy tắc áp cho Hộ của FR-33 và FR-34.
 - Chỉ người mua huỷ hoặc gia hạn được, qua cửa hàng. Người mua khôi phục được giao dịch mua trên thiết bị mới.
 - Mọi Thành viên thấy Gói đang áp, người mua và ngày hết hạn trong cài đặt Hộ.
 - Người mua bị đổi Vai trò thành Người xem vẫn giữ Gói đang áp cho Hộ đó. `[ASSUMPTION]`
@@ -604,20 +604,53 @@ Khi Gói trả phí đang áp cho Hộ hết hạn mà không gia hạn, hoặc 
 - Quảng cáo xuất hiện lại (FR-35).
 
 #### FR-35: Quảng cáo (F11) — P3
-Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá. Thời điểm ra mắt: §9.3.
-- Không có quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong).
-- Định dạng: banner; quảng cáo toàn màn hình chỉ ở điểm chuyển màn hình ngoài luồng ghi. `[ASSUMPTION]`
-- Vị trí và tần suất quảng cáo chỉnh từ xa, không cần phát hành app (FR-36).
+Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá. Thời điểm ra mắt: §9.3. Vị trí, tần suất và các lần không bao giờ hiện quảng cáo dưới đây là quyết định của chủ sản phẩm, 11/12/2026, chọn từ mockup [free-plan-ads](../../ux-designs/ux-our-money-management-2026-11-24/mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Quảng cáo là phần riêng của OurMoney, không theo Money Manager.
+- Không có quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong). Màn nhập liệu (form ghi Giao dịch, bàn phím số và máy tính, bảng chọn Danh mục, các form khác) không bao giờ có quảng cáo.
+- **Bốn vị trí, không vị trí nào khác:**
+  1. **Trang chủ:** một thẻ quảng cáo native cao bằng một dòng Giao dịch, nằm **dưới** "Giao dịch gần đây"; không bao giờ đẩy nút Ghi nhanh hay Số dư xuống. Thẻ có nhãn "QC", viền đứt và nút ✕; ✕ ẩn thẻ 24 giờ trên máy đó.
+  2. **Sổ:** thẻ quảng cáo native giữa hai khối ngày, khoảng một thẻ sau mỗi 8 ngày có Giao dịch, tối đa 3 thẻ trong một Kỳ đang xem; không bao giờ nằm trong một khối ngày. Viền đứt và nhãn "QC" để không ai nhầm với một Giao dịch.
+  3. **Banner:** một banner mỏng thích ứng (khoảng 50 dp) cố định ngay trên thanh điều hướng dưới, **chỉ** ở các màn xem: Báo cáo, Tài khoản tiền, danh sách Kỳ của Sổ (cách xem Tuần, Tháng). Banner ẩn khi bàn phím đang mở và khi màn khoá app đang hiện.
+  4. **Video toàn màn sau khi lưu:** chỉ sau khi lưu một Giao dịch **mới** từ form ghi trong app. Trình tự: snackbar "Đã lưu" (khoảng 0,8 giây) → về màn trước → đôi khi mới có video toàn màn, bỏ qua được sau 5 giây, luôn đóng được. Tối đa 1 lần mỗi 4 lần lưu, cách nhau ít nhất 10 phút, tối đa 4 lần mỗi ngày. **Không bao giờ** hiện: trong 3 ngày đầu sau khi Hộ được tạo; khi bấm "Lưu & tiếp" (nếu form có nút này); khi ghi từ widget hay từ lối tắt ghi nhanh ngoài app (FR-22); khi đang nhập file (FR-30, FR-57); khi sửa hay xoá; khi đang offline.
+- Mọi thẻ quảng cáo có một liên kết nhỏ "Bỏ quảng cáo" mở màn Gói (FR-33).
+- Quảng cáo không tải được (bị chặn, offline, mạng quảng cáo không có quảng cáo) thì vị trí đó biến mất, không để chỗ trống; app không thử lại liên tục và không bao giờ chờ quảng cáo mới cho người dùng đi tiếp.
+- Quảng cáo chỉ tải sau khi Người dùng đã đồng ý xử lý dữ liệu (CR-1); khi chưa có đồng ý cho quảng cáo cá nhân hoá, quảng cáo là không cá nhân hoá. Ở P3 mọi yêu cầu quảng cáo đều không cá nhân hoá (CR-4). `[ASSUMPTION: chưa có mục đích đồng ý "quảng cáo cá nhân hoá"; mở thì phải sửa CR-4 — Q-ADS-1]`
+- Định dạng: thẻ native, banner, video toàn màn sau khi lưu (như trên) và video có thưởng do Người dùng tự chọn (FR-40). Không có quảng cáo bật ra khi mở app, khi chuyển tab hay khi rời app.
+- Vị trí và tần suất quảng cáo chỉnh từ xa, không cần phát hành app (FR-36); các con số trên là mặc định. `[ASSUMPTION: chỉnh từ xa từng con số]`
 - Không có quảng cáo trên bản web `[ASSUMPTION: tài liệu kỹ thuật chỉ nói bản web giai đoạn đầu]`; không có quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em (FR-47) không bao giờ thấy quảng cáo.
-- Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7).
+- Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7): không bao giờ gửi số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ hay Thành viên.
 - Điều kiện trước khi bật: `app-ads.txt` trên website (FR-48).
+
+#### FR-69: Nguồn quyền lợi Gói: mua, tặng, mã ưu đãi — P3
+Gói trả phí của một Hộ đến từ một trong ba nguồn: **mua** qua cửa hàng (FR-33), **tặng** do người vận hành OurMoney cấp từ trang quản trị (FR-71), hoặc **mã ưu đãi** Người dùng nhập (FR-70). Quyết định của chủ sản phẩm, 11/12/2026: gia đình chủ sản phẩm dùng Premium miễn phí, và thỉnh thoảng tặng Premium trong các đợt khuyến mãi; quà tặng cấp và thu hồi được từ trang quản trị.
+- Quà tặng và mã ưu đãi thuộc về một Người dùng, như Gói mua: người nhận áp cho một Hộ mình là Chủ hộ hoặc Người ghi; chỉ có một Hộ như vậy thì tự áp; rời Hộ hay xoá tài khoản thì Hộ mất Gói đó theo FR-34. `[ASSUMPTION: cùng quy tắc "Gói đi theo người mua" — Q-ADM-2]`
+- Quà tặng có thời hạn (1, 3, 12 tháng) hoặc trọn đời, luôn kèm lý do; mã ưu đãi luôn có thời hạn.
+- Hộ được áp nhiều nguồn cùng lúc hưởng Gói cao nhất đang còn hiệu lực; một nguồn hết hạn hay bị thu hồi thì Hộ giữ nguồn còn lại (như FR-33).
+- Người vận hành thu hồi được quà tặng hay mã ưu đãi đã đổi khi phát hiện gian lận (FR-71); Hộ về Gói còn lại hoặc Gói Miễn phí theo FR-34, có hiệu lực trong vòng 1 phút. Gói mua qua cửa hàng thì OurMoney không tự thu hồi: hoàn tiền hay thu hồi làm trên Google Play Console hoặc RevenueCat, máy chủ nhận kết quả qua cửa hàng.
+- Mọi Thành viên thấy Gói đang áp, **nguồn** (Mua, Quà tặng, Mã ưu đãi) và ngày hết hạn trong cài đặt Hộ; người nhận thấy quà tặng và mã của mình kể cả khi chưa áp.
+
+#### FR-70: Mã ưu đãi — P3
+Người dùng nhập một mã ưu đãi để nhận Premium có thời hạn cho một Hộ (FR-69). Quyết định của chủ sản phẩm, 11/12/2026 (tặng trong khuyến mãi); cách làm dưới đây là `[ASSUMPTION]`.
+- Người vận hành tạo mã theo **lô** trên trang quản trị: tiền tố, số mã, thời hạn Premium, hạn đổi mã, số lần dùng tối đa mỗi mã; mỗi tài khoản chỉ đổi được một mã trong một lô. Tắt được cả lô hay từng mã.
+- Ô nhập mã chỉ có trên bản web và app Android. App iOS (P3 trở đi) **không** có ô nhập mã và không có link ra ngoài để đổi mã, theo quy định 3.1.1 của App Store; trên iOS chỉ dùng Offer Codes của Apple. Gói đã đổi trên web hay Android vẫn áp cho Hộ trên mọi thiết bị, kể cả iOS.
+- Nhập sai nhiều lần bị tạm chặn; mã đã dùng hết, hết hạn hay bị tắt báo lý do rõ ràng, không lộ mã khác.
+- Cần mạng.
+
+#### FR-71: Trang quản trị và thống kê sử dụng — P3
+Người vận hành OurMoney (chủ sản phẩm và người được cấp quyền) có một trang quản trị trên bản web để xem thống kê sử dụng đơn giản và quản lý Gói. Quyết định của chủ sản phẩm, 11/12/2026: có trang quản trị với số người dùng, thời lượng sử dụng và tần suất dùng app; cấp và thu hồi Premium; thu hồi Premium khi phát hiện gian lận. Màn và con số cụ thể là `[ASSUMPTION]`.
+- **Thống kê:** tổng Người dùng, tổng Hộ, Người dùng mới mỗi ngày; số người dùng hằng ngày, 7 ngày, 30 ngày và tỷ lệ ngày/30 ngày; số ngày dùng trong 30 ngày gần nhất theo nhóm (1, 2–7, 8–20, 21+); tỷ lệ theo nền tảng; số Hộ có Premium theo nguồn. Thời lượng sử dụng lấy từ Analytics, chỉ gồm người đã đồng ý Analytics (CR-1); trang quản trị dẫn tới công cụ Analytics thay vì tính lại.
+- **Người dùng:** tìm theo email; xem ngày tạo, ngày dùng gần nhất, số ngày dùng trong 30 ngày, nền tảng, Gói và nguồn, hạn, dấu hiệu gian lận. Hành động: tặng Premium (1, 3, 12 tháng hoặc trọn đời, kèm lý do), thu hồi quà tặng hay mã ưu đãi, khoá và mở khoá tài khoản, chặn đổi mã.
+- **Mã ưu đãi:** tạo lô, xem lần đổi, tắt lô hay từng mã (FR-70).
+- **Dấu hiệu gian lận:** máy chủ tự đánh dấu (nhiều tài khoản đổi mã từ cùng một thiết bị, đổi mã dồn dập, kiểm tra ứng dụng thất bại khi đổi mã, hoàn tiền sau khi đã dùng); người vận hành xem và tự quyết định, không có gì tự thu hồi. `[ASSUMPTION: không tự thu hồi]`
+- Người vận hành **không bao giờ** xem được dữ liệu sổ của Hộ nào: số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ. Tên Hộ cũng không hiện `[ASSUMPTION]`.
+- Mọi thao tác quản trị được ghi lại (ai, lúc nào, với ai, lý do); không ai xoá được bản ghi đó.
+- Quyền quản trị chỉ cấp bằng công cụ nội bộ, không cấp được từ trong app; người không có quyền không thấy lối vào.
 
 ### 4.12 Điều khiển từ xa
 
 **Mô tả:** Chủ sản phẩm điều chỉnh hành vi app mà không cần phát hành lại.
 
 #### FR-36: Cấu hình từ xa
-Chủ sản phẩm có thể bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), tần suất quảng cáo, và đặt phiên bản app tối thiểu.
+Chủ sản phẩm có thể bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), bật/tắt từng vị trí quảng cáo và tần suất quảng cáo (FR-35, từ P3), và đặt phiên bản app tối thiểu.
 - App dưới phiên bản tối thiểu hiện màn hình bắt buộc cập nhật, không cho ghi tiếp.
 
 #### FR-61: Thông báo chung từ OurMoney
@@ -663,6 +696,7 @@ Hệ thống giới hạn số Lượt AI mỗi Hộ mỗi ngày: **Miễn phí 
 - Không tính: sửa thẻ, xác nhận, bỏ; câu trả lời của Người dùng cho câu hỏi lại của Trợ lý AI (FR-37); lần gửi lỗi do hệ thống.
 - Số lượt còn lại luôn hiện trong khung trò chuyện.
 - Hết lượt: Trợ lý AI báo hết, mở form ghi tay với nguyên văn câu vừa nhắn (nếu có) trong ô ghi chú, và giới thiệu Gói cao hơn.
+- Gói Miễn phí trên app mobile: Người dùng có thể tự chọn xem một video có thưởng để Hộ nhận thêm Lượt AI trong ngày (mặc định +5 mỗi lần, tối đa 3 lần mỗi ngày). Thưởng chỉ được cộng khi máy chủ nhận xác nhận từ mạng quảng cáo, nên chặn quảng cáo hay sửa app không có thưởng. Không có ở bản web, ở Gói trả phí, hay với Thành viên trẻ em. (Quyết định của chủ sản phẩm, 11/12/2026.) `[ASSUMPTION: số lần mỗi ngày]`
 - AI Ultra Plus có ngưỡng sử dụng hợp lý chống lạm dụng (Q10); vượt ngưỡng thì tạm chậm lại chứ không chặn hẳn. Hành vi "chậm lại" cụ thể được chốt cùng Q10. `[ASSUMPTION]`
 - Hạn mức từng Gói chỉnh từ xa được (FR-36). Các con số trên là tạm thời cho tới khi có ước tính chi phí mỗi Lượt AI (§5).
 
@@ -777,7 +811,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | Tổng số Thành viên | **Tối đa 3** | Không giới hạn | Không giới hạn |
 | Số Quỹ chung (Tài khoản tiền loại Quỹ chung, FR-13; các loại Tài khoản tiền khác không giới hạn) | **Giới hạn** (Q3) | Không giới hạn | Không giới hạn |
 | Quỹ riêng | Không giới hạn `[ASSUMPTION]` | Không giới hạn | Không giới hạn |
-| Quảng cáo trên app mobile | Có, vừa phải | Không | Không |
+| Quảng cáo trên app mobile (FR-35) | Có, vừa phải: thẻ native ở Trang chủ và Sổ, banner ở màn xem, đôi khi video sau khi lưu | Không | Không |
 | **Lượt AI mỗi ngày (FR-40)** | **5** | 50 | Không giới hạn (có ngưỡng sử dụng hợp lý) |
 | Ngân sách cơ bản (FR-26) | Có | Có | Có |
 | Dung lượng ảnh hoá đơn | **Giới hạn** (Q3) | Lớn hơn `[ASSUMPTION]` | Như Premium `[ASSUMPTION]` |
@@ -826,6 +860,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | CR-8 | Dữ liệu của Thành viên trẻ em (FR-47): Lời mời cho Thành viên trẻ em cần đồng ý của cha mẹ/người giám hộ theo luật, có lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. `[ASSUMPTION: ngưỡng tuổi — Q12]` | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) Đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42). (2) Chỉ gửi tối thiểu cần thiết: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác), Mẫu giao dịch người nhắn được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại. Không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên. (3) Hợp đồng với nhà cung cấp cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý. (4) Nhà cung cấp AI được đưa vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6). (5) Lịch sử trò chuyện tự xoá sau 30 ngày. `[ASSUMPTION: thời hạn 30 ngày]` | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá được trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật dữ liệu, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store có yêu cầu tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
+| CR-11 | Thống kê sử dụng cho trang quản trị (FR-71): app ghi ngày dùng và nền tảng của Người dùng (không số tiền, không nội dung sổ); chính sách bảo mật (CR-2) nêu dữ liệu này, mục đích (vận hành, chống gian lận), thời hạn giữ và việc người vận hành không xem được dữ liệu sổ. Cơ sở xử lý (thuộc xử lý cốt lõi hay cần đồng ý riêng) chờ chủ sản phẩm quyết (Q-ADM-1). Thêm 11/12/2026. | P3, trước khi bật thống kê |
 
 Kết nối AI bên ngoài (FR-58): dữ liệu sổ trong phạm vi của Thành viên đi tới nhà cung cấp AI do chính người đó chọn và chịu điều khoản của nhà cung cấp đó. OurMoney yêu cầu đồng ý riêng trước khi tạo kết nối, chính sách bảo mật (CR-2) có đoạn riêng về MCP, và Thành viên thu hồi kết nối bất cứ lúc nào.
 
@@ -865,8 +900,8 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 - **Thêm:**
   - Nền tảng: app iOS (kèm Sign in with Apple ở FR-1, widget iOS và lối tắt trên biểu tượng app iOS ở FR-22).
-  - Tính năng: FR-27, FR-33, FR-34, FR-35, FR-48 (`app-ads.txt`); Trợ lý AI FR-37…FR-42 và FR-46.
-  - Pháp lý: CR-4, CR-8 (không quảng cáo cho Thành viên trẻ em), CR-9.
+  - Tính năng: FR-27, FR-33, FR-34, FR-35, FR-69, FR-70, FR-71 (thêm 11/12/2026), FR-48 (`app-ads.txt`); Trợ lý AI FR-37…FR-42 và FR-46.
+  - Pháp lý: CR-4, CR-8 (không quảng cáo cho Thành viên trẻ em), CR-9, CR-11.
   - Gói: Gói AI Ultra Plus; bật bốn giới hạn Gói Miễn phí: Thành viên (2 Thành viên được ghi + 1 Người xem), số Quỹ chung, dung lượng ảnh, 5 Lượt AI/ngày. Quảng cáo ra cùng lúc với Gói trả phí và CR-8 (quyết định của chủ sản phẩm). `[ASSUMPTION: Trợ lý AI ra ở P3 vì hạn mức gắn với Gói trả phí]`
 - **Thứ tự trong P3:** có thể phát hành theo hai đợt để đo riêng tác động lên SM-4 — đợt 1: app iOS, Premium, giới hạn Gói, quảng cáo, CR-4, CR-8; đợt 2: Trợ lý AI, AI Ultra Plus, CR-9. `[ASSUMPTION]`
 - **Chuyển tiếp cho Hộ beta:** Hộ beta vượt giới hạn Gói Miễn phí (Thành viên, Quỹ chung, dung lượng ảnh) được xử lý theo Q5. Trong lúc chờ chốt, mặc định: Hộ beta được tặng Premium 3 tháng kể từ ngày bật giới hạn Gói; hết thời hạn thì áp FR-34 như mọi Hộ mất Gói trả phí. `[ASSUMPTION]`
@@ -955,6 +990,11 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
 - **Q-MCP-1.** Từ P3, kết nối AI qua MCP (§4.16) có gắn với Gói trả phí không (ví dụ chỉ Premium)? Bản P1 không giới hạn theo Gói.
 - **Q-MCP-2.** Có cần công cụ MCP đọc Số dư/tổng theo Kỳ tính ở máy chủ không? Bản đầu không có (spine AD-11, AD-26).
+- **Q-ADS-1.** Có mở quảng cáo cá nhân hoá cho Người dùng đồng ý riêng không? Nếu có: sửa CR-4, thêm mục đích đồng ý "quảng cáo cá nhân hoá" (spine AD-24) và cập nhật chính sách bảo mật. Mặc định đến khi chốt: mọi quảng cáo không cá nhân hoá.
+- **Q-ADM-1.** Dấu ngày dùng (FR-71, CR-11) thuộc xử lý cốt lõi (vận hành, an ninh, chống gian lận) hay cần đồng ý riêng như Analytics? Mặc định tạm: thuộc xử lý cốt lõi, nêu trong chính sách bảo mật; nếu cần đồng ý riêng thì thống kê chỉ gồm người đồng ý.
+- **Q-ADM-2.** Quà tặng và mã ưu đãi đi theo người nhận (như Gói mua, FR-33) hay gắn thẳng vào một Hộ? Mặc định tạm: đi theo người nhận, người nhận áp cho một Hộ.
+- **Q-ADM-3.** Giữ dấu ngày dùng bao lâu? Mặc định tạm: 13 tháng, rồi máy chủ xoá.
+- **Q-ADS-2.** Mã quảng cáo của Android (Advertising ID) mà SDK AdMob đọc trên Gói Miễn phí: chấp nhận (khai trong mục An toàn dữ liệu của Google Play) hay tắt hẳn? Spine AD-17 trước đây cấm thu Advertising ID; AD-32 cho riêng SDK AdMob đọc nó sau khi đồng ý, chờ chủ sản phẩm xác nhận.
 
 ## 13. Danh sách giả định
 
@@ -1013,7 +1053,11 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 **Gói trả phí và quảng cáo**
 - FR-33 — Gói ở trạng thái chưa áp khi người mua chưa chọn Hộ; Hộ được áp hai Gói hưởng Gói cao hơn; nâng Gói có hiệu lực ngay, hạ Gói từ chu kỳ thanh toán sau; người mua bị đổi thành Người xem vẫn giữ Gói cho Hộ.
 - FR-34 — Chủ hộ chọn từ 7 ngày trước hết hạn và đổi được; mặc định Người ghi vào Hộ sớm nhất giữ quyền ghi; ảnh mới bị chặn khi vượt dung lượng; Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp.
-- FR-35 — Định dạng quảng cáo (banner, toàn màn hình ngoài luồng ghi); không quảng cáo trên bản web.
+- FR-35 — Không quảng cáo trên bản web; chưa có quảng cáo cá nhân hoá kể cả khi có đồng ý (Q-ADS-1); từng con số tần suất chỉnh từ xa. Vị trí, tần suất và các lần không hiện đã chốt (11/12/2026).
+- FR-40 — Video có thưởng tối đa 3 lần mỗi ngày.
+- FR-69 — Quà tặng và mã ưu đãi đi theo người nhận (Q-ADM-2).
+- FR-70 — Cách tạo lô mã, giới hạn nhập sai.
+- FR-71 — Danh sách màn và con số của trang quản trị; không tự thu hồi khi có dấu hiệu gian lận; không hiện tên Hộ.
 - §5 — Quỹ riêng không giới hạn ở Gói Miễn phí; dung lượng ảnh và Báo cáo nâng cao theo Gói; AI Ultra Plus gồm mọi quyền lợi Premium.
 
 **Trợ lý AI**

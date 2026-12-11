@@ -1,7 +1,7 @@
 ---
 status: final
 stepsCompleted: [1, 2, 3, 4]
-scope: 'P1 chi tiết (story đầy đủ AC); FR P2/P3 chỉ liệt kê trong inventory, chưa chia story'
+scope: 'P1 chi tiết (story đầy đủ AC); FR P2/P3 chỉ liệt kê trong inventory, chưa chia story, trừ quảng cáo Gói Miễn phí (FR-35, Epic 17) và nguồn quyền lợi Gói, mã ưu đãi, trang quản trị (FR-69…FR-71, Epic 18), thêm 11/12/2026'
 inputDocuments:
   - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/prd.md
   - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/addendum.md
@@ -321,15 +321,17 @@ FR-34 [P3] Hộ mất Gói trả phí: Gói đang áp hết hạn mà không gia
   - Hạn mức Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp (00:00 giờ Việt Nam, FR-40). [ASSUMPTION]
   - Quảng cáo xuất hiện lại (FR-35).
 
-FR-35 [P3] (F11) Quảng cáo: Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá (thời điểm §9.3).
-  - Không quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong).
-  - Định dạng: banner; toàn màn hình chỉ ở điểm chuyển màn hình ngoài luồng ghi. [ASSUMPTION]
-  - Vị trí và tần suất chỉnh từ xa, không cần phát hành app (FR-36).
+FR-35 [P3] (F11) Quảng cáo: Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá (thời điểm §9.3). Vị trí, tần suất và các lần không hiện: Vuong chốt 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md); không theo Money Manager.
+  - Không quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong); màn nhập liệu (form ghi, bàn phím số, bảng chọn Danh mục, mọi form) không bao giờ có quảng cáo.
+  - Bốn vị trí: (1) Home: một thẻ native cao bằng một dòng Giao dịch dưới "Giao dịch gần đây", nhãn "QC", viền đứt, ✕ ẩn 24 giờ; không đẩy Ghi nhanh hay Period card xuống. (2) Sổ: thẻ native giữa hai khối ngày, khoảng một thẻ mỗi 8 ngày có Giao dịch, tối đa 3 mỗi Kỳ đang xem, không bao giờ trong một khối ngày. (3) Banner thích ứng ~50 dp cố định trên thanh dưới, chỉ ở Báo cáo, Tài khoản tiền, danh sách Kỳ; ẩn khi bàn phím mở và khi màn khoá app hiện. (4) Video toàn màn sau khi lưu Giao dịch **mới** từ form ghi trong app: "Đã lưu" (~0,8 giây) → về màn trước → đôi khi video, bỏ qua sau 5 giây, luôn đóng được; tối đa 1 lần mỗi 4 lần lưu, cách nhau ≥ 10 phút, tối đa 4 lần mỗi ngày; không bao giờ trong 3 ngày đầu sau khi tạo Hộ, khi "Lưu & tiếp", khi ghi từ widget / lối tắt ghi nhanh, khi nhập file, khi sửa/xoá, khi offline.
+  - Mọi thẻ quảng cáo có link "Bỏ quảng cáo" tới màn Gói (FR-33). Không tải được (bị chặn, offline) → vị trí biến mất, không chỗ trống.
+  - Chỉ tải sau đồng ý (CR-1); không đồng ý quảng cáo cá nhân hoá → không cá nhân hoá; ở P3 mọi quảng cáo không cá nhân hoá (CR-4, PRD Q-ADS-1). [ASSUMPTION]
+  - Vị trí và tần suất chỉnh từ xa, không cần phát hành app (FR-36); các con số trên là mặc định. [ASSUMPTION: chỉnh từng con số]
   - Không quảng cáo trên bản web [ASSUMPTION: tài liệu kỹ thuật chỉ nói bản web giai đoạn đầu]; không quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em không bao giờ thấy quảng cáo.
-  - Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7, CR-4).
+  - Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7, CR-4): không số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ, Thành viên.
   - Điều kiện trước khi bật: `app-ads.txt` trên website (FR-48).
 
-FR-36 [P1] Cấu hình từ xa: Chủ sản phẩm bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), tần suất quảng cáo, và đặt phiên bản app tối thiểu.
+FR-36 [P1] Cấu hình từ xa: Chủ sản phẩm bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), bật/tắt từng vị trí quảng cáo và tần suất quảng cáo (FR-35, từ P3; khoá `ads_*`, AD-32, Epic 17), và đặt phiên bản app tối thiểu.
   - App dưới phiên bản tối thiểu hiện màn hình bắt buộc cập nhật, không cho ghi tiếp.
   - Dùng thêm cho: tạm tắt Trợ lý AI khi vượt chi phí (NFR-4); mẫu nhận diện thông báo ngân hàng (backlog §9.4).
 
@@ -359,6 +361,7 @@ FR-40 [P3] Hạn mức Lượt AI theo Gói: Mỗi Hộ mỗi ngày: **Miễn ph
   - Không tính: sửa thẻ, xác nhận, bỏ; câu trả lời cho câu hỏi lại; lần gửi lỗi do hệ thống.
   - Số lượt còn lại luôn hiện trong khung trò chuyện (UJ-6: "Hộ còn 47/50 lượt hôm nay").
   - Hết lượt: báo hết, mở form ghi tay với nguyên văn câu vừa nhắn (nếu có) trong ô ghi chú, giới thiệu Gói cao hơn.
+  - Gói Miễn phí trên app mobile: tự chọn xem video có thưởng để Hộ nhận thêm Lượt AI trong ngày (mặc định +5, tối đa 3 lần/ngày [ASSUMPTION: số lần]); thưởng chỉ cộng khi máy chủ nhận xác nhận của mạng quảng cáo (SSV, AD-32, Story 17.5). Không ở web, Gói trả phí, Thành viên trẻ em. (Vuong 11/12/2026.)
   - AI Ultra Plus có ngưỡng sử dụng hợp lý (Q10); vượt thì tạm chậm lại chứ không chặn hẳn; hành vi cụ thể chốt cùng Q10. [ASSUMPTION]
   - Hạn mức chỉnh từ xa (FR-36); con số tạm thời tới khi có ước tính chi phí mỗi Lượt AI (§5).
 
@@ -470,6 +473,18 @@ FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới m
   - Chạm chỉ mở màn trong danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi); còn lại về Home; không mở web ngoài.
   - Nội dung chữ thường, giới hạn độ dài, không có dữ liệu sổ của ai; giá Gói được phép. Mọi Vai trò nhận. Thống kê (sau đồng ý) chỉ mang mã thông báo.
 
+FR-69 [P3] Nguồn quyền lợi Gói (thêm 11/12/2026; Vuong chốt: Premium miễn phí cho gia đình, quà tặng khuyến mãi, cấp và thu hồi từ trang quản trị): Gói của Hộ đến từ mua qua cửa hàng, quà tặng của OurMoney (1, 3, 12 tháng hoặc trọn đời, kèm lý do) hay mã ưu đãi; Hộ hưởng Gói cao nhất đang hiệu lực.
+  - Quà tặng và mã đi theo người nhận như Gói mua: áp cho một Hộ người đó là Chủ hộ hoặc Người ghi; rời Hộ → Hộ mất Gói đó (FR-34). [ASSUMPTION — PRD Q-ADM-2]
+  - Người vận hành thu hồi được quà tặng, mã đã đổi (gian lận); Gói mua thì hoàn tiền, thu hồi trên Google Play Console / RevenueCat.
+  - Mọi Thành viên thấy Gói, nguồn và hạn trong cài đặt Hộ.
+FR-70 [P3] Mã ưu đãi (thêm 11/12/2026): người vận hành tạo mã theo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng); Người dùng nhập mã trên web và Android để nhận Premium có thời hạn; mỗi tài khoản một mã mỗi lô; nhập sai nhiều lần bị tạm chặn; cần mạng. [ASSUMPTION cho cách làm]
+  - App iOS không có ô nhập mã và không link ra ngoài (App Store 3.1.1); iOS dùng Offer Codes của Apple.
+FR-71 [P3] Trang quản trị (thêm 11/12/2026; Vuong chốt: số người dùng, thời lượng và tần suất dùng; cấp, thu hồi Premium; thu hồi khi gian lận): bản web, chỉ người có quyền quản trị.
+  - Thống kê: Người dùng, Hộ, Người dùng mới mỗi ngày, DAU/WAU/MAU, tỷ lệ DAU/MAU, nhóm số ngày dùng trong 30 ngày, nền tảng, Premium theo nguồn; thời lượng sử dụng qua link Google Analytics (chỉ người đồng ý Analytics).
+  - Người dùng: tìm theo email; tặng Premium, thu hồi quà tặng hay mã, khoá tài khoản, chặn đổi mã.
+  - Mã ưu đãi (FR-70); dấu hiệu gian lận do máy chủ đánh dấu, xử lý tay, không tự thu hồi. [ASSUMPTION]
+  - Không bao giờ xem dữ liệu sổ hay tên Hộ; mọi thao tác ghi nhật ký không xoá được.
+
 ### NonFunctional Requirements
 
 Xuyên suốt (§6) — áp từ P1 trừ khi ghi khác:
@@ -513,6 +528,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 | CR-8 | Dữ liệu Thành viên trẻ em (FR-47): Lời mời cần đồng ý của cha mẹ/người giám hộ theo luật, lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. [ASSUMPTION: ngưỡng tuổi — Q12] | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
+| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý chờ PRD Q-ADM-1. Thêm 11/12/2026. | P3 |
 
 #### User Journeys
 
@@ -1663,6 +1679,21 @@ UX-DR452: **Bảng màu icon Danh mục** (Story 4.21; Vuong chốt 10/12/2026) 
 UX-DR453: **category-icon ba kiểu** (Story 4.21) — Theo danh mục (mặc định; họ màu của icon; không icon hoặc khoá lạ → chữ cái đầu màu slate; Chuyển khoản `swap_horiz` slate; Danh mục Chi có icon họ green → slate) · Theo loại giao dịch (Chi glyph `expense-text` trên `expense` nhạt, Thu `income-text` trên `income` nhạt, Chuyển khoản `primary` trên `primary` nhạt) · Đơn sắc (vòng đặc `surface-container-highest`, glyph `on-surface`); màu không lưu trên Danh mục, Danh mục cũ có màu ngay; trình đọc màn hình bỏ qua icon. FR-12, FR-25. (DESIGN `category-icon`)
 UX-DR454: **Cài đặt › Hiển thị › Màu icon danh mục** (S34, Story 4.21) — `settings-row` ngay sau "Chủ đề màu"; sheet (expanded: hộp thoại) ba lựa chọn radio có mô tả và hàng xem trước năm icon thật; "Theo danh mục" có nhãn "Mặc định"; chọn là áp ngay mọi màn, tiêu điểm về hàng; theo Người dùng, lưu `users/{uid}.category_icon_style` (`by_category` | `by_kind` | `mono`), đồng bộ giữa các thiết bị của người đó, không ảnh hưởng Thành viên khác; giá trị lạ → hiện Theo danh mục, không xoá; mọi Vai trò, Android và web. FR-25, FR-43. (EXPERIENCE §Danh mục bề mặt › Màu icon Danh mục)
 UX-DR455: **Nơi áp màu icon Danh mục** (Story 4.21) — mọi chỗ vẽ icon Danh mục: hàng Giao dịch (Sổ, Giao dịch gần đây, S26, S27, kết quả tìm/lọc), picker Danh mục (S11, Bộ lọc, Danh mục phí), S30 (form và bộ chọn icon), danh sách và chú giải "Chi tiết theo Danh mục" của Báo cáo, Ngân sách, Thùng rác; biểu đồ (thanh xếp chồng, chấm chú giải) giữ `chart-*` [ASSUMPTION — UX-Q28, Vuong chưa quyết]. FR-12, FR-24. (DESIGN `category-icon`, O-11)
+UX-DR466: **ad-label** (Epic 17; Vuong 11/12/2026, FR-35) — chip "QC" (en "Ad") trên mọi khung quảng cáo app tự vẽ: `label-sm` `on-surface` trên `surface-container-highest`, viền 1px `outline`, bo `rounded.sm`; token sẵn có, **không amber** (amber chỉ cho Pending sync), khác chip amber của mockup `[ASSUMPTION]`; mạng quảng cáo phải nhận chữ "QC", nếu không dùng "Quảng cáo" (DESIGN O-13). (DESIGN Components › Quảng cáo Gói Miễn phí; mockup free-plan-ads)
+UX-DR467: **ad-native-card ở Home** (Story 17.2) — một thẻ cao bằng một dòng Giao dịch (tối thiểu 64, lớn lên theo cỡ chữ), nền như khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng: icon nhà quảng cáo 40 · `ad-label` + tiêu đề `label-lg` · dòng phụ `body-sm` · nút hành động `button-secondary` · ✕ ("Ẩn quảng cáo", ẩn thẻ native 24 giờ trên máy); link "Bỏ quảng cáo" `body-sm` `primary` dưới thẻ → `/plan`. Ngay dưới "Giao dịch gần đây", trên "Số dư"; expanded: cuối cột trái; chỉ hiện khi đã tải lúc Home dựng, tải muộn không chèn `[ASSUMPTION]`; không số tiền, không icon Danh mục. (EXPERIENCE §Quảng cáo ở Gói Miễn phí ①, UX-Q34)
+UX-DR468: **ad-native-card ở Sổ › Ngày** (Story 17.2) — giữa hai khối ngày, sau khối có Giao dịch thứ 8, 16, 24 của Kỳ đang xem, tối đa 3; Kỳ < 8 ngày có Giao dịch → không thẻ `[ASSUMPTION]`; không bao giờ trong khối ngày hay trên `book-toolbar`; không ở kết quả tìm/lọc, chọn nhiều, Lịch, Tuần, Tháng, Tổng kết, Notes `[ASSUMPTION]`; không chọn được, không tính vào tổng. (EXPERIENCE §Quảng cáo ②)
+UX-DR469: **ad-banner-slot** (Story 17.3) — banner thích ứng (~50 dp, tối đa 64) cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; SDK vẽ quảng cáo, app không vẽ đè; nội dung cuộn có đệm dưới bằng chiều cao banner. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn `[ASSUMPTION]`), Sổ › Tuần, Tháng ("danh sách Kỳ", UX-Q32 `[ASSUMPTION]`). Ẩn, không giữ chỗ khi bàn phím mở, S6 phủ, chọn nhiều, tải lỗi. Expanded: cuối vùng nội dung `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo ③)
+UX-DR470: **ad-interstitial sau khi lưu** (Story 17.4) — chỉ sau khi lưu Giao dịch mới từ S11 mở trong app; `snackbar` "Đã lưu" 0,8 giây trên màn trước rồi đôi khi video toàn màn (bỏ qua sau 5 giây, luôn đóng được), về đúng màn đó. Tối đa 1 lần mỗi 4 lần lưu hợp lệ, ≥ 10 phút, ≤ 4 lần/ngày (giờ Việt Nam); chỉ khi video đã tải sẵn. Không bao giờ: 3 ngày đầu của Hộ, "Lưu & tiếp" (UX-Q33), widget và lối tắt ghi nhanh ngoài app, nhập file, sửa/xoá/sao chép/sửa hàng loạt, xác nhận đề xuất AI, offline. (EXPERIENCE §Quảng cáo ④)
+UX-DR471: **ad-rewarded-offer** (Story 17.5) — trong Trợ lý AI khi còn ≤ 1 Lượt AI hay đã hết: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + "Còn N lần hôm nay" (tối đa 3); cần mạng; "Đang xác nhận…" tới khi máy chủ xác nhận → "+5 Lượt AI cho Hộ hôm nay"; quá 60 giây → "Chưa nhận được thưởng. Thử lại sau." `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo › Video có thưởng)
+UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — chỉ app mobile, Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
+UX-DR473: **Hàng "Gói" ở S23** (Story 18.1) — `settings-row` chỉ đọc cho mọi Thành viên: "Premium · Quà tặng · đến 11/03/2027" / "trọn đời" / "Mua" / "Mã ưu đãi" / "Miễn phí"; người mua hay người nhận hiện tên Thành viên, không tên người tặng.
+UX-DR474: **S55 Gói của bạn** (Story 18.1, 18.6) — Cài đặt › Gói: Gói của Hộ đang mở; "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ …" / "Chưa áp" / "Đã thu hồi", nút "Áp cho Hộ" mở sheet chọn Hộ); hàng "Nhập mã ưu đãi" (web, Android; không có trên iOS) mở sheet có ô mã chữ in hoa và "Đổi mã"; câu lỗi cố định theo EXPERIENCE; offline nút tắt "Cần mạng".
+UX-DR475: **Khung trang quản trị** (Story 18.3) — chỉ bản web, chỉ tài khoản có claim `admin`; lối vào "Quản trị" cuối sidebar / cuối S34; ngoài shell của Hộ; thanh trên "Quản trị OurMoney" + chip môi trường (`dev` trung tính, `prod` `error-container`) + "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận; `page-layout` một cột 1200.
+UX-DR476: **Dấu ngày dùng không có giao diện** (Story 18.4) — ghi một lần mỗi ngày khi vào foreground, không chặn, không thông báo; tắt bằng `usage_markers_enabled`.
+UX-DR477: **S56 Tổng quan và `admin-stat-tile`** (Story 18.4) — ô số liệu nhãn `label-md`, số `headline-sm` chữ số bằng chiều rộng, nền `surface-container-low`, bo `rounded.md`; lưới 2 / 4 cột; biểu đồ trong `chart-frame` có dạng bảng; dòng "Số liệu đến hết ngày …"; thẻ "Thời lượng sử dụng" chỉ là link GA4 kèm giới hạn đồng ý; trống → `empty-state`.
+UX-DR478: **S57, S58 Người dùng** (Story 18.5) — tìm theo email ≥ 3 ký tự; chi tiết không có tên Hộ hay số liệu sổ; mọi hành động qua `confirm-dialog` có ô lý do bắt buộc; nguồn Mua không có Thu hồi mà có link Play Console, RevenueCat; đăng nhập lại khi phiên > 15 phút; nhật ký quản trị ở cuối.
+UX-DR479: **S59 Mã ưu đãi** (Story 18.6) — tạo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng, lý do); mã hiện một lần với "Tải CSV" và cảnh báo; chi tiết lô có lần đổi, tắt lô, tắt một mã.
+UX-DR480: **S60 Dấu hiệu gian lận** (Story 18.7) — danh sách dấu đang mở bằng câu thường; chạm → S58; "Bỏ qua" / "Đã xử lý" + ghi chú; trống → `empty-state`.
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1707,6 +1738,8 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - Chế độ tối / màu inverse; `primary-fixed-dark` chói trên nền tối — màn tối đầu tiên. Owner: Vương.
 - **UX-Q28** — Biểu đồ Báo cáo có theo màu icon Danh mục không (tạm giữ `chart-*`; DESIGN O-11). Owner: Vương. Xem lại sau Story 4.21.
 - Các thẻ khác ở chế độ tối (Period card, `account-card`, `template-chip`, `summary-strip`) chưa đổi nền như khối ngày (DESIGN O-12). Owner: Vương. Xem lại sau Story 4.20.
+- **UX-Q32, UX-Q33, UX-Q34, DESIGN O-13** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
+- **UX-Q35, PRD Q-ADM-1…Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; dấu ngày dùng thuộc xử lý cốt lõi hay cần đồng ý; quà tặng, mã đi theo người nhận hay gắn vào Hộ; giữ dấu 13 tháng. Owner: Vương. Q-ADM-1 trước khi bật `usage_markers_enabled` trên `prod`; Q-ADM-2 trước Story 18.1.
 - Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
 - Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
 - Các `[ASSUMPTION]` hành vi nhỏ khác áp quy tắc mặc định (ví dụ: fab-record chọn Tài khoản tiền dùng gần nhất; snackbar 4 giây; tiêu điểm đầu ở Huỷ; tối thiểu 8 ký tự mật khẩu; S7 chặn cả xem; Nhập chỉ Chủ hộ thấy; tối đa 4 Mẫu trên widget; Chủ hộ cũ thành Người ghi sau chuyển quyền). Owner: Vương, khi làm màn đó.
@@ -1901,14 +1934,14 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-30 | Epic 9 | Nhập từ Money Manager (D-5) |
 | FR-31 | Epic 5 (1/2), Epic 6 (2/2) | Xuất dữ liệu, xoá tài khoản/Hộ (D-3, D-4) / mở rộng xuất, xoá cho vùng riêng |
 | FR-32 | — | P2, ngoài phạm vi lần này |
-| FR-33 | — | P3, ngoài phạm vi lần này |
-| FR-34 | — | P3, ngoài phạm vi lần này |
-| FR-35 | — | P3, ngoài phạm vi lần này |
+| FR-33 | — (Epic 18, Story 18.1, 18.2: phần quyền lợi do máy chủ quyết và webhook) | P3; màn mua chưa có epic |
+| FR-34 | — (Epic 18, Story 18.1: tính lại Gói khi rời Hộ) | P3; chọn Người ghi giữ quyền chưa có epic |
+| FR-35 | Epic 17 | Quảng cáo Gói Miễn phí: nền và cổng (17.1), thẻ native Home và Sổ (17.2), banner (17.3), video sau khi lưu (17.4); thêm 11/12/2026 |
 | FR-36 | Epic 1 | Cấu hình từ xa |
 | FR-37 | — | P3, ngoài phạm vi lần này |
 | FR-38 | — | P3, ngoài phạm vi lần này |
 | FR-39 | — | P3, ngoài phạm vi lần này |
-| FR-40 | — | P3, ngoài phạm vi lần này |
+| FR-40 | — (Epic 17, Story 17.5: chỉ phần video có thưởng) | P3; hạn mức Lượt AI chưa có epic |
 | FR-41 | — | P3, ngoài phạm vi lần này |
 | FR-42 | — | P3, ngoài phạm vi lần này |
 | FR-43 | Epic 1 | Chọn ngôn ngữ giao diện |
@@ -1930,12 +1963,15 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
 | FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
 | FR-61 | Epic 12 | Thông báo chung từ OurMoney: đẩy qua topic FCM, banner Home qua Remote Config, route ưu đãi cho flash sale (Story 12.9, thêm 08/12/2026) |
+| FR-69 | Epic 18 | Nguồn quyền lợi Gói (18.1, 18.2); thêm 11/12/2026 |
+| FR-70 | Epic 18 | Mã ưu đãi (18.6) |
+| FR-71 | Epic 18 | Trang quản trị, thống kê, gian lận (18.3, 18.4, 18.5, 18.7) |
 
 **CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6; CR-10 → Epic 5.
 
 **UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8.
 
-Kiểm tra: 43 FR P1 đều có epic (39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026); 18 FR P2/P3 ghi rõ ngoài phạm vi.
+Kiểm tra: 43 FR P1 đều có epic (39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026); 18 FR P2/P3 ghi rõ ngoài phạm vi, trừ FR-35 (Epic 17, P3, thêm 11/12/2026), phần video có thưởng của FR-40 (Story 17.5) và phần quyền lợi máy chủ của FR-33, FR-34 (Epic 18); FR-69…FR-71 (P3, thêm 11/12/2026) có Epic 18.
 
 ## Epic List
 
@@ -2016,6 +2052,16 @@ Màu Thu/Chi, màn mở đầu Ngày/Lịch, độ trong suốt widget, đặt l
 ### Epic 14: Kết nối AI bên ngoài qua MCP
 Thành viên nối Claude (hoặc AI khác hỗ trợ MCP) với sổ của mình: AI đọc sổ đúng phạm vi người đó thấy và đề xuất thêm, sửa, xoá; mọi thay đổi chỉ vào sổ khi Thành viên xác nhận trong app.
 **FRs covered:** FR-58, FR-59, FR-60
+
+**P3 — Ra mắt thương mại** (thêm 11/12/2026; số 15, 16 để dành cho PR #73)
+
+### Epic 17: Quảng cáo ở Gói Miễn phí
+Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở bốn chỗ đã chốt (thẻ native ở Home và Sổ, banner ở màn xem, đôi khi video sau khi lưu), không bao giờ trong luồng ghi; Premium bỏ hết; video có thưởng cho thêm Lượt AI. Xây sau công tắc `ads_enabled` (mặc định tắt); bật trên `prod` cùng epic Gói trả phí. Epic P3 đầu tiên vì chưa có epic Gói hay Trợ lý AI (sprint-change-proposal-2026-12-11-ads.md).
+**FRs covered:** FR-35, FR-36 (khoá `ads_*`), FR-40 (video có thưởng, Story 17.5) · **CR:** CR-4, CR-8 (phần quảng cáo)
+
+### Epic 18: Nguồn quyền lợi Gói, mã ưu đãi và trang quản trị
+Gói của Hộ đến từ mua, quà tặng hay mã ưu đãi, máy chủ quyết; người vận hành có trang quản trị trên bản web để xem thống kê sử dụng, tặng và thu hồi Premium, tạo mã ưu đãi, xử lý dấu hiệu gian lận, không bao giờ thấy sổ của ai. Gia đình Vuong dùng Premium miễn phí qua quà tặng trọn đời. Làm trước khi bật quảng cáo trên `prod`.
+**FRs covered:** FR-33, FR-34 (phần máy chủ), FR-69, FR-70, FR-71 · **CR:** CR-2, CR-11
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -5317,3 +5363,453 @@ So that tôi không phải sao chép mã kết nối.
 **Given** connector trên claude.ai
 **When** thêm URL máy chủ `dev`
 **Then** Vuong kiểm tay luồng thêm connector, hỏi đọc, tạo đề xuất trên gói Claude đang dùng; ghi kết quả vào Verification của spec
+
+## Epic 17: Quảng cáo ở Gói Miễn phí
+
+Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở đúng bốn chỗ đã chốt, không bao giờ trong luồng ghi; Premium bỏ hết quảng cáo; ai muốn có thể xem một video để Hộ nhận thêm Lượt AI. Quyết định của Vuong, 11/12/2026, từ mockup [free-plan-ads](ux-designs/ux-our-money-management-2026-11-24/mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Chỉ có ở OurMoney, không theo Money Manager.
+
+**Vì sao là epic mới:** epics.md chưa có epic P3 nào, kể cả epic Gói trả phí (FR-33, FR-34) hay Trợ lý AI (FR-37…FR-42). Quảng cáo không nằm vừa epic P1 nào, nên thành epic P3 đầu tiên. Số 15 và 16 để dành cho PR #73 (Đám tiệc, Vàng).
+
+**Phụ thuộc và cổng bật trên `prod`:** mọi story xây sau công tắc `ads_enabled` (mặc định tắt) nên merge vào `main` an toàn ở P1–P2, khi port Gói (`HouseholdPlanReader`) còn luôn trả Miễn phí. Chỉ bật `ads_enabled` trên `prod` khi đủ: epic Gói trả phí (FR-33, FR-34; adapter Gói thật và màn Gói `/plan`), Thành viên trẻ em (FR-47, cờ `is_child`), `app-ads.txt` (FR-48), chính sách bảo mật có mục quảng cáo (CR-2), tài khoản AdMob và mã quảng cáo thật. Bật trên `prod` là việc "Ask Vuong". Story 17.5 cần thêm epic Trợ lý AI (bộ đếm Lượt AI, FR-40); trước đó `ads_rewarded_enabled` tắt.
+
+**FRs:** FR-35, FR-36 (khoá `ads_*`), FR-40 (video có thưởng) · **CR:** CR-1, CR-2, CR-4, CR-8 · **Kiến trúc:** AD-1, AD-5, AD-6, AD-14, AD-15, AD-17, AD-23, AD-24, AD-28, AD-29, AD-32 · **UX-DR:** UX-DR466–UX-DR472; component `ad-label`, `ad-native-card`, `ad-banner-slot`, `ad-interstitial`, `ad-rewarded-offer`, `snackbar`
+
+**Quy tắc chung của epic:** chỉ `lib/services/impl/ads/` import `google_mobile_ads` (AD-1, `tool/check_imports.dart` thêm luật này); mọi quyết định hiện hay không là hàm thuần trong `lib/domain/ads/` với đồng hồ tiêm vào; không test nào gọi AdMob thật: unit test và widget test dùng `FakeAdsService`, `integration_test` dùng `FakeAdsService` qua override provider trên Emulator; màn nhập liệu (S11, bàn phím số, bảng chọn Danh mục, mọi form) không bao giờ có quảng cáo; không bao giờ gửi số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ hay Thành viên cho mạng quảng cáo; Analytics chỉ mang `placement` và `reason`; mỗi màn có quảng cáo được kiểm ở compact và expanded; golden Windows ở story, Linux ở bước QA của epic.
+
+### Story 17.1: Nền quảng cáo: AdsService, AdMob và cổng hiện quảng cáo
+
+As a chủ sản phẩm (Vuong),
+I want một lớp quảng cáo tách khỏi phần còn lại của app, bật tắt và chỉnh được từ xa, chỉ chạy khi Hộ ở Gói Miễn phí và người dùng đã đồng ý,
+So that các story quảng cáo sau chỉ cần đặt khung, còn quy tắc riêng tư và Gói nằm một chỗ và test được.
+
+**Acceptance Criteria:**
+
+**Given** `lib/services/ads_service.dart`
+**When** khai báo port
+**Then** có interface `AdsService` đúng AD-32: `initialize`, `loadNative`, `loadBanner`, `buildView`, `preloadInterstitial`, `showInterstitial`, `showRewarded`, `dispose`; enum `AdPlacement` (`home_native`, `book_native`, `banner_reports`, `banner_accounts`, `banner_book_periods`, `interstitial_after_save`, `rewarded_ai_uses`); `AdLoadResult` và `AdShowResult` là sealed class Dart thuần; không kiểu nào của `google_mobile_ads` lọt ra ngoài `lib/services/impl/ads/` (AD-1, AD-32)
+**And** `tool/check_imports.dart` báo lỗi khi file ngoài `lib/services/impl/` import `package:google_mobile_ads`; có test cho luật này
+
+**Given** adapter `lib/services/impl/ads/admob_ads_service.dart`
+**When** chạy trên app Android
+**Then** thêm `google_mobile_ads` (kiểm phiên bản trên pub.dev lúc làm, spine §Stack ghi 9.3.0; cập nhật §Stack nếu khác); App ID AdMob vào `AndroidManifest.xml` qua `manifestPlaceholders` theo flavor; flavor `dev` luôn dùng App ID và mã quảng cáo thử của Google, `prod` dùng mã thật đặt trong cấu hình flavor (hằng lúc build, không bí mật, không ở Remote Config); SDK chỉ khởi tạo lười khi cổng (dưới đây) lần đầu cho phép; không khởi tạo ở bản web (AD-32)
+**And** `NoAdsService` dùng cho bản web và khi cổng chặn: không khởi tạo SDK, mọi lần tải trả `failed(blocked)`; `FakeAdsService` trong `test/support/` trả kết quả theo kịch bản (tải được, không có quảng cáo, offline, bị chặn, hiện, đóng, nhận thưởng) và đếm lần gọi; contract test chung chạy cho `NoAdsService` và `FakeAdsService`
+
+**Given** mọi yêu cầu quảng cáo
+**When** adapter dựng request
+**Then** request không cá nhân hoá (`npa=1`), không keyword, không content URL, không custom targeting; `maxAdContentRating` = `PG` [ASSUMPTION]; không gửi gì của sổ (FR-35, CR-4, AD-15, AD-32)
+**And** Analytics (chỉ sau đồng ý, AD-17) chỉ có `ad_shown`, `ad_closed`, `ad_failed`, `ad_remove_ads_tapped`, `ad_reward_granted` với tham số `placement` và `reason`; test kiểm không có tham số nào khác
+
+**Given** hàm thuần `adsEligibility(AdsContext)` trong `lib/domain/ads/`
+**When** đánh giá
+**Then** trả `allowed` chỉ khi đủ: `ads_enabled` bật; app mobile (không phải web); Gói của Hộ đang mở là Miễn phí (`HouseholdPlanReader`); người dùng không phải Thành viên trẻ em ở Hộ đó (`is_child`, khi FR-47 có; chưa có thì coi là không); đã có đồng ý xử lý cốt lõi (AD-24); S6 và S7 không đang hiện; ngược lại trả `blocked(lý do)` (`disabled`, `web`, `paid_plan`, `child`, `no_consent`, `locked`) (FR-35, FR-47, CR-8, AD-32)
+**And** đổi Hộ, Gói đổi (mua Premium, chuyển Gói), Vai trò hay cờ trẻ em đổi → đánh giá lại ngay; từ `allowed` sang `blocked` thì mọi quảng cáo đang hiện biến mất ở lần dựng kế tiếp và quảng cáo đã tải bị `dispose`
+
+**Given** Remote Config (qua `FeatureFlags` của Story 1.10)
+**When** thêm khoá
+**Then** có đủ khoá `ads_*` của AD-32 với mặc định đóng gói trong `featureFlagDefaults` và `remoteconfig.template.json` (test hiện có giữ hai bên bằng nhau); `ads_enabled` mặc định `false`, `ads_rewarded_enabled` mặc định `false`; hàm thuần `parseAdsConfig` đưa giá trị sai kiểu hay ngoài khoảng về mặc định và ghi một cảnh báo không có nội dung qua `ErrorReporter`; `ads_banner_screens` chỉ giữ giá trị trong `reports`, `accounts`, `book_periods` (FR-36, AD-14, AD-32)
+**And** Remote Config không mở được chỗ "không bao giờ" nào của FR-35: không khoá nào bật quảng cáo ở màn nhập liệu, web, Gói trả phí, trẻ em
+
+**Given** trạng thái quảng cáo trên máy (giờ ✕ thẻ native, bộ đếm video)
+**When** đăng xuất hoặc xoá tài khoản
+**Then** kho trạng thái quảng cáo (port `AdsStateStore`, adapter trên máy) bị dọn cùng dữ liệu trên máy của Story 1.8 (AD-15)
+
+**Given** sổ tay vận hành
+**When** story xong
+**Then** có `docs/ads.md` (tiếng Anh như `docs/firebase-environments.md`), ngắn: tạo app và mã quảng cáo trên AdMob cho `prod`; mã thử cho `dev`; `app-ads.txt` (FR-48); chặn nhóm danh mục nhạy cảm (cờ bạc, vay tiêu dùng, tiền mã hoá) [ASSUMPTION]; bật SSV cho mã video có thưởng với URL của `admobRewardCallback` (Story 17.5); bảng khoá `ads_*`; thứ tự bật trên `prod` (cổng của epic này, do Vuong làm); khai Advertising ID trong mục An toàn dữ liệu của Google Play (PRD Q-ADS-2)
+
+**Given** test
+**When** chạy
+**Then** unit test: `adsEligibility` cho từng lý do chặn và tổ hợp; `parseAdsConfig` cho mọi khoá (mặc định, sai kiểu, ngoài khoảng, `ads_banner_screens` lạ); request luôn `npa=1` (qua một hàm thuần dựng tuỳ chọn request); sự kiện Analytics chỉ có `placement`, `reason`; contract test `AdsService`; test `check_imports`. Không có widget hay màn mới nên không có golden; `integration_test` của story này: khởi động app `dev` với `FakeAdsService` và `ads_enabled` tắt → không có khung quảng cáo nào trên Home, Sổ, Báo cáo, Tài khoản (`takeScreenshot` Home)
+
+### Story 17.2: Thẻ quảng cáo native ở Trang chủ và Sổ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want quảng cáo ở Trang chủ và Sổ chỉ là một thẻ nhỏ có nhãn rõ ràng, không chen vào giữa các Giao dịch,
+So that tôi vẫn đọc sổ dễ dàng và không bao giờ nhầm quảng cáo với một khoản chi.
+
+**Acceptance Criteria:**
+
+**Given** DESIGN.md có `ad-label` và `ad-native-card` (sprint-change-proposal-2026-12-11-ads.md)
+**When** dựng widget `AdNativeCard` trong `lib/presentation/ads/`
+**Then** thẻ dùng đúng token: nền cùng khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng, cao tối thiểu 64 và lớn lên theo cỡ chữ; dòng đầu là chip `ad-label` "QC" (en "Ad") rồi tiêu đề `label-lg`; dòng phụ `body-sm` một dòng; nút hành động `button-secondary`; nút ✕ 20 (vùng chạm 48, nhãn đọc "Ẩn quảng cáo"); dưới thẻ link chữ "Bỏ quảng cáo" `body-sm` `primary` (vùng chạm 48); nội dung quảng cáo do `AdsService.buildView` dựng, app không vẽ đè lên (UX-DR466, UX-DR467, UX-DR472)
+**And** thẻ không có số tiền, icon Danh mục, tổng ngày; không chọn được ở chế độ chọn nhiều; không tính vào tổng nào
+**And** cách dựng phần quảng cáo (template nhỏ của SDK tô theo theme, hay layout native riêng trên Android) chọn trong story và ghi lại ở DESIGN O-13; mạng quảng cáo phải nhận chữ "QC", nếu không thì dùng "Quảng cáo" [ASSUMPTION]
+
+**Given** Home ở Gói Miễn phí, cổng `adsEligibility` cho phép, `ads_home_native_enabled` bật, một quảng cáo native đã tải xong lúc Home dựng
+**When** mở Home
+**Then** một `ad-native-card` nằm ngay dưới khối "Giao dịch gần đây", trên "Số dư"; expanded hai cột: cuối cột trái; không bao giờ trên Period card, "Ghi nhanh", hàng Mẫu hay "Giao dịch gần đây"; vị trí của Period card và "Ghi nhanh" ở 360 × 800 không đổi so với khi không có quảng cáo (FR-35, UX-DR467)
+**And** quảng cáo tải xong sau khi Home đã dựng thì không chèn vào lúc đó, để lần dựng Home sau [ASSUMPTION]; đang tải hay tải lỗi (`no_fill`, `offline`, `blocked`, `error`) → không có thẻ, không khung chờ, không chỗ trống, không thông báo
+
+**Given** Sổ › Ngày ở Gói Miễn phí, `ads_book_native_enabled` bật, Kỳ đang xem có N khối ngày có Giao dịch
+**When** hiện danh sách
+**Then** hàm thuần `bookAdSlots(N, cấu hình)` cho vị trí chèn sau khối thứ 8, 16, 24 (theo `ads_book_native_every_days`), tối đa 3 (theo `ads_book_native_max_per_period`); N < 8 → không thẻ; thẻ nằm giữa hai khối, cách khối trên `space-sm`, không bao giờ trong một khối hay trên `book-toolbar`; mỗi vị trí chỉ có thẻ khi quảng cáo cho vị trí đó đã tải (FR-35, UX-DR468)
+**And** kết quả tìm, lọc và chế độ chọn nhiều không có thẻ [ASSUMPTION]; Lịch, Tuần, Tháng, Tổng kết, Notes không có thẻ native; đổi Kỳ → tính lại
+
+**Given** một thẻ native đang hiện
+**When** chạm ✕
+**Then** thẻ biến mất ngay; mọi thẻ native (Home và Sổ) ẩn trên máy này trong `ads_native_dismiss_hours` giờ (mặc định 24) theo hàm thuần `nativeAdVisible(dismissedAt, now, cấu hình)`, không đồng bộ giữa các máy [ASSUMPTION]; tiêu điểm sang phần kế tiếp; Analytics `ad_closed` (FR-35, UX-DR467)
+
+**Given** một thẻ native
+**When** chạm "Bỏ quảng cáo"
+**Then** mở `/plan` qua hàm kiểm route của AD-29; màn Gói chưa có (trước epic Gói) → link không hiện [ASSUMPTION]; Analytics `ad_remove_ads_tapped` (FR-33, FR-35)
+**And** chạm nút hành động hay nội dung quảng cáo: SDK mở trang nhà quảng cáo; quay lại app thì về đúng chỗ cũ
+
+**Given** Hộ có Gói trả phí, Thành viên trẻ em, bản web, chưa đồng ý, hoặc `ads_enabled` tắt
+**When** mở Home hoặc Sổ
+**Then** không có thẻ, không link "Bỏ quảng cáo", không giữ chỗ; bố cục giống hệt khi không có tính năng này (FR-35, CR-8)
+
+**Given** trình đọc màn hình, cỡ chữ 200%, màn 360, sáng/tối, 5 chủ đề miễn phí
+**When** hiện thẻ
+**Then** thẻ đọc "Quảng cáo. <tiêu đề>. <dòng phụ>", rồi nút hành động, "Ẩn quảng cáo", "Bỏ quảng cáo"; không phải live region; chữ xuống dòng, không cắt; chữ `ad-label` đạt ≥ 4.5:1 trên nền chip và viền đứt đạt ≥ 3:1 trên nền thẻ ở mọi chủ đề miễn phí, sáng và tối (đo trong test từ theme, không thêm hàng vào hai bảng §Độ tương phản của DESIGN để `contrast_test` giữ số hàng) (NFR-11, UX-DR466)
+
+**Given** test
+**When** chạy
+**Then** unit test `bookAdSlots` (N = 0, 7, 8, 15, 16, 24, 40; cấu hình 1 và 60; max 0) và `nativeAdVisible` với đồng hồ giả (23:59 giờ, 24:00 giờ, đổi cấu hình); widget test với `FakeAdsService`: Home có thẻ đúng chỗ, tải lỗi không có chỗ trống, quảng cáo tải muộn không chèn, ✕, "Bỏ quảng cáo" ẩn/hiện, Gói trả phí và trẻ em không có thẻ, Sổ có thẻ đúng sau khối 8 và 16 và không có trong kết quả lọc, semantics, 200%; test design-md cho `ad-label` và `ad-native-card` (test hiện có của DESIGN.md không sửa); golden `AdNativeCard` và Home có thẻ, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService` tải được, `ads_enabled` bật qua `FeatureFlags` giả): Home thấy thẻ dưới "Giao dịch gần đây" (`takeScreenshot`) → Sổ với 9 ngày có Giao dịch thấy một thẻ sau khối thứ 8 (`takeScreenshot`) → ✕ → cả hai nơi hết thẻ; đổi `FakeAdsService` sang `no_fill` → không có chỗ trống (`takeScreenshot`)
+
+### Story 17.3: Banner mỏng ở Báo cáo, Tài khoản và danh sách Kỳ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want quảng cáo ở màn xem số liệu chỉ là một dải mỏng cố định phía dưới,
+So that biểu đồ và số liệu vẫn đọc đủ, và tôi không gặp quảng cáo khi đang nhập.
+
+**Acceptance Criteria:**
+
+**Given** DESIGN.md có `ad-banner-slot`
+**When** dựng `AdBannerSlot` trong `lib/presentation/ads/`
+**Then** dải cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; banner thích ứng theo bề rộng (khoảng 50 dp trên điện thoại, tối đa 64); SDK vẽ quảng cáo và nhãn của nó, app không vẽ đè (UX-DR469)
+
+**Given** Gói Miễn phí, cổng cho phép, `ads_banner_enabled` bật
+**When** mở màn gốc trong `ads_banner_screens`: Báo cáo (ba tab Báo cáo, Xu hướng, Ngân sách), Tài khoản (S24, cả đoạn Tài khoản tiền và Quỹ [ASSUMPTION]), Sổ › Tuần và Tháng (danh sách Kỳ, UX-Q32 [ASSUMPTION])
+**Then** banner hiện khi đã tải; nội dung cuộn của màn có đệm dưới bằng chiều cao banner nên hàng cuối, biểu đồ và chú giải không bị che (FR-35, UX-DR469)
+**And** không có banner ở màn nào khác: Home, Sổ › Ngày, Lịch, Tổng kết, Notes, màn con (S12, S26, S27, sửa Ngân sách), S11, mọi form, hub "Hộ và Cài đặt" và màn con, S35, Trợ lý AI
+
+**Given** banner đang hiện
+**When** bàn phím mở (ví dụ ô tìm), S6 phủ, chế độ chọn nhiều thay bottom-nav bằng `batch-action-bar`, hoặc tải lỗi
+**Then** banner ẩn và không giữ chỗ; điều đó hết thì banner hiện lại nếu còn quảng cáo đã tải; tải lỗi thì thử lại khi màn dựng lại hoặc có mạng lại, không thử liên tục [ASSUMPTION] (FR-35)
+
+**Given** expanded (máy tính bảng Android)
+**When** mở các màn trên
+**Then** banner ở cuối vùng nội dung, rộng theo cột nội dung, không dưới sidebar [ASSUMPTION]; bản web không bao giờ có banner
+
+**Given** Gói trả phí, trẻ em, web, chưa đồng ý, `ads_enabled` hoặc `ads_banner_enabled` tắt, hoặc màn không có trong `ads_banner_screens`
+**When** mở các màn trên
+**Then** không có banner, không đệm dưới thừa (FR-35)
+
+**Given** trình đọc màn hình và cỡ chữ 200%
+**When** banner hiện
+**Then** banner là một vùng đọc "Quảng cáo" rồi nội dung SDK cung cấp; thứ tự tiêu điểm: nội dung màn → banner → bottom-nav; cỡ chữ lớn không làm banner che nội dung (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** unit test hàm thuần `bannerVisible(màn, bàn phím, khoá, chọn nhiều, cấu hình)`; widget test với `FakeAdsService`: từng màn được phép có banner, màn không được phép không có, bàn phím mở thì ẩn, chọn nhiều thì ẩn, tải lỗi không chỗ trống, đệm dưới bằng chiều cao banner (hàng cuối danh sách cuộn tới được, không bị che), Gói trả phí không có; test design-md cho `ad-banner-slot`; golden Báo cáo có banner, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService`): Báo cáo có banner (`takeScreenshot`) → Tài khoản có banner → Sổ › Tháng có banner, Sổ › Ngày không có (`takeScreenshot`) → mở S11 bằng [+] → không có banner → lưu → về màn trước, banner còn
+
+### Story 17.4: Video toàn màn sau khi lưu Giao dịch mới
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want video quảng cáo chỉ thỉnh thoảng hiện sau khi tôi đã lưu xong, không bao giờ lúc đang ghi,
+So that ghi sổ vẫn nhanh, và quảng cáo không làm tôi bỏ app.
+
+**Acceptance Criteria:**
+
+**Given** hàm thuần `interstitialDecision(InterstitialState, SaveEvent, cấu hình, now)` trong `lib/domain/ads/` (AD-32)
+**When** một lần lưu xảy ra
+**Then** chỉ `SaveEvent` có `is_new`, `source = in_app_form` (S11 mở từ [+], Ghi nhanh, hàng Mẫu, tiêu đề ngày, "+ Ghi giao dịch", nút "Trả" ở S27), không `save_and_continue`, và `online` mới tính là lần lưu hợp lệ; hàm trả `show` chỉ khi đây là lần hợp lệ thứ `ads_interstitial_min_saves` (4) trở lên kể từ lần hiện trước (hay từ khi cài), đã ≥ `ads_interstitial_min_interval_minutes` (10) phút từ lần hiện trước, số lần trong ngày (giờ Việt Nam, UTC+7) < `ads_interstitial_max_per_day` (4), và Hộ đã tạo ≥ `ads_interstitial_grace_days` (3) ngày (`households/{hid}.created_at`); còn lại trả `skip(lý do)`; trạng thái mới chỉ đếm lần hợp lệ và chỉ ghi "đã hiện" khi video thật sự hiện (FR-35, UX-DR470)
+**And** không bao giờ `show` khi: sửa, xoá, sao chép rồi sửa, sửa hàng loạt; ghi từ widget, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (`source = outside_entry`, AD-28); nhập file (`import`); xác nhận đề xuất từ AI (`proposal`); offline; app ở nền; nút "Lưu & tiếp" (khi S11 có nút này, UX-Q33)
+
+**Given** lần lưu được `show` và một video đã tải sẵn (`preloadInterstitial` sau lần hiện trước và khi app vào foreground ở Gói Miễn phí)
+**When** S11 lưu xong
+**Then** form đóng như cũ, `snackbar` "Đã lưu" hiện trên màn trước trong `ads_interstitial_snackbar_ms` (800 ms), rồi `showInterstitial()`; video bỏ qua được sau 5 giây theo cài đặt mã quảng cáo, luôn có nút đóng; đóng xong ở lại đúng màn đó, snackbar không lặp lại, tiêu điểm như sau Lưu (UX-DR470)
+**And** chưa có video tải sẵn → bỏ qua lần này, không chờ, không tính là đã hiện; lần lưu ghi vào outbox xong trước khi có video, video không bao giờ chặn hay làm chậm lần ghi (AD-20)
+**And** người dùng rời màn, mở S11 lại, khoá app (S6) hay đưa app ra nền trong lúc snackbar → huỷ video lần này
+
+**Given** expanded (máy tính bảng Android), form là `record-form-panel`
+**When** lưu
+**Then** cùng quy tắc; video hiện sau khi panel đóng
+
+**Given** Gói trả phí, trẻ em, web, chưa đồng ý, `ads_enabled` hoặc `ads_interstitial_enabled` tắt
+**When** lưu
+**Then** không bao giờ có video; trạng thái không đổi (FR-35)
+
+**Given** test
+**When** chạy
+**Then** unit test `interstitialDecision` với đồng hồ giả: lần hợp lệ thứ 1–3 bỏ qua, thứ 4 hiện; lần thứ 8 nhưng mới 9 phút 59 giây → bỏ qua, 10 phút → hiện; lần thứ 5 trong ngày bị chặn, qua 00:00 giờ Việt Nam thì được (kiểm cả 23:59 và 00:00 khi máy ở múi giờ khác); Hộ tạo 2 ngày 23 giờ trước → bỏ qua, đủ 3 ngày → hiện; mỗi nguồn và cờ trong "không bao giờ" không tính và không hiện; video không tải sẵn không ghi "đã hiện"; cấu hình 1, 0 và ngoài khoảng; widget test với `FakeAdsService`: snackbar "Đã lưu" trước, video sau 800 ms, huỷ khi rời màn, không có video khi Gói trả phí; test design-md cho `ad-interstitial`; không có golden mới (SDK vẽ video)
+**And** `integration_test` (Emulator, `FakeAdsService` có video tải sẵn, đồng hồ giả, Hộ tạo 4 ngày trước): ghi 4 Giao dịch mới bằng [+] → sau lần 4 thấy snackbar rồi màn video giả (`takeScreenshot`) → đóng → về Home; ghi lần 5 ngay sau → không có video; sửa một Giao dịch → không có video; ghi từ hàng Mẫu ở chế độ offline của Emulator → không có video
+
+### Story 17.5: Video có thưởng nhận thêm Lượt AI, xác minh ở máy chủ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want tự chọn xem một video để Hộ có thêm Lượt AI trong ngày,
+So that tôi dùng Trợ lý AI nhiều hơn mà không phải mua Gói, và người gian lận không nhận được thưởng.
+
+**Phụ thuộc:** epic Trợ lý AI (FR-37…FR-40: khung trò chuyện, bộ đếm Lượt AI của Hộ). Làm story này cùng hoặc sau epic đó; trước đó `ads_rewarded_enabled` tắt.
+
+**Acceptance Criteria:**
+
+**Given** Command `startRewardedAd` viết bằng `defineCommand` (kiểm đăng nhập, `server_updated_at`, một dòng `audit_log`, log có cấu trúc)
+**When** app gọi với `hid`
+**Then** Command kiểm người gọi là Thành viên đang hoạt động của Hộ, không phải Thành viên trẻ em, Hộ ở Gói Miễn phí, `ads_rewarded_enabled` bật, và Hộ chưa nhận quá `ads_rewarded_max_per_day` (3) lần thưởng trong ngày giờ Việt Nam; rồi tạo `reward_tickets/{ticket_id}` (UUID v7; `uid`, `hid`, `purpose: ai_uses`, `amount` = `ads_rewarded_ai_uses` (5), `status: pending`, `created_at`, `expires_at` = +1 giờ) và trả `ticket_id`; sai điều kiện → lỗi có loại (`permission-denied`, `failed-precondition`, `resource-exhausted`) (FR-40, AD-5, AD-32)
+
+**Given** HTTP function `admobRewardCallback` (GET, ngoại lệ như endpoint MCP, AD-5)
+**When** AdMob gọi callback SSV
+**Then** hàm kiểm chữ ký ECDSA bằng khoá công khai của Google (cache theo `key_id`, URL khoá tiêm được để test), `ad_unit` thuộc danh sách của flavor, `custom_data` là vé `pending` chưa hết hạn, `user_id` khớp `uid` của vé, `transaction_id` chưa có trong `reward_transactions`; đủ thì trong một transaction Firestore: vé thành `granted`, tạo `reward_transactions/{transaction_id}`, cộng `amount` vào `households/{hid}/server/ai_usage/{yyyy-mm-dd}.bonus` (ngày giờ Việt Nam), ghi một dòng `audit_log` không có chữ ký hay token (AD-32)
+**And** chữ ký sai, vé lạ, hết hạn, đã `granted`, `user_id` khác, `transaction_id` lặp → không cộng gì, log có cấu trúc, vẫn trả 200 [ASSUMPTION]; gọi lại cùng `transaction_id` không cộng hai lần
+
+**Given** Rules
+**When** client đọc hay ghi `reward_tickets`, `reward_transactions`, `server/ai_usage`
+**Then** client không ghi được gì; chỉ người tạo vé đọc được vé của mình; có test Rules cho từng trường hợp (AD-6)
+
+**Given** khung Trợ lý AI ở Gói Miễn phí trên app mobile, còn ≤ 1 Lượt AI hay đã hết, `ads_rewarded_enabled` bật, Hộ còn lần thưởng hôm nay, có mạng
+**When** hiện số lượt còn lại
+**Then** có `ad-rewarded-offer`: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + dòng phụ "Còn N lần hôm nay"; không bao giờ tự mở video; offline → nút tắt kèm "Cần mạng" (FR-40, UX-DR471)
+**And** chạm → `startRewardedAd` → `showRewarded(customData: ticket_id, userId: uid)` → xem hết → "Đang xác nhận…" → nghe vé tới khi `granted` → "+5 Lượt AI cho Hộ hôm nay", số lượt còn lại tăng (đọc từ bộ đếm của Trợ lý AI); đóng sớm, lỗi hay chưa `granted` sau 60 giây → "Chưa nhận được thưởng. Thử lại sau." [ASSUMPTION]; client không bao giờ tự cộng Lượt AI
+
+**Given** Gói trả phí, trẻ em, web
+**When** mở Trợ lý AI
+**Then** không có lời mời video; Command từ chối nếu bị gọi thẳng (FR-35, FR-40, CR-8)
+
+**Given** test
+**When** chạy
+**Then** Command test `startRewardedAd` qua `firebase-functions-test` trên Firestore Emulator (Gói trả phí, trẻ em, quá 3 lần, đổi ngày giờ Việt Nam với đồng hồ giả, vé đúng hình dạng, `audit_log`); test `admobRewardCallback` với cặp khoá ECDSA sinh trong test và URL khoá giả (chữ ký đúng, sai, `key_id` lạ, vé hết hạn, `user_id` khác, `transaction_id` lặp, gọi song song cùng `transaction_id` chỉ cộng một lần); test Rules; widget test lời mời (hiện, ẩn, offline, đang xác nhận, quá 60 giây) với `FakeAdsService` và kho vé giả; test design-md cho `ad-rewarded-offer`; golden lời mời, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService` trả `earned`, một bước test gọi `admobRewardCallback` trên Emulator với chữ ký từ khoá thử thay AdMob): hết Lượt AI → thấy lời mời (`takeScreenshot`) → xem → "+5 Lượt AI" (`takeScreenshot`); không test nào gọi AdMob thật
+
+## Epic 18: Nguồn quyền lợi Gói, mã ưu đãi và trang quản trị
+
+Gói trả phí của một Hộ đến từ mua, quà tặng của OurMoney hay mã ưu đãi; người vận hành có trang quản trị trên bản web để xem thống kê sử dụng, tặng và thu hồi Premium, tạo mã ưu đãi và xử lý dấu hiệu gian lận, mà không bao giờ thấy dữ liệu sổ của gia đình nào. Quyết định của Vuong, 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md, phần B): Premium miễn phí cho gia đình Vuong, quà tặng Premium trong khuyến mãi, cấp và thu hồi từ trang quản trị; trang quản trị có số người dùng, thời lượng và tần suất dùng; thu hồi Premium khi phát hiện gian lận. Mọi chi tiết cách làm là `[ASSUMPTION]`. Chỉ có ở OurMoney, không theo Money Manager.
+
+**Vì sao là epic riêng, không gộp vào Epic 17:** Epic 17 (quảng cáo) xây sau công tắc và chỉ cần port Gói; epic này là nền quyền lợi Gói và công cụ vận hành, dùng được độc lập (tặng Premium cho gia đình khi giới hạn Gói bật) và là điều kiện để bật quảng cáo trên `prod` (không quảng cáo khi Hộ có Premium từ bất kỳ nguồn nào). Tách hai epic giữ mỗi PR của `run_epic.sh --batch` vừa sức review. Làm trước epic Gói trả phí (màn mua, FR-33); màn mua sau này chỉ thêm nguồn `store` vào mô hình của Story 18.1.
+
+**Phụ thuộc:** Epic 2 (Hộ, Thành viên, Command), Story 1.6 (đồng ý), Story 1.10 (Remote Config), Story 12.9 (port `HouseholdPlanReader`). Bật thống kê trên `prod` cần chính sách bảo mật có mục CR-11 và Vuong quyết PRD Q-ADM-1. Đặt claim `admin` trên `prod` là việc "Ask Vuong".
+
+**FRs:** FR-33 (phần quyền lợi do máy chủ quyết), FR-34, FR-69, FR-70, FR-71 · **CR:** CR-2, CR-11 · **Kiến trúc:** AD-1, AD-3, AD-5, AD-6, AD-7, AD-15, AD-17, AD-23, AD-24, AD-29, AD-33, AD-34 · **UX-DR:** UX-DR473–UX-DR480; component `settings-row`, `confirm-dialog`, `text-field`, `chart-frame`, `admin-stat-tile`, `empty-state`, `page-layout`
+
+**Quy tắc chung của epic:** mọi ghi vào nguồn Gói, mã ưu đãi và dữ liệu quản trị đi qua Command, webhook hay job (AD-5); client chỉ đọc `households/{hid}/server/plan` và nguồn của chính mình; Command quản trị kiểm claim `admin` và ghi `audit_log`; không Command quản trị nào đọc dữ liệu sổ hay tên Hộ; mọi hàm tính (Gói hiệu lực, thống kê, luật gian lận) là hàm thuần với đồng hồ tiêm vào; Command, webhook, job test trên Emulator qua `firebase-functions-test`; mỗi collection mới có test Rules; không test nào gọi RevenueCat, GA4 hay AdMob thật; mỗi màn có bố cục compact và expanded; golden Windows ở story, Linux ở bước QA.
+
+### Story 18.1: Quyền lợi Gói từ nhiều nguồn
+
+As a Thành viên của một Hộ,
+I want Hộ có Premium dù Premium đến từ mua, quà tặng hay mã ưu đãi, và thấy rõ nguồn và hạn,
+So that gia đình tôi dùng được Premium được tặng, và app luôn biết đúng Gói của Hộ.
+
+**Acceptance Criteria:**
+
+**Given** collection `entitlements/{id}` theo AD-33
+**When** máy chủ tạo hay sửa một nguồn
+**Then** document có `owner_uid`, `source` (`store` · `grant` · `promo`), `tier`, `applied_hid`, `starts_at`, `expires_at` (null chỉ với `grant`), `revoked_at`, `revoked_by`, `reason`, `store_ref`, `promo_batch_id`, `created_by`, `created_at`, `server_updated_at`; ID UUID v7; Rules: client không ghi, chỉ `owner_uid` đọc bản của mình; có test Rules (FR-69, AD-6, AD-7, AD-33)
+
+**Given** hàm thuần `effectivePlan(nguồn, now)` trong `lib/domain/plan/` và bản TypeScript trong `functions/src/plan/`
+**When** tính Gói của một Hộ
+**Then** nguồn còn hiệu lực là chưa thu hồi, `starts_at ≤ now`, `expires_at` null hoặc > now, chủ còn là Thành viên đang hoạt động; trả tier cao nhất (`ai_ultra_plus` > `premium` > `free`), bằng nhau thì hạn xa nhất (null xa nhất), kèm `source` và `expires_at` của nguồn được chọn; không nguồn nào → `free` (FR-33, FR-69)
+**And** hai bản chạy cùng bộ ca thử `test/fixtures/effective_plan_cases.json` (ít nhất: không nguồn; một grant trọn đời; grant hết hạn đúng lúc `now`; promo + store khác tier; hai nguồn cùng tier khác hạn; nguồn bị thu hồi; chủ đã rời Hộ); test Dart và test TS đọc cùng file
+
+**Given** một nguồn hay Thành viên của Hộ đổi (tạo, áp, đổi Hộ, thu hồi, hết hạn, rời Hộ, bị xoá, xoá tài khoản)
+**When** Command, webhook hay job xử lý xong
+**Then** hàm máy chủ `recomputeHouseholdPlan(hid)` ghi `households/{hid}/server/plan` (`tier`, `source`, `expires_at`, `sources` rút gọn, `server_updated_at`) trong cùng transaction; các Command Thành viên hiện có (`leaveHousehold`, `removeMember`, `deleteAccount`, `deleteHousehold`) gọi nó và đưa nguồn của người rời về chưa áp; có Command test cho từng đường (FR-34, AD-33)
+
+**Given** Command `applyEntitlement(entitlement_id, hid)` (`defineCommand`, cần mạng)
+**When** người nhận áp nguồn của mình cho một Hộ
+**Then** chỉ chủ nguồn gọi được; Hộ phải là Hộ người đó là Chủ hộ hoặc Người ghi (kể cả tạm khoá); nguồn bị thu hồi hay hết hạn bị từ chối; Hộ cũ và Hộ mới đều được tính lại; một dòng `audit_log` (FR-33, FR-69)
+**And** khi một nguồn được tạo cho người chỉ có đúng một Hộ đủ điều kiện, máy chủ tự áp; nhiều Hộ → để chưa áp
+
+**Given** app
+**When** đọc Gói
+**Then** adapter `FirestoreHouseholdPlanReader` thay `FreeHouseholdPlanReader` (Story 12.9) và adapter `ThemeEntitlement` P3 đọc `households/{hid}/server/plan` rồi chạy `effectivePlan(sources, now)` trên máy, nên Gói hết hạn đổi ngay cả khi job chưa chạy; offline dùng bản cache; chọn adapter theo Remote Config `plan_source_enabled` (mặc định `false`: vẫn luôn Miễn phí như P1–P2, để merge an toàn) (FR-25, FR-36, AD-29, AD-33)
+
+**Given** job `expireEntitlements` (theo lịch, mỗi giờ)
+**When** chạy
+**Then** mọi Hộ có nguồn vừa hết hạn từ lần chạy trước được tính lại; không xoá nguồn; chạy lại không đổi kết quả (AD-33)
+
+**Given** S23 Cài đặt Hộ và S55 Cài đặt › Gói (app Android và web)
+**When** mở
+**Then** S23 có hàng chỉ đọc "Gói" ("Premium · Quà tặng · đến 11/03/2027", "trọn đời", "Mua", "Mã ưu đãi", "Miễn phí") cho mọi Thành viên; S55 hiện Gói của Hộ đang mở và danh sách "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ <tên>" / "Chưa áp" / "Đã thu hồi"), nút "Áp cho Hộ" mở sheet chọn Hộ đủ điều kiện rồi gọi `applyEntitlement`; offline nút tắt kèm "Cần mạng"; thu hồi hiện "Đã thu hồi" + "Liên hệ hỗ trợ nếu bạn nghĩ đây là nhầm lẫn" [ASSUMPTION] (FR-33, FR-69, UX-DR473, UX-DR474)
+
+**Given** test
+**When** chạy
+**Then** unit test `effectivePlan` (Dart, đồng hồ giả, bộ ca JSON) và adapter đọc plan; TS test cùng bộ ca; Command test `applyEntitlement` và `recomputeHouseholdPlan` qua các Command Thành viên; job test `expireEntitlements` với đồng hồ giả; test Rules `entitlements` và `server/plan`; widget test S23 hàng Gói và S55 (mỗi trạng thái, offline, 200%, semantics); golden S55 compact sáng và tối
+**And** `integration_test` (Emulator, `plan_source_enabled` bật): seed một `grant` Premium 3 tháng cho người dùng thử có hai Hộ → S55 thấy "Chưa áp" (`takeScreenshot`) → "Áp cho Hộ" → chọn Hộ → S23 của Hộ đó thấy "Premium · Quà tặng" (`takeScreenshot`); chủ đề trả phí mở được ở Hộ đó
+
+### Story 18.2: Webhook RevenueCat cho Gói mua qua cửa hàng
+
+As a chủ sản phẩm,
+I want máy chủ ghi nhận mua, gia hạn, hết hạn, huỷ và hoàn tiền từ cửa hàng thành nguồn Gói `store`,
+So that Gói mua đi chung mô hình với quà tặng và mã ưu đãi, và hoàn tiền được thu hồi đúng.
+
+**Acceptance Criteria:**
+
+**Given** HTTP function `revenueCatWebhook` (POST, ngoại lệ như `mcp`, AD-5)
+**When** RevenueCat gọi
+**Then** hàm kiểm header `Authorization` bằng bí mật `REVENUECAT_WEBHOOK_SECRET` (Secret Manager), so sánh thời gian hằng; sai → 401, không ghi gì; đúng → idempotent theo `event.id` qua `revenuecat_events/{event_id}` (chỉ máy chủ) (AD-33)
+
+**Given** sự kiện hợp lệ với `app_user_id` = `uid`
+**When** loại là `INITIAL_PURCHASE`, `RENEWAL`, `PRODUCT_CHANGE`, `UNCANCELLATION`
+**Then** tạo hoặc cập nhật một nguồn `store` (`store_ref` = mã giao dịch gốc, `tier` theo entitlement RevenueCat `premium` / `ai_ultra_plus`, `expires_at` theo sự kiện), tự áp nếu người đó chỉ có một Hộ đủ điều kiện, tính lại Gói (FR-33, FR-69)
+**And** `EXPIRATION` → giữ nguồn, `expires_at` đã qua, tính lại; `CANCELLATION` không kèm hoàn tiền → chỉ ghi `will_renew: false` (vẫn hiệu lực tới hạn); `REFUND` hoặc `CANCELLATION` có hoàn tiền → `revoked_at`, `reason: store_refund`, tính lại, và tạo dấu hiệu gian lận `refund_after_use` nếu nguồn đã hiệu lực ≥ 3 ngày [ASSUMPTION] (Story 18.7 dùng); `TRANSFER` → chuyển nguồn sang `uid` mới, nguồn về chưa áp
+
+**Given** `app_user_id` không phải `uid` có thật, hay sản phẩm lạ
+**When** xử lý
+**Then** trả 200, không ghi nguồn, log có cấu trúc không có dữ liệu thanh toán; sự kiện được đánh dấu đã xử lý
+
+**Given** sổ tay vận hành
+**When** story xong
+**Then** `docs/plans.md` (tiếng Anh) ghi: cấu hình webhook RevenueCat cho `dev` và `prod`, entitlement `premium` / `ai_ultra_plus`, cách hoàn tiền hay thu hồi trên Google Play Console và RevenueCat (OurMoney không tự thu hồi Gói mua), Offer Codes của Apple cho iOS sau này
+
+**Given** test
+**When** chạy
+**Then** test HTTP function trên Emulator với payload mẫu từng loại sự kiện (ghi trong `functions/test/fixtures/revenuecat/`), bí mật sai, sự kiện lặp, `uid` lạ, gọi song song cùng `event.id`; Gói Hộ được tính lại đúng; không gọi RevenueCat thật; không có màn mới nên không widget test hay golden; `integration_test`: không có (không có giao diện; Story 18.1 đã phủ hiển thị Gói)
+
+### Story 18.3: Quyền quản trị và khung trang quản trị
+
+As a chủ sản phẩm,
+I want một trang quản trị chỉ người được cấp quyền vào được, mọi thao tác đều có nhật ký,
+So that tôi vận hành OurMoney an toàn mà không ai, kể cả tôi, xem được sổ của gia đình khác.
+
+**Acceptance Criteria:**
+
+**Given** script `tool/admin/set_admin_claim.ts` (Node 24, `firebase-admin`)
+**When** chạy `--project <id> --email <email>` (hoặc `--revoke`)
+**Then** đặt hoặc bỏ custom claim `admin: true` cho tài khoản đó, giữ các claim khác, in kết quả, ghi một dòng `audit_log` (`actor: script`); từ chối project không có trong danh sách `dev` / `prod`; README ngắn ở đầu file nói chạy trên `prod` là việc "Ask Vuong" (AD-34)
+**And** không Command hay màn nào cấp claim
+
+**Given** `defineCommand` (`functions/src/command/`)
+**When** thêm tuỳ chọn `requireAdmin` và `requireRecentAuthMinutes`
+**Then** Command có `requireAdmin` từ chối (`permission-denied`) khi token không có `admin === true`; có `requireRecentAuthMinutes: 15` thì từ chối (`unauthenticated`, lý do `reauth`) khi `auth_time` cũ hơn; mỗi lần gọi thành công ghi `audit_log` có `actor_uid`, `action`, `target`, `reason`; không có đường xoá `audit_log` (Rules từ chối, không Command xoá) (AD-5, AD-34)
+
+**Given** Rules
+**When** client đọc hay ghi `admin_stats_daily`, `admin_user_meta`, `fraud_flags`, `promo_*`, `revenuecat_events`, `audit_log`
+**Then** mọi truy cập trực tiếp bị từ chối, kể cả với token có claim `admin`; claim `admin` không mở thêm quyền đọc sổ của Hộ người đó không thuộc; có test Rules cho từng collection và cho "admin đọc `transactions` của Hộ khác bị từ chối" (AD-6, AD-34)
+
+**Given** bản web, người dùng có claim `admin`
+**When** mở app
+**Then** có mục "Quản trị" cuối sidebar (expanded) và hàng "Quản trị" cuối S34 (compact); `/admin` mở trang ngoài shell của Hộ: thanh trên "Quản trị OurMoney", chip môi trường (`dev` trung tính, `prod` `error-container`), nút "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận (màn của Story 18.4–18.7; chưa có thì `empty-state`); app làm mới ID token khi mở `/admin` (FR-71, UX-DR475)
+**And** người không có claim, app Android (UX-Q35 [ASSUMPTION]): không có lối vào; gõ `/admin` → `/home` qua `redirect` của router; có unit test cổng
+
+**Given** port `AdminApi` (`lib/services/admin_api.dart`) và adapter gọi callable (`lib/services/impl/admin/`)
+**When** trang quản trị cần dữ liệu
+**Then** mọi dữ liệu đi qua Command quản trị; `presentation/admin` không truy vấn Firestore; lỗi `reauth` mở hộp thoại đăng nhập lại rồi gọi lại một lần (AD-1, AD-34)
+
+**Given** test
+**When** chạy
+**Then** TS test `defineCommand` với `requireAdmin` / `requireRecentAuthMinutes` (không claim, claim sai kiểu, `auth_time` 14 và 16 phút) và `audit_log`; test script với Auth Emulator; test Rules; unit test cổng router; widget test khung trang (có claim, không claim, compact, expanded, semantics); golden khung trang expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` giả): tài khoản thường không thấy "Quản trị", `/admin` về Trang chủ; tài khoản có claim (đặt bằng Auth Emulator) thấy "Quản trị" → khung trang (`takeScreenshot`)
+
+### Story 18.4: Dấu ngày dùng và thống kê cho trang quản trị
+
+As a chủ sản phẩm,
+I want xem có bao nhiêu người dùng, họ dùng thường xuyên ra sao và trên nền tảng nào,
+So that tôi biết app có được dùng thật không mà không phải đọc dữ liệu của ai.
+
+**Acceptance Criteria:**
+
+**Given** app đã đăng nhập, `usage_markers_enabled` (Remote Config, mặc định `false` tới khi Vuong quyết PRD Q-ADM-1 và chính sách bảo mật có CR-11)
+**When** app vào foreground và ngày hôm nay (giờ Việt Nam) khác ngày đã ghi trên máy
+**Then** app ghi một lần: `users/{uid}.last_active_on` = `YYYY-MM-DD` và `users/{uid}/activity/{YYYY-MM}` với `days` (`arrayUnion` số ngày) và `platforms` (`arrayUnion` `android` · `web` · `ios`); không số tiền, không nội dung; offline thì ghi khi có mạng; không ghi lặp trong ngày (CR-11, AD-34, UX-DR476)
+**And** Rules: chỉ chính người đó ghi; `last_active_on` trong ±1 ngày của giờ máy chủ; `days` chỉ số 1–31; `platforms` chỉ ba giá trị; trường khác bị từ chối; có test Rules
+**And** nếu Vuong chọn "cần đồng ý riêng" ở Q-ADM-1, dấu chỉ ghi khi có đồng ý Analytics (AD-24) — viết sao cho chỉ đổi một chỗ (hàm `shouldWriteUsageMarker`)
+
+**Given** job `aggregateAdminStats` (01:00 giờ Việt Nam)
+**When** chạy cho ngày d (hôm qua)
+**Then** ghi `admin_stats_daily/{d}` đúng AD-34: `users_total`, `households_total`, `signups`, `dau`, `wau`, `mau` (truy vấn `count()` trên `last_active_on`), `stickiness`, `frequency_buckets` (1, 2–7, 8–20, 21+), `platforms`, `premium_by_source`; ghi `admin_user_meta/{uid}` cho người dùng có hoạt động; xoá `activity` cũ hơn 13 tháng (PRD Q-ADM-3); chạy lại cùng ngày cho cùng kết quả (FR-71, AD-34)
+**And** phép tính bucket và tỷ lệ là hàm thuần TS `functions/src/admin/stats.ts` với dữ liệu giả và đồng hồ giả; ngày tính theo giờ Việt Nam
+
+**Given** Command `adminGetStats(from, to)` (`requireAdmin`)
+**When** S56 Tổng quan mở
+**Then** trả các document `admin_stats_daily` trong khoảng (tối đa 90 ngày); S56 hiện các `admin-stat-tile` (Người dùng, Hộ, Người dùng mới hôm qua, DAU, WAU, MAU, DAU/MAU), biểu đồ người dùng mới 30 ngày trong `chart-frame` có dạng bảng, nhóm số ngày dùng, nền tảng, Premium theo nguồn, dòng "Số liệu đến hết ngày <d>, cập nhật lúc 01:00"; chưa có số liệu → `empty-state` (FR-71, UX-DR477)
+**And** thẻ "Thời lượng sử dụng" chỉ có câu "Xem trên Google Analytics (chỉ gồm người đã đồng ý Analytics)" và link tới GA4 của project theo flavor (hằng lúc build), mở tab mới; app không tự đo thời lượng (AD-17, AD-34)
+
+**Given** test
+**When** chạy
+**Then** unit test `shouldWriteUsageMarker` và bộ ghi dấu với đồng hồ giả (đổi ngày lúc 00:00 giờ Việt Nam khi máy ở múi giờ khác, không ghi lặp, offline); TS test hàm thống kê (bucket biên 1, 2, 7, 8, 20, 21, 30; tháng chuyển; người không hoạt động); job test trên Emulator (seed 20 người dùng với dấu khác nhau → số đúng; xoá dấu 13 tháng); test Rules `activity`; Command test `adminGetStats` (không claim bị từ chối, khoảng > 90 ngày bị cắt); widget test S56 (có số, trống, 200%, semantics của ô số); test design-md cho `admin-stat-tile`; golden S56 expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` giả trả số liệu mẫu): vào `/admin` → thấy các ô và biểu đồ (`takeScreenshot`); không gọi GA4 thật
+
+### Story 18.5: Quản trị người dùng: tặng, thu hồi Premium, khoá tài khoản
+
+As a chủ sản phẩm,
+I want tìm một người dùng, tặng Premium cho gia đình hay khách hàng, thu hồi khi gian lận và khoá tài khoản xấu,
+So that tôi tặng Premium cho gia đình và chặn lạm dụng mà không động tới sổ của ai.
+
+**Acceptance Criteria:**
+
+**Given** Command `adminSearchUsers(query)` (`requireAdmin`)
+**When** S57 tìm theo email (≥ 3 ký tự, khớp đầy đủ hoặc tiền tố, tối đa 20 kết quả)
+**Then** trả email, `uid`, ngày tạo, `last_active_on`, Gói; không liệt kê toàn bộ người dùng [ASSUMPTION]; S57 hiện danh sách `settings-row` (FR-71, UX-DR478)
+
+**Given** Command `adminGetUser(uid)` (`requireAdmin`)
+**When** mở S58
+**Then** trả email, ngày tạo, `last_active_on`, `active_days_30`, nền tảng (`admin_user_meta`), trạng thái khoá (Admin Auth), cờ chặn đổi mã, các Hộ (ID rút gọn, Vai trò, số Thành viên; **không** tên Hộ), nguồn Gói (nguồn, tier, hạn, Hộ đang áp, lý do), dấu hiệu gian lận đang mở, 20 dòng `audit_log` gần nhất về người này; Command test kiểm nó không đọc collection sổ nào (FR-71, AD-34)
+
+**Given** S58, admin chọn "Tặng Premium" (1 · 3 · 12 tháng · trọn đời) và nhập lý do (bắt buộc, ≤ 200 ký tự)
+**When** xác nhận trong `confirm-dialog`
+**Then** `adminGrantPlan(uid, tier: premium, duration, reason)` (`requireAdmin`, `requireRecentAuthMinutes: 15`) tạo nguồn `grant` (`expires_at` null với trọn đời), tự áp nếu người đó có đúng một Hộ đủ điều kiện, tính lại Gói, ghi `audit_log`; người nhận thấy nguồn ở S55 và Hộ có Premium trong vòng 1 phút (FR-69, FR-71)
+
+**Given** một nguồn `grant` hoặc `promo` đang hiệu lực
+**When** admin chọn "Thu hồi" + lý do
+**Then** `adminRevokeEntitlement(entitlement_id, reason)` đặt `revoked_at`, `revoked_by`, `reason`, tính lại Gói, ghi `audit_log`; Hộ về nguồn còn lại hay Miễn phí theo FR-34 (FR-69, FR-71)
+**And** nguồn `store` không có nút Thu hồi; thay bằng link "Mở Google Play Console" và "Mở RevenueCat" (URL hằng theo flavor); Command từ chối thu hồi `store` (`failed-precondition`)
+
+**Given** S58
+**When** admin chọn "Khoá tài khoản" / "Mở khoá" hoặc "Chặn đổi mã" / "Bỏ chặn" + lý do
+**Then** `adminSetUserDisabled(uid, disabled, reason)` gọi Admin Auth `updateUser({disabled})` và thu hồi refresh token khi khoá; `adminSetRedeemBlocked(uid, blocked, reason)` ghi cờ trên `admin_user_meta/{uid}` mà `redeemCode` đọc; cả hai ghi `audit_log`; không xoá dữ liệu; admin không khoá được chính mình (FR-71, AD-34)
+
+**Given** phiên đăng nhập của admin cũ hơn 15 phút
+**When** gọi một thao tác thay đổi
+**Then** hộp thoại đăng nhập lại, rồi gọi lại một lần; huỷ → không làm gì (AD-34)
+
+**Given** test
+**When** chạy
+**Then** Command test trên Emulator (Auth Emulator + Firestore Emulator): mỗi Command với không claim, `auth_time` cũ, đối tượng lạ, lý do trống, thu hồi `store` bị từ chối, tự khoá mình bị từ chối, `audit_log` đúng, Gói được tính lại, không đọc collection sổ; widget test S57, S58 (mỗi trạng thái nguồn, hành động, hộp thoại lý do, đăng nhập lại); golden S58 expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` thật gọi Command trên Emulator, admin đặt claim bằng Auth Emulator): tìm người dùng thử → S58 (`takeScreenshot`) → "Tặng Premium" 3 tháng + lý do → hàng nguồn mới (`takeScreenshot`) → "Thu hồi" → "Đã thu hồi"; đăng nhập bằng người dùng thử → S23 của Hộ đó về "Miễn phí"
+
+### Story 18.6: Mã ưu đãi: tạo lô và đổi mã
+
+As a chủ sản phẩm,
+I want tạo một lô mã Premium cho đợt khuyến mãi, và người dùng nhập mã trong app để nhận Premium,
+So that tôi tặng Premium hàng loạt mà mã không bị đoán hay dùng lặp.
+
+**Acceptance Criteria:**
+
+**Given** S59, admin nhập tiền tố (2–8 chữ A–Z), số mã (1–10.000), thời hạn (1 · 3 · 12 tháng), hạn đổi, số lần dùng mỗi mã (mặc định 1), lý do
+**When** "Tạo lô"
+**Then** `adminCreatePromoBatch` (`requireAdmin`, `requireRecentAuthMinutes: 15`) tạo `promo_batches/{batch_id}` và từng `promo_codes/{code_hmac}` (HMAC-SHA256 với `PROMO_CODE_PEPPER` trong Secret Manager; không lưu mã gốc); mã dạng `PREFIX-XXXX-XXXX-XXXX` (Crockford base32, 60 bit ngẫu nhiên từ `crypto.randomBytes`); trả mã gốc **một lần**; S59 hiện chúng với "Tải CSV" và cảnh báo "Mã chỉ hiện một lần"; ghi `audit_log` không chứa mã (FR-70, AD-33, UX-DR479)
+
+**Given** S59
+**When** xem lô, "Tắt lô", hoặc dán một mã rồi "Tắt mã"
+**Then** `adminListPromoBatches` trả số đã đổi và danh sách lần đổi (email, thời điểm); `adminSetPromoDisabled(batch_id | code, reason)` đặt `disabled_at`; mã đã đổi trước đó không bị thu hồi (thu hồi từng nguồn ở S58) (FR-70)
+
+**Given** người dùng ở S55 trên bản web hoặc app Android, có mạng
+**When** nhập mã (tự viết hoa, bỏ khoảng trắng và gạch) và "Đổi mã"
+**Then** `redeemCode(code, device_hash, hid?)` kiểm App Check trong handler (thiếu hay sai → đếm một lần thất bại cho Story 18.7, từ chối), chuẩn hoá → HMAC, kiểm lô còn hạn và chưa tắt, mã chưa tắt và còn lượt, người gọi chưa đổi mã nào trong lô, người gọi không bị chặn; giới hạn 5 lần mỗi giờ theo `uid`, 10 lần mỗi ngày theo `device_hash` [ASSUMPTION]; đủ thì trong một transaction: tăng `uses`, tạo `promo_redemptions` và nguồn `promo` (`expires_at` = bây giờ + thời hạn), tự áp nếu được, tính lại Gói, `audit_log` (FR-69, FR-70, AD-33)
+**And** kết quả hiện đúng câu của EXPERIENCE: thành công "Đã nhận Premium 3 tháng cho Hộ <tên>" hoặc "Chọn Hộ để áp"; lỗi `invalid` "Mã không đúng", `expired` "Mã đã hết hạn", `used_up` "Mã đã dùng hết lượt", `already_redeemed` "Bạn đã dùng một mã của đợt này", `blocked` "Tài khoản này không đổi được mã", `rate_limited` "Bạn thử quá nhiều lần. Thử lại sau 1 giờ"; không câu nào lộ mã khác có tồn tại; offline nút tắt "Cần mạng" (UX-DR474)
+**And** `device_hash` = HMAC của `deviceId` (của `users/{uid}/devices`) do máy chủ tính lại từ `deviceId` gửi lên, không tin giá trị băm từ client [ASSUMPTION]
+
+**Given** app iOS (khi có)
+**When** mở S55
+**Then** không có hàng "Nhập mã ưu đãi" và không có link ra ngoài để đổi mã (App Store 3.1.1); Gói đổi ở nơi khác vẫn hiện; ghi chú cho epic iOS: ưu đãi trên iOS dùng Offer Codes của Apple (FR-70)
+
+**Given** test
+**When** chạy
+**Then** TS test sinh mã (định dạng, không trùng trong 10.000, chuẩn hoá) và HMAC; Command test trên Emulator: tạo lô (không claim, quá 10.000, lý do trống, `audit_log` không có mã), đổi mã cho từng lỗi, giới hạn tần suất với đồng hồ giả, hai người đổi song song mã còn 1 lượt chỉ một người được, App Check thiếu bị đếm; test Rules `promo_*`; widget test sheet đổi mã (mọi câu lỗi, offline, chuẩn hoá đầu vào, iOS không có hàng) và S59 (tạo, mã hiện một lần, tắt); golden sheet đổi mã compact và S59 expanded, sáng và tối
+**And** `integration_test` (Emulator): admin tạo lô 2 mã (`takeScreenshot` mã hiện một lần) → người dùng thử đổi mã thứ nhất ở S55 → "Đã nhận Premium" và S23 có "Premium · Mã ưu đãi" (`takeScreenshot`) → đổi mã thứ hai cùng lô → "Bạn đã dùng một mã của đợt này"
+
+### Story 18.7: Dấu hiệu gian lận và xử lý tay
+
+As a chủ sản phẩm,
+I want máy chủ tự đánh dấu hành vi đáng ngờ quanh mã ưu đãi và hoàn tiền, còn tôi quyết định xử lý,
+So that tôi thu hồi Premium khi có gian lận mà không phạt nhầm ai tự động.
+
+**Acceptance Criteria:**
+
+**Given** luật dấu hiệu là hàm thuần TS (`functions/src/admin/fraud.ts`) với đồng hồ giả
+**When** `redeemCode`, `revenueCatWebhook` hay một Command bị giới hạn bởi Gói xử lý
+**Then** tạo `fraud_flags/{id}` (`kind`, `uid`, `evidence` chỉ số đếm và ID, `status: open`, `created_at`) khi: `shared_device` ≥ 3 tài khoản đổi mã từ cùng `device_hash` trong 30 ngày; `redeem_burst` ≥ 5 lần đổi trong 10 phút của một `uid`; `app_check_failures` ≥ 3 lần App Check thất bại khi đổi mã trong 24 giờ; `refund_after_use` (Story 18.2); `plan_mismatch` một Command nhận Gói client khai khác Gói máy chủ; không tạo trùng khi đã có dấu `open` cùng `kind` và `uid`; ngưỡng [ASSUMPTION] (FR-71, AD-34)
+**And** không dấu nào tự thu hồi, tự khoá hay tự chặn
+
+**Given** S60 (`adminListFraudFlags`, `requireAdmin`)
+**When** mở
+**Then** danh sách dấu đang mở: câu thường theo loại ("3 tài khoản đổi mã từ cùng một thiết bị"), email người dùng, thời điểm, số đếm; chạm → S58 của người đó, nơi có các hành động của Story 18.5 (UX-DR480)
+**And** "Bỏ qua" hoặc "Đã xử lý" + ghi chú (bắt buộc) → `adminResolveFraudFlag(id, status, note)` đổi `status`, ghi `resolved_by`, `audit_log`; trống → `empty-state` "Không có dấu hiệu nào đang mở"
+
+**Given** test
+**When** chạy
+**Then** TS unit test từng luật ở ngưỡng (2 và 3 tài khoản, 4 và 5 lần, 30 ngày biên, không tạo trùng); Command test `adminListFraudFlags`, `adminResolveFraudFlag` (không claim, ghi chú trống, `audit_log`); test Rules `fraud_flags`; widget test S60 (có dấu, trống, xử lý, 200%); golden S60 expanded sáng và tối
+**And** `integration_test` (web, Emulator): ba tài khoản thử đổi mã với cùng `deviceId` → S60 có một dấu `shared_device` (`takeScreenshot`) → chạm → S58 → thu hồi nguồn `promo` + "Đã xử lý" → dấu biến khỏi danh sách
