@@ -8,6 +8,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { AUDIT_LOG_COLLECTION, auditLogDocument } from '../command/audit_log.ts';
 import { hasPermission } from '../command/household_access.ts';
+import { runeLength } from '../commands/request_checks.ts';
 import type { McpContext } from './auth.ts';
 import { dayNumber, McpToolInputError } from './read_tools.ts';
 
@@ -160,7 +161,7 @@ function checkDateTimeAndNote(fields: Fields): void {
   if (fields.occurred_time !== null && !TIME.test(fields.occurred_time)) {
     throw new McpToolInputError('time must be HH:MM, 24 hours.');
   }
-  if (fields.note.length > MAX_NOTE_LENGTH) {
+  if (runeLength(fields.note) > MAX_NOTE_LENGTH) {
     throw new McpToolInputError(`note is at most ${MAX_NOTE_LENGTH} characters.`);
   }
 }
