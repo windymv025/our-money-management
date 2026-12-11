@@ -145,7 +145,7 @@ h2{font-size:24px;font-weight:700;margin:56px 0 6px;letter-spacing:-.01em}
 <body>
 
 <h1>OurMoney · Đề xuất giao diện “Calm Layers”</h1><p class="lead" style="color:#223A5E;font-weight:700">Vuong chốt 11/12/2026: nền C “Xám trung tính” (sáng #F2F2F5 · thẻ #FFFFFF) và 2 “Than trung tính” (tối #111214 · thẻ #1C1D21), giống iOS/Samsung; chủ đề màu chỉ đổi màu nhấn; font Inter.</p>
-<p class="lead">Phong cách: <b>Minimalism &amp; Clean UI kiểu “soft layered”</b>, gần với Revolut, Monzo, Apple Wallet và bộ Cài đặt của iOS. Ba tầng rõ ràng: <b>nền xám lạnh</b>, <b>thẻ trắng</b> chứa mọi nhóm nội dung, và <b>ô nhập lõm, nền xám</b> nằm trong thẻ. Nút là khối đặc hoặc khối tông màu, không bao giờ chỉ có viền, nên nhìn ra ngay đâu là nút, đâu là ô nhập, đâu là nền. Mỗi màn chỉ có <b>một con số chính</b>. Điểm nhấn riêng của OurMoney: <b>thẻ hero xanh navy với viền mảnh màu vàng champagne</b> ở Trang chủ, Tài khoản tiền và Chi tiết Giao dịch.</p>
+<p class="lead">Phong cách: <b>Minimalism &amp; Clean UI kiểu “soft layered”</b>, gần với Revolut, Monzo, Apple Wallet và bộ Cài đặt của iOS. Ba tầng rõ ràng: <b>nền xám trung tính</b>, <b>thẻ trắng</b> chứa mọi nhóm nội dung, và <b>ô nhập lõm, nền xám</b> nằm trong thẻ. Nút là khối đặc hoặc khối tông màu, không bao giờ chỉ có viền, nên nhìn ra ngay đâu là nút, đâu là ô nhập, đâu là nền. Mỗi màn chỉ có <b>một con số chính</b>. Điểm nhấn riêng của OurMoney: <b>thẻ hero xanh navy với viền mảnh màu vàng champagne</b> ở Trang chủ, Tài khoản tiền và Chi tiết Giao dịch.</p>
 
 <h2>1. Rà soát hiện trạng (216 ảnh test của PR #80, cộng ảnh web anh gửi)</h2>
 <div class="issue">
@@ -161,10 +161,10 @@ h2{font-size:24px;font-weight:700;margin:56px 0 6px;letter-spacing:-.01em}
 
 <h2>2. Nguyên tắc thiết kế</h2>
 <div class="pr">
-  <div class="card"><h3>① Ba tầng, không có tầng thứ tư</h3><p>Nền <code>#EDF0F5</code>, thẻ <code>#FFFFFF</code> có viền 6% cộng bóng mềm, ô nhập <code>#F1F3F7</code> lõm trong thẻ. Thẻ tách khỏi nền khoảng 1,13:1 nhờ cả tông màu, viền lẫn bóng, chứ không chỉ dựa vào bóng.</p></div>
+  <div class="card"><h3>① Ba tầng, không có tầng thứ tư</h3><p>Nền <code>#F2F2F5</code>, thẻ <code>#FFFFFF</code> có viền 6% cộng bóng mềm, ô nhập <code>#F2F2F5</code> lõm trong thẻ. Thẻ tách khỏi nền khoảng 1,13:1 nhờ cả tông màu, viền lẫn bóng, chứ không chỉ dựa vào bóng.</p></div>
   <div class="card"><h3>② Mọi nhóm thông tin nằm trong thẻ</h3><p>Danh sách theo kiểu “inset grouped”: tiêu đề nhóm nhỏ, màu xám, nằm <i>ngoài</i> thẻ; các hàng nằm <i>trong</i> thẻ, ngăn bằng đường kẻ mảnh thụt lề. Áp dụng cho Cài đặt, Chi tiết, Danh mục và Ngân sách.</p></div>
   <div class="card"><h3>③ Nút ra nút, ô ra ô</h3><p>Nút chính: navy đặc, có bóng. Nút phụ: nền tông navy nhạt, không viền. Nút nguy hiểm: nền hồng nhạt, chữ đỏ. Ô nhập: nền xám, không viền; khi được chọn thì chuyển nền trắng và có viền navy. Bỏ hẳn nút chỉ có viền.</p></div>
-  <div class="card"><h3>④ Chữ tương phản cao mà không chói</h3><p>Chữ chính <code>#141A24</code> (≈16:1), chữ phụ <code>#3F4856</code> (≈9:1), meta <code>#566070</code> (≈6,4:1 trên thẻ). Tiêu đề nhóm nằm trên nền xám dùng <code>#384150</code> đậm 700 (≈8,6:1 trên nền). Mọi chữ, kể cả chữ nhỏ, tối thiểu 5,5:1 — vượt AA, gần AAA. Không dùng đen tuyền trên trắng tuyền làm nền toàn màn: nền xám lạnh giảm chói, thẻ trắng chỉ chiếm vùng nội dung.</p></div>
+  <div class="card"><h3>④ Chữ tương phản cao mà không chói</h3><p>Chữ chính <code>#141A24</code> (≈16:1), chữ phụ <code>#3C3C44</code> (≈9:1), meta <code>#5C5C66</code> (≈6,4:1 trên thẻ). Tiêu đề nhóm nằm trên nền xám dùng <code>#3A3A42</code> đậm 700 (≈8,6:1 trên nền). Mọi chữ, kể cả chữ nhỏ, tối thiểu 5,5:1 — vượt AA, gần AAA. Không dùng đen tuyền trên trắng tuyền làm nền toàn màn: nền xám trung tính giảm chói, thẻ trắng chỉ chiếm vùng nội dung.</p></div>
   <div class="card"><h3>⑤ Một con số chính, một điểm nhấn</h3><p>Mỗi màn chỉ có một số lớn (34px, đậm 800), các số khác dùng 15px đậm 700. Thẻ hero navy có viền vàng champagne là dấu ấn riêng, chỉ dùng cho “con số của màn” để không bị loãng.</p></div>
   <div class="card"><h3>⑥ Một kiểu bộ chọn, thao tác theo thói quen</h3><p>Một bộ chọn dạng rãnh xám có miếng trắng nổi, dùng cho mọi chỗ chọn chế độ (Chi/Thu, Ngày/Tuần, Tài khoản tiền/Quỹ). Tab gạch chân chỉ dùng cho tab cấp trang. Vị trí nút cố định: hành động chính luôn ở góc dưới hoặc cuối thẻ.</p></div>
 </div>
@@ -185,17 +185,17 @@ h2{font-size:24px;font-weight:700;margin:56px 0 6px;letter-spacing:-.01em}
   </div>
   <div>
     <div class="sw">
-      <div style="background:#EDF0F5">Nền<br>#EDF0F5</div>
+      <div style="background:#F2F2F5">Nền<br>#F2F2F5</div>
       <div style="background:#fff">Thẻ<br>#FFFFFF</div>
-      <div style="background:#F1F3F7">Ô nhập<br>#F1F3F7</div>
+      <div style="background:#F2F2F5">Ô nhập<br>#F2F2F5</div>
       <div style="background:#E7EDF6;color:#223A5E">Nút phụ<br>#E7EDF6</div>
       <div style="background:#223A5E;color:#fff">Primary<br>#223A5E</div>
       <div style="background:#FCE8EC;color:#B4234A">Nguy hiểm<br>#FCE8EC</div>
     </div>
     <div class="sw">
       <div style="background:#141A24;color:#fff">Chữ chính<br>#141A24</div>
-      <div style="background:#3F4856;color:#fff">Chữ phụ<br>#3F4856</div>
-      <div style="background:#566070;color:#fff">Meta<br>#566070</div><div style="background:#384150;color:#fff">Tiêu đề nhóm<br>#384150</div>
+      <div style="background:#3C3C44;color:#fff">Chữ phụ<br>#3C3C44</div>
+      <div style="background:#5C5C66;color:#fff">Meta<br>#5C5C66</div><div style="background:#3A3A42;color:#fff">Tiêu đề nhóm<br>#3A3A42</div>
       <div style="background:#C8A96A;color:#141A24">Champagne<br>#C8A96A</div>
       <div style="background:#0D1117;color:#E8ECF2">Nền tối<br>#0D1117</div>
       <div style="background:#171C24;color:#E8ECF2">Thẻ tối<br>#171C24</div>
@@ -235,7 +235,7 @@ h2{font-size:24px;font-weight:700;margin:56px 0 6px;letter-spacing:-.01em}
 </div></div></div>
 
 <!-- Transaction detail -->
-<div><div class="cap"><b>B.</b> Chi tiết Giao dịch (S8)</div><div class="pair">
+<div><div class="cap"><b>B.</b> Chi tiết Giao dịch (S12)</div><div class="pair">
 <div class="before"><img src="calm-layers/22b-transaction-detail.png"></div>
 <div class="phone"><div class="status"></div>
  <div class="appbar"><div class="ib solid">←</div><div class="t">Chi tiết</div><div class="ib">⧉</div></div>
