@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-11-2026 02:12
+last_updated: 12-11-2026 12:00
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -190,6 +190,24 @@ development_status:
   14-4-hộp-đề-xuất-từ-ai-và-xác-nhận-vào-sổ: backlog
   14-5-kết-nối-từ-claude-ai-bằng-oauth: backlog
   epic-14-retrospective: optional
+
+  epic-17: backlog
+  17-1-nền-quảng-cáo-adsservice-admob-và-cổng-hiện-quảng-cáo: backlog
+  17-2-thẻ-quảng-cáo-native-ở-trang-chủ-và-sổ: backlog
+  17-3-banner-mỏng-ở-báo-cáo-tài-khoản-và-danh-sách-kỳ: backlog
+  17-4-video-toàn-màn-sau-khi-lưu-giao-dịch-mới: backlog
+  17-5-video-có-thưởng-nhận-thêm-lượt-ai-xác-minh-ở-máy-chủ: backlog
+  epic-17-retrospective: optional
+
+  epic-18: backlog
+  18-1-quyền-lợi-gói-từ-nhiều-nguồn: backlog
+  18-2-webhook-revenuecat-cho-gói-mua-qua-cửa-hàng: backlog
+  18-3-quyền-quản-trị-và-khung-trang-quản-trị: backlog
+  18-4-dấu-ngày-dùng-và-thống-kê-cho-trang-quản-trị: backlog
+  18-5-quản-trị-người-dùng-tặng-thu-hồi-premium-khoá-tài-khoản: backlog
+  18-6-mã-ưu-đãi-tạo-lô-và-đổi-mã: backlog
+  18-7-dấu-hiệu-gian-lận-và-xử-lý-tay: backlog
+  epic-18-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2

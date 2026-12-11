@@ -2,7 +2,7 @@
 title: OurMoney — DESIGN
 status: final
 created: 2026-11-24
-updated: 2026-12-10
+updated: 2026-12-11
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -1072,6 +1072,86 @@ components:
     closeIconColor: '{colors.on-surface-variant}'
     minTouchTarget: '{spacing.min-touch-target}'
     focus: '{components.focus-ring}'
+  ad-label:
+    # "QC" label of every ad slot we draw (FR-35, P3; sprint-change-proposal-2026-12-11-ads.md, Epic 17,
+    # UX-DR466). Existing tokens only, no new colour: the amber chip of the mockup is not used, because
+    # amber is only for Pending sync (Do's and Don'ts). [ASSUMPTION]
+    text: QC
+    textEn: Ad
+    background: '{colors.surface-container-highest}'
+    foreground: '{colors.on-surface}'
+    border: '{colors.outline}'
+    borderWidth: 1px
+    typography: '{typography.label-sm}'
+    radius: '{rounded.sm}'
+    padding: '0 {spacing.space-xs}'
+  ad-native-card:
+    # Native ad on Home (below "Giao dịch gần đây") and in Book > Ngày (between day groups), Story 17.2,
+    # UX-DR467, UX-DR468. The size of one transaction row so it never pushes content down; the dashed
+    # border and the QC label keep it from being read as a transaction. Existing tokens only.
+    background: '{colors.surface-container-lowest}'
+    backgroundDark: '{colors.surface-container}'      # same surface as the dark day-group block (Story 4.20)
+    border: '{colors.outline}'
+    borderStyle: dashed
+    borderWidth: 1px
+    radius: '{rounded.md}'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    gap: '{spacing.space-sm-md}'
+    minHeight: 64px                            # one transaction row; grows with text scale, never a fixed height
+    shadow: '{elevation.level-0}'
+    marginTop: '{spacing.space-sm}'
+    mediaSize: 40px                            # advertiser icon
+    mediaRadius: '{rounded.DEFAULT}'
+    label: '{components.ad-label}'             # before the headline, on the first line
+    headlineTypography: '{typography.label-lg}'
+    headlineColor: '{colors.on-surface}'
+    bodyTypography: '{typography.body-sm}'
+    bodyColor: '{colors.on-surface-variant}'
+    bodyMaxLines: 1
+    callToAction: '{components.button-secondary}'
+    closeIcon: close                           # hides native ads on this device for ads_native_dismiss_hours
+    closeIconSize: 20px
+    closeIconColor: '{colors.on-surface-variant}'
+    removeAdsTypography: '{typography.body-sm}'   # "Bỏ quảng cáo" text link under the card, opens the plan screen
+    removeAdsColor: '{colors.primary}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    focus: '{components.focus-ring}'
+  ad-banner-slot:
+    # Frame of the anchored adaptive banner just above bottom-nav, only on Báo cáo, Tài khoản and
+    # Sổ > Tuần, Tháng (Story 17.3, UX-DR469). The SDK draws the ad and its own attribution; we never
+    # draw over it. Height follows the adaptive banner for the width (about 50 dp on phones).
+    background: '{colors.surface-container-low}'
+    borderTop: '{colors.outline-variant}'
+    borderTopWidth: 1px
+    maxHeight: 64px
+    contentInset: banner                       # the screen's scroll view gets bottom padding = banner height
+    hiddenWhen: [keyboard-open, app-lock, load-failed]
+  ad-interstitial:
+    # Full-screen video after saving a new transaction (Story 17.4, UX-DR470). The SDK draws the ad; the
+    # app only sets the order: the existing snackbar "Đã lưu" first, back on the previous screen, then
+    # sometimes the ad. No colour or typography of our own.
+    before: '{components.snackbar}'
+    beforeDurationMs: 800                      # remote: ads_interstitial_snackbar_ms
+    skipAfterSeconds: 5                        # AdMob ad unit setting; the close button is always there
+  ad-rewarded-offer:
+    # Optional "watch a video for +5 Lượt AI" offer in the AI assistant (Story 17.5, UX-DR471). Existing tokens.
+    button: '{components.button-secondary}'
+    icon: smart_display
+    captionTypography: '{typography.body-sm}'
+    captionColor: '{colors.on-surface-variant}'
+  admin-stat-tile:
+    # One aggregate number on the admin dashboard S56 (FR-71, Epic 18, UX-DR477). Existing tokens only.
+    background: '{colors.surface-container-low}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-md}'
+    minHeight: 88px
+    labelTypography: '{typography.label-md}'
+    labelColor: '{colors.on-surface-variant}'
+    valueTypography: '{typography.headline-sm}'
+    valueColor: '{colors.on-surface}'
+    captionTypography: '{typography.body-sm}'
+    captionColor: '{colors.on-surface-variant}'
+    numerals: tabular-nums
   batch-action-bar:
     background: '{colors.surface-container-highest}'
     foreground: '{colors.on-surface}'
@@ -1579,6 +1659,18 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **widget** (Android) — nền `{colors.surface-container-lowest}` với độ trong suốt Người dùng chọn; nút theo kiểu quick-record-button mới: Chi là nút chính `{colors.primary}` / `{colors.on-primary}`, Thu và Chuyển khoản là nút phụ có viền `{colors.outline}`, chữ `{colors.primary}`; màu lấy từ chủ đề màu đang chọn mà app ghi vào kho widget, không màu Thu/Chi `[Vuong xác nhận 08/12]`; ở 4×1 nhãn có thể rút gọn "Chi" / "Thu" / "Chuyển khoản" nếu không đủ chỗ `[Vuong xác nhận 08/12]`; khi khoá app bật, vùng số hiện "Mở khoá để xem".
 - **Lối tắt ghi nhanh ngoài app** (Android: thông báo ghi nhanh S44, ô Cài đặt nhanh S45, lối tắt biểu tượng app S46; `shortcuts` của bản web) — hệ thống vẽ khung, app chỉ chọn icon và chữ. Icon nhỏ của thông báo và icon ô Cài đặt nhanh: glyph Material Symbols Rounded đơn sắc (trắng trên nền trong suốt, theo quy định của Android), dùng `edit_square` `[ASSUMPTION]`. Nút của thông báo: chỉ chữ ("Chi", "Thu", "Chuyển khoản"). Icon lối tắt biểu tượng app: glyph Rounded của loại (`remove` Chi, `add` Thu, `swap_horiz` Chuyển khoản) màu `{colors.on-primary-container}` trên vòng tròn `{colors.primary-container}`, cùng kiểu adaptive icon; bản web dùng PNG 96×96 cùng hình `[ASSUMPTION]`. Không màu Thu/Chi trên các bề mặt này vì hệ thống có thể đổi màu. Các bề mặt này **không** theo `quick-record-button`: hệ thống vẽ nút, app không đặt màu nền hay viền.
 
+**Quảng cáo Gói Miễn phí (P3, Epic 17)** — [free-plan-ads](mockups/free-plan-ads.html) (chế độ tối; Vuong chốt vị trí và tần suất 11/12/2026, sprint-change-proposal-2026-12-11-ads.md). Mockup dùng tên tab và thanh dưới cũ (Tổng quan, Thêm) và chip QC màu amber; spine này thắng: Trang chủ · Sổ · [+] · Báo cáo · Tài khoản, nhãn QC trung tính. Màn nhập liệu (S11, bàn phím số, bảng chọn Danh mục, mọi form) không có quảng cáo.
+- **ad-label** — nhãn "QC" (en "Ad") trên mọi khung quảng cáo app tự vẽ: chip nhỏ `label-sm` `{colors.on-surface}` trên `{colors.surface-container-highest}`, viền 1px `{colors.outline}`, bo `{rounded.sm}`. Không dùng amber (amber chỉ cho Pending sync). `[ASSUMPTION: mạng quảng cáo chấp nhận chữ "QC"; nếu không thì dùng "Quảng cáo"]` (O-13).
+- **ad-native-card** — thẻ quảng cáo native cao bằng một dòng Giao dịch (tối thiểu 64, lớn lên theo cỡ chữ). Nền cùng bề mặt khối ngày (`{colors.surface-container-lowest}`; tối `{colors.surface-container}`), **viền đứt** 1px `{colors.outline}`, bo `{rounded.md}`, không bóng. Từ trái: icon nhà quảng cáo 40 bo `{rounded.DEFAULT}` · dòng đầu `ad-label` + tiêu đề `label-lg` · dòng phụ `body-sm` `{colors.on-surface-variant}` một dòng · nút hành động `button-secondary` ("Mở", "Cài đặt", chữ do quảng cáo) · nút ✕ 20 (vùng chạm 48). Dưới thẻ, căn cuối: link chữ "Bỏ quảng cáo" `body-sm` `{colors.primary}` (vùng chạm 48). Home: ngay dưới khối "Giao dịch gần đây", trên "Số dư". Sổ › Ngày: giữa hai khối ngày, cách khối trên `space-sm`, không bao giờ trong khối. Không có số tiền, không có icon Danh mục, không có tổng ngày, để không giống Giao dịch.
+- **ad-banner-slot** — dải cố định ngay trên `bottom-nav`, nền `{colors.surface-container-low}`, đường mảnh trên `{colors.outline-variant}`; SDK vẽ quảng cáo và nhãn của nó, app không vẽ đè lên. Cao theo banner thích ứng (khoảng 50 dp trên điện thoại, tối đa 64). Nội dung cuộn của màn có khoảng đệm dưới bằng chiều cao banner nên biểu đồ và hàng cuối không bị che. Ẩn (không giữ chỗ) khi bàn phím mở, khi S6 phủ, khi tải lỗi. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn) và Sổ › Tuần, Tháng.
+- **ad-interstitial** — video toàn màn do SDK vẽ. Trước nó luôn là `snackbar` "Đã lưu" (0,8 giây) trên màn trước; video bỏ qua được sau 5 giây, luôn có nút đóng. Không có khung hay màu riêng của app.
+- **ad-rewarded-offer** — lời mời tự chọn trong khung Trợ lý AI khi còn ít hoặc hết Lượt AI: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + dòng phụ `body-sm` "Còn 2 lần hôm nay". Không bao giờ tự mở video.
+
+**Gói, mã ưu đãi và trang quản trị (P3, Epic 18)** — chưa có mockup; chỉ dùng thành phần và token sẵn có `[ASSUMPTION]`.
+- **S55 Gói của bạn, S23 hàng Gói** — `settings-row` như mọi cài đặt; sheet "Nhập mã ưu đãi" có một `text-field` chữ in hoa, font chữ số bằng chiều rộng, và `button-primary` "Đổi mã".
+- **Trang quản trị** (bản web) — thanh trên "Quản trị OurMoney" với chip môi trường (`dev` trung tính `{colors.surface-container-highest}`, `prod` `{colors.error-container}` để không nhầm môi trường); bố cục `page-layout` một cột 1200; danh sách là `settings-row`; hành động thay đổi qua `confirm-dialog` có ô lý do; biểu đồ trong `chart-frame` dùng `chart-*`.
+- **admin-stat-tile** — ô số liệu: nhãn `label-md` `{colors.on-surface-variant}`, số `headline-sm` `{colors.on-surface}` chữ số bằng chiều rộng, dòng phụ `body-sm`; nền `{colors.surface-container-low}`, bo `{rounded.md}`, không bóng; lưới 2 cột (compact) / 4 cột (expanded).
+
 **Khoá app (S6)**
 - **pin-pad** — tiêu đề, hàng chấm số đã nhập (chấm đặc / chấm viền, không hiện chữ số), lưới phím tròn 64, nút sinh trắc khi có, "Quên PIN?" dạng `button-text`.
 
@@ -1608,6 +1700,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 | Thẻ và hàng `{rounded.md}`, chip/pill `{rounded.full}` | Góc vuông; bo thẻ 20–24px |
 | `minHeight` và chữ xuống dòng ở cỡ chữ 200%, vùng chạm 48dp | `height` cố định cắt số tiền, nhãn hay dấu tiếng Việt; vùng chạm dưới 48dp trên điện thoại (dưới 24px trên desktop) |
 | Bóng là token `elevation` có cặp `-dark` | Giá trị `rgba` / hex viết thẳng trong thành phần; bóng sáng giữ nguyên ở chế độ tối |
+| Quảng cáo (P3, Gói Miễn phí, app mobile) chỉ ở bốn chỗ đã chốt: thẻ native viền đứt có nhãn QC ở Trang chủ và giữa các khối ngày của Sổ, banner mỏng trên thanh dưới ở màn xem, video sau khi lưu theo tần suất; token sẵn có | Quảng cáo ở màn nhập liệu (S11, bàn phím số, bảng chọn Danh mục, form); thẻ quảng cáo trong một khối ngày, có số tiền hay icon Danh mục; nhãn QC màu amber hay màu Thu/Chi; vẽ đè lên quảng cáo của SDK; để khoảng trống khi quảng cáo không tải được; banner che biểu đồ hay hàng cuối |
 
 ## Open items
 
@@ -1618,6 +1711,7 @@ Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả đ
 - **O-4 `primary-container` trùng `primary`** — chip lọc đang chọn và mục sidebar đang chọn trông như nút chính. Giữ, hay dùng `{colors.primary-fixed}` / `{colors.on-primary-fixed-variant}` (7.25:1)? Focus ring hai tông đã xử lý vấn đề tiêu điểm; còn lại là thẩm mỹ.
 - **O-11 Biểu đồ có theo màu icon Danh mục không** — từ Story 4.21 icon Danh mục có họ màu (`category-colors`), còn thanh xếp chồng và chấm chú giải của Báo cáo vẫn theo `chart-1` … `chart-8`, nên cùng một Danh mục có thể có màu icon khác màu biểu đồ. Tạm giữ biểu đồ như cũ `[ASSUMPTION]`; Vuong chưa quyết (đặt 10/12/2026). Xem lại trên bản dev sau Story 4.21.
 - **O-12 Các thẻ khác ở chế độ tối** — Story 4.20 chỉ đổi khối `day-group` sang `{colors.surface-container}` ở chế độ tối. Period card, `account-card`, `template-chip`, `summary-strip` và các thẻ khác vẫn như cũ `[ASSUMPTION]`; xem lại trên bản dev sau Story 4.20.
+- **O-13 Nhãn và khung quảng cáo** (đặt 11/12/2026, Epic 17) — nhãn "QC" trung tính (`ad-label`, token sẵn có) thay chip amber của mockup `[ASSUMPTION]`; cần kiểm chính sách AdMob có nhận chữ "QC" không (nếu không: "Quảng cáo"), và xem trên bản dev ở 5 chủ đề miễn phí, sáng và tối. Thẻ native dùng template nhỏ của SDK hay layout native riêng quyết ở Story 17.2.
 - **O-10 Màu gờ Ghi chú theo ngày** — `[ASSUMPTION]` tạm: sáu màu `accentPalette` của `{components.day-note-card}`. Xem lại khi làm S15.
 
 **Đã đóng**

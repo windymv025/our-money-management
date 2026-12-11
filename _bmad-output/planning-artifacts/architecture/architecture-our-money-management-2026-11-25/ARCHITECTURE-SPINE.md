@@ -7,8 +7,8 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-12-10'
-binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]
+updated: '2026-12-11'
+binds: [FR-1..FR-61, FR-69..FR-71, NFR-1..NFR-12, CR-1..CR-11]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -32,7 +32,7 @@ flowchart TD
   A --> SI
   DA[data/firestore — LedgerWriter, outbox, sync, DTO, repository] --> D
   DM[data/memory — adapter cho test] --> D
-  SI[services/impl — Auth, ErrorReporter, Remote Config, push, local notifications, home_widget] --> S[services/ — interface]
+  SI[services/impl — Auth, ErrorReporter, Remote Config, push, local notifications, home_widget, AdMob P3] --> S[services/ — interface]
   S --> D
   DA -. chỉ nơi này import SDK dữ liệu .-> FS[(Firebase SDK)]
   SI -. chỉ nơi này import SDK dịch vụ .-> FS
@@ -120,6 +120,8 @@ flowchart LR
     - `setAnnouncementTopic` (đăng ký/huỷ token Web Push của thiết bị vào topic thông báo chung, AD-29; thêm 08/12/2026).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
+  - P3, Gói và quản trị (AD-33, AD-34; thêm 11/12/2026): `applyEntitlement`, `redeemCode`; Command quản trị `admin*` (kiểm claim `admin`): `adminGetStats`, `adminSearchUsers`, `adminGetUser`, `adminGrantPlan`, `adminRevokeEntitlement`, `adminSetUserDisabled`, `adminSetRedeemBlocked`, `adminCreatePromoBatch`, `adminListPromoBatches`, `adminSetPromoDisabled`, `adminListFraudFlags`, `adminResolveFraudFlag`; chạy theo lịch: `aggregateAdminStats`, `expireEntitlements`. HTTP function `revenueCatWebhook` (ngoại lệ như `mcp`): chỉ ghi `entitlements` nguồn `store`.
+  - P3, quảng cáo (AD-32; thêm 11/12/2026): `startRewardedAd` (callable, phát vé thưởng). Ngoại lệ thứ hai: HTTP function `admobRewardCallback` nhận xác nhận phía máy chủ (SSV) của AdMob; nó chỉ cộng thưởng theo vé, không ghi sổ.
   - Ngoại lệ: endpoint MCP là HTTP function, không phải callable; nó không ghi sổ, chỉ ghi đề xuất, token, trạng thái OAuth (AD-26).
   - Command xoá thì trước hết ghi xác ghi (`deleted_at` + `server_updated_at`) để máy khác thấy, rồi mới xoá cứng.
   - `deleteAccount` và `deleteHousehold`:
@@ -140,6 +142,7 @@ flowchart LR
     - `members`, trừ các trường công khai tự ghi ở AD-23; `memberships`;
     - `households/{hid}/server/plan` và mọi trường Gói, entitlement;
     - `audit_log`, `consents`, `config/app`, document job;
+    - P3 (AD-33, AD-34): `entitlements`, `promo_batches`, `promo_codes`, `promo_redemptions`, `admin_stats_daily`, `admin_user_meta`, `fraud_flags`, `reward_tickets`, `reward_transactions`; client không đọc được gì trong số này, trừ chủ `entitlements` và chủ vé thưởng đọc bản của mình; tài khoản có claim `admin` cũng không đọc thẳng (mọi dữ liệu quản trị đi qua Command, AD-34);
     - `mcp_tokens`, `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes`, `mcp_oauth_grants`; tạo đề xuất trong `private/{membership_id}/proposals` (chủ vùng riêng chỉ đổi `status`, `resolved_at`) (AD-26).
   - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations}`, do Chủ hộ ghi.
   - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25, AD-27.
@@ -296,6 +299,7 @@ flowchart LR
   - Mọi lỗi đi qua interface `ErrorReporter` (đã lọc theo AD-15), gắn một lần ở gốc app cho cả lỗi Flutter và lỗi zone.
   - Android dùng Crashlytics. Web dùng Crashlytics web SDK (đang preview) qua adapter interop; phải kiểm tra khi dựng khung, không dùng được thì thay bằng Sentry.
   - Analytics và báo lỗi **tắt khi khởi động**: thu thập mặc định tắt, không thu Advertising ID. Chỉ bật sau khi có bản ghi đồng ý của mục đích tương ứng (AD-24).
+  - Ngoại lệ duy nhất (P3, AD-32, chờ Vuong xác nhận ở PRD Q-ADS-2): SDK AdMob đọc Advertising ID trên app mobile ở Gói Miễn phí, chỉ sau đồng ý CR-1 và chỉ trong adapter quảng cáo. Analytics vẫn không thu Advertising ID.
   - Command ghi log có cấu trúc. Có cảnh báo trên Cloud Monitoring khi Command lỗi hoặc khi chi phí vượt ngân sách.
 
 ### AD-18 — Runtime web
@@ -383,7 +387,7 @@ flowchart LR
 - **Prevents:** bằng chứng đồng ý sửa được từ app nên mất giá trị; thao tác quản trị không truy vết được.
 - **Rule:**
   - Đồng ý ghi qua Command `recordConsent` vào `consents/{id}` (collection gốc, chỉ máy chủ ghi). Nội dung: `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng và phiên bản app.
-  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2).
+  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2). Quảng cáo (P3, AD-32) không có mục đích riêng: chỉ tải sau đồng ý xử lý cốt lõi và luôn không cá nhân hoá; mục đích `ads_personalization` chỉ thêm khi Vuong mở quảng cáo cá nhân hoá (PRD Q-ADS-1).
   - Rút lại đồng ý là một bản ghi mới. Phiên bản điều khoản tăng thì use case chặn ghi cho tới khi người dùng đồng ý lại.
   - `audit_log` theo AD-5.
 
@@ -459,11 +463,96 @@ flowchart LR
   - Dữ liệu đi ra: nội dung giống nhau cho mọi người nhận, không có dữ liệu sổ (AD-15). Analytics (sau đồng ý, AD-17): `announcement_banner_shown`, `announcement_banner_dismissed`, `announcement_cta_tapped`, `announcement_push_opened`, chỉ một tham số `announcement_id`.
   - Test: unit test cho danh sách cho phép, đọc và kiểm khoá Remote Config, quyết định hiện banner (đồng hồ giả), dịch vụ topic qua messaging giả; Command trên Emulator với messaging Admin giả. Không test nào gọi FCM, Remote Config hay RevenueCat thật.
 
+### AD-32 — Quảng cáo Gói Miễn phí: port `AdsService`, quyết định thuần, thưởng xác minh ở máy chủ (P3)
+
+Thêm 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md; vị trí và tần suất do Vuong chốt, phần kỹ thuật `[ASSUMPTION]` của kiến trúc). Số AD-30, AD-31 để dành cho PR #73.
+
+- **Binds:** FR-35, FR-36, FR-40 (video có thưởng), FR-47, CR-1, CR-4, CR-8
+- **Prevents:** SDK AdMob lọt ra ngoài `services/impl/`; dữ liệu sổ đi tới mạng quảng cáo; quảng cáo chen vào luồng ghi; quy tắc tần suất rải trong widget nên không test được; thưởng cộng từ client nên chặn quảng cáo hay sửa app vẫn có thưởng; quảng cáo bật trước P3 vì port Gói ở P1–P2 luôn trả Miễn phí.
+- **Rule:**
+  - **Port** `lib/services/ads_service.dart`: interface `AdsService`, không lộ kiểu nào của SDK. `initialize(AdRequestPolicy)`; `loadNative(AdPlacement)` và `loadBanner(AdPlacement, double width)` trả `AdLoadResult` (`loaded(AdHandle)` hoặc `failed(AdFailure)` với `no_fill` · `offline` · `blocked` · `error`); `Widget buildView(AdHandle)` (widget do adapter dựng, `presentation/` chỉ đặt nó vào khung của mình); `preloadInterstitial()`; `showInterstitial()` và `showRewarded({customData, userId})` trả `AdShowResult` (`shown`, `dismissed`, `failed`, với rewarded thêm `earned`); `dispose(AdHandle)`. `AdPlacement` là enum: `home_native`, `book_native`, `banner_reports`, `banner_accounts`, `banner_book_periods`, `interstitial_after_save`, `rewarded_ai_uses`.
+  - **Adapter:** `lib/services/impl/ads/admob_ads_service.dart` (app Android và iOS) là file duy nhất import `google_mobile_ads` (AD-1). `NoAdsService` cho bản web, cho P1–P2 và khi quảng cáo tắt: mọi lần tải trả `failed(blocked)`, không khởi tạo SDK. `FakeAdsService` trong `test/support/` (dùng cả ở `integration_test/`): kết quả tải và hiện theo kịch bản, đếm lần gọi. Contract test chung cho `NoAdsService` và `FakeAdsService`; không test nào gọi AdMob thật.
+  - **Quyết định thuần** trong `lib/domain/ads/` (Dart thuần, không Flutter, không I/O; đồng hồ tiêm vào `DateTime Function() now`):
+    - `adsEligibility(AdsContext)` → `allowed` hoặc `blocked(lý do)`. Chặn khi: `ads_enabled` tắt; bản web; Gói của Hộ đang mở không phải Miễn phí (`HouseholdPlanReader` của AD-29); Thành viên trẻ em (`is_child`, AD-23); chưa có đồng ý xử lý cốt lõi (AD-24); màn khoá app (S6) hay màn bắt buộc cập nhật (S7) đang hiện.
+    - `bookAdSlots(số khối ngày có Giao dịch, cấu hình)` → các vị trí chèn: sau khối thứ `every_days`, `2 × every_days`, … tối đa `max_per_period`; không bao giờ trong một khối.
+    - `nativeAdVisible(dismissedAt, now, cấu hình)`: ✕ ẩn thẻ `ads_native_dismiss_hours` giờ.
+    - `interstitialDecision(InterstitialState, SaveEvent, cấu hình, now)` → `show` hoặc `skip(lý do)` cùng trạng thái mới. `SaveEvent`: `is_new`, `source` (`in_app_form` · `outside_entry` (widget, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt, AD-28) · `import` · `proposal` · `batch`), `save_and_continue`, `online`, `household_created_at`. Chỉ `is_new` + `in_app_form` + không `save_and_continue` + `online` mới tính là một lần lưu hợp lệ. Hiện khi: lần lưu hợp lệ thứ `min_saves` trở lên kể từ lần hiện trước, ≥ `min_interval_minutes` từ lần hiện trước, < `max_per_day` lần trong ngày, Hộ đã tạo ≥ `grace_days` ngày, và đã có quảng cáo tải sẵn (không bao giờ chờ tải). Ngày tính theo giờ Việt Nam (UTC+7) như FR-40.
+    - Trạng thái (bộ đếm lần lưu, giờ hiện gần nhất, số lần trong ngày, giờ ✕ của thẻ) nằm trên máy, theo thiết bị và Người dùng, không đồng bộ; dọn khi đăng xuất (AD-15).
+  - **Remote Config** (qua `FeatureFlags`, có mặc định đóng gói trong `featureFlagDefaults` và `remoteconfig.template.json`; giá trị sai hay ngoài khoảng → mặc định):
+
+    | Khoá | Mặc định | Khoảng |
+    | --- | --- | --- |
+    | `ads_enabled` | `false` (P3 bật trên `prod` cùng Gói trả phí) | bool |
+    | `ads_home_native_enabled`, `ads_book_native_enabled`, `ads_banner_enabled`, `ads_interstitial_enabled` | `true` | bool |
+    | `ads_book_native_every_days` | 8 | 1–60 |
+    | `ads_book_native_max_per_period` | 3 | 0–10 |
+    | `ads_native_dismiss_hours` | 24 | 1–720 |
+    | `ads_banner_screens` | `reports,accounts,book_periods` | tập con của ba giá trị này |
+    | `ads_interstitial_min_saves` | 4 | 1–50 |
+    | `ads_interstitial_min_interval_minutes` | 10 | 1–1440 |
+    | `ads_interstitial_max_per_day` | 4 | 0–20 |
+    | `ads_interstitial_grace_days` | 3 | 0–30 |
+    | `ads_interstitial_snackbar_ms` | 800 | 300–3000 |
+    | `ads_rewarded_enabled` | `false` (bật cùng Trợ lý AI) | bool |
+    | `ads_rewarded_ai_uses` | 5 | 1–50 |
+    | `ads_rewarded_max_per_day` | 3 | 0–10 |
+
+    Remote Config chỉ chỉnh được con số và bật/tắt; nó không mở được các chỗ "không bao giờ" của FR-35 (màn nhập liệu, trẻ em, web, Gói trả phí, sửa/xoá, offline, ghi từ ngoài app).
+  - **Mã quảng cáo:** App ID AdMob và mã từng vị trí theo flavor, là hằng lúc build (không bí mật, không ở Remote Config): `dev` luôn dùng mã thử của Google; `prod` dùng mã thật. App ID vào `AndroidManifest.xml` qua `manifestPlaceholders` theo flavor (iOS: `Info.plist`, P3). Máy thử của nhóm khai là test device.
+  - **Yêu cầu quảng cáo:** SDK khởi tạo lười, chỉ khi `adsEligibility` lần đầu cho phép. Mọi yêu cầu không cá nhân hoá (`npa=1`) tới khi có mục đích `ads_personalization` (Q-ADS-1). `maxAdContentRating` = `PG` `[ASSUMPTION]`; nhóm danh mục nhạy cảm (cờ bạc, vay tiêu dùng, tiền mã hoá) chặn trên AdMob Console `[ASSUMPTION]`. Không gửi keyword, content URL hay custom targeting. Form đồng ý UMP chỉ khi phát hành ở vùng cần nó (EEA, UK) `[ASSUMPTION]`, qua API consent của `google_mobile_ads` trong adapter.
+  - **Dữ liệu đi ra:** không gì của sổ (AD-15). `customData` của video có thưởng chỉ là mã vé ngẫu nhiên; `userId` là `uid`. Analytics (sau đồng ý, AD-17): `ad_shown`, `ad_closed`, `ad_failed`, `ad_remove_ads_tapped`, `ad_reward_granted`, chỉ tham số `placement` và `reason`.
+  - **Video có thưởng (SSV):**
+    - Command `startRewardedAd` (callable, `defineCommand`, cần mạng): kiểm Hộ Miễn phí, người gọi không phải Thành viên trẻ em, chưa quá `ads_rewarded_max_per_day` lần thưởng hôm nay của Hộ, rồi tạo `reward_tickets/{ticket_id}` (chỉ máy chủ ghi; `uid`, `hid`, `purpose: ai_uses`, `amount`, `status: pending | granted | expired`, `created_at`, `expires_at` = +1 giờ) và trả `ticket_id`.
+    - App gọi `showRewarded(customData: ticket_id, userId: uid)`. AdMob gọi HTTP function `admobRewardCallback` (GET). Hàm kiểm chữ ký ECDSA bằng khoá công khai của Google (`verifier-keys.json`, cache theo `key_id`), kiểm `ad_unit` thuộc danh sách của flavor, `custom_data` là vé `pending` chưa hết hạn, `user_id` khớp `uid` của vé, `transaction_id` chưa dùng (`reward_transactions/{transaction_id}`, chỉ máy chủ).
+    - Trong một transaction Firestore: vé thành `granted`, Lượt AI thưởng cộng vào bộ đếm của Hộ trong ngày (`households/{hid}/server/ai_usage/{yyyy-mm-dd}.bonus`, chỉ máy chủ; hình dạng đầy đủ chốt cùng Trợ lý AI, Deferred), một dòng `audit_log` (không token, không chữ ký) và log có cấu trúc. Callback đã xử lý luôn trả 200, kể cả khi từ chối (có log) `[ASSUMPTION]`.
+    - Rules: người tạo vé đọc được vé của mình để hiện "+5 Lượt AI"; client không bao giờ tự cộng Lượt AI.
+  - **Test:**
+    - Unit test hàm thuần với đồng hồ giả: mọi điều kiện của FR-35, ranh giới 10 phút và 4 lần, đổi ngày lúc 00:00 giờ Việt Nam, ngày thứ 3 sau khi tạo Hộ, cấu hình sai hay ngoài khoảng.
+    - Widget test và `integration_test` dùng `FakeAdsService`.
+    - Command và HTTP function test trên Emulator, với cặp khoá ECDSA sinh trong test và URL khoá tiêm vào.
+
+### AD-33 — Quyền lợi Gói nhiều nguồn: mua, tặng, mã ưu đãi (P3)
+
+Thêm 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md, phần B; Vuong chốt: Premium miễn phí cho gia đình, quà tặng khuyến mãi, cấp và thu hồi từ trang quản trị). Chốt hàng "Mô hình entitlement" của Deferred. Chi tiết dưới đây là `[ASSUMPTION]` của kiến trúc.
+
+- **Binds:** FR-25 (chủ đề trả phí), FR-33, FR-34, FR-35, FR-69, FR-70, FR-71
+- **Prevents:** client tự mở Gói; hai nơi tính Gói cho ra hai kết quả; quà tặng hết hạn mà Hộ vẫn Premium tới lần chạy job sau; thu hồi một mua hàng của cửa hàng từ phía OurMoney; mã ưu đãi bị đoán hay đổi lặp.
+- **Rule:**
+  - **Nguồn** là document `entitlements/{id}` (collection gốc, UUID v7, chỉ máy chủ ghi; chủ đọc bản của mình): `owner_uid`, `source` (`store` · `grant` · `promo`), `tier` (`premium` · `ai_ultra_plus`), `applied_hid` (null = chưa áp), `starts_at`, `expires_at` (null = trọn đời, chỉ `grant`), `revoked_at`, `revoked_by`, `reason` (bắt buộc với `grant` và khi thu hồi), `store_ref` (mã RevenueCat, chỉ `store`), `promo_batch_id` (chỉ `promo`), `created_by`, `created_at`, `server_updated_at`.
+  - **Gói đi theo người nhận** như Gói mua (PRD FR-33, Q-ADM-2): nguồn thuộc `owner_uid`, áp cho một Hộ người đó là Chủ hộ hoặc Người ghi (kể cả Người ghi tạm khoá); có đúng một Hộ như vậy thì Command tự áp; đổi Hộ bằng Command `applyEntitlement`. Người nhận rời Hộ, bị xoá khỏi Hộ hay xoá tài khoản → nguồn về chưa áp (FR-34).
+  - **Gói hiệu lực** là hàm thuần `effectivePlan(nguồn, now)`: nguồn còn hiệu lực = chưa thu hồi, `starts_at ≤ now`, `expires_at` null hoặc > now, chủ còn là Thành viên đang hoạt động của Hộ; chọn tier cao nhất (`ai_ultra_plus` > `premium` > `free`), bằng nhau thì hạn xa nhất (null là xa nhất). Một bản Dart trong `lib/domain/plan/` và một bản TypeScript trong `functions/src/plan/`, chạy cùng bộ ca thử JSON trong `test/fixtures/effective_plan_cases.json` để không lệch nhau.
+  - **Tóm tắt cho client:** mỗi khi nguồn hay Thành viên đổi, máy chủ gọi `recomputeHouseholdPlan(hid)` (trong cùng Command, webhook hay job) và ghi `households/{hid}/server/plan`: `tier`, `source`, `expires_at`, `sources` (danh sách rút gọn `tier`, `source`, `expires_at`, `owner_uid` của các nguồn đang áp), `server_updated_at`. Thành viên đọc được (AD-6). Adapter `FirestoreHouseholdPlanReader` thay `FreeHouseholdPlanReader` (AD-29) và adapter `ThemeEntitlement` P3 đọc document này rồi chạy `effectivePlan(sources, now)` trên máy, nên hết hạn có hiệu lực ngay cả khi job chưa chạy. Offline: dùng bản cache gần nhất.
+  - **Job `expireEntitlements`** (theo lịch, mỗi giờ): tìm nguồn vừa hết hạn, gọi `recomputeHouseholdPlan`, không xoá nguồn.
+  - **Thu hồi:** `grant` và `promo` thu hồi bằng `adminRevokeEntitlement` (đặt `revoked_at`, `revoked_by`, `reason`; không xoá). `store` không thu hồi được từ OurMoney: trang quản trị hiện link Google Play Console và RevenueCat; kết quả hoàn tiền hay thu hồi về qua webhook.
+  - **`store`:** HTTP function `revenueCatWebhook` kiểm header bí mật (Secret Manager), idempotent theo `event.id` (`revenuecat_events/{event_id}`, chỉ máy chủ), tạo hoặc cập nhật nguồn `store` theo sự kiện (mua, gia hạn, hết hạn, huỷ, hoàn tiền, chuyển); `REFUND` hay `CANCELLATION` sau khi đã dùng thì tạo dấu hiệu gian lận (AD-34). Màn mua (FR-33) là việc của epic Gói trả phí sau này; webhook không cần màn đó.
+  - **Mã ưu đãi:** `promo_batches/{batch_id}` (`prefix`, `count`, `tier`, `duration_days`, `redeem_until`, `max_uses_per_code`, `disabled_at`, `created_by`), `promo_codes/{code_hmac}` (ID là HMAC-SHA256 của mã đã chuẩn hoá với `PROMO_CODE_PEPPER` trong Secret Manager; `batch_id`, `uses`, `disabled_at`; không lưu mã gốc), `promo_redemptions/{id}` (`code_hmac`, `batch_id`, `uid`, `device_hash`, `entitlement_id`, `created_at`). Mã dạng `PREFIX-XXXX-XXXX-XXXX` (Crockford base32, 60 bit ngẫu nhiên); chỉ hiện một lần khi tạo lô (tải CSV) rồi không xem lại được.
+  - **`redeemCode`** (callable, cần mạng, App Check bắt buộc, kiểm trong handler để đếm lần thất bại): chuẩn hoá mã → HMAC → kiểm lô còn hạn và chưa tắt, mã chưa tắt và còn lượt, người gọi chưa đổi mã nào của lô đó, người gọi không bị chặn đổi mã; giới hạn tần suất 5 lần mỗi giờ theo `uid` và 10 lần mỗi ngày theo `device_hash` (HMAC của `deviceId` với pepper) `[ASSUMPTION]`; đủ thì trong một transaction: tăng `uses`, tạo `promo_redemptions` và nguồn `promo`, tự áp nếu được, `recomputeHouseholdPlan`, `audit_log`. Lỗi trả loại cố định (`invalid`, `expired`, `used_up`, `already_redeemed`, `blocked`, `rate_limited`), không bao giờ nói mã khác có tồn tại không.
+  - **iOS (P3 trở đi):** app iOS không có ô nhập mã và không link ra ngoài (App Store 3.1.1); ưu đãi trên iOS dùng Offer Codes của Apple qua RevenueCat (nguồn `store`).
+  - **Test:** unit test `effectivePlan` (Dart và TS, cùng bộ ca JSON, đồng hồ giả); Command và webhook trên Emulator qua `firebase-functions-test`; test Rules cho mọi collection mới; không test nào gọi RevenueCat thật.
+
+### AD-34 — Trang quản trị: claim `admin`, Command quản trị, thống kê tổng hợp (P3)
+
+Thêm 11/12/2026 (phần B của proposal; Vuong chốt: trang quản trị có số người dùng, thời lượng và tần suất dùng; cấp, thu hồi Premium; thu hồi khi gian lận). Chi tiết là `[ASSUMPTION]` của kiến trúc.
+
+- **Binds:** FR-69, FR-70, FR-71, CR-2, CR-11, NFR-6
+- **Prevents:** người vận hành đọc sổ của gia đình nào; cấp quyền quản trị từ trong app; thao tác quản trị không truy vết được; trang quản trị đọc thẳng Firestore nên một lỗi Rules lộ dữ liệu; thống kê quét toàn bộ dữ liệu mỗi lần mở trang.
+- **Rule:**
+  - **Danh tính:** custom claim Firebase Auth `admin: true`. Chỉ đặt bằng script `tool/admin/set_admin_claim.ts` (Admin SDK, chạy trên máy với tài khoản dịch vụ của project; tham số `--project`, `--email`, `--revoke`). Chạy trên `prod` là việc "Ask Vuong". Không Command nào cấp claim.
+  - **Command quản trị** dùng `defineCommand` với tuỳ chọn `requireAdmin`: kiểm `auth.token.admin === true`, App Check, và với thao tác thay đổi (tặng, thu hồi, khoá, chặn, tạo lô, tắt) `auth_time` ≤ 15 phút `[ASSUMPTION]`. Mỗi Command quản trị ghi một dòng `audit_log` (`actor_uid`, `action`, `target_uid` hay `target_id`, `reason`, giờ máy chủ); `audit_log` không ai xoá được, kể cả admin (Rules và không có Command xoá).
+  - **Không bao giờ đọc sổ:** Command quản trị chỉ đọc `users/{uid}` (email qua Admin Auth, ngày tạo, `last_active_on`), `admin_user_meta`, `entitlements`, `promo_*`, `fraud_flags`, `admin_stats_daily`, và số Thành viên, Vai trò của người đó trong mỗi Hộ (ID Hộ, không tên Hộ). Không Command quản trị nào đọc `transactions`, `accounts`, `categories`, vùng riêng hay tên Hộ. Rules của sổ không đổi; claim `admin` không mở thêm Rules nào. Có test kiểm điều này (đọc bằng token admin bị từ chối).
+  - **Trang:** route `/admin` (và con) trong bản web Flutter, ngoài shell của Hộ; `redirect` của router chỉ cho vào khi ID token có claim `admin` (làm mới token khi mở), còn lại → `/home`. App Android không có `/admin` `[ASSUMPTION]`. Mọi dữ liệu qua Command quản trị, không truy vấn Firestore trực tiếp. Code ở `presentation/admin`, `domain/admin`, `services/admin_api` (adapter gọi callable trong `services/impl/`).
+  - **Dấu ngày dùng:** khi app vào foreground và đã đăng nhập, nếu ngày hôm nay (giờ Việt Nam) khác ngày đã ghi trên máy, app ghi một lần: `users/{uid}.last_active_on` = `YYYY-MM-DD` và `users/{uid}/activity/{YYYY-MM}` với `days` (mảng số ngày, `arrayUnion`) và `platforms` (`android` · `web` · `ios`, `arrayUnion`). Rules: chỉ chính người đó ghi; `last_active_on` là hôm nay ±1 ngày theo giờ máy chủ; `days` chỉ thêm số 1–31; `platforms` chỉ ba giá trị. Không số tiền, không nội dung. Offline thì ghi khi có mạng (cache Firestore). Máy chủ xoá `activity` cũ hơn 13 tháng trong job hằng đêm (PRD Q-ADM-3). Cơ sở xử lý: PRD Q-ADM-1.
+  - **Thống kê hằng đêm:** job `aggregateAdminStats` (01:00 giờ Việt Nam) ghi `admin_stats_daily/{YYYY-MM-DD}`: `users_total`, `households_total`, `signups` (theo `created_at` trong ngày), `dau` = count `last_active_on == d`, `wau` = count `last_active_on ≥ d−6`, `mau` = count `last_active_on ≥ d−29` (đếm bằng truy vấn `count()`; đúng vì `last_active_on` là ngày dùng gần nhất), `stickiness` = dau/mau, `frequency_buckets` (1, 2–7, 8–20, 21+ ngày dùng trong 30 ngày, đọc `activity` của tháng này và tháng trước qua collection group, khoảng 2 lần đọc mỗi người dùng hoạt động mỗi đêm), `platforms`, `premium_by_source` (count nguồn đang hiệu lực theo `source`). Cùng job ghi `admin_user_meta/{uid}` (`active_days_30`, `platforms`, `last_active_on`) cho người dùng có hoạt động. Phép tính là hàm thuần TS (`functions/src/admin/stats.ts`) với dữ liệu giả và đồng hồ giả. Trang chỉ đọc các tổng hợp này qua `adminGetStats`.
+  - **Thời lượng sử dụng:** không tự đo. Lấy từ Google Analytics 4 (thời gian tương tác, phiên mỗi người, giữ chân), chỉ người đã đồng ý Analytics (AD-17, AD-24); trang hiện link tới GA4 của project và ghi rõ giới hạn đó. Xuất BigQuery sang Looker Studio để sau (Deferred).
+  - **Dấu hiệu gian lận:** máy chủ tạo `fraud_flags/{id}` (`kind`, `uid`, `evidence` chỉ gồm số đếm và ID, `status` `open` · `dismissed` · `actioned`, `created_at`, `resolved_by`, `note`) khi: ≥ 3 tài khoản đổi mã từ cùng `device_hash` trong 30 ngày; ≥ 5 lần đổi mã trong 10 phút của một `uid`; ≥ 3 lần App Check thất bại khi đổi mã trong 24 giờ; `REFUND`/`CANCELLATION` từ RevenueCat sau khi đã dùng Gói; một Command bị giới hạn bởi Gói nhận Gói client khai khác Gói máy chủ. Ngưỡng `[ASSUMPTION]`. Không gì tự thu hồi; admin xử lý tay qua `adminResolveFraudFlag` và các hành động ở trang Người dùng.
+  - **Khoá tài khoản:** `adminSetUserDisabled` gọi Admin Auth `updateUser(disabled)` và thu hồi refresh token; mở khoá thì ngược lại. Không xoá dữ liệu.
+  - **Test:** unit test hàm thống kê và luật dấu hiệu gian lận (đồng hồ giả); Command quản trị trên Emulator (thiếu claim bị từ chối, `auth_time` cũ bị từ chối, có `audit_log`, không đọc collection sổ); test Rules: người không có claim không đọc collection quản trị, token có claim vẫn không đọc được sổ của Hộ mình không thuộc và không đọc thẳng collection quản trị, ghi `activity` sai bị từ chối; `integration_test` của trang quản trị với `AdminApi` giả; không test nào gọi GA4, RevenueCat hay AdMob thật.
+
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent`, `ads`, `plan`, `admin` (P3) |
 | Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
 | Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
 | Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
@@ -471,7 +560,7 @@ flowchart LR
 | Lỗi | `Result<T, Failure>`. `Failure`: cần mạng, không đủ quyền, không tìm thấy, xung đột, bị từ chối khi đồng bộ, dữ liệu không hợp lệ, cần đồng ý lại. Thông điệp lấy từ ARB theo loại |
 | Chuỗi, định dạng | ARB/gen-l10n `vi` + `en`. Không viết cứng chuỗi hiển thị. Số và ngày qua `intl` theo ngôn ngữ giao diện, tách khỏi `currency` |
 | Thời gian | `occurred_on` + `occurred_at` (AD-9). `created_at`, `edited_at`, `deleted_at`, `server_updated_at` trên mọi document sổ |
-| Cấu hình | Tính năng, hạn mức, `backend_provider`, `min_app_version`, banner thông báo chung (`announcement_*`, AD-29) qua `FeatureFlags` (Remote Config). `min_write_schema` ở `config/app` (Firestore, để Rules đọc được) |
+| Cấu hình | Tính năng, hạn mức, `backend_provider`, `min_app_version`, banner thông báo chung (`announcement_*`, AD-29), quảng cáo (`ads_*`, AD-32, P3) qua `FeatureFlags` (Remote Config). `min_write_schema` ở `config/app` (Firestore, để Rules đọc được) |
 | Chất lượng | `very_good_analysis`; test domain trên `memory/`; contract test chung cho adapter và `LedgerWriter`; test Rules trên Emulator; golden test component chính; kiểm ở 360 px và cỡ chữ 200% |
 | Bảo mật build | Không secret trong app; secret của Functions nằm trong Secret Manager, mỗi Function một service account quyền tối thiểu; Android dùng `--obfuscate --split-debug-info`; web dùng minify, giữ source map riêng; quét phụ thuộc trong CI |
 
@@ -498,6 +587,7 @@ flowchart LR
 | firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
 | @modelcontextprotocol/sdk / zod (functions, thêm 06/12/2026: máy chủ MCP, AD-26) | 1.32.2 / theo peer của SDK (^3.25 hoặc ^4) |
 | firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
+| google_mobile_ads (thêm 11/12/2026 cho P3, AD-32: AdMob native, banner, interstitial, rewarded có SSV, API consent; chỉ `services/impl/ads/`; kiểm pub.dev 11/12/2026, phát hành 09/12/2026, cần Flutter ≥ 3.38.1; kiểm lại khi làm Story 17.1) | 9.3.0 |
 
 ## Structural Seed
 
@@ -543,11 +633,19 @@ consents/{id}                               bằng chứng đồng ý (chỉ má
 audit_log/{id}                              nhật ký Command (chỉ máy chủ ghi)
 mcp_tokens/{token_id}                       token MCP (chỉ máy chủ ghi; AD-26)
 mcp_oauth_{clients|requests|codes|grants}/{id}   trạng thái OAuth của MCP (chỉ máy chủ ghi; AD-26)
+entitlements/{id}                           nguồn quyền lợi Gói: store, grant, promo (P3; chỉ máy chủ ghi, chủ đọc; AD-33)
+promo_batches/{batch_id} · promo_codes/{code_hmac} · promo_redemptions/{id}   mã ưu đãi (P3; chỉ máy chủ; AD-33)
+revenuecat_events/{event_id}                sự kiện webhook đã xử lý (P3; chỉ máy chủ; AD-33)
+admin_stats_daily/{YYYY-MM-DD} · admin_user_meta/{uid} · fraud_flags/{id}   thống kê và dấu hiệu gian lận (P3; chỉ máy chủ, đọc qua Command quản trị; AD-34)
+reward_tickets/{ticket_id}                  vé video có thưởng (P3; chỉ máy chủ ghi, người tạo đọc; AD-32)
+reward_transactions/{transaction_id}        `transaction_id` SSV đã dùng (P3; chỉ máy chủ; AD-32)
 users/{uid}                                 hồ sơ, ngôn ngữ, cỡ chữ, màn mở đầu, màu Thu/Chi, theme_scheme, category_icon_style
 users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc theo thiết bị, announcements_enabled (web, AD-29)
 users/{uid}/note_suggestions/{id}
+users/{uid}/activity/{YYYY-MM}              dấu ngày dùng: days, platforms (P3; chính người đó ghi; AD-34); users/{uid}.last_active_on
 households/{hid}                            tên, owner_uid (bản sao do Command ghi), deleted_at
 households/{hid}/server/plan                Gói (chỉ máy chủ ghi)
+households/{hid}/server/ai_usage/{yyyy-mm-dd}   Lượt AI đã dùng + `bonus` từ video có thưởng (P3, chỉ máy chủ ghi; AD-32)
 households/{hid}/settings/{period|display|currency|integrations}   Chủ hộ ghi (integrations: mcp_enabled)
 households/{hid}/members/{uid}              AD-23
 households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; Rules tra pf:{m})
@@ -606,14 +704,15 @@ lib/
   data/
     firestore/    ledger_writer/ + outbox/ (AD-20), sync/ (AD-21), <feature>/ DTO, mapper, repository
     memory/       adapter cho test
-  services/       interface: auth, error_reporter, analytics, feature_flags, notifications, widget, push
-    impl/         Firebase, Crashlytics + interop web, local notifications, home_widget
+  services/       interface: auth, error_reporter, analytics, feature_flags, notifications, widget, push, ads (P3)
+    impl/         Firebase, Crashlytics + interop web, local notifications, home_widget, ads/ (AdMob, P3)
   l10n/           app_vi.arb, app_en.arb
 web/              service worker (vỏ app + Web Push: nhắc, thông báo chung)
 functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
                   leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders,
-                  setAnnouncementTopic, createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26)
+                  setAnnouncementTopic, createMcpToken, revokeMcpToken, approveMcpAuthorization; P3: startRewardedAd, applyEntitlement, redeemCode, admin*), src/plan/ (effectivePlan, revenueCatWebhook, expireEntitlements; AD-33), src/admin/ (stats, fraud, aggregateAdminStats; AD-34), src/ads/ (HTTP function `admobRewardCallback`, AD-32), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26)
 firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
+tool/admin/       set_admin_claim.ts (P3, AD-34; chạy trên prod là việc "Ask Vuong")
 ```
 
 ## Capability → Architecture Map
@@ -642,15 +741,19 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
-| Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
+| Gói, Trợ lý AI (FR-33, FR-34, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
+| Nguồn quyền lợi Gói, mã ưu đãi (FR-33, FR-34, FR-69, FR-70, P3; Epic 18) | `plan`: `effectivePlan` (Dart + TS), `households/{hid}/server/plan`, Command `applyEntitlement`, `redeemCode`, job `expireEntitlements`, HTTP `revenueCatWebhook` | AD-5, AD-6, AD-33 |
+| Trang quản trị, thống kê, dấu hiệu gian lận (FR-71, CR-11, P3; Epic 18) | `admin` (route `/admin` bản web), Command `admin*`, job `aggregateAdminStats`, script `tool/admin/set_admin_claim.ts` | AD-5, AD-6, AD-17, AD-34 |
+| Quảng cáo Gói Miễn phí, video có thưởng (FR-35, FR-40, P3; Epic 17) | `ads`: port `AdsService` + adapter `services/impl/ads/`, hàm thuần `domain/ads/`, khoá `ads_*` của `FeatureFlags`; Command `startRewardedAd`, HTTP function `admobRewardCallback` | AD-1, AD-5, AD-15, AD-17, AD-24, AD-32 |
 
 ## Deferred
 
 | Hạng mục | Lý do để sau / khi nào quyết |
 | --- | --- |
-| Mô hình entitlement (Gói đi theo người mua), webhook RevenueCat, Command bị giới hạn bởi Gói; quyền dùng chủ đề màu trả phí của một Người dùng khi Gói áp cho Hộ (FR-25) `[ASSUMPTION: mặc định là Hộ đang mở có Gói trả phí]` | P3; AD-5, AD-6 đã chốt khuôn. Quyết trước epic P3 |
+| ~~Mô hình entitlement, webhook RevenueCat~~ Command bị giới hạn bởi Gói; quyền dùng chủ đề màu trả phí của một Người dùng khi Gói áp cho Hộ (FR-25) `[ASSUMPTION: mặc định là Hộ đang mở có Gói trả phí]` | Mô hình entitlement và webhook đã chốt 11/12/2026 ở AD-33 (nguồn `store` · `grant` · `promo`, đi theo người nhận). Còn để sau: màn mua (FR-33), Command bị giới hạn bởi Gói; quyết cùng epic Gói trả phí |
+| Xuất Analytics sang BigQuery / Looker Studio cho trang quản trị | Sau P3, khi link GA4 (AD-34) không đủ |
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
-| Quảng cáo AdMob | P3; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
+| ~~Quảng cáo AdMob~~ | Đã chốt 11/12/2026 ở AD-32 (port `AdsService`, hàm tần suất thuần, khoá Remote Config, SSV qua Command). Còn để sau: hình dạng đầy đủ của `ai_usage` (chốt cùng Trợ lý AI); quảng cáo cá nhân hoá (PRD Q-ADS-1); Advertising ID (PRD Q-ADS-2); form UMP khi phát hành ngoài VN |
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
 | Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động) | Story FR-11; AD-10 đã chốt: tỷ giá tự động chỉ là gợi ý |
 | Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
