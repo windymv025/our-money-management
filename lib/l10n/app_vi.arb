@@ -1,5 +1,37 @@
 {
   "@@locale": "vi",
+  "settingsCategoryIconStyleRow": "Màu icon danh mục",
+  "@settingsCategoryIconStyleRow": {
+    "description": "Settings row, and title of its sheet, for how category icons are coloured (Story 4.21)."
+  },
+  "categoryIconStyleByCategory": "Theo danh mục",
+  "@categoryIconStyleByCategory": {
+    "description": "Category icon style: one colour per icon family. The default."
+  },
+  "categoryIconStyleByCategoryHelper": "Mỗi danh mục một màu theo icon",
+  "@categoryIconStyleByCategoryHelper": {
+    "description": "Explains the category icon style 'by category'."
+  },
+  "categoryIconStyleByKind": "Theo loại giao dịch",
+  "@categoryIconStyleByKind": {
+    "description": "Category icon style: colours of expense, income and transfer."
+  },
+  "categoryIconStyleByKindHelper": "Màu theo Chi, Thu và Chuyển khoản",
+  "@categoryIconStyleByKindHelper": {
+    "description": "Explains the category icon style 'by transaction type'."
+  },
+  "categoryIconStyleMono": "Đơn sắc",
+  "@categoryIconStyleMono": {
+    "description": "Category icon style: no colour, high contrast."
+  },
+  "categoryIconStyleMonoHelper": "Không màu, tương phản cao",
+  "@categoryIconStyleMonoHelper": {
+    "description": "Explains the category icon style 'single colour'."
+  },
+  "categoryIconStyleDefaultLabel": "Mặc định",
+  "@categoryIconStyleDefaultLabel": {
+    "description": "Label on the default category icon style."
+  },
   "appTitle": "OurMoney",
   "@appTitle": {
     "description": "App name shown in the window title and task switcher."
@@ -2496,6 +2528,14 @@
   "quickRecordIncome": "Thu",
   "@quickRecordIncome": {
     "description": "Visible name of the secondary income quick record button on Home (the plus is its icon)."
+  },
+  "quickEntryExpenseShort": "Chi",
+  "@quickEntryExpenseShort": {
+    "description": "Short name of the expense tile of Home's quick entry on a compact or medium window."
+  },
+  "quickEntryTransferShort": "Chuyển",
+  "@quickEntryTransferShort": {
+    "description": "Short name of the transfer tile of Home's quick entry on a compact or medium window."
   },
   "quickRecordExpenseSemantics": "Ghi khoản chi",
   "@quickRecordExpenseSemantics": {

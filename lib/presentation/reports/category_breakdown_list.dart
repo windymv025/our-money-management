@@ -359,7 +359,11 @@ class _CategoryRow extends StatelessWidget {
           children: [
             ChartSlotMarker(slot: row.slot),
             const SizedBox(width: AppSpacing.spaceSmMd),
-            CategoryIcon(name, iconKey: iconKey),
+            CategoryIcon(
+              name,
+              kind: transactionKindOfCategory(kind),
+              iconKey: iconKey,
+            ),
             const SizedBox(width: AppSpacing.spaceSmMd),
             Expanded(
               child: stacked

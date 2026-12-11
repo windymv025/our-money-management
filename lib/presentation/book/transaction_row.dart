@@ -372,6 +372,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
               )
             : CategoryIcon(
                 labels.categoryIconNameOf(transaction)!,
+                kind: transaction.kind,
                 iconKey: labels.categoryIconKeyOf(transaction),
                 size: TransactionRowTokens.leadingIconSize,
               );
@@ -493,7 +494,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
           shown: sync.rejected,
           child: Material(
             type: selected ? MaterialType.canvas : MaterialType.transparency,
-            color: selected ? colors.surfaceContainer : null,
+            color: selected ? dayGroupSelectedBackground(context) : null,
             child: FocusRing(
               borderRadius: BorderRadius.zero,
               child: InkWell(

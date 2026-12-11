@@ -288,7 +288,7 @@ void main() {
     expect(created['category_id'], salaryId);
     expect(created['account_id'], bankId);
     expect(_snackText(tester).data, vi.recordSaved('Thu', _vnd(5000000)));
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickIncome));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickIncome));
     expect(button.focusNode!.hasFocus, isTrue);
   });
 
@@ -758,7 +758,7 @@ void main() {
 
     expect(find.byType(RecordFormPanel), findsNothing);
     expect(_snackText(tester).data, vi.recordSaved('Chi', _vnd(5000)));
-    final button = tester.widget<QuickRecordButton>(find.byKey(quickExpense));
+    final button = tester.widget<QuickEntryTile>(find.byKey(quickExpense));
     expect(button.focusNode!.hasFocus, isTrue);
   });
 

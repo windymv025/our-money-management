@@ -476,6 +476,7 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
             key: ValueKey('category-picker-${entry.parent.id}'),
             leading: CategoryIcon(
               entry.parent.name,
+              kind: transactionKindOfCategory(widget.kind),
               iconKey: entry.parent.icon,
             ),
             title: entry.parent.name,
@@ -601,6 +602,7 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
               key: ValueKey('category-picker-${entry.parent.id}'),
               leading: CategoryIcon(
                 entry.parent.name,
+                kind: transactionKindOfCategory(widget.kind),
                 iconKey: entry.parent.icon,
               ),
               title: entry.parent.name,
@@ -711,7 +713,11 @@ class _CategoryTile extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          CategoryIcon(category.name, iconKey: category.icon),
+                          CategoryIcon(
+                            category.name,
+                            kind: transactionKindOfCategory(category.kind),
+                            iconKey: category.icon,
+                          ),
                           if (selected)
                             PositionedDirectional(
                               end: -4,

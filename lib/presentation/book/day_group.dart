@@ -3,11 +3,13 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// DESIGN `day-group`: the block of one day, on `surface-container-lowest`
-/// with `rounded.md` corners and the `level-1-row` shadow (none in dark
-/// mode). It holds the [header] of the day (the `day-group-header`, with no
-/// line under it) and the [rows], each separated from the next by a 1px
-/// `outline-variant` hairline that starts [DayGroupTokens.dividerInsetStart]
-/// from the start edge, under the text and not under the icon.
+/// (`surface-container` in dark mode, where the lowest surface is darker than
+/// the page and the block would melt into it) with `rounded.md` corners and
+/// the `level-1-row` shadow (none in dark mode). It holds the [header] of the
+/// day (the `day-group-header`, with no line under it) and the [rows], each
+/// separated from the next by a 1px `outline-variant` hairline that starts
+/// [DayGroupTokens.dividerInsetStart] from the start edge, under the text and
+/// not under the icon.
 ///
 /// The block and its hairlines are decoration: screen readers and the focus
 /// pass through them to the header and the rows. Without a [header] (Home ›
@@ -29,12 +31,11 @@ class DayGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     final header = this.header;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: dayGroupBackground(context),
         borderRadius: radius,
         boxShadow: context.appElevation.level1Row,
       ),
@@ -54,6 +55,33 @@ class DayGroup extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The background of a [DayGroup]: `surface-container-lowest` in light mode,
+/// `surface-container` in dark mode (DESIGN `day-group` `backgroundDark`).
+Color dayGroupBackground(BuildContext context) {
+  final colors = context.appColors;
+  return Theme.of(context).brightness == Brightness.dark
+      ? colors.surfaceContainer
+      : colors.surfaceContainerLowest;
+}
+
+/// The background of a selected row of a [DayGroup]: `surface-container` in
+/// light mode, `surface-container-high` in dark mode.
+Color dayGroupSelectedBackground(BuildContext context) {
+  final colors = context.appColors;
+  return Theme.of(context).brightness == Brightness.dark
+      ? colors.surfaceContainerHigh
+      : colors.surfaceContainer;
+}
+
+/// The hover and pressed layer of a day heading: `surface-container-low` in
+/// light mode, `surface-container-high` in dark mode.
+Color dayGroupHeaderStateBackground(BuildContext context) {
+  final colors = context.appColors;
+  return Theme.of(context).brightness == Brightness.dark
+      ? colors.surfaceContainerHigh
+      : colors.surfaceContainerLow;
 }
 
 /// The hairline between two rows of a [DayGroup]: decoration, never read.

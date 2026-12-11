@@ -73,7 +73,9 @@ void main() {
     );
   });
 
-  testWidgets('dark: the same surface and no shadow', (tester) async {
+  testWidgets('dark: surface-container (Story 4.20) and no shadow', (
+    tester,
+  ) async {
     setUpTestView(tester, brightness: Brightness.dark);
     await tester.pumpWidget(themedApp(home: _group()));
 
@@ -86,7 +88,7 @@ void main() {
           .first,
     );
     final decoration = box.decoration as BoxDecoration;
-    expect(decoration.color, AppColors.defaultDark.surfaceContainerLowest);
+    expect(decoration.color, AppColors.defaultDark.surfaceContainer);
     expect(decoration.boxShadow, isEmpty);
   });
 

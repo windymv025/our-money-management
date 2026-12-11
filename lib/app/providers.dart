@@ -611,6 +611,14 @@ AppLanguage appLanguage(Ref ref) => appLanguageFor(
   deviceLanguageCodes: ref.watch(deviceLanguagesProvider),
 );
 
+/// How category icons are coloured (`category_icon_style`, Story 4.21): the
+/// signed-in user's choice, [CategoryIconStyle.byCategory] until they choose
+/// or for a value this app does not know. Every `CategoryIcon` watches it, so
+/// a change shows at once on every screen.
+@Riverpod(keepAlive: true)
+CategoryIconStyle categoryIconStyle(Ref ref) =>
+    ref.watch(currentUserSettingsProvider.select((s) => s.categoryIconStyle));
+
 /// Keeps the language of the Firebase Auth emails (verification, password
 /// reset) in line with the language the app is shown in.
 ///

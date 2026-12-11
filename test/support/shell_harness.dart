@@ -1,3 +1,4 @@
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,8 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/color_themes.dart'
+    show defaultColorScheme;
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
@@ -74,6 +77,7 @@ Future<GoRouter> pumpShell(
   double textScale = 1,
   bool highContrast = false,
   Brightness brightness = Brightness.light,
+  FlexScheme colorTheme = defaultColorScheme,
   MemoryPendingChangesRepository? pendingChanges,
   FakeLocalDataRepository? localData,
   HouseholdRepository? households,
@@ -165,8 +169,8 @@ Future<GoRouter> pumpShell(
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        theme: buildAppTheme(Brightness.light),
-        darkTheme: buildAppTheme(Brightness.dark),
+        theme: buildAppTheme(Brightness.light, colorTheme: colorTheme),
+        darkTheme: buildAppTheme(Brightness.dark, colorTheme: colorTheme),
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
