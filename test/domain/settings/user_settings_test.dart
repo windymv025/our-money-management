@@ -182,6 +182,23 @@ void main() {
     expect('$calendar', 'UserSettings(null, system, null, calendar)');
   });
 
+  test('the category icon style falls back to by_category and is part of the '
+      'value', () {
+    expect(
+      UserSettings.defaults.categoryIconStyle,
+      CategoryIconStyle.byCategory,
+    );
+    expect(CategoryIconStyle.fromWire('by_kind'), CategoryIconStyle.byKind);
+    expect(CategoryIconStyle.fromWire('mono'), CategoryIconStyle.mono);
+    for (final value in <Object?>['zzz', '', null, 1, 'BY_KIND']) {
+      expect(CategoryIconStyle.fromWire(value), CategoryIconStyle.byCategory);
+    }
+    const mono = UserSettings(categoryIconStyle: CategoryIconStyle.mono);
+    expect(mono, const UserSettings(categoryIconStyle: CategoryIconStyle.mono));
+    expect(mono, isNot(UserSettings.defaults));
+    expect('$mono', 'UserSettings(null, system, null, mono)');
+  });
+
   test('the widget opacity is a level of the closed list, 100 otherwise', () {
     expect(UserSettings.defaults.widgetOpacityPercent, 100);
     expect(widgetMinOpacityPercent, 80);

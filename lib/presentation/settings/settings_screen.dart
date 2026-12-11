@@ -26,6 +26,7 @@ import 'package:our_money/presentation/import_export/import_controller.dart';
 import 'package:our_money/presentation/quick_notification/quick_notification_section.dart';
 import 'package:our_money/presentation/quick_tile/quick_tile_section.dart';
 import 'package:our_money/presentation/reminders/reminder_section.dart';
+import 'package:our_money/presentation/settings/category_icon_style_sheet.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/income_expense_colors_sheet.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
@@ -96,6 +97,7 @@ class _SettingsContent extends ConsumerWidget {
     final bookOpeningView = ref.watch(
       currentUserSettingsProvider.select((s) => s.bookOpeningView),
     );
+    final categoryIconStyle = ref.watch(categoryIconStyleProvider);
     final widgetOpacity = ref.watch(
       currentUserSettingsProvider.select((s) => s.widgetOpacityPercent),
     );
@@ -184,6 +186,19 @@ class _SettingsContent extends ConsumerWidget {
                 name: colorThemeNameOf(
                   l10n,
                   colorThemeNamed(colorThemeInUse.name) ?? colorThemes.first,
+                ),
+              ),
+              SettingsRow(
+                key: const ValueKey('settings-category-icon-style'),
+                label: l10n.settingsCategoryIconStyleRow,
+                value: categoryIconStyleNameOf(l10n, categoryIconStyle),
+                trailingIcon: Symbols.chevron_right_rounded,
+                onTap: () => unawaited(
+                  _pickCategoryIconStyle(
+                    context,
+                    selected: categoryIconStyle,
+                    apply: controller.setCategoryIconStyle,
+                  ),
                 ),
               ),
               SettingsRow(
@@ -499,6 +514,19 @@ Future<void> _pickIncomeExpenseColors(
     selectedId: selectedId,
   );
   if (chosen == null || chosen == selectedId || !context.mounted) return;
+  await showSaveFailure(context, apply(chosen));
+}
+
+/// Opens the category icon styles; when another style than [selected] is
+/// chosen, runs [apply] at once and shows a snackbar when the server refuses
+/// it.
+Future<void> _pickCategoryIconStyle(
+  BuildContext context, {
+  required CategoryIconStyle selected,
+  required Future<Failure?> Function(CategoryIconStyle style) apply,
+}) async {
+  final chosen = await showCategoryIconStyleSheet(context, selected: selected);
+  if (chosen == null || chosen == selected || !context.mounted) return;
   await showSaveFailure(context, apply(chosen));
 }
 

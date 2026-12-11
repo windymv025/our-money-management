@@ -1,18 +1,26 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/categories/category_icons.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import '../../support/theme_harness.dart';
 
 /// A button that opens the picker and shows the choice it returns.
 class _Host extends StatefulWidget {
-  const new({this.current});
+  const new({this.current, this.kind = TransactionKind.expense});
 
   final String? current;
+  final TransactionKind kind;
 
   @override
   State<_Host> createState() => _HostState();
@@ -30,6 +38,7 @@ class _HostState extends State<_Host> {
           final choice = await showCategoryIconPicker(
             context,
             current: widget.current,
+            kind: widget.kind,
           );
           setState(
             () => result = choice == null ? 'dismissed' : '${choice.key}',
@@ -46,15 +55,20 @@ Future<void> _open(
   WidgetTester tester, {
   String? current,
   Locale locale = fallbackLocale,
+  CategoryIconStyle style = CategoryIconStyle.byCategory,
+  TransactionKind kind = TransactionKind.expense,
 }) async {
   setUpTestView(tester, size: const Size(360, 800), locales: [locale]);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildAppTheme(Brightness.light),
-      locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: appLocalizationsDelegates,
-      home: Scaffold(body: _Host(current: current)),
+    ProviderScope(
+      overrides: [categoryIconStyleProvider.overrideWithValue(style)],
+      child: MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        home: Scaffold(body: _Host(current: current, kind: kind)),
+      ),
     ),
   );
   await tester.tap(find.byKey(const ValueKey('open')));
@@ -150,6 +164,41 @@ void main() {
     await _open(tester);
     expect(find.bySemanticsLabel('Xe buýt'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('by category, a tile carries the colour of the family of its '
+      'icon, with no circle', (tester) async {
+    await _open(tester);
+    for (final (key, family) in [
+      ('fork-knife', CategoryIconFamily.amber),
+      ('bus', CategoryIconFamily.sky),
+      ('baby', CategoryIconFamily.indigo),
+    ]) {
+      final icon = tester.widget<DuotoneIcon>(
+        find.descendant(
+          of: find.byKey(categoryIconTileKey(key)),
+          matching: find.byType(DuotoneIcon),
+        ),
+      );
+      expect(icon.color, categoryFamilyColor(family, dark: false), reason: key);
+      expect(icon.secondaryColor, icon.color);
+    }
+  });
+
+  testWidgets('by kind, the tiles follow the kind of the category being '
+      'edited', (tester) async {
+    await _open(
+      tester,
+      style: CategoryIconStyle.byKind,
+      kind: TransactionKind.income,
+    );
+    final icon = tester.widget<DuotoneIcon>(
+      find.descendant(
+        of: find.byKey(categoryIconTileKey('bus')),
+        matching: find.byType(DuotoneIcon),
+      ),
+    );
+    expect(icon.color, AppColors.defaultLight.incomeText);
   });
 
   testWidgets('English: tiles are named in English', (tester) async {

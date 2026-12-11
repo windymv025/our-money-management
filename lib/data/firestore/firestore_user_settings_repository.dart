@@ -40,6 +40,10 @@ const String bookOpeningViewField = 'book_opening_view';
 /// Field of `users/{uid}`: the opacity of the widget background in percent.
 const String widgetOpacityField = 'widget_opacity';
 
+/// Field of `users/{uid}`: how category icons are coloured (`by_category`,
+/// `by_kind` or `mono`).
+const String categoryIconStyleField = 'category_icon_style';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -84,6 +88,9 @@ UserSettings userSettingsFrom(Map<String, Object?>? data) {
         : null,
     bookOpeningView: BookOpeningView.fromWire(data?[bookOpeningViewField]),
     widgetOpacityPercent: widgetOpacityPercentFrom(data?[widgetOpacityField]),
+    categoryIconStyle: CategoryIconStyle.fromWire(
+      data?[categoryIconStyleField],
+    ),
   );
 }
 
@@ -161,6 +168,12 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent) =>
       _save(uid, widgetOpacityField, percent);
+
+  @override
+  Future<Result<void, Failure>> saveCategoryIconStyle(
+    String uid,
+    CategoryIconStyle style,
+  ) => _save(uid, categoryIconStyleField, style.wireName);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(

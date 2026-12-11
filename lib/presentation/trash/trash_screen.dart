@@ -292,6 +292,7 @@ class _TrashRowState extends ConsumerState<TrashRow> {
         ? const CategoryIcon.transfer()
         : CategoryIcon(
             labels.categoryIconNameOf(transaction)!,
+            kind: transaction.kind,
             iconKey: labels.categoryIconKeyOf(transaction),
           );
     final texts = Column(

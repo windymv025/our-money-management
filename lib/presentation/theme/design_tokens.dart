@@ -682,3 +682,48 @@ abstract final class ScopeNoteTokens {
   /// Size of the `info` icon.
   static const double infoIconSize = 20;
 }
+
+/// Light-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (Story 4.21).
+const Map<String, Color> lightCategoryColorTokens = {
+  'amber': Color(0xFF99600F),
+  'sand': Color(0xFF8A5434),
+  'teal': Color(0xFF11786C),
+  'sky': Color(0xFF1D6E9E),
+  'indigo': Color(0xFF3D56C4),
+  'violet': Color(0xFF6646C2),
+  'pink': Color(0xFFA33D7A),
+  'green': Color(0xFF167A45),
+  'slate': Color(0xFF55606F),
+};
+
+/// Dark-mode colours of the nine category icon families, keyed by the
+/// DESIGN `category-colors` token name (family name + `-dark`), copied by
+/// hand, never computed.
+const Map<String, Color> darkCategoryColorTokens = {
+  'amber-dark': Color(0xFFE9B46F),
+  'sand-dark': Color(0xFFD9AC8E),
+  'teal-dark': Color(0xFF6FCABE),
+  'sky-dark': Color(0xFF7FBFE4),
+  'indigo-dark': Color(0xFF9CADF2),
+  'violet-dark': Color(0xFFBBA6EC),
+  'pink-dark': Color(0xFFE6A3C9),
+  'green-dark': Color(0xFF7FD6A2),
+  'slate-dark': Color(0xFFB0B8C6),
+};
+
+/// Sizes and opacities of the round icon of a category (DESIGN
+/// `category-icon`).
+abstract final class CategoryIconTokens {
+  /// Size of the Phosphor glyph.
+  static const double glyphSize = 22;
+
+  /// Opacity of the tinted circle over the card, light.
+  static const double fillOpacity = 0.12;
+
+  /// Opacity of the tinted circle over the card, dark.
+  static const double fillOpacityDark = 0.16;
+
+  /// Opacity of the lighter layer of the duotone glyph.
+  static const double duotoneLayerOpacity = 0.20;
+}

@@ -372,6 +372,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
               )
             : CategoryIcon(
                 labels.categoryIconNameOf(transaction)!,
+                kind: transaction.kind,
                 iconKey: labels.categoryIconKeyOf(transaction),
                 size: TransactionRowTokens.leadingIconSize,
               );

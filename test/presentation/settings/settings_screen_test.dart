@@ -87,6 +87,12 @@ class _RefusingRepository implements UserSettingsRepository {
   ) => saver.saveIncomeExpenseColors(uid, id);
 
   @override
+  Future<Result<void, Failure>> saveCategoryIconStyle(
+    String uid,
+    CategoryIconStyle style,
+  ) => saver.saveCategoryIconStyle(uid, style);
+
+  @override
   Future<Result<void, Failure>> saveLastHousehold(
     String uid,
     String householdId,
