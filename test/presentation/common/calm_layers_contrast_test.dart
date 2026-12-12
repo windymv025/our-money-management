@@ -102,6 +102,22 @@ void main() {
         expect(contrastRatio(white, chip), greaterThanOrEqualTo(5.5));
       });
 
+      test('settings-row: the value and the note on the card', () {
+        for (final colors in [light, dark]) {
+          expect(
+            contrastRatio(
+              colors.onSurfaceVariant,
+              colors.surfaceContainerLowest,
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrastRatio(colors.onSurfaceMuted, colors.surfaceContainerLowest),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      });
+
       test('grouped-list: the title and the note on the screen', () {
         expect(
           contrastRatio(light.groupTitle, light.surface),

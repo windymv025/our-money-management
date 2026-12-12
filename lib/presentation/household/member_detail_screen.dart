@@ -13,6 +13,7 @@ import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
@@ -275,21 +276,23 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
               AsyncValue(:final value?) => [
                 _MemberHeader(member: value, isYou: value.uid == you),
                 if (canManage) ...[
-                  MembersSectionHeading(
-                    l10n.memberDetailRoleHeading,
-                    trailing: busy
+                  GroupedListSection(
+                    title: l10n.memberDetailRoleHeading,
+                    titleTrailing: busy
                         ? const SizedBox.square(
                             dimension: memberActionProgressSize,
                             child: CircularProgressIndicator(strokeWidth: 3),
                           )
                         : null,
+                    rows: [
+                      _RoleOptions(
+                        current: value.role,
+                        enabled: !busy,
+                        onChosen: (role) => unawaited(_changeRole(value, role)),
+                      ),
+                    ],
                   ),
-                  _RoleOptions(
-                    current: value.role,
-                    enabled: !busy,
-                    onChosen: (role) => unawaited(_changeRole(value, role)),
-                  ),
-                  const SizedBox(height: AppSpacing.spaceLg),
+                  const SizedBox(height: GroupedListTokens.groupGap),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.spaceSm,

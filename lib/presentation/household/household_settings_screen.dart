@@ -290,18 +290,20 @@ class HouseholdSettingsBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              periodRow,
-              weekRow,
-              row,
-              carryRow,
-              if (current != null) ...[
-                const Divider(height: AppSpacing.spaceLg),
+              SettingsGroup(
+                title: l10n.householdSettingsPeriodGroup,
+                rows: [periodRow, weekRow],
+              ),
+              SettingsGroup(
+                title: l10n.householdSettingsBookGroup,
+                rows: [row, carryRow],
+              ),
+              if (current != null)
                 CurrencyRatesSection(
                   householdId: current.id,
                   mainCurrency: current.mainCurrency,
                   canManage: canManage,
                 ),
-              ],
             ],
           ),
         ),

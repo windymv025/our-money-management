@@ -20,6 +20,7 @@ import 'package:our_money/presentation/budgets/budget_bar.dart';
 import 'package:our_money/presentation/budgets/budget_labels.dart';
 import 'package:our_money/presentation/budgets/budget_providers.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -247,56 +248,61 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                 language: language,
               )
             else
-              ...bars,
+              GroupedListSection(
+                rows: [
+                  for (final bar in bars)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.spaceMd,
+                      ),
+                      child: bar,
+                    ),
+                ],
+              ),
           ],
           if (progress.unset.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            Semantics(
-              container: true,
-              header: true,
-              child: Text(
-                l10n.budgetListHeading,
-                style: AppTypography.headlineSm.copyWith(
-                  color: colors.onSurface,
-                ),
-              ),
+            const SizedBox(height: GroupedListTokens.groupGap),
+            GroupedListSection(
+              title: l10n.budgetListHeading,
+              rows: [
+                for (final id in progress.unset)
+                  _TapRow(
+                    key: ValueKey('budget-row-$id'),
+                    onTap: onTapOf(id),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceMd,
+                          vertical: AppSpacing.spaceSm,
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.spaceSm,
+                          children: [
+                            Text(
+                              nameOf(id),
+                              style: AppTypography.bodyLg.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                            Text(
+                              l10n.budgetNotSet,
+                              key: ValueKey('budget-row-not-set-$id'),
+                              style: AppTypography.bodyMd.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            for (final id in progress.unset)
-              _TapRow(
-                key: ValueKey('budget-row-$id'),
-                onTap: onTapOf(id),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: AppSpacing.minTouchTarget,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.spaceSm,
-                    ),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpacing.spaceSm,
-                      children: [
-                        Text(
-                          nameOf(id),
-                          style: AppTypography.bodyLg.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        ),
-                        Text(
-                          l10n.budgetNotSet,
-                          key: ValueKey('budget-row-not-set-$id'),
-                          style: AppTypography.bodyMd.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
           ],
           if (progress.lines.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceSm),

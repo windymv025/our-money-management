@@ -8502,7 +8502,25 @@
     }
   },
   "dangerZoneTitle": "Vùng nguy hiểm",
+  "householdSettingsPeriodGroup": "Kỳ và tuần",
+  "@householdSettingsPeriodGroup": {"description": "Group title on S23: period start day and first day of the week."},
+  "householdSettingsBookGroup": "Ghi sổ",
+  "@householdSettingsBookGroup": {"description": "Group title on S23: subcategories and carry-over."},
+  "householdSettingsCurrencyGroup": "Tiền tệ",
+  "@householdSettingsCurrencyGroup": {"description": "Group title on S23: main and secondary currencies."},
   "@dangerZoneTitle": {
     "description": "Title of the last group of a screen that holds destructive actions."
+  },
+  "dangerZoneLeaveHouseholdConsequence": "Bạn mất quyền xem sổ của Hộ này. Quỹ riêng của bạn ở đây bị xoá.",
+  "@dangerZoneLeaveHouseholdConsequence": {
+    "description": "One-line consequence under Leave household in the danger zone."
+  },
+  "dangerZoneDeleteHouseholdConsequence": "Xoá Hộ và toàn bộ dữ liệu của mọi Thành viên. Không hoàn tác được.",
+  "@dangerZoneDeleteHouseholdConsequence": {
+    "description": "One-line consequence under Delete household in the danger zone."
+  },
+  "dangerZoneDeleteAccountConsequence": "Xoá hẳn tài khoản đăng nhập và dữ liệu của bạn. Không hoàn tác được.",
+  "@dangerZoneDeleteAccountConsequence": {
+    "description": "One-line consequence under Delete account in the danger zone."
   }
 }

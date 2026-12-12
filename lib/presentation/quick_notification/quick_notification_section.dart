@@ -25,10 +25,9 @@ class QuickNotificationSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(quickNotificationControllerProvider);
     final controller = ref.read(quickNotificationControllerProvider.notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroupHeading(l10n.quickNotificationHeading),
+    return SettingsGroup(
+      title: l10n.quickNotificationHeading,
+      rows: [
         SettingsRow(
           key: const ValueKey('settings-quick-notification'),
           label: l10n.quickNotificationRowLabel,

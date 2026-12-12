@@ -16,8 +16,10 @@ import 'package:our_money/domain/household/invite_use_cases.dart';
 import 'package:our_money/domain/household/member_exit.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/danger_zone.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/delete_household_flow.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
@@ -140,24 +142,31 @@ class MembersScreenBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MembersSectionHeading(l10n.membersHeading),
-              ...switch (members) {
-                AsyncValue(hasError: true) => [
-                  MembersSentence(l10n.membersLoadFailed),
-                ],
-                AsyncValue(:final value?) => [
-                  for (final member in value)
-                    _MemberRow(
-                      member: member,
-                      isYou: member.uid == uid,
-                      opensDetail: canManage && member.uid != uid,
-                    ),
-                ],
-                _ => [const MembersProgress()],
-              },
+              GroupedListSection(
+                title: l10n.membersHeading,
+                dividerInsetStart: _memberDividerInset,
+                rows: switch (members) {
+                  AsyncValue(hasError: true) => [
+                    MembersSentence(l10n.membersLoadFailed),
+                  ],
+                  AsyncValue(:final value?) => [
+                    for (final member in value)
+                      _MemberRow(
+                        member: member,
+                        isYou: member.uid == uid,
+                        opensDetail: canManage && member.uid != uid,
+                      ),
+                  ],
+                  _ => [const MembersProgress()],
+                },
+              ),
               if (canManage) ...[
-                MembersSectionHeading(l10n.pendingInvitesHeading),
-                const _PendingInvites(),
+                const SizedBox(height: GroupedListTokens.groupGap),
+                GroupedListSection(
+                  title: l10n.pendingInvitesHeading,
+                  dividerInsetStart: _memberDividerInset,
+                  rows: const [_PendingInvites()],
+                ),
               ],
               if (members case AsyncData(value: final list))
                 LeaveHouseholdSection(members: list, uid: uid),
@@ -168,6 +177,9 @@ class MembersScreenBody extends ConsumerWidget {
     );
   }
 }
+
+/// Where the hairline between two member rows starts: under the row text.
+const double _memberDividerInset = AppSpacing.spaceSm + 24 + AppSpacing.spaceMd;
 
 /// "Rời Hộ" at the end of S21, as [leaveOptionOf] the user's role in the
 /// household shown and the number of active [members] says:
@@ -320,52 +332,47 @@ class LeaveHouseholdSection extends ConsumerWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.spaceSm,
-        right: AppSpacing.spaceSm,
-        top: AppSpacing.spaceLg,
-      ),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Wrap(
-          spacing: AppSpacing.spaceSm,
-          runSpacing: AppSpacing.spaceSm,
-          children: [
-            DangerTonalButton.icon(
-              key: const ValueKey('leave-household'),
-              onPressed: busy != null
-                  ? null
-                  : () => switch (option) {
-                      LeaveOption.leave => unawaited(
-                        _leave(context, ref, household),
+      padding: const EdgeInsets.only(top: GroupedListTokens.dangerZoneGap),
+      child: DangerZone(
+        actions: [
+          DangerZoneAction(
+            title: l10n.leaveHouseholdAction,
+            description: l10n.dangerZoneLeaveHouseholdConsequence,
+            buttonLabel: l10n.leaveHouseholdAction,
+            buttonKey: const ValueKey('leave-household'),
+            onPressed: busy != null
+                ? null
+                : () => switch (option) {
+                    LeaveOption.leave => unawaited(
+                      _leave(context, ref, household),
+                    ),
+                    LeaveOption.transferFirst => unawaited(
+                      showLeaveOwnerSheet(
+                        context,
+                        members: [
+                          for (final member in members)
+                            if (member.uid != uid) member,
+                        ],
                       ),
-                      LeaveOption.transferFirst => unawaited(
-                        showLeaveOwnerSheet(
-                          context,
-                          members: [
-                            for (final member in members)
-                              if (member.uid != uid) member,
-                          ],
-                        ),
-                      ),
-                      LeaveOption.deleteHousehold => delete(fromLeave: true),
-                    },
-              icon: busy == HouseholdExitReason.ended
+                    ),
+                    LeaveOption.deleteHousehold => delete(fromLeave: true),
+                  },
+            icon: busy == HouseholdExitReason.ended
+                ? progress
+                : const Icon(Symbols.logout_rounded),
+          ),
+          if (household.role == HouseholdRole.owner)
+            DangerZoneAction(
+              title: l10n.deleteHouseholdAction,
+              description: l10n.dangerZoneDeleteHouseholdConsequence,
+              buttonLabel: l10n.deleteHouseholdAction,
+              buttonKey: const ValueKey('delete-household'),
+              onPressed: busy != null ? null : delete,
+              icon: busy == HouseholdExitReason.deleted
                   ? progress
-                  : const Icon(Symbols.logout_rounded),
-              label: Text(l10n.leaveHouseholdAction),
+                  : const Icon(Symbols.delete_forever_rounded),
             ),
-            if (household.role == HouseholdRole.owner)
-              DangerTonalButton.icon(
-                key: const ValueKey('delete-household'),
-                onPressed: busy != null ? null : delete,
-                icon: busy == HouseholdExitReason.deleted
-                    ? progress
-                    : const Icon(Symbols.delete_forever_rounded),
-                label: Text(l10n.deleteHouseholdAction),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -491,48 +498,6 @@ class LeaveOwnerSheet extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A section heading of S21 and S22 (`headline-sm`), with [trailing] at
-/// the end when given.
-class MembersSectionHeading extends StatelessWidget {
-  /// Creates the heading [text].
-  const new(this.text, {super.key, this.trailing});
-
-  /// The heading.
-  final String text;
-
-  /// A widget after the heading, such as a progress ring.
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(
-      left: AppSpacing.spaceSm,
-      right: AppSpacing.spaceSm,
-      top: AppSpacing.spaceLg,
-      bottom: AppSpacing.spaceXs,
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              text,
-              style: AppTypography.headlineSm.copyWith(
-                color: context.appColors.onSurface,
-              ),
-            ),
-          ),
-        ),
-        if (trailing case final trailing?) ...[
-          const SizedBox(width: AppSpacing.spaceSm),
-          trailing,
-        ],
-      ],
-    ),
-  );
 }
 
 /// A sentence in place of a list on S21 and S22 (`body-md`,

@@ -641,7 +641,7 @@ void main() {
         find.descendant(of: find.byType(ConfirmDialog), matching: finder);
 
     Future<void> tapLeave(WidgetTester tester, AppLocalizations l10n) async {
-      final leave = find.text(l10n.leaveHouseholdAction);
+      final leave = find.byKey(const ValueKey('leave-household'));
       await tester.ensureVisible(leave);
       await tester.pumpAndSettle();
       await tester.tap(leave);
@@ -661,11 +661,16 @@ void main() {
 
         expect(leaveButton(vi), findsOneWidget);
         expect(
-          tester.getTopLeft(find.text(vi.leaveHouseholdAction)).dy,
+          tester.getTopLeft(find.byKey(const ValueKey('leave-household'))).dy,
           greaterThan(tester.getTopLeft(find.text(vi.membersUnnamed)).dy),
         );
         final style = DefaultTextStyle.of(
-          tester.element(find.text(vi.leaveHouseholdAction)),
+          tester.element(
+            find.descendant(
+              of: find.byKey(const ValueKey('leave-household')),
+              matching: find.text(vi.leaveHouseholdAction),
+            ),
+          ),
         ).style;
         expect(style.color, AppColors.defaultLight.onDangerTonal);
 
@@ -992,8 +997,8 @@ void main() {
         members: FakeMembersRepository(members: const [testOwnerMember]),
       );
       expect(find.text('Minh (Bạn)'), findsOneWidget);
-      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
-      expect(find.text(vi.deleteHouseholdAction), findsOneWidget);
+      expect(find.byKey(const ValueKey('leave-household')), findsOneWidget);
+      expect(find.byKey(const ValueKey('delete-household')), findsOneWidget);
     });
 
     testWidgets('not while the members cannot be read', (tester) async {
@@ -1004,7 +1009,7 @@ void main() {
           testHousehold(role: HouseholdRole.editor),
         ),
       );
-      expect(find.text(vi.leaveHouseholdAction), findsNothing);
+      expect(find.byKey(const ValueKey('leave-household')), findsNothing);
     });
 
     testWidgets('in English', (tester) async {
@@ -1135,12 +1140,15 @@ void main() {
         ),
         findsOneWidget,
       );
-      final text = find.text(vi.deleteHouseholdAction);
+      final text = find.descendant(
+        of: deleteButton(),
+        matching: find.text(vi.deleteHouseholdAction),
+      );
       expect(
         DefaultTextStyle.of(tester.element(text)).style.color,
         AppColors.defaultLight.onDangerTonal,
       );
-      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+      expect(find.byKey(const ValueKey('leave-household')), findsOneWidget);
     });
 
     for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
@@ -1149,9 +1157,9 @@ void main() {
           tester,
           households: FakeHouseholdRepository.owner(testHousehold(role: role)),
         );
-        expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+        expect(find.byKey(const ValueKey('leave-household')), findsOneWidget);
         expect(deleteButton(), findsNothing);
-        expect(find.text(vi.deleteHouseholdAction), findsNothing);
+        expect(find.byKey(const ValueKey('delete-household')), findsNothing);
       });
     }
 
@@ -1217,10 +1225,10 @@ void main() {
         'same flow, "Rời Hộ" saying that leaving is deleting', (tester) async {
       final members = FakeMembersRepository(members: const [testOwnerMember]);
       await pumpOwner(tester, members: members);
-      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+      expect(find.byKey(const ValueKey('leave-household')), findsOneWidget);
       expect(deleteButton(), findsOneWidget);
 
-      final leave = find.text(vi.leaveHouseholdAction);
+      final leave = find.byKey(const ValueKey('leave-household'));
       await tester.ensureVisible(leave);
       await tester.tap(leave);
       await tester.pumpAndSettle();
@@ -1833,6 +1841,65 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('Leave and Delete household sit in the last group "Vùng nguy '
+      'hiểm", under the invites, each with a one-line consequence', (
+    tester,
+  ) async {
+    await pumpMembers(tester);
+    final title = find.text(vi.dangerZoneTitle);
+    expect(title, findsOneWidget);
+    expect(
+      tester.getSemantics(title),
+      matchesSemantics(label: vi.dangerZoneTitle, isHeader: true),
+    );
+    expect(find.text(vi.dangerZoneLeaveHouseholdConsequence), findsOneWidget);
+    expect(find.text(vi.dangerZoneDeleteHouseholdConsequence), findsOneWidget);
+    final leave = find.byKey(const ValueKey('leave-household'));
+    final delete = find.byKey(const ValueKey('delete-household'));
+    final pending = find.text(vi.pendingInvitesHeading);
+    expect(
+      tester.getTopLeft(title).dy,
+      greaterThan(tester.getTopLeft(pending).dy),
+    );
+    expect(
+      tester.getTopLeft(delete).dy,
+      greaterThan(tester.getTopLeft(leave).dy),
+    );
+    // "Tạo Lời mời" is on the top bar, never in the danger zone.
+    expect(
+      find.descendant(
+        of: find.ancestor(of: leave, matching: find.byType(Column)).first,
+        matching: find.byKey(const ValueKey('members-invite')),
+      ),
+      findsNothing,
+    );
+    // The same dialog as before opens.
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.byType(ConfirmDialog), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('S21 danger zone golden at ${(scale * 100).round()}%', (
+      tester,
+    ) async {
+      await pumpMembers(tester, textScale: scale);
+      final leave = find.byKey(const ValueKey('leave-household'));
+      await tester.ensureVisible(leave);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/'
+          'members_danger_zone_compact${scale == 1 ? '' : '_200'}.png',
+        ),
+      );
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+  }
 
   testWidgets('offline through the Firestore adapter (Story 2.8): "Cần mạng" '
       'for a new invite at once, with "Thử lại", and nothing is written', (

@@ -2784,5 +2784,11 @@
       "count": {"type": "int", "example": "3"}
     }
   },
-  "dangerZoneTitle": "Danger zone"
+  "dangerZoneTitle": "Danger zone",
+  "householdSettingsPeriodGroup": "Period and week",
+  "householdSettingsBookGroup": "Recording",
+  "householdSettingsCurrencyGroup": "Currency",
+  "dangerZoneLeaveHouseholdConsequence": "You lose access to this household's book. Your Private funds here are deleted.",
+  "dangerZoneDeleteHouseholdConsequence": "Deletes the household and all its data for every member. This cannot be undone.",
+  "dangerZoneDeleteAccountConsequence": "Deletes your sign-in and your data for good. This cannot be undone."
 }

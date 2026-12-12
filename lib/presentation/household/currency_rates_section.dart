@@ -12,10 +12,10 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart'
     show currencyChoiceLabel;
+import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
-import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// Key of the dialog that adds a currency or edits rates.
 const ValueKey<String> currencyRatesDialogKey = ValueKey(
@@ -122,7 +122,7 @@ class CurrencyRatesSection extends ConsumerWidget {
       Key? valueKey,
       VoidCallback? onTap,
       String? helper,
-    }) => _CurrencyRow(
+    }) => SettingsRow(
       key: key,
       label: label,
       value: value,
@@ -131,9 +131,54 @@ class CurrencyRatesSection extends ConsumerWidget {
       helper: helper,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return SettingsGroup(
+      title: l10n.householdSettingsCurrencyGroup,
+      action: !canManage
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (addable.isNotEmpty)
+                  TonalButton.icon(
+                    key: const ValueKey('household-settings-currency-add'),
+                    expand: true,
+                    onPressed: () => unawaited(
+                      _edit(
+                        context,
+                        ref,
+                        current: rates,
+                        codes: const [],
+                        adding: true,
+                        title: l10n.householdSettingsRatesAddTitle,
+                      ),
+                    ),
+                    icon: const Icon(Symbols.add_rounded),
+                    label: Text(l10n.householdSettingsAddCurrency),
+                  ),
+                if (addable.isNotEmpty && codes.isNotEmpty)
+                  const SizedBox(height: AppSpacing.spaceSm),
+                if (codes.isNotEmpty)
+                  TonalButton(
+                    key: const ValueKey(
+                      'household-settings-currency-update-all',
+                    ),
+                    expand: true,
+                    onPressed: () => unawaited(
+                      _edit(
+                        context,
+                        ref,
+                        current: rates,
+                        codes: codes,
+                        adding: false,
+                        title: l10n.householdSettingsRatesUpdateTitle,
+                      ),
+                    ),
+                    child: Text(l10n.householdSettingsUpdateAllRates),
+                  ),
+              ],
+            ),
+      rows: [
         row(
           key: const ValueKey('household-settings-main-currency'),
           label: l10n.householdSettingsMainCurrency,
@@ -143,9 +188,9 @@ class CurrencyRatesSection extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.spaceSm,
             AppSpacing.spaceMd,
-            AppSpacing.spaceSm,
+            AppSpacing.spaceMd,
+            AppSpacing.spaceMd,
             AppSpacing.spaceXs,
           ),
           child: Semantics(
@@ -162,7 +207,7 @@ class CurrencyRatesSection extends ConsumerWidget {
         if (codes.isEmpty)
           Padding(
             key: const ValueKey('household-settings-currencies-empty'),
-            padding: const EdgeInsets.all(AppSpacing.spaceSm),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
             child: Text(
               l10n.householdSettingsCurrenciesEmpty,
               style: AppTypography.bodyMd.copyWith(
@@ -189,135 +234,7 @@ class CurrencyRatesSection extends ConsumerWidget {
                   )
                 : null,
           ),
-        if (canManage) ...[
-          const SizedBox(height: AppSpacing.spaceSm),
-          Wrap(
-            spacing: AppSpacing.spaceSm,
-            runSpacing: AppSpacing.spaceSm,
-            children: [
-              if (addable.isNotEmpty)
-                TonalButton.icon(
-                  key: const ValueKey('household-settings-currency-add'),
-                  onPressed: () => unawaited(
-                    _edit(
-                      context,
-                      ref,
-                      current: rates,
-                      codes: const [],
-                      adding: true,
-                      title: l10n.householdSettingsRatesAddTitle,
-                    ),
-                  ),
-                  icon: const Icon(Symbols.add_rounded),
-                  label: Text(l10n.householdSettingsAddCurrency),
-                ),
-              if (codes.isNotEmpty)
-                TonalButton(
-                  key: const ValueKey('household-settings-currency-update-all'),
-                  onPressed: () => unawaited(
-                    _edit(
-                      context,
-                      ref,
-                      current: rates,
-                      codes: codes,
-                      adding: false,
-                      title: l10n.householdSettingsRatesUpdateTitle,
-                    ),
-                  ),
-                  child: Text(l10n.householdSettingsUpdateAllRates),
-                ),
-            ],
-          ),
-        ],
       ],
-    );
-  }
-}
-
-/// A row of the section: [label] (and a [helper] under it) with its
-/// [value], read as one item. With [onTap] it is a button with a chevron.
-class _CurrencyRow extends StatelessWidget {
-  const new({
-    super.key,
-    required this.label,
-    required this.value,
-    this.valueKey,
-    this.onTap,
-    this.helper,
-  });
-
-  final String label;
-  final String value;
-  final Key? valueKey;
-  final VoidCallback? onTap;
-  final String? helper;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final onTap = this.onTap;
-    final helper = this.helper;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceSm),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  if (helper != null)
-                    Text(
-                      helper,
-                      style: AppTypography.bodyMd.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.spaceMd),
-            Flexible(
-              child: Text(
-                value,
-                key: valueKey,
-                textAlign: TextAlign.end,
-                style: AppTypography.bodyLg.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: AppSpacing.spaceXs),
-              Icon(
-                Symbols.chevron_right_rounded,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onTap == null) return MergeSemantics(child: content);
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: FocusRing(
-            borderRadius: radius,
-            child: InkWell(onTap: onTap, borderRadius: radius, child: content),
-          ),
-        ),
-      ),
     );
   }
 }

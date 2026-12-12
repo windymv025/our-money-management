@@ -25,6 +25,7 @@ import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
@@ -368,13 +369,18 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         ),
       ),
       const SizedBox(height: AppSpacing.spaceSm),
-      SwitchListTile(
-        key: const ValueKey('category-form-hidden'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(l10n.accountFormHidden),
-        subtitle: Text(l10n.categoryFormHiddenHelper),
-        value: _hidden,
-        onChanged: _busy ? null : (value) => setState(() => _hidden = value),
+      GroupedListSection(
+        rows: [
+          SwitchListTile(
+            key: const ValueKey('category-form-hidden'),
+            title: Text(l10n.accountFormHidden),
+            subtitle: Text(l10n.categoryFormHiddenHelper),
+            value: _hidden,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _hidden = value),
+          ),
+        ],
       ),
       // Only the owner deletes a category, and never a system one (Story
       // 3.18).

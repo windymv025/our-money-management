@@ -994,6 +994,14 @@ void main() {
     await _pumpUntilFound(tester, find.text(l10n.inviteRemainingDays(7)));
     await takeScreenshot(binding, tester, '09d-pending-invites');
 
+    // Story 19.3: "Vùng nguy hiểm" is the last group, away from "Tạo Lời
+    // mời"; scroll back for the revoke below.
+    await tester.ensureVisible(find.byKey(const ValueKey('leave-household')));
+    await tester.pumpAndSettle();
+    await takeScreenshot(binding, tester, 'calm_danger_zone');
+    await tester.ensureVisible(find.text(l10n.inviteRevokeAction));
+    await tester.pumpAndSettle();
+
     // Revoke it: it leaves the list at once, and the Emulator has
     // `revoked_at`.
     await _tap(tester, find.text(l10n.inviteRevokeAction));
@@ -1375,6 +1383,7 @@ void main() {
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
     expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
     await takeScreenshot(binding, tester, '11-settings');
+    await takeScreenshot(binding, tester, 'calm_settings');
 
     // Story 12.1: the app lock on S34, S6 after leaving the app, the right
     // PIN, then the lock off again for the rest of the run.
@@ -1428,6 +1437,7 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+    await takeScreenshot(binding, tester, 'calm_settings_dark');
 
     // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
     _routerOf(tester).go(AppRoutes.home);
@@ -5008,6 +5018,7 @@ Future<void> _categories(
   await _tap(tester, subcategories);
   await _pumpUntil(tester, () => !_rowSwitchOn(tester, subcategories));
   await takeScreenshot(binding, tester, '19d-household-settings');
+  await takeScreenshot(binding, tester, 'calm_household_settings');
 
   // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
   final deadline = DateTime.now().add(const Duration(seconds: 20));

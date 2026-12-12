@@ -198,6 +198,29 @@ void main() {
           expect(find.byType(CreateHouseholdErrorBanner), findsOneWidget);
         });
 
+        testWidgets(
+          'S23 with its three groups and S21 down to the danger zone',
+          (tester) async {
+            await pumpAt(tester, location: '/household/household-settings');
+            expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            await tester.drag(
+              find.byType(SingleChildScrollView).first,
+              const Offset(0, -2000),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            routerOf(tester).go('/household/members');
+            await tester.pumpAndSettle();
+            expect(find.byType(MembersScreenBody), findsOneWidget);
+            final leave = find.byKey(const ValueKey('leave-household'));
+            await tester.ensureVisible(leave);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(leave, findsOneWidget);
+          },
+        );
+
         testWidgets('InviteSheet (S21), with the invite made', (tester) async {
           await pumpAt(tester, location: '/household/members');
           final strings = lookupAppLocalizations(locale);

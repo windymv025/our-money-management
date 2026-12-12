@@ -153,26 +153,32 @@ class _HouseholdConnections extends ConsumerWidget {
       padding: padding,
       children: [
         // The proposals the member's AI made (S42, Story 14.4).
-        SettingsRow(
-          key: aiConnectionsProposalsKey,
-          icon: Symbols.auto_awesome_rounded,
-          label: l10n.proposalsRowLabel,
-          value: waiting > 0 ? '$waiting' : null,
-          trailingIcon: Symbols.chevron_right_rounded,
-          onTap: () => unawaited(context.push(AppRoutes.proposals)),
-        ),
-        SettingsRow(
-          key: aiConnectionsSwitchKey,
-          label: l10n.aiConnectionsEnableLabel,
-          helper: isOwner
-              ? l10n.aiConnectionsEnableHelper
-              : '${l10n.aiConnectionsEnableHelper}\n'
-                    '${l10n.aiConnectionsOwnerOnly}',
-          value: isOwner ? null : (enabled ? l10n.settingOn : l10n.settingOff),
-          switchValue: isOwner ? enabled : null,
-          onSwitchChanged: isOwner
-              ? (value) => unawaited(_setEnabled(context, ref, value))
-              : null,
+        SettingsGroup(
+          rows: [
+            SettingsRow(
+              key: aiConnectionsProposalsKey,
+              icon: Symbols.auto_awesome_rounded,
+              label: l10n.proposalsRowLabel,
+              value: waiting > 0 ? '$waiting' : null,
+              trailingIcon: Symbols.chevron_right_rounded,
+              onTap: () => unawaited(context.push(AppRoutes.proposals)),
+            ),
+            SettingsRow(
+              key: aiConnectionsSwitchKey,
+              label: l10n.aiConnectionsEnableLabel,
+              helper: isOwner
+                  ? l10n.aiConnectionsEnableHelper
+                  : '${l10n.aiConnectionsEnableHelper}\n'
+                        '${l10n.aiConnectionsOwnerOnly}',
+              value: isOwner
+                  ? null
+                  : (enabled ? l10n.settingOn : l10n.settingOff),
+              switchValue: isOwner ? enabled : null,
+              onSwitchChanged: isOwner
+                  ? (value) => unawaited(_setEnabled(context, ref, value))
+                  : null,
+            ),
+          ],
         ),
         if (!enabled)
           Padding(
@@ -202,8 +208,10 @@ class _HouseholdConnections extends ConsumerWidget {
             ),
           ),
         // Also while the switch is off: a member can still revoke a code.
-        SettingsGroupHeading(l10n.aiConnectionsListHeading),
-        _ConnectionList(householdId: household.id),
+        SettingsGroup(
+          title: l10n.aiConnectionsListHeading,
+          rows: [_ConnectionList(householdId: household.id)],
+        ),
       ],
     );
   }
@@ -550,8 +558,15 @@ class _ConnectionList extends ConsumerWidget {
         ),
         Ok(:final value) => Column(
           children: [
-            for (final item in value)
+            for (final (index, item) in value.indexed) ...[
+              if (index > 0)
+                Divider(
+                  height: GroupedListTokens.dividerHeight,
+                  indent: GroupedListTokens.textInset,
+                  color: context.appColors.outlineVariant,
+                ),
               _ConnectionRow(householdId: householdId, connection: item),
+            ],
           ],
         ),
       },
