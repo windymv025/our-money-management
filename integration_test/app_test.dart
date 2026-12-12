@@ -1570,13 +1570,11 @@ void main() {
 
     // Clear note suggestions (Story 13.4): the confirm dialog, then the
     // cut-off lands on the user's document.
-    await tester.ensureVisible(
+    // Centred on the screen, away from the snackbar of the step before.
+    await _tap(
+      tester,
       find.byKey(const ValueKey('settings-clear-note-suggestions')),
     );
-    await tester.tap(
-      find.byKey(const ValueKey('settings-clear-note-suggestions')),
-    );
-    await tester.pumpAndSettle();
     expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
     await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
     await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
@@ -4396,6 +4394,9 @@ Future<void> _funds(
       .read(routerProvider)
       .go(AppRoutes.transactionDetail(AppDestination.book, toOwnFundId));
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  // Since Story 19.4 "Xoá" is in the bottom bar, which the "Đã lưu" snackbar
+  // of the step before covers until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -4485,6 +4486,8 @@ Future<void> _funds(
     find.byKey(const ValueKey('transaction-detail-private-reason')),
     findsNothing,
   );
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   final lockedTo = tester.widget<RecordPickerField>(
@@ -4718,6 +4721,8 @@ Future<void> _funds(
       );
   final movedPath = '$zonePath/transactions/${toMove.id}';
   Future<void> moveTo(Finder account) async {
+    // The "saved" snackbar of the step before covers the bottom bar.
+    await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
     await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
     await _pumpUntilFound(tester, find.byType(RecordFormScreen));
     await _tap(tester, find.byKey(const ValueKey('record-form-account')));
@@ -4770,7 +4775,9 @@ Future<void> _funds(
     (fields) => fields['write_op']?['stringValue'] == 'move_out',
   );
   expect(leftPrivate?['moved']?['booleanValue'], isTrue);
-  // Deleted again, so the rest of the flow sees the ledger it had.
+  // Deleted again, so the rest of the flow sees the ledger it had. The
+  // "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -5932,6 +5939,8 @@ Future<void> _editDeleteRestore(
 
   // 1. S12 → "Sửa": S11 filled, the kind locked.
   await openBookRow(expense.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(router.state.uri.path, AppRoutes.editTransaction(expense.id));
@@ -6035,6 +6044,8 @@ Future<void> _editDeleteRestore(
   );
   final feeId = transferFeeId(transfer.id);
   await openBookRow(transfer.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(find.text(l10n.recordEditTitle), findsOneWidget);
