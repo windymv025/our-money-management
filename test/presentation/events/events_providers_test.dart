@@ -1,12 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/events/event_summary.dart';
 import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -308,5 +314,178 @@ void main() {
         expect(calls, 0);
       },
     );
+  });
+
+  group('eventTotalsView and eventNetTotals (Story 15.5)', () {
+    MemoryLedgerServer totalsServer() {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A'));
+      seedCategory(server, category('hall', name: 'Tiệc'));
+      seedCategory(server, category('gift', kind: CategoryKind.income));
+      seedEvent(
+        server,
+        event(
+          'E',
+          budget: const Money(50000000, 'VND'),
+          budgetItems: const [
+            EventBudgetItem(
+              id: 'b1',
+              label: 'Tiệc',
+              amount: Money(30000000, 'VND'),
+              categoryId: 'hall',
+            ),
+          ],
+        ),
+      );
+      seedEvent(server, event('quiet'));
+      seedTransaction(
+        server,
+        expense(
+          'hall-paid',
+          amount: const Money(28000000, 'VND'),
+          categoryId: 'hall',
+          eventId: 'E',
+        ),
+      );
+      seedTransaction(
+        server,
+        income(
+          'gift-in',
+          amount: const Money(5000000, 'VND'),
+          categoryId: 'gift',
+          eventId: 'E',
+        ),
+      );
+      seedEventGuest(
+        server,
+        eventGuest(
+          'g1',
+          relation: 'Bạn bè',
+          gift: const Money(9000000, 'VND'),
+          giftVia: GiftVia.cash,
+        ),
+      );
+      seedEventGuest(
+        server,
+        eventGuest(
+          'g2',
+          gift: const Money(4000000, 'VND'),
+          giftVia: GiftVia.transfer,
+        ),
+      );
+      return server;
+    }
+
+    test(
+      'every number from eventTotals, the charts and the proposal',
+      () async {
+        final container = await _container(totalsServer());
+        container.listen(eventTotalsViewProvider('E'), (_, _) {});
+
+        final view = container.read(eventTotalsViewProvider('E'))!;
+
+        expect(view.totals.net, const Money(-23000000, 'VND'));
+        expect(view.netState, SummaryNetState.negative);
+        expect(view.totals.giftDifference, const Money(8000000, 'VND'));
+        expect([for (final s in view.categoryShares) s.id], ['hall']);
+        expect(view.categoryNames['hall'], 'Tiệc');
+        expect(
+          [for (final r in view.relationRows) r.relation],
+          ['Bạn bè', 'Họ hàng'],
+        );
+        expect(view.giftSplit!.cash, const Money(8000000, 'VND'));
+        expect(view.giftSplit!.transfer, const Money(4000000, 'VND'));
+        expect(view.lastGiftCategoryId, 'gift');
+        expect(view.toString(), isNot(contains('Tiệc')));
+        expect(container.read(eventTotalsViewProvider('nope')), isNull);
+      },
+    );
+
+    test(
+      'Tổng of every event that has a Thu or a Chi, none for the rest',
+      () async {
+        final container = await _container(totalsServer());
+        container.listen(eventNetTotalsProvider, (_, _) {});
+
+        expect(container.read(eventNetTotalsProvider), {
+          'E': const Money(-23000000, 'VND'),
+        });
+      },
+    );
+
+    test('another members private fund is left out; the owner of the fund '
+        'counts it', () async {
+      final server = totalsServer();
+      void seedPrivate(
+        String membershipId,
+        String fundId,
+        Transaction transaction,
+      ) {
+        seedPrivateAccount(
+          server,
+          account(fundId, type: AccountType.fund),
+          membershipId: membershipId,
+        );
+        server.serverWrite(
+          '${ledgerZonePath(testHouseholdId, membershipId)}/'
+          '$transactionsCollection/${transaction.id}',
+          TransactionDto.fromTransaction(
+            transaction,
+            accountId: fundId,
+            toAccountId: null,
+            stamp: WriteStamp(
+              writeOp: WriteOp.create,
+              writeId: 'seed-${transaction.id}',
+              editedAt: seededAt,
+              updatedBy: 'owner-uid',
+            ),
+          ).toMap()..remove(LedgerFields.serverUpdatedAt),
+        );
+      }
+
+      // Lan's private fund (another membership): never in Minh's numbers.
+      seedPrivate(
+        'm-lan',
+        'fundLan',
+        expense(
+          'lan-spent',
+          amount: const Money(500000, 'VND'),
+          eventId: 'E',
+          account: owned('fundLan'),
+        ),
+      );
+      seedPrivate(
+        'm-lan',
+        'fundLan',
+        income(
+          'lan-in',
+          amount: const Money(700000, 'VND'),
+          categoryId: 'gift',
+          eventId: 'E',
+          account: owned('fundLan'),
+        ),
+      );
+      // The member's own private fund: included.
+      seedPrivate(
+        testMembershipId,
+        'fundMinh',
+        expense(
+          'minh-spent',
+          amount: const Money(200000, 'VND'),
+          eventId: 'E',
+          account: owned('fundMinh'),
+        ),
+      );
+      final container = await _container(server);
+      container
+        ..listen(eventTotalsViewProvider('E'), (_, _) {})
+        ..listen(eventNetTotalsProvider, (_, _) {});
+
+      final totals = container.read(eventTotalsViewProvider('E'))!.totals;
+      expect(totals.income, const Money(5000000, 'VND'));
+      expect(totals.spent, const Money(28200000, 'VND'));
+      expect(totals.net, const Money(-23200000, 'VND'));
+      expect(container.read(eventNetTotalsProvider)['E'], totals.net);
+    });
   });
 }

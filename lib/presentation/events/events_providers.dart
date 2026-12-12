@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/categories/category_layout.dart'
+    show categoryLabel;
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/events/event_list.dart';
+import 'package:our_money/domain/events/event_summary.dart';
 import 'package:our_money/domain/events/event_totals.dart';
 import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -313,4 +316,101 @@ List<GuestLookupHit> guestLookupHits(Ref ref) {
     ledgerStateProvider.select((state) => state.value?.snapshot),
   );
   return snapshot == null ? const [] : lookupGuests(snapshot, query);
+}
+
+/// What the Overview tab of S49 shows for one event (Story 15.5): every
+/// number from `eventTotals`, how Tổng reads, the rows of the three charts and
+/// what "Ghi phần chênh vào sổ" starts with.
+@immutable
+final class EventTotalsView {
+  /// Creates the view.
+  new({
+    required this.totals,
+    required this.netState,
+    required List<EventCategoryShare> categoryShares,
+    required List<RelationGiftRow> relationRows,
+    required this.giftSplit,
+    required this.lastGiftCategoryId,
+    required Map<String, String> categoryNames,
+  }) : categoryNames = Map.unmodifiable(categoryNames),
+       categoryShares = List.unmodifiable(categoryShares),
+       relationRows = List.unmodifiable(relationRows);
+
+  /// Thu, Chi, Tổng, gift money, budget and the rest.
+  final EventTotals totals;
+
+  /// How Tổng reads: with a sign and colour, or "—".
+  final SummaryNetState netState;
+
+  /// The slices of the donut "Chi theo Danh mục".
+  final List<EventCategoryShare> categoryShares;
+
+  /// The rows of the chart "Tiền mừng theo quan hệ".
+  final List<RelationGiftRow> relationRows;
+
+  /// The suggested split of the difference, or `null` when the whole of it
+  /// is the only choice.
+  final GiftDifferenceSplit? giftSplit;
+
+  /// The category of the income recorded last for the event, or `null`.
+  final String? lastGiftCategoryId;
+
+  /// The name of each category the charts show, by ID.
+  final Map<String, String> categoryNames;
+
+  // Names and amounts stay out of logs.
+  @override
+  String toString() =>
+      'EventTotalsView(${categoryShares.length}, ${relationRows.length})';
+}
+
+/// The Overview of event [id]: worked out once per ledger change, never in a
+/// row or a widget. Uses the book's snapshot, so another member's private fund
+/// is left out. `null` while the event or the household is missing.
+@riverpod
+EventTotalsView? eventTotalsView(Ref ref, String id) {
+  final event = ref.watch(eventProvider(id));
+  final currency = ref.watch(
+    currentHouseholdProvider.select((state) => state.value?.mainCurrency),
+  );
+  if (event == null || currency == null) return null;
+  final snapshot = ref.watch(bookSnapshotProvider);
+  final totals = eventTotals(event, snapshot, mainCurrency: currency);
+  final guests = liveGuestsOf(snapshot, id);
+  return EventTotalsView(
+    totals: totals,
+    netState: summaryNetState(totals),
+    categoryShares: chartCategoryShares(totals),
+    relationRows: relationGiftRows(totals, guests),
+    giftSplit: splitGiftDifference(guests, totals.giftDifference),
+    lastGiftCategoryId: lastGiftCategoryId(snapshot, id),
+    categoryNames: {
+      for (final categoryId in {
+        ...totals.spentByCategory.keys,
+        for (final row in totals.budgetVsActual) row.categoryId,
+      })
+        categoryId: ?categoryLabel(snapshot, categoryId),
+    },
+  );
+}
+
+/// Tổng of every live event that has a Thu or a Chi, by event ID (S48
+/// `event-card`): one pass per ledger change for the whole list, never per
+/// row. An event with none is missing and reads "—".
+@riverpod
+Map<String, Money> eventNetTotals(Ref ref) {
+  final events = ref.watch(eventsProvider);
+  final currency = ref.watch(
+    currentHouseholdProvider.select((state) => state.value?.mainCurrency),
+  );
+  if (currency == null || events.events.isEmpty) return const {};
+  final snapshot = ref.watch(bookSnapshotProvider);
+  final nets = <String, Money>{};
+  for (final event in events.events) {
+    final totals = eventTotals(event, snapshot, mainCurrency: currency);
+    if (summaryNetState(totals) != SummaryNetState.none) {
+      nets[event.id] = totals.net;
+    }
+  }
+  return Map.unmodifiable(nets);
 }

@@ -137,7 +137,7 @@ void main() {
     expect(
       tester.getSemantics(_row('soon')),
       matchesSemantics(
-        label: 'Đám cưới An, Cưới, 20/12/2026, Sắp tới',
+        label: 'Đám cưới An, Cưới, 20/12/2026, Sắp tới, chưa có Thu, Chi',
         isButton: true,
         hasTapAction: true,
       ),

@@ -8,11 +8,14 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_list.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
@@ -197,12 +200,21 @@ class EventRow extends ConsumerWidget {
     final pending = ref.watch(eventPendingProvider(event.id));
     final status = eventStatusLabel(l10n, eventTimeStatus(event, today));
     final subtitle = eventSubtitle(l10n, event, language);
-    final spoken = l10n.eventsRowSpoken(
+    final net = ref.watch(
+      eventNetTotalsProvider.select((nets) => nets[event.id]),
+    );
+    final summary = l10n.eventsRowSpoken(
       event.name,
       eventKindLabel(l10n, event),
       eventDateText(l10n, event, language),
       status,
     );
+    final spoken = net == null
+        ? l10n.eventsSummaryNetNoneSpoken(summary)
+        : l10n.eventsSummaryNetSpoken(
+            summary,
+            spokenMoney(l10n, language, net),
+          );
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
     void open() =>
         unawaited(context.push<void>(AppRoutes.eventDetail(event.id)));
@@ -259,12 +271,58 @@ class EventRow extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  _NetTotal(net: net, language: language),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The signed Tổng = Thu − Chi of an `event-card`: `income-text` with a `+`,
+/// `expense-text` with a `−`, neutral at 0, "—" before the event has a Thu or
+/// a Chi. Never "profit" or "loss".
+class _NetTotal extends StatelessWidget {
+  const new({required this.net, required this.language});
+
+  final Money? net;
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final money = net;
+    return Column(
+      key: const ValueKey('event-row-net'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          l10n.eventsSummaryNet,
+          style: AppTypography.labelMd.copyWith(color: colors.onSurfaceVariant),
+        ),
+        Text(
+          money == null
+              ? l10n.eventsSummaryNetNone
+              : formatSignedMoney(money, AmountTone.income, language),
+          style: AppTypography.bodyMd.copyWith(
+            color: money == null
+                ? colors.onSurfaceVariant
+                : moneyColor(
+                    colors,
+                    money,
+                    AmountTone.income,
+                    neutral: colors.onSurface,
+                  ),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -515,7 +515,13 @@ void main() {
     expect(_order(tester), ['g2', 'g3']);
 
     await _tapKey(tester, 'event-tab-overview');
-    await _tapKey(tester, 'event-tab-guests');
+    await tester.drag(
+      find.byKey(const ValueKey('event-detail-scroll')),
+      const Offset(0, 3000),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-tab-guests')));
+    await tester.pumpAndSettle();
 
     expect(_order(tester), ['g2', 'g3']);
     expect(

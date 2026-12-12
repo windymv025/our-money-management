@@ -59,7 +59,9 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/events/event_link.dart' show eventIdOf;
 import 'package:our_money/domain/events/event_use_cases.dart';
+import 'package:our_money/domain/events/guest_use_cases.dart' show GuestDraft;
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
@@ -1166,6 +1168,13 @@ void main() {
     // one is deleted and brought back, and S48's guest lookup finds one; it
     // ends on the hub.
     await _eventGuests(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 15.5: S49 "Tổng quan" shows Thu, Chi and Tổng and the strip
+    // that reconciles the guest list with the book; "Ghi phần chênh vào sổ"
+    // opens S11 Thu filled in, Lưu brings the difference to zero; the charts
+    // show; S48's event card has Tổng; it ends on the hub.
+    await _eventSummary(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -12140,6 +12149,140 @@ Future<void> _eventGuests(
   final writer = container.read(ledgerWriterProvider)!;
   final deletedEvent = await writer.write([
     LedgerOperation(EventChange.delete(snapshot.event(event.id)!)),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.5: the Overview of an event. A guest gave 300.000 ₫ and nothing is
+/// in the book: the strip says "Chênh 300.000 ₫", "Ghi phần chênh vào sổ"
+/// opens S11 Thu with the amount and the event, Lưu records it and the strip
+/// then matches; the summary shows Thu and Tổng, S48's card shows Tổng. The
+/// income, the guest and the event are deleted at the end. Ends on the hub.
+Future<void> _eventSummary(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Tổng kết',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+  final guest = await container
+      .read(eventGuestUseCasesProvider)!
+      .create(
+        snapshot: store.current.snapshot,
+        eventId: event.id,
+        draft: const GuestDraft(
+          name: 'Khách Tổng kết',
+          gift: Money(300000, 'VND'),
+          relation: 'Bạn bè',
+        ),
+      );
+  expect(guest.isOk, isTrue);
+
+  // 1. The strip: the list has 300.000 ₫, the book nothing.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  final record = find.byKey(const ValueKey('event-reconcile-record'));
+  await _pumpUntilFound(tester, record);
+  expect(
+    find.text(l10n.eventsReconcileDifference(money(300000))),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '51a-event-reconcile');
+
+  // 2. S11 Thu opens with the amount and the event; pick a category, Lưu.
+  await _tap(tester, record);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới Tổng kết')),
+    ),
+    findsOneWidget,
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viIncomeCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindIncome, money(300000))),
+  );
+
+  // 3. Back on S49: the strip matches, the summary has Thu and Tổng.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, find.text(l10n.eventsReconcileMatch));
+  expect(find.text('+${money(300000)}'), findsWidgets);
+  await takeScreenshot(binding, tester, '51b-event-summary');
+
+  // 4. S48: the event card has Tổng.
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  expect(
+    find.descendant(
+      of: find.byKey(ValueKey('events-row-${event.id}')),
+      matching: find.text('+${money(300000)}'),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '51c-event-card-total');
+
+  // Clean up: the income, the guest and the event go.
+  final snapshot = store.current.snapshot;
+  for (final transaction in snapshot.transactions.where(
+    (t) => eventIdOf(t) == event.id && t.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(transactionUseCasesProvider)!
+              .delete(snapshot: snapshot, transaction: transaction))
+          .isOk,
+      isTrue,
+    );
+  }
+  final guestId = (guest as Ok<EventGuest, Failure>).value.id;
+  expect(
+    (await container
+            .read(eventGuestUseCasesProvider)!
+            .delete(snapshot: store.current.snapshot, id: guestId))
+        .isOk,
+    isTrue,
+  );
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
   ]);
   expect(deletedEvent.isOk, isTrue);
 

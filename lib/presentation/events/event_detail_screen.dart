@@ -9,8 +9,6 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_list.dart';
 import 'package:our_money/domain/events/guest_list.dart';
-import 'package:our_money/domain/money/money_format.dart';
-import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -18,8 +16,8 @@ import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/events/event_costs_tab.dart';
 import 'package:our_money/presentation/events/event_guests_tab.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
+import 'package:our_money/presentation/events/event_overview.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
-import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -500,147 +498,6 @@ class _EventInfoSheet extends StatelessWidget {
           field(l10n.eventsFieldVendor, event.vendorNotes),
           field(l10n.eventsFieldNotes, event.notes),
         ],
-      ),
-    );
-  }
-}
-
-/// The Overview tab of S49 as slivers: the budget, then the planned costs as
-/// a lazy group (no amount "spent": that comes with Story 15.5).
-class EventOverviewSlivers extends ConsumerWidget {
-  /// Creates the tab of [event].
-  const new({super.key, required this.event});
-
-  /// The event shown.
-  final Event event;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final language = ref.watch(appLanguageProvider);
-    final budget = event.budget;
-    final items = event.budgetItems;
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Semantics(
-            container: true,
-            label: budget == null
-                ? '${l10n.eventsFieldBudget}, ${l10n.eventsOverviewBudgetNone}'
-                : '${l10n.eventsFieldBudget}, ${formatMoney(budget, language)}',
-            excludeSemantics: true,
-            child: DecoratedBox(
-              key: const ValueKey('event-overview-budget'),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLowest,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(AppRadius.lg),
-                ),
-                border: Border.all(color: colors.outlineVariant),
-                boxShadow: context.appElevation.level1,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.spaceMd),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.eventsFieldBudget,
-                        style: AppTypography.labelLg.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        budget == null
-                            ? l10n.eventsOverviewBudgetNone
-                            : formatMoney(budget, language),
-                        textAlign: TextAlign.end,
-                        style: AppTypography.headlineSm.copyWith(
-                          color: budget == null
-                              ? colors.onSurfaceVariant
-                              : colors.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(
-          child: SizedBox(height: GroupedListTokens.groupGap),
-        ),
-        if (items.isEmpty)
-          SliverToBoxAdapter(
-            child: Text(
-              l10n.eventsOverviewItemsNone,
-              key: const ValueKey('event-overview-items-none'),
-              style: AppTypography.bodyMd.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          )
-        else
-          GroupedRowsSliver(
-            title: l10n.eventsBudgetItemsTitle,
-            count: items.length,
-            idOf: (index) => items[index].id,
-            rowBuilder: (context, index) => _BudgetItemRow(
-              key: ValueKey('event-overview-item-${items[index].id}'),
-              item: items[index],
-              language: language,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _BudgetItemRow extends StatelessWidget {
-  const new({super.key, required this.item, required this.language});
-
-  final EventBudgetItem item;
-  final AppLanguage language;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final label = item.label.isEmpty ? l10n.eventsBudgetItemsTitle : item.label;
-    final amount = formatMoney(item.amount, language);
-    return Semantics(
-      container: true,
-      label: '$label, $amount',
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: GroupedListTokens.rowMinHeight,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.spaceMd,
-            vertical: AppSpacing.spaceSm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Text(
-                amount,
-                style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

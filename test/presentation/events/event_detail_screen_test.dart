@@ -139,7 +139,10 @@ void main() {
     final server = MemoryLedgerServer();
     seedEvent(server, event('wedding', venue: ''));
     await _pump(tester, server);
-    expect(find.text(_vi.eventsOverviewBudgetNone), findsOneWidget);
+    // No budget: no budget row, no budget-bar.
+    expect(find.byKey(const ValueKey('event-summary-budget')), findsNothing);
+    expect(find.byKey(const ValueKey('event-budget-bar-bar')), findsNothing);
+    expect(find.byKey(const ValueKey('event-summary')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('event-overview-items-none')),
       findsOneWidget,
