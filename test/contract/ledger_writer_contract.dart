@@ -1151,6 +1151,178 @@ void ledgerWriterContract(
       expect(await h.serverDoc('day_notes/${bad.id}'), isNull);
     });
 
+    define('writes an event and a guest in the shared book: create, update '
+        'keeping unknown fields, delete and restore as one document each '
+        '(Story 15.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final e = event('ev-1', budget: vnd(5000000));
+      final g = eventGuest('guest-1', eventId: e.id, gift: vnd(1000000));
+      final created = await _write(h, clock, [
+        LedgerOperation(EventChange.create(e)),
+      ]);
+      await _write(h, clock, [LedgerOperation(EventGuestChange.create(g))]);
+      var doc = await _doc(h, 'events/${e.id}');
+      expect(doc['name'], 'Đám cưới An');
+      expect(doc['event_type'], 'wedding');
+      expect(doc['starts_on'], '2026-12-20');
+      expect(doc['budget_amount'], 5000000);
+      expect(doc['currency'], 'VND');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      expect(doc.containsKey('kind'), isFalse);
+      _expectStamped(doc, h, created.single, WriteOp.create);
+      var guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['event_id'], e.id);
+      expect(guestDoc['gift_amount'], 1000000);
+      expect(guestDoc['created_by'], h.uid);
+      // Shared book only.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/events/${e.id}'),
+        isNull,
+      );
+      expect(
+        await h.serverDoc('private/${h.membershipId}/event_guests/${g.id}'),
+        isNull,
+      );
+
+      // A field a later version wrote stays through an update.
+      await h.patchServerDoc('events/${e.id}', {'later_field': 'x'});
+      final edited = e.copyWith(name: 'Đổi tên', budget: null);
+      final updated = await _write(h, clock, [
+        LedgerOperation(EventChange.update(before: e, after: edited)),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['name'], 'Đổi tên');
+      expect(doc['budget_amount'], isNull);
+      expect(doc['later_field'], 'x');
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, updated.single, WriteOp.update);
+
+      // Delete and restore touch the event only.
+      final guestBefore = await _doc(h, 'event_guests/${g.id}');
+      final deleted = await _write(h, clock, [
+        LedgerOperation(EventChange.delete(edited)),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['name'], 'Đổi tên');
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+      expect(await _doc(h, 'event_guests/${g.id}'), guestBefore);
+
+      final restored = await _write(h, clock, [
+        LedgerOperation(
+          EventChange.restore(
+            edited.copyWith(deletedAt: deleted.single.editedAt),
+          ),
+        ),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, restored.single, WriteOp.restore);
+
+      // The guest: update, delete, restore.
+      final guestEdited = g.copyWith(companions: 4);
+      await _write(h, clock, [
+        LedgerOperation(EventGuestChange.update(before: g, after: guestEdited)),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['companions'], 4);
+      final guestDeleted = await _write(h, clock, [
+        LedgerOperation(EventGuestChange.delete(guestEdited)),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['deleted_at'], guestDeleted.single.editedAt);
+      await _write(h, clock, [
+        LedgerOperation(
+          EventGuestChange.restore(
+            guestEdited.copyWith(deletedAt: guestDeleted.single.editedAt),
+          ),
+        ),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['deleted_at'], isNull);
+    });
+
+    define('refuses an invalid event or guest (Story 15.1)', () async {
+      final h = await create();
+      final badEvent = event('ev-bad', name: '   ');
+      final badGuest = eventGuest('guest-bad', companions: 100);
+      for (final change in [
+        EventChange.create(badEvent),
+        EventGuestChange.create(badGuest),
+      ]) {
+        expect((await h.writer.write([LedgerOperation(change)])).isErr, isTrue);
+      }
+      expect(await h.serverDoc('events/${badEvent.id}'), isNull);
+      expect(await h.serverDoc('event_guests/${badGuest.id}'), isNull);
+    });
+
+    define(
+      'stores event_id on an income or expense in the shared book and '
+      'in a private fund, and keeps it through an edit (Story 15.1)',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, account('A'));
+        await _addAccount(h, clock, _privateFund(h, 'F'));
+        final sharedId = newId();
+        final shared = expense(sharedId, amount: vnd(5000), eventId: 'ev-1');
+        await _write(h, clock, [_create(shared)]);
+        var doc = await _doc(h, 'transactions/$sharedId');
+        expect(doc['event_id'], 'ev-1');
+        await _write(h, clock, [_update(shared, shared.copyWith(note: 'đổi'))]);
+        doc = await _doc(h, 'transactions/$sharedId');
+        expect(doc['note'], 'đổi');
+        expect(doc['event_id'], 'ev-1');
+
+        final fundId = newId();
+        await _write(h, clock, [
+          _create(
+            income(
+              fundId,
+              amount: vnd(9000),
+              account: owned('F'),
+              eventId: 'ev-1',
+            ),
+          ),
+        ]);
+        final zoneDoc = await _doc(
+          h,
+          'private/${h.membershipId}/transactions/$fundId',
+        );
+        expect(zoneDoc['event_id'], 'ev-1');
+        expect(await h.serverDoc('transactions/$fundId'), isNull);
+      },
+    );
+
+    define('refuses an event_id on a fee (Story 15.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final id = newId();
+      final result = await h.writer.write([
+        LedgerOperation(
+          TransactionChange.create(transfer(id, amount: vnd(1000))),
+          companions: [
+            TransactionChange.create(
+              expense(
+                companionId(id, 'fee'),
+                amount: vnd(10),
+                account: owned('A'),
+                feeOf: id,
+                origin: TransactionOrigin.fee,
+                eventId: 'ev-1',
+              ),
+            ),
+          ],
+        ),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(await h.serverDoc('transactions/$id'), isNull);
+    });
+
     define('writes receipt photos with the transaction in its zone, then '
         'marks one uploaded and removes one (Story 11.4)', () async {
       final h = await create();

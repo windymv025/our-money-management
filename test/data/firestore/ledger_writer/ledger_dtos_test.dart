@@ -117,6 +117,7 @@ void main() {
         'generated_by': null,
         'import_batch_id': null,
         'proposal_id': null,
+        'event_id': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': fixedMoment,

@@ -8,6 +8,8 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -595,6 +597,118 @@ final class DayNoteChange extends LedgerChange {
 
   @override
   String toString() => 'DayNoteChange(${op.wireName}, $id)';
+}
+
+/// A change to an event (Đám tiệc), always in the shared book (Story 15.1,
+/// AD-30). It is a one-document change and never a companion of another
+/// change.
+final class EventChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [event].
+  const new create(Event event)
+    : op = WriteOp.create,
+      after = event,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Event this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [event] (as stored).
+  const new delete(Event event)
+    : op = WriteOp.delete,
+      after = event,
+      before = null;
+
+  /// Restores the deleted [event] (as stored).
+  const new restore(Event event)
+    : op = WriteOp.restore,
+      after = event,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored event an update starts from; `null` for other operations.
+  final Event? before;
+
+  /// The event to write: the new one for create and update, the stored one
+  /// for delete and restore.
+  final Event after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'EventChange(${op.wireName}, $id)';
+}
+
+/// A change to a guest of an event (Khách mời), always in the shared book
+/// (Story 15.1, AD-30). It is a one-document change and never a companion of
+/// another change.
+final class EventGuestChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [guest].
+  const new create(EventGuest guest)
+    : op = WriteOp.create,
+      after = guest,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required EventGuest this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [guest] (as stored).
+  const new delete(EventGuest guest)
+    : op = WriteOp.delete,
+      after = guest,
+      before = null;
+
+  /// Restores the deleted [guest] (as stored).
+  const new restore(EventGuest guest)
+    : op = WriteOp.restore,
+      after = guest,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored guest an update starts from; `null` for other operations.
+  final EventGuest? before;
+
+  /// The guest to write: the new one for create and update, the stored one
+  /// for delete and restore.
+  final EventGuest after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventGuestChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'EventGuestChange(${op.wireName}, $id)';
 }
 
 /// A change to a receipt photo of a transaction (Story 11.4), in the zone of

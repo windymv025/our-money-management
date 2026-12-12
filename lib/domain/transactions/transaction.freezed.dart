@@ -176,11 +176,11 @@ return transfer(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  income,TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  expense,TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  transfer,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)?  income,TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)?  expense,TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  transfer,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case Income() when income != null:
-return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Expense() when expense != null:
-return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Transfer() when transfer != null:
+return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Expense() when expense != null:
+return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Transfer() when transfer != null:
 return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.from,_that.to,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.toAmount,_that.toFxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case _:
   return orElse();
 
@@ -199,11 +199,11 @@ return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.fr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)  income,required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)  expense,required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)  transfer,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)  income,required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)  expense,required TResult Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)  transfer,}) {final _that = this;
 switch (_that) {
 case Income():
-return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Expense():
-return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Transfer():
+return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Expense():
+return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Transfer():
 return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.from,_that.to,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.toAmount,_that.toFxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -218,11 +218,11 @@ return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.fr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  income,TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  expense,TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  transfer,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)?  income,TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef account,  String categoryId,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  String? feeOf,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  String? eventId,  DateTime? deletedAt)?  expense,TResult? Function( String id,  Money amount,  CalendarDay occurredOn,  DateTime occurredAt,  AccountRef from,  AccountRef to,  String createdBy,  DateTime createdAt,  String updatedBy,  DateTime editedAt,  String note,  List<String> tags,  TransactionOrigin origin,  String? fxToMain,  Money? toAmount,  String? toFxToMain,  String? ruleId,  int? ruleVersion,  String? generatedBy,  String? importBatchId,  String? proposalId,  DateTime? deletedAt)?  transfer,}) {final _that = this;
 switch (_that) {
 case Income() when income != null:
-return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Expense() when expense != null:
-return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case Transfer() when transfer != null:
+return income(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Expense() when expense != null:
+return expense(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.account,_that.categoryId,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.feeOf,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.eventId,_that.deletedAt);case Transfer() when transfer != null:
 return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.from,_that.to,_that.createdBy,_that.createdAt,_that.updatedBy,_that.editedAt,_that.note,_that.tags,_that.origin,_that.fxToMain,_that.toAmount,_that.toFxToMain,_that.ruleId,_that.ruleVersion,_that.generatedBy,_that.importBatchId,_that.proposalId,_that.deletedAt);case _:
   return null;
 
@@ -235,7 +235,7 @@ return transfer(_that.id,_that.amount,_that.occurredOn,_that.occurredAt,_that.fr
 
 
 class Income extends Transaction {
-  const Income({required this.id, required this.amount, required this.occurredOn, required this.occurredAt, required this.account, required this.categoryId, required this.createdBy, required this.createdAt, required this.updatedBy, required this.editedAt, this.note = '',  List<String> tags = const <String>[], this.origin = TransactionOrigin.normal, this.fxToMain, this.ruleId, this.ruleVersion, this.generatedBy, this.importBatchId, this.proposalId, this.deletedAt}): _tags = tags,super._();
+  const Income({required this.id, required this.amount, required this.occurredOn, required this.occurredAt, required this.account, required this.categoryId, required this.createdBy, required this.createdAt, required this.updatedBy, required this.editedAt, this.note = '',  List<String> tags = const <String>[], this.origin = TransactionOrigin.normal, this.fxToMain, this.ruleId, this.ruleVersion, this.generatedBy, this.importBatchId, this.proposalId, this.eventId, this.deletedAt}): _tags = tags,super._();
   
 
 @override final  String id;
@@ -263,6 +263,7 @@ class Income extends Transaction {
 @override final  String? generatedBy;
 @override final  String? importBatchId;
 @override final  String? proposalId;
+ final  String? eventId;
 @override final  DateTime? deletedAt;
 
 /// Create a copy of Transaction
@@ -275,18 +276,18 @@ $IncomeCopyWith<Income> get copyWith => _$IncomeCopyWithImpl<Income>(this, _$ide
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is Income&&(identical(other.id, id) || other.id == id)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.occurredOn, occurredOn) || other.occurredOn == occurredOn)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.account, account) || other.account == account)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.tags, _tags)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.fxToMain, fxToMain) || other.fxToMain == fxToMain)&&(identical(other.ruleId, ruleId) || other.ruleId == ruleId)&&(identical(other.ruleVersion, ruleVersion) || other.ruleVersion == ruleVersion)&&(identical(other.generatedBy, generatedBy) || other.generatedBy == generatedBy)&&(identical(other.importBatchId, importBatchId) || other.importBatchId == importBatchId)&&(identical(other.proposalId, proposalId) || other.proposalId == proposalId)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Income&&(identical(other.id, id) || other.id == id)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.occurredOn, occurredOn) || other.occurredOn == occurredOn)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.account, account) || other.account == account)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.tags, _tags)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.fxToMain, fxToMain) || other.fxToMain == fxToMain)&&(identical(other.ruleId, ruleId) || other.ruleId == ruleId)&&(identical(other.ruleVersion, ruleVersion) || other.ruleVersion == ruleVersion)&&(identical(other.generatedBy, generatedBy) || other.generatedBy == generatedBy)&&(identical(other.importBatchId, importBatchId) || other.importBatchId == importBatchId)&&(identical(other.proposalId, proposalId) || other.proposalId == proposalId)&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,amount,occurredOn,occurredAt,account,categoryId,createdBy,createdAt,updatedBy,editedAt,note,const DeepCollectionEquality().hash(_tags),origin,fxToMain,ruleId,ruleVersion,generatedBy,importBatchId,proposalId,deletedAt]);
+    return Object.hashAll([runtimeType,id,amount,occurredOn,occurredAt,account,categoryId,createdBy,createdAt,updatedBy,editedAt,note,const DeepCollectionEquality().hash(_tags),origin,fxToMain,ruleId,ruleVersion,generatedBy,importBatchId,proposalId,eventId,deletedAt]);
 }
 
 @override
 String toString() {
-    return 'Transaction.income(id: $id, amount: $amount, occurredOn: $occurredOn, occurredAt: $occurredAt, account: $account, categoryId: $categoryId, createdBy: $createdBy, createdAt: $createdAt, updatedBy: $updatedBy, editedAt: $editedAt, note: $note, tags: $tags, origin: $origin, fxToMain: $fxToMain, ruleId: $ruleId, ruleVersion: $ruleVersion, generatedBy: $generatedBy, importBatchId: $importBatchId, proposalId: $proposalId, deletedAt: $deletedAt)';
+    return 'Transaction.income(id: $id, amount: $amount, occurredOn: $occurredOn, occurredAt: $occurredAt, account: $account, categoryId: $categoryId, createdBy: $createdBy, createdAt: $createdAt, updatedBy: $updatedBy, editedAt: $editedAt, note: $note, tags: $tags, origin: $origin, fxToMain: $fxToMain, ruleId: $ruleId, ruleVersion: $ruleVersion, generatedBy: $generatedBy, importBatchId: $importBatchId, proposalId: $proposalId, eventId: $eventId, deletedAt: $deletedAt)';
 }
 
 
@@ -297,7 +298,7 @@ abstract mixin class $IncomeCopyWith<$Res> implements $TransactionCopyWith<$Res>
   factory $IncomeCopyWith(Income value, $Res Function(Income) _then) = _$IncomeCopyWithImpl;
 @override @useResult
 $Res call({
- String id, Money amount, CalendarDay occurredOn, DateTime occurredAt, AccountRef account, String categoryId, String createdBy, DateTime createdAt, String updatedBy, DateTime editedAt, String note, List<String> tags, TransactionOrigin origin, String? fxToMain, String? ruleId, int? ruleVersion, String? generatedBy, String? importBatchId, String? proposalId, DateTime? deletedAt
+ String id, Money amount, CalendarDay occurredOn, DateTime occurredAt, AccountRef account, String categoryId, String createdBy, DateTime createdAt, String updatedBy, DateTime editedAt, String note, List<String> tags, TransactionOrigin origin, String? fxToMain, String? ruleId, int? ruleVersion, String? generatedBy, String? importBatchId, String? proposalId, String? eventId, DateTime? deletedAt
 });
 
 
@@ -314,7 +315,7 @@ class _$IncomeCopyWithImpl<$Res>
 
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? amount = null,Object? occurredOn = null,Object? occurredAt = null,Object? account = null,Object? categoryId = null,Object? createdBy = null,Object? createdAt = null,Object? updatedBy = null,Object? editedAt = null,Object? note = null,Object? tags = null,Object? origin = null,Object? fxToMain = freezed,Object? ruleId = freezed,Object? ruleVersion = freezed,Object? generatedBy = freezed,Object? importBatchId = freezed,Object? proposalId = freezed,Object? deletedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? amount = null,Object? occurredOn = null,Object? occurredAt = null,Object? account = null,Object? categoryId = null,Object? createdBy = null,Object? createdAt = null,Object? updatedBy = null,Object? editedAt = null,Object? note = null,Object? tags = null,Object? origin = null,Object? fxToMain = freezed,Object? ruleId = freezed,Object? ruleVersion = freezed,Object? generatedBy = freezed,Object? importBatchId = freezed,Object? proposalId = freezed,Object? eventId = freezed,Object? deletedAt = freezed,}) {
   return _then(Income(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
@@ -335,6 +336,7 @@ as String?,ruleVersion: freezed == ruleVersion ? _self.ruleVersion : ruleVersion
 as int?,generatedBy: freezed == generatedBy ? _self.generatedBy : generatedBy // ignore: cast_nullable_to_non_nullable
 as String?,importBatchId: freezed == importBatchId ? _self.importBatchId : importBatchId // ignore: cast_nullable_to_non_nullable
 as String?,proposalId: freezed == proposalId ? _self.proposalId : proposalId // ignore: cast_nullable_to_non_nullable
+as String?,eventId: freezed == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as String?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -356,7 +358,7 @@ $AccountRefCopyWith<$Res> get account {
 
 
 class Expense extends Transaction {
-  const Expense({required this.id, required this.amount, required this.occurredOn, required this.occurredAt, required this.account, required this.categoryId, required this.createdBy, required this.createdAt, required this.updatedBy, required this.editedAt, this.note = '',  List<String> tags = const <String>[], this.origin = TransactionOrigin.normal, this.fxToMain, this.feeOf, this.ruleId, this.ruleVersion, this.generatedBy, this.importBatchId, this.proposalId, this.deletedAt}): _tags = tags,super._();
+  const Expense({required this.id, required this.amount, required this.occurredOn, required this.occurredAt, required this.account, required this.categoryId, required this.createdBy, required this.createdAt, required this.updatedBy, required this.editedAt, this.note = '',  List<String> tags = const <String>[], this.origin = TransactionOrigin.normal, this.fxToMain, this.feeOf, this.ruleId, this.ruleVersion, this.generatedBy, this.importBatchId, this.proposalId, this.eventId, this.deletedAt}): _tags = tags,super._();
   
 
 @override final  String id;
@@ -385,6 +387,7 @@ class Expense extends Transaction {
 @override final  String? generatedBy;
 @override final  String? importBatchId;
 @override final  String? proposalId;
+ final  String? eventId;
 @override final  DateTime? deletedAt;
 
 /// Create a copy of Transaction
@@ -397,18 +400,18 @@ $ExpenseCopyWith<Expense> get copyWith => _$ExpenseCopyWithImpl<Expense>(this, _
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is Expense&&(identical(other.id, id) || other.id == id)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.occurredOn, occurredOn) || other.occurredOn == occurredOn)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.account, account) || other.account == account)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.tags, _tags)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.fxToMain, fxToMain) || other.fxToMain == fxToMain)&&(identical(other.feeOf, feeOf) || other.feeOf == feeOf)&&(identical(other.ruleId, ruleId) || other.ruleId == ruleId)&&(identical(other.ruleVersion, ruleVersion) || other.ruleVersion == ruleVersion)&&(identical(other.generatedBy, generatedBy) || other.generatedBy == generatedBy)&&(identical(other.importBatchId, importBatchId) || other.importBatchId == importBatchId)&&(identical(other.proposalId, proposalId) || other.proposalId == proposalId)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Expense&&(identical(other.id, id) || other.id == id)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.occurredOn, occurredOn) || other.occurredOn == occurredOn)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.account, account) || other.account == account)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.createdBy, createdBy) || other.createdBy == createdBy)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.tags, _tags)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.fxToMain, fxToMain) || other.fxToMain == fxToMain)&&(identical(other.feeOf, feeOf) || other.feeOf == feeOf)&&(identical(other.ruleId, ruleId) || other.ruleId == ruleId)&&(identical(other.ruleVersion, ruleVersion) || other.ruleVersion == ruleVersion)&&(identical(other.generatedBy, generatedBy) || other.generatedBy == generatedBy)&&(identical(other.importBatchId, importBatchId) || other.importBatchId == importBatchId)&&(identical(other.proposalId, proposalId) || other.proposalId == proposalId)&&(identical(other.eventId, eventId) || other.eventId == eventId)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,amount,occurredOn,occurredAt,account,categoryId,createdBy,createdAt,updatedBy,editedAt,note,const DeepCollectionEquality().hash(_tags),origin,fxToMain,feeOf,ruleId,ruleVersion,generatedBy,importBatchId,proposalId,deletedAt]);
+    return Object.hashAll([runtimeType,id,amount,occurredOn,occurredAt,account,categoryId,createdBy,createdAt,updatedBy,editedAt,note,const DeepCollectionEquality().hash(_tags),origin,fxToMain,feeOf,ruleId,ruleVersion,generatedBy,importBatchId,proposalId,eventId,deletedAt]);
 }
 
 @override
 String toString() {
-    return 'Transaction.expense(id: $id, amount: $amount, occurredOn: $occurredOn, occurredAt: $occurredAt, account: $account, categoryId: $categoryId, createdBy: $createdBy, createdAt: $createdAt, updatedBy: $updatedBy, editedAt: $editedAt, note: $note, tags: $tags, origin: $origin, fxToMain: $fxToMain, feeOf: $feeOf, ruleId: $ruleId, ruleVersion: $ruleVersion, generatedBy: $generatedBy, importBatchId: $importBatchId, proposalId: $proposalId, deletedAt: $deletedAt)';
+    return 'Transaction.expense(id: $id, amount: $amount, occurredOn: $occurredOn, occurredAt: $occurredAt, account: $account, categoryId: $categoryId, createdBy: $createdBy, createdAt: $createdAt, updatedBy: $updatedBy, editedAt: $editedAt, note: $note, tags: $tags, origin: $origin, fxToMain: $fxToMain, feeOf: $feeOf, ruleId: $ruleId, ruleVersion: $ruleVersion, generatedBy: $generatedBy, importBatchId: $importBatchId, proposalId: $proposalId, eventId: $eventId, deletedAt: $deletedAt)';
 }
 
 
@@ -419,7 +422,7 @@ abstract mixin class $ExpenseCopyWith<$Res> implements $TransactionCopyWith<$Res
   factory $ExpenseCopyWith(Expense value, $Res Function(Expense) _then) = _$ExpenseCopyWithImpl;
 @override @useResult
 $Res call({
- String id, Money amount, CalendarDay occurredOn, DateTime occurredAt, AccountRef account, String categoryId, String createdBy, DateTime createdAt, String updatedBy, DateTime editedAt, String note, List<String> tags, TransactionOrigin origin, String? fxToMain, String? feeOf, String? ruleId, int? ruleVersion, String? generatedBy, String? importBatchId, String? proposalId, DateTime? deletedAt
+ String id, Money amount, CalendarDay occurredOn, DateTime occurredAt, AccountRef account, String categoryId, String createdBy, DateTime createdAt, String updatedBy, DateTime editedAt, String note, List<String> tags, TransactionOrigin origin, String? fxToMain, String? feeOf, String? ruleId, int? ruleVersion, String? generatedBy, String? importBatchId, String? proposalId, String? eventId, DateTime? deletedAt
 });
 
 
@@ -436,7 +439,7 @@ class _$ExpenseCopyWithImpl<$Res>
 
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? amount = null,Object? occurredOn = null,Object? occurredAt = null,Object? account = null,Object? categoryId = null,Object? createdBy = null,Object? createdAt = null,Object? updatedBy = null,Object? editedAt = null,Object? note = null,Object? tags = null,Object? origin = null,Object? fxToMain = freezed,Object? feeOf = freezed,Object? ruleId = freezed,Object? ruleVersion = freezed,Object? generatedBy = freezed,Object? importBatchId = freezed,Object? proposalId = freezed,Object? deletedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? amount = null,Object? occurredOn = null,Object? occurredAt = null,Object? account = null,Object? categoryId = null,Object? createdBy = null,Object? createdAt = null,Object? updatedBy = null,Object? editedAt = null,Object? note = null,Object? tags = null,Object? origin = null,Object? fxToMain = freezed,Object? feeOf = freezed,Object? ruleId = freezed,Object? ruleVersion = freezed,Object? generatedBy = freezed,Object? importBatchId = freezed,Object? proposalId = freezed,Object? eventId = freezed,Object? deletedAt = freezed,}) {
   return _then(Expense(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
@@ -458,6 +461,7 @@ as String?,ruleVersion: freezed == ruleVersion ? _self.ruleVersion : ruleVersion
 as int?,generatedBy: freezed == generatedBy ? _self.generatedBy : generatedBy // ignore: cast_nullable_to_non_nullable
 as String?,importBatchId: freezed == importBatchId ? _self.importBatchId : importBatchId // ignore: cast_nullable_to_non_nullable
 as String?,proposalId: freezed == proposalId ? _self.proposalId : proposalId // ignore: cast_nullable_to_non_nullable
+as String?,eventId: freezed == eventId ? _self.eventId : eventId // ignore: cast_nullable_to_non_nullable
 as String?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));

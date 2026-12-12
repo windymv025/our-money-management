@@ -289,7 +289,25 @@ final class MemoryLedgerServer {
     if (collection == installmentPlansCollection && private) return false;
     if (collection == budgetsCollection && private) return false;
     if (collection == dayNotesCollection && private) return false;
+    if (collection == eventsCollection && private) return false;
+    if (collection == eventGuestsCollection && private) return false;
     if (!_collections.contains(collection) && !zoneDocument) return false;
+
+    // `event_id` of an income or expense (Story 15.1): a string of at most 36
+    // characters or null, and not on a transfer or a fee. No event is looked
+    // up.
+    if (collection == transactionsCollection) {
+      final eventId = next[_eventId];
+      if (eventId != null &&
+          (eventId is! String ||
+              eventId.isEmpty ||
+              eventId.length > 36 ||
+              next['kind'] == 'transfer' ||
+              next[_feeOf] != null ||
+              next[_origin] == 'fee')) {
+        return false;
+      }
+    }
 
     // Every write.
     final editedAt = next[LedgerFields.editedAt];
@@ -514,6 +532,8 @@ final class MemoryLedgerServer {
     installmentPlansCollection,
     budgetsCollection,
     dayNotesCollection,
+    eventsCollection,
+    eventGuestsCollection,
     attachmentsCollection,
     historyCollection,
     transferSidesCollection,
@@ -521,6 +541,7 @@ final class MemoryLedgerServer {
 
   static const String _origin = 'origin';
   static const String _feeOf = 'fee_of';
+  static const String _eventId = 'event_id';
   static const String _ruleId = 'rule_id';
   static const String _ruleVersion = 'rule_version';
   static const String _generatedBy = 'generated_by';

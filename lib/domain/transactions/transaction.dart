@@ -102,6 +102,9 @@ enum TransactionOrigin {
 /// A transaction made by confirming an AI proposal (Story 14.4) has `origin`
 /// [TransactionOrigin.ai] and the [proposalId] of that proposal.
 ///
+/// An income or expense may carry an `eventId` (Story 15.1, AD-30): the
+/// Đám tiệc it belongs to. A transfer and a fee record never carry one.
+///
 /// No transaction has a fund field, and a transfer has no category.
 @freezed
 sealed class Transaction with _$Transaction {
@@ -126,6 +129,7 @@ sealed class Transaction with _$Transaction {
     String? generatedBy,
     String? importBatchId,
     String? proposalId,
+    String? eventId,
     DateTime? deletedAt,
   }) = Income;
 
@@ -154,6 +158,7 @@ sealed class Transaction with _$Transaction {
     String? generatedBy,
     String? importBatchId,
     String? proposalId,
+    String? eventId,
     DateTime? deletedAt,
   }) = Expense;
 
@@ -213,6 +218,9 @@ int compareByOccurrence(Transaction a, Transaction b) {
 /// Firestore Rules refuse a longer one.
 const int maxNoteLength = 1000;
 
+/// The longest `eventId` of a transaction, in characters.
+const int maxEventIdLength = 36;
+
 /// The most tags a transaction or template holds; the Firestore Rules
 /// refuse more.
 const int maxTagCount = 20;
@@ -227,6 +235,8 @@ const int maxTagCount = 20;
 ///   [maxNoteLength] characters, and `fxToMain` is a valid rate when set;
 /// - income and expense: a non-blank category, and an [Owned] account (a
 ///   private fund alias appears only on transfers);
+/// - an `eventId`, when set, is not empty, at most [maxEventIdLength]
+///   characters, and not on a fee record;
 /// - an expense has `feeOf` exactly when its origin is
 ///   [TransactionOrigin.fee]; no other transaction has that origin;
 /// - transfer: two different sides, an amount above zero, and `toAmount`
@@ -247,15 +257,29 @@ bool _isValid(Transaction transaction) {
   final fxToMain = transaction.fxToMain;
   if (fxToMain != null && !isValidRate(fxToMain)) return false;
   return switch (transaction) {
-    Income(:final account, :final categoryId, :final origin) =>
-      _isValidEntry(account, categoryId) && origin != TransactionOrigin.fee,
-    Expense(:final account, :final categoryId, :final origin, :final feeOf) =>
+    Income(:final account, :final categoryId, :final origin, :final eventId) =>
+      _isValidEntry(account, categoryId) &&
+          origin != TransactionOrigin.fee &&
+          _isValidEventId(eventId),
+    Expense(
+      :final account,
+      :final categoryId,
+      :final origin,
+      :final feeOf,
+      :final eventId,
+    ) =>
       _isValidEntry(account, categoryId) &&
           (feeOf != null) == (origin == TransactionOrigin.fee) &&
-          (feeOf == null || feeOf.isNotEmpty),
+          (feeOf == null || feeOf.isNotEmpty) &&
+          _isValidEventId(eventId) &&
+          (eventId == null || feeOf == null),
     Transfer() => _isValidTransfer(transaction),
   };
 }
+
+bool _isValidEventId(String? eventId) =>
+    eventId == null ||
+    (eventId.isNotEmpty && eventId.length <= maxEventIdLength);
 
 bool _isValidEntry(AccountRef account, String categoryId) =>
     account is Owned && categoryId.trim().isNotEmpty;

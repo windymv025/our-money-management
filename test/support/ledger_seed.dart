@@ -4,6 +4,8 @@ import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_guest_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -18,6 +20,8 @@ import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -286,6 +290,36 @@ void seedDayNote(
     note,
     stamp: _stamp(note.id),
     createdBy: note.createdBy.isEmpty ? 'owner-uid' : note.createdBy,
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [event] in the shared book of [householdId] (Story 15.1).
+void seedEvent(
+  MemoryLedgerServer server,
+  Event event, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  _path(householdId, eventsCollection, event.id),
+  EventDto.fromEvent(
+    event,
+    stamp: _stamp(event.id),
+    createdBy: event.createdBy.isEmpty ? 'owner-uid' : event.createdBy,
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [guest] in the shared book of [householdId] (Story 15.1).
+void seedEventGuest(
+  MemoryLedgerServer server,
+  EventGuest guest, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  _path(householdId, eventGuestsCollection, guest.id),
+  EventGuestDto.fromGuest(
+    guest,
+    stamp: _stamp(guest.id),
+    createdBy: guest.createdBy.isEmpty ? 'owner-uid' : guest.createdBy,
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );

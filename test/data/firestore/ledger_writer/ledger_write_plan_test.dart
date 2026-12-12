@@ -9,6 +9,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -1151,6 +1152,236 @@ void main() {
       ]) {
         expect(_failureOf(operations), const InvalidDataFailure());
       }
+    });
+  });
+
+  group('events and guests (Story 15.1)', () {
+    final saved = event(
+      'E',
+      budget: vnd(5000000),
+      budgetItems: const [
+        EventBudgetItem(id: 'b1', label: 'Tiệc', amount: Money(3000000, 'VND')),
+      ],
+    );
+    final guest = eventGuest('G', gift: vnd(1000000));
+
+    test('an event goes to the shared book as one document: create sets the '
+        'whole document and the creator, update merges, delete and restore '
+        'change only deleted_at', () {
+      final created = _plan([LedgerOperation(EventChange.create(saved))])
+          .single;
+      final write = created.writes.single;
+      expect(write.path, '$_book/events/E');
+      expect(write.merge, isFalse);
+      expect(write.data['name'], 'Đám cưới An');
+      expect(write.data['event_type'], 'wedding');
+      expect(write.data['starts_on'], '2026-12-20');
+      expect(write.data['budget_amount'], 5000000);
+      expect(write.data['currency'], 'VND');
+      expect(write.data['budget_items'], hasLength(1));
+      expect(write.data['status'], 'planned');
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(write.data.containsKey('kind'), isFalse);
+      expect(created.lookups, 3);
+      final stamped = (created.changes.single as EventChange).after;
+      expect(stamped.createdBy, 'u1');
+      expect(stamped.editedAt, _nowMs);
+
+      final edited = saved.copyWith(name: 'Đổi tên');
+      final update = _plan([
+        LedgerOperation(EventChange.update(before: saved, after: edited)),
+      ]).single;
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data['name'], 'Đổi tên');
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(EventChange.delete(saved))])
+          .single;
+      expect(deleted.writes, hasLength(1));
+      expect(deleted.writes.single.merge, isTrue);
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect((deleted.changes.single as EventChange).after.deletedAt, _nowMs);
+
+      final restored = _plan([
+        LedgerOperation(EventChange.restore(saved.copyWith(deletedAt: _now))),
+      ]).single;
+      expect(restored.writes, hasLength(1));
+      expect(restored.writes.single.data['deleted_at'], isNull);
+      expect(restored.writes.single.data['write_op'], 'restore');
+      expect((restored.changes.single as EventChange).after.deletedAt, isNull);
+    });
+
+    test('a guest goes to the shared book as one document, like an event', () {
+      final created = _plan([LedgerOperation(EventGuestChange.create(guest))])
+          .single;
+      final write = created.writes.single;
+      expect(write.path, '$_book/event_guests/G');
+      expect(write.merge, isFalse);
+      expect(write.data['event_id'], 'E');
+      expect(write.data['gift_amount'], 1000000);
+      expect(write.data['currency'], 'VND');
+      expect(write.data['created_by'], 'u1');
+
+      final edited = guest.copyWith(companions: 3);
+      final update = _plan([
+        LedgerOperation(EventGuestChange.update(before: guest, after: edited)),
+      ]).single;
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data['companions'], 3);
+
+      for (final change in [
+        EventGuestChange.delete(guest),
+        EventGuestChange.restore(guest.copyWith(deletedAt: _now)),
+      ]) {
+        final plan = _plan([LedgerOperation(change)]).single;
+        expect(plan.writes, hasLength(1));
+        expect(plan.writes.single.data.keys.toSet(), {
+          'deleted_at',
+          ...LedgerFields.protocol,
+        });
+      }
+    });
+
+    test('deleting an event writes no guest and no transaction', () {
+      final plan = _plan([LedgerOperation(EventChange.delete(saved))]).single;
+      expect(plan.writes.map((w) => w.path), ['$_book/events/E']);
+      expect(plan.changes.single, isA<EventChange>());
+    });
+
+    test('an event and a guest are never companions of another change', () {
+      final withEvent = LedgerOperation(
+        TransactionChange.create(expense('t1', amount: vnd(5))),
+        companions: [EventChange.create(saved)],
+      );
+      final withGuest = LedgerOperation(
+        EventChange.create(saved),
+        companions: [EventGuestChange.create(guest)],
+      );
+      expect(_failureOf([withEvent]), const InvalidDataFailure());
+      expect(_failureOf([withGuest]), const InvalidDataFailure());
+    });
+
+    test('refuses an invalid event or guest, a mismatched update and an '
+        'update without before', () {
+      for (final operations in [
+        [LedgerOperation(EventChange.create(event('E', name: ' ')))],
+        [LedgerOperation(EventChange.create(event('E', budget: vnd(-1))))],
+        [LedgerOperation(EventChange.update(before: saved, after: event('F')))],
+        [LedgerOperation(EventChange(WriteOp.update, after: saved))],
+        [LedgerOperation(EventGuestChange.create(eventGuest('G', name: '')))],
+        [
+          LedgerOperation(
+            EventGuestChange.create(eventGuest('G', companions: 100)),
+          ),
+        ],
+        [
+          LedgerOperation(
+            EventGuestChange.update(before: guest, after: eventGuest('H')),
+          ),
+        ],
+        [LedgerOperation(EventGuestChange(WriteOp.update, after: guest))],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+
+    test('two changes to one document in one call are refused', () {
+      expect(
+        _failureOf([
+          LedgerOperation(EventChange.create(saved)),
+          LedgerOperation(EventChange.delete(saved)),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+  });
+
+  group('event_id on a transaction (Story 15.1)', () {
+    test('an income or expense in the shared book writes event_id and keeps '
+        'it through an edit, a delete and a restore', () {
+      final tx = expense('t1', amount: vnd(5000), eventId: 'E');
+      final created = _plan([_create(tx)]).single;
+      expect(_writeAt(created, '$_book/transactions/t1').data['event_id'], 'E');
+
+      final edited = tx.copyWith(note: 'đổi');
+      final updated = _plan([_update(tx, edited)]).single;
+      expect(_writeAt(updated, '$_book/transactions/t1').data['event_id'], 'E');
+      final deleted = _plan([LedgerOperation(TransactionChange.delete(tx))])
+          .single;
+      expect(
+        (deleted.changes.single as TransactionChange).after,
+        isA<Expense>().having((e) => e.eventId, 'eventId', 'E'),
+      );
+      final restored = _plan([LedgerOperation(TransactionChange.restore(tx))])
+          .single;
+      expect(
+        (restored.changes.single as TransactionChange).after,
+        isA<Expense>().having((e) => e.eventId, 'eventId', 'E'),
+      );
+    });
+
+    test('an own private fund holds an event_id in the zone', () {
+      final tx = income(
+        't1',
+        amount: vnd(5000),
+        account: owned('F'),
+        eventId: 'E',
+      );
+      final created = _plan([_create(tx)]).single;
+      expect(_writeAt(created, '$_zone/transactions/t1').data['event_id'], 'E');
+    });
+
+    test('the event_id survives a move between the shared book and the '
+        'private zone', () {
+      final inBook = expense('t1', amount: vnd(5000), eventId: 'E');
+      final inZone = expense(
+        't1',
+        amount: vnd(5000),
+        account: owned('F'),
+        eventId: 'E',
+      );
+      final moved = _plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: inBook,
+            after: inZone,
+            overTombstone: false,
+          ),
+        ),
+      ]).single;
+      expect(_writeAt(moved, '$_zone/transactions/t1').data['event_id'], 'E');
+    });
+
+    test('an empty or long event_id is refused', () {
+      for (final id in ['', 'x' * 37]) {
+        expect(
+          _failureOf([_create(expense('t1', amount: vnd(5), eventId: id))]),
+          const InvalidDataFailure(),
+        );
+      }
+    });
+
+    test('a fee with an event_id is refused', () {
+      final badFee = expense(
+        'f1',
+        amount: vnd(5),
+        feeOf: 't1',
+        origin: TransactionOrigin.fee,
+        eventId: 'E',
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(transfer('t1', amount: vnd(100))),
+            companions: [TransactionChange.create(badFee)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
     });
   });
 
