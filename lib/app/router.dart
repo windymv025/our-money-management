@@ -510,9 +510,19 @@ abstract final class AppRoutes {
   /// Path parameter of the event ID of S49 under [events].
   static const String eventIdParameter = 'eventId';
 
+  /// Query parameter of the guest name S49 opens its Khách mời tab filtered
+  /// by (Story 15.4, the guest lookup of S48).
+  static const String eventGuestParameter = 'guest';
+
   /// The location of S49 (the event detail) for event [id]:
-  /// `/household/events/<id>`.
-  static String eventDetail(String id) => '$events/${Uri.encodeComponent(id)}';
+  /// `/household/events/<id>`, with the Khách mời tab filtered by
+  /// [guestQuery] when given.
+  static String eventDetail(String id, {String? guestQuery}) {
+    final path = '$events/${Uri.encodeComponent(id)}';
+    return guestQuery == null || guestQuery.isEmpty
+        ? path
+        : '$path?$eventGuestParameter=${Uri.encodeQueryComponent(guestQuery)}';
+  }
 
   /// The route of the event form (S50) for a new event: a root route,
   /// outside the shell.
@@ -902,6 +912,9 @@ List<RouteBase> appRoutes() => [
                       builder: (_, state) => EventDetailScreen(
                         eventId:
                             state.pathParameters[AppRoutes.eventIdParameter]!,
+                        guestQuery: state
+                            .uri
+                            .queryParameters[AppRoutes.eventGuestParameter],
                       ),
                     ),
                   if (child == AppDestination.householdMembers)

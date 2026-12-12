@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/events/event_list.dart';
 import 'package:our_money/domain/events/event_totals.dart';
+import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -195,4 +198,119 @@ EventCostsView? eventCosts(Ref ref, String id) {
     spent: totals.spent,
     planned: plannedUnrecordedCosts(event, totals, snapshot),
   );
+}
+
+/// What narrows the guest list of event [eventId] (S49 Khách mời tab), kept
+/// while the screen is open.
+@riverpod
+class EventGuestFilterState extends _$EventGuestFilterState {
+  @override
+  GuestFilter build(String eventId) => const GuestFilter();
+
+  /// Shows the guests that [filter] keeps.
+  // ignore: use_setters_to_change_properties
+  void set(GuestFilter filter) => state = filter;
+}
+
+/// How the guest list of event [eventId] is ordered.
+@riverpod
+class EventGuestSortState extends _$EventGuestSortState {
+  @override
+  GuestSort build(String eventId) => GuestSort.name;
+
+  /// Orders the list by [sort].
+  // ignore: use_setters_to_change_properties
+  void set(GuestSort sort) => state = sort;
+}
+
+/// What the Khách mời tab of S49 shows for one event (Story 15.4): the
+/// guests that the filter keeps, in the order chosen, the summary of all the
+/// event's guests and the relations they use.
+@immutable
+final class EventGuestsView {
+  /// Creates the view.
+  new({
+    required List<EventGuest> guests,
+    required this.total,
+    required this.summary,
+    required List<String> relations,
+  }) : guests = List.unmodifiable(guests),
+       relations = List.unmodifiable(relations);
+
+  /// The guests shown: filtered and sorted.
+  final List<EventGuest> guests;
+
+  /// How many guests the event has, whatever the filter.
+  final int total;
+
+  /// Count, attendees and gift money of all the event's guests.
+  final GuestSummary summary;
+
+  /// The relations the event's guests use, for the Quan hệ chip.
+  final List<String> relations;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventGuestsView &&
+      other.total == total &&
+      other.summary == summary &&
+      listEquals(other.guests, guests) &&
+      listEquals(other.relations, relations);
+
+  @override
+  int get hashCode => Object.hash(
+    total,
+    summary,
+    Object.hashAll(guests),
+    Object.hashAll(relations),
+  );
+
+  // Names and amounts stay out of logs.
+  @override
+  String toString() => 'EventGuestsView(${guests.length}, $total)';
+}
+
+/// The guests of event [id] for the Khách mời tab: worked out once per
+/// ledger or filter change, never in a row. `null` while the household is
+/// missing.
+@riverpod
+EventGuestsView? eventGuestsView(Ref ref, String id) {
+  final currency = ref.watch(
+    currentHouseholdProvider.select((state) => state.value?.mainCurrency),
+  );
+  final snapshot = ref.watch(
+    ledgerStateProvider.select((state) => state.value?.snapshot),
+  );
+  final filter = ref.watch(eventGuestFilterStateProvider(id));
+  final sort = ref.watch(eventGuestSortStateProvider(id));
+  if (currency == null || snapshot == null) return null;
+  final live = liveGuestsOf(snapshot, id);
+  return EventGuestsView(
+    guests: filterAndSortGuests(live, filter: filter, sort: sort),
+    total: live.length,
+    summary: guestSummary(live, mainCurrency: currency),
+    relations: relationsOf(live),
+  );
+}
+
+/// The name typed in the guest lookup of S48.
+@riverpod
+class GuestLookupQuery extends _$GuestLookupQuery {
+  @override
+  String build() => '';
+
+  /// Looks for [query].
+  // ignore: use_setters_to_change_properties
+  void set(String query) => state = query;
+}
+
+/// The guests of every live event that match the lookup of S48.
+@riverpod
+List<GuestLookupHit> guestLookupHits(Ref ref) {
+  final query = ref.watch(guestLookupQueryProvider);
+  if (query.trim().isEmpty) return const [];
+  final snapshot = ref.watch(
+    ledgerStateProvider.select((state) => state.value?.snapshot),
+  );
+  return snapshot == null ? const [] : lookupGuests(snapshot, query);
 }

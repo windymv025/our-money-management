@@ -8,6 +8,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_list.dart';
+import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/events/event_costs_tab.dart';
+import 'package:our_money/presentation/events/event_guests_tab.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
@@ -33,10 +35,14 @@ import 'package:our_money/presentation/theme/motion.dart';
 /// those who may write, a ⋮ menu with "Sửa" (S50).
 class EventDetailScreen extends ConsumerWidget {
   /// Creates S49 for event [eventId].
-  const new({super.key, required this.eventId});
+  const new({super.key, required this.eventId, this.guestQuery});
 
   /// The event shown.
   final String eventId;
+
+  /// A guest name to open the Khách mời tab filtered by (the guest lookup of
+  /// S48), or `null`.
+  final String? guestQuery;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,10 +57,65 @@ class EventDetailScreen extends ConsumerWidget {
       actions: [
         if (name != null && canWrite) _EventDetailMenu(eventId: eventId),
       ],
-      body: (context, padding) =>
-          EventDetailBody(eventId: eventId, padding: padding),
+      body: (context, padding) => _GuestQueryOpener(
+        eventId: eventId,
+        query: guestQuery,
+        child: EventDetailBody(eventId: eventId, padding: padding),
+      ),
     );
   }
+}
+
+/// Keeps the guest filter and sort of event [eventId] while S49 is open (so a
+/// tab switch does not lose them) and, when S49 opens from the guest lookup of
+/// S48, shows the Khách mời tab filtered by [query].
+class _GuestQueryOpener extends ConsumerStatefulWidget {
+  const new({required this.eventId, required this.query, required this.child});
+
+  final String eventId;
+  final String? query;
+  final Widget child;
+
+  @override
+  ConsumerState<_GuestQueryOpener> createState() => _GuestQueryOpenerState();
+}
+
+class _GuestQueryOpenerState extends ConsumerState<_GuestQueryOpener> {
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.eventId;
+    ref
+      ..listenManual(eventGuestFilterStateProvider(id), (_, _) {})
+      ..listenManual(eventGuestSortStateProvider(id), (_, _) {})
+      ..listenManual(eventDetailTabSelectionProvider(id), (_, _) {});
+    _applyQuery();
+  }
+
+  @override
+  void didUpdateWidget(_GuestQueryOpener oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.query != widget.query) _applyQuery();
+  }
+
+  void _applyQuery() {
+    final query = widget.query;
+    if (query == null || query.isEmpty) return;
+    final id = widget.eventId;
+    // Providers may not change while the tree is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(eventGuestFilterStateProvider(id).notifier)
+          .set(GuestFilter(query: query));
+      ref
+          .read(eventDetailTabSelectionProvider(id).notifier)
+          .select(EventDetailTab.guests);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 enum _DetailMenuAction { edit }
@@ -90,8 +151,9 @@ class _EventDetailMenu extends StatelessWidget {
 /// The content of S49 for event [eventId]: the header (kind, days, status,
 /// venue), the `primary-tabs` Tổng quan · Chi phí · Khách mời and the tab
 /// chosen. Overview shows the budget and the planned costs; Chi phí shows the
-/// costs (Story 15.3, [EventCostsSlivers]); Khách mời holds an empty state
-/// until Story 15.4. On an expanded window the header sits in a column of its
+/// costs (Story 15.3, [EventCostsSlivers]); Khách mời shows the guests
+/// (Story 15.4, [EventGuestsSlivers]). On an expanded window the header sits
+/// in a column of its
 /// own beside the tabs.
 ///
 /// An event that does not exist or is deleted (also by another device)
@@ -224,25 +286,8 @@ class EventDetailBody extends ConsumerWidget {
   List<Widget> _tabSlivers(Event event, EventDetailTab tab) => switch (tab) {
     EventDetailTab.overview => [EventOverviewSlivers(event: event)],
     EventDetailTab.costs => [EventCostsSlivers(event: event)],
-    EventDetailTab.guests => [
-      const SliverToBoxAdapter(child: _GuestsPlaceholder()),
-    ],
+    EventDetailTab.guests => [EventGuestsSlivers(event: event)],
   };
-}
-
-class _GuestsPlaceholder extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return EmptyState(
-      key: const ValueKey('event-guests-empty'),
-      icon: Symbols.group_rounded,
-      title: l10n.eventsGuestsEmptyTitle,
-      body: l10n.eventsGuestsEmptyBody,
-    );
-  }
 }
 
 /// The top of S49: the kind of [event] with its icon, its days, the `row-tag`
@@ -507,14 +552,17 @@ class EventOverviewSlivers extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      budget == null
-                          ? l10n.eventsOverviewBudgetNone
-                          : formatMoney(budget, language),
-                      style: AppTypography.headlineSm.copyWith(
-                        color: budget == null
-                            ? colors.onSurfaceVariant
-                            : colors.onSurface,
+                    Flexible(
+                      child: Text(
+                        budget == null
+                            ? l10n.eventsOverviewBudgetNone
+                            : formatMoney(budget, language),
+                        textAlign: TextAlign.end,
+                        style: AppTypography.headlineSm.copyWith(
+                          color: budget == null
+                              ? colors.onSurfaceVariant
+                              : colors.onSurface,
+                        ),
                       ),
                     ),
                   ],

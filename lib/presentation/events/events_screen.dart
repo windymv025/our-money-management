@@ -16,6 +16,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
+import 'package:our_money/presentation/events/guest_lookup.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -76,6 +77,9 @@ class EventsBody extends ConsumerWidget {
     }
     final language = ref.watch(appLanguageProvider);
     final today = ref.watch(appTodayProvider);
+    final lookingUp = ref.watch(
+      guestLookupQueryProvider.select((query) => query.trim().isNotEmpty),
+    );
     return CustomScrollView(
       key: const ValueKey('events-list'),
       slivers: [
@@ -103,24 +107,29 @@ class EventsBody extends ConsumerWidget {
                     ),
                   ),
                 ),
-              if (groups.upcoming.isNotEmpty)
-                _eventGroup(
-                  key: const ValueKey('events-group-upcoming'),
-                  title: l10n.eventsGroupUpcoming,
-                  events: groups.upcoming,
-                  today: today,
-                  language: language,
-                  gapBefore: false,
-                ),
-              if (groups.past.isNotEmpty)
-                _eventGroup(
-                  key: const ValueKey('events-group-past'),
-                  title: l10n.eventsGroupPast,
-                  events: groups.past,
-                  today: today,
-                  language: language,
-                  gapBefore: groups.upcoming.isNotEmpty,
-                ),
+              const SliverToBoxAdapter(child: GuestLookupBox()),
+              if (lookingUp)
+                const GuestLookupResults()
+              else ...[
+                if (groups.upcoming.isNotEmpty)
+                  _eventGroup(
+                    key: const ValueKey('events-group-upcoming'),
+                    title: l10n.eventsGroupUpcoming,
+                    events: groups.upcoming,
+                    today: today,
+                    language: language,
+                    gapBefore: false,
+                  ),
+                if (groups.past.isNotEmpty)
+                  _eventGroup(
+                    key: const ValueKey('events-group-past'),
+                    title: l10n.eventsGroupPast,
+                    events: groups.past,
+                    today: today,
+                    language: language,
+                    gapBefore: groups.upcoming.isNotEmpty,
+                  ),
+              ],
             ],
           ),
         ),

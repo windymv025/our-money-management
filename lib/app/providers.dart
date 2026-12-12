@@ -30,6 +30,7 @@ import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/events/event_use_cases.dart';
+import 'package:our_money/domain/events/guest_use_cases.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
@@ -1202,6 +1203,14 @@ DayNoteUseCases? dayNoteUseCases(Ref ref) {
 EventUseCases? eventUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : EventUseCases(writer);
+}
+
+/// The guest use cases (Story 15.4) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+EventGuestUseCases? eventGuestUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : EventGuestUseCases(writer);
 }
 
 /// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:

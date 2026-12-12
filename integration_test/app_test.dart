@@ -58,6 +58,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
@@ -1158,6 +1159,13 @@ void main() {
     // the event chip, S49 "Chi phí" lists it and the reports can leave it out;
     // the expense and the event are deleted again; it ends on the hub.
     await _eventLinks(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.4: S49 "Khách mời" starts empty; three guests are added in
+    // quick-add mode on S51, searched, sorted by gift money, one is changed,
+    // one is deleted and brought back, and S48's guest lookup finds one; it
+    // ends on the hub.
+    await _eventGuests(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -11988,6 +11996,153 @@ Future<void> _events(
   await _pumpUntil(tester, () => row.evaluate().isEmpty);
 
   // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.4: the guest list of an event, from S49 "Khách mời" to S48's
+/// guest lookup.
+Future<void> _eventGuests(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+
+  // The event "Cưới Khách" in ten days, as S50 would write it.
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Khách',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S49 › Khách mời is empty.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-guests')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-empty')),
+  );
+
+  // 2. S51 in quick-add mode: two "Lưu và thêm tiếp", then "Lưu".
+  await _tap(tester, find.byKey(const ValueKey('event-guests-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _tap(
+    tester,
+    find.byKey(ValueKey('guest-relation-${l10n.eventsRelationFriend}')),
+  );
+  for (final (name, gift, key) in [
+    ('Lê Hoa', '500000', 'guest-save-next'),
+    ('Phạm Nam', '200000', 'guest-save-next'),
+    ('Võ Lan', '1000000', 'guest-save'),
+  ]) {
+    await _enterText(tester, find.byKey(const ValueKey('guest-name')), name);
+    await _enterText(tester, find.byKey(const ValueKey('guest-gift')), gift);
+    if (name == 'Phạm Nam') {
+      await takeScreenshot(binding, tester, '50a-guest-sheet');
+    }
+    await _tap(tester, find.byKey(ValueKey(key)));
+  }
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-summary')),
+  );
+  expect(
+    store.current.snapshot.eventGuests.where((g) => g.eventId == event.id),
+    hasLength(3),
+  );
+  await takeScreenshot(binding, tester, '50b-guest-list');
+
+  // 3. Search, then sort by gift money.
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-guests-search')),
+    'pham',
+  );
+  expect(find.text('Phạm Nam'), findsOneWidget);
+  expect(find.text('Lê Hoa'), findsNothing);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-guests-search')),
+    '',
+  );
+  await _tap(tester, find.byKey(const ValueKey('event-guests-sort')));
+  await _tap(tester, find.text(l10n.eventsGuestsSortGift).last);
+
+  // 4. Change the attendance of one guest on S51.
+  final hoa = store.current.snapshot.eventGuests.singleWhere(
+    (g) => g.name == 'Lê Hoa',
+  );
+  await _tap(tester, find.byKey(ValueKey('event-guest-${hoa.id}')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _tap(tester, find.byKey(const ValueKey('guest-attendance-yes')));
+  await _tap(tester, find.byKey(const ValueKey('guest-save')));
+  await _pumpUntil(
+    tester,
+    () =>
+        store.current.snapshot.eventGuests
+            .singleWhere((g) => g.id == hoa.id)
+            .attendance ==
+        GuestAttendance.yes,
+  );
+
+  // 5. Delete one with a long press, then Hoàn tác.
+  await tester.longPress(find.byKey(ValueKey('event-guest-${hoa.id}')));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('event-guest-menu-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.eventsGuestUndo));
+  await _tap(tester, find.text(l10n.eventsGuestUndo));
+  await _pumpUntil(
+    tester,
+    () =>
+        store.current.snapshot.eventGuests
+            .singleWhere((g) => g.id == hoa.id)
+            .deletedAt ==
+        null,
+  );
+
+  // 6. S48 › Tra cứu Khách mời finds a guest without diacritics.
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('events-lookup')),
+    'vo lan',
+  );
+  await _pumpUntilFound(tester, find.textContaining('Võ Lan'));
+  await takeScreenshot(binding, tester, '50c-guest-lookup');
+
+  // Clean up: the guests and the event go, so the book is as it was.
+  final snapshot = store.current.snapshot;
+  final guestUseCases = container.read(eventGuestUseCasesProvider)!;
+  for (final guest in snapshot.eventGuests.where(
+    (g) => g.eventId == event.id && g.deletedAt == null,
+  )) {
+    expect(
+      (await guestUseCases.delete(snapshot: snapshot, id: guest.id)).isOk,
+      isTrue,
+    );
+  }
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(EventChange.delete(snapshot.event(event.id)!)),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
