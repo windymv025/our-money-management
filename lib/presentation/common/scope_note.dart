@@ -50,7 +50,12 @@ class ScopeNote extends StatefulWidget {
     super.key,
     this.privateFundsOnly = false,
     this.adjustmentsExcluded = false,
+    this.onHero = false,
   });
+
+  /// Whether the note sits on a dark `HeroCard`: the caption and the button
+  /// are white at 80% (DESIGN `hero-card`).
+  final bool onHero;
 
   /// Whether the figures count transfers anyway, so only the private funds
   /// are left out (the budgets).
@@ -120,7 +125,10 @@ class _ScopeNoteState extends State<ScopeNote> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final style = AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant);
+    final color = widget.onHero
+        ? heroForeground.withValues(alpha: HeroCardTokens.eyebrowOpacity)
+        : colors.onSurfaceVariant;
+    final style = AppTypography.bodySm.copyWith(color: color);
     final sentences = scopeNoteSentences(
       l10n,
       privateFundsOnly: widget.privateFundsOnly,
@@ -168,7 +176,7 @@ class _ScopeNoteState extends State<ScopeNote> {
           icon: Icon(
             Symbols.info_rounded,
             size: ScopeNoteTokens.infoIconSize,
-            color: colors.onSurfaceVariant,
+            color: color,
           ),
           onPressed: () => unawaited(_open()),
         ),

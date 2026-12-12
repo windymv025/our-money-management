@@ -123,11 +123,13 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/bottom_action_bar.dart';
 import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
@@ -625,6 +627,7 @@ void main() {
     );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+    await takeScreenshot(binding, tester, 'calm_home');
     await _expectQuickEntryTiles(tester, binding, l10n);
 
     // The Command wrote the household, the owner, the membership, both
@@ -993,6 +996,14 @@ void main() {
     await _pumpUntilFound(tester, find.text(l10n.inviteRemainingDays(7)));
     await takeScreenshot(binding, tester, '09d-pending-invites');
 
+    // Story 19.3: "Vùng nguy hiểm" is the last group, away from "Tạo Lời
+    // mời"; scroll back for the revoke below.
+    await tester.ensureVisible(find.byKey(const ValueKey('leave-household')));
+    await tester.pumpAndSettle();
+    await takeScreenshot(binding, tester, 'calm_danger_zone');
+    await tester.ensureVisible(find.text(l10n.inviteRevokeAction));
+    await tester.pumpAndSettle();
+
     // Revoke it: it leaves the list at once, and the Emulator has
     // `revoked_at`.
     await _tap(tester, find.text(l10n.inviteRevokeAction));
@@ -1328,6 +1339,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
+    // Story 19.5: the expanded Calm Layers frame on Sổ, Báo cáo and the
+    // household settings (sidebar card, Book table card, 680 column).
+    await takeScreenshot(binding, tester, 'calm_book_expanded');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(AppDestination.reports.label(l10n)),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_expanded');
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    await takeScreenshot(binding, tester, 'calm_settings_expanded');
     await tester.tap(
       find.descendant(
         of: find.byType(AppSidebarNav),
@@ -1374,6 +1399,7 @@ void main() {
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
     expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
     await takeScreenshot(binding, tester, '11-settings');
+    await takeScreenshot(binding, tester, 'calm_settings');
 
     // Story 12.1: the app lock on S34, S6 after leaving the app, the right
     // PIN, then the lock off again for the rest of the run.
@@ -1427,14 +1453,23 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+    await takeScreenshot(binding, tester, 'calm_settings_dark');
 
     // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
     _routerOf(tester).go(AppRoutes.home);
     await _pumpUntilFound(tester, find.byType(HomeBody));
     await takeScreenshot(binding, tester, '12-home-dark');
+    await takeScreenshot(binding, tester, 'calm_home_dark');
     _routerOf(tester).go(AppRoutes.book);
     await _pumpUntilFound(tester, find.byType(BookBody));
     await takeScreenshot(binding, tester, '12-book-day-dark');
+    // Story 19.5: Báo cáo and Tài khoản in dark mode.
+    _routerOf(tester).go(AppRoutes.reports);
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_dark');
+    _routerOf(tester).go(AppRoutes.accounts);
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await takeScreenshot(binding, tester, 'calm_accounts_dark');
     _routerOf(tester).go(AppRoutes.settings);
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
@@ -1535,13 +1570,11 @@ void main() {
 
     // Clear note suggestions (Story 13.4): the confirm dialog, then the
     // cut-off lands on the user's document.
-    await tester.ensureVisible(
+    // Centred on the screen, away from the snackbar of the step before.
+    await _tap(
+      tester,
       find.byKey(const ValueKey('settings-clear-note-suggestions')),
     );
-    await tester.tap(
-      find.byKey(const ValueKey('settings-clear-note-suggestions')),
-    );
-    await tester.pumpAndSettle();
     expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
     await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
     await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
@@ -3772,8 +3805,8 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  // The net worth chart (Stories 7.6 and 4.18) is one summary row; with
-  // less than three Periods of data it has no chevron and cannot open.
+  // The net worth chart (Stories 7.6, 4.18 and 19.5) is a hero card; with
+  // less than three Periods of data it cannot open.
   expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
   expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
   expect(find.text(money(1250000)), findsOneWidget);
@@ -3781,6 +3814,7 @@ Future<void> _moneyAccounts(
   await _tap(tester, find.byKey(const ValueKey('net-worth-row')));
   expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
   await takeScreenshot(binding, tester, '17b-money-accounts');
+  await takeScreenshot(binding, tester, 'calm_accounts');
 
   // 3. A debit card on Techcombank.
   await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
@@ -4177,6 +4211,7 @@ Future<void> _funds(
     find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
   );
   expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  await takeScreenshot(binding, tester, 'calm_record_form');
   await _tap(tester, find.byKey(const ValueKey('record-form-save')));
   await _pumpUntilFound(
     tester,
@@ -4359,6 +4394,9 @@ Future<void> _funds(
       .read(routerProvider)
       .go(AppRoutes.transactionDetail(AppDestination.book, toOwnFundId));
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  // Since Story 19.4 "Xoá" is in the bottom bar, which the "Đã lưu" snackbar
+  // of the step before covers until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -4448,6 +4486,8 @@ Future<void> _funds(
     find.byKey(const ValueKey('transaction-detail-private-reason')),
     findsNothing,
   );
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   final lockedTo = tester.widget<RecordPickerField>(
@@ -4681,6 +4721,8 @@ Future<void> _funds(
       );
   final movedPath = '$zonePath/transactions/${toMove.id}';
   Future<void> moveTo(Finder account) async {
+    // The "saved" snackbar of the step before covers the bottom bar.
+    await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
     await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
     await _pumpUntilFound(tester, find.byType(RecordFormScreen));
     await _tap(tester, find.byKey(const ValueKey('record-form-account')));
@@ -4733,7 +4775,9 @@ Future<void> _funds(
     (fields) => fields['write_op']?['stringValue'] == 'move_out',
   );
   expect(leftPrivate?['moved']?['booleanValue'], isTrue);
-  // Deleted again, so the rest of the flow sees the ledger it had.
+  // Deleted again, so the rest of the flow sees the ledger it had. The
+  // "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -5007,6 +5051,7 @@ Future<void> _categories(
   await _tap(tester, subcategories);
   await _pumpUntil(tester, () => !_rowSwitchOn(tester, subcategories));
   await takeScreenshot(binding, tester, '19d-household-settings');
+  await takeScreenshot(binding, tester, 'calm_household_settings');
 
   // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
   final deadline = DateTime.now().add(const Duration(seconds: 20));
@@ -5368,11 +5413,11 @@ Future<void> _recordTransfer(
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(
+        .widget<SegmentedControl<TransactionKind>>(
           find.byKey(const ValueKey('record-form-kind')),
         )
         .selected,
-    {TransactionKind.transfer},
+    TransactionKind.transfer,
   );
   expect(find.byKey(const ValueKey('record-form-category')), findsNothing);
   expect(fieldValue('record-form-from'), 'Ví E2E');
@@ -5640,21 +5685,40 @@ Future<void> _book(
     expect(find.text(label), findsOneWidget, reason: label);
   }
   expect(find.text('Ví E2E'), findsOneWidget);
-  // On for the owner since Story 3.11; icon buttons in the top bar since
-  // Story 4.17, with no "Người sửa cuối" line.
+  // On for the owner since Story 3.11; since Story 19.4 "Xoá" and "Sửa" are
+  // in the bottom action bar and "Sao chép" stays in the top bar, with no
+  // "Người sửa cuối" line. The keys did not change.
   for (final key in const [
     ValueKey('transaction-detail-edit'),
     ValueKey('transaction-detail-delete'),
   ]) {
     expect(find.byKey(key), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+      find.descendant(
+        of: find.byType(BottomActionBar),
+        matching: find.byKey(key),
+      ),
       findsOneWidget,
     );
-    expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
   }
+  expect(
+    find.descendant(
+      of: find.byType(AppTopBar),
+      matching: find.byKey(const ValueKey('transaction-detail-copy')),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    tester
+        .widget<FilledButton>(
+          find.byKey(const ValueKey('transaction-detail-edit')),
+        )
+        .onPressed,
+    isNotNull,
+  );
   expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  await takeScreenshot(binding, tester, 'calm_transaction_detail');
   // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
   // the expense and not saved; closing it changes nothing.
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));
@@ -5875,6 +5939,8 @@ Future<void> _editDeleteRestore(
 
   // 1. S12 → "Sửa": S11 filled, the kind locked.
   await openBookRow(expense.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(router.state.uri.path, AppRoutes.editTransaction(expense.id));
@@ -5978,6 +6044,8 @@ Future<void> _editDeleteRestore(
   );
   final feeId = transferFeeId(transfer.id);
   await openBookRow(transfer.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(find.text(l10n.recordEditTitle), findsOneWidget);
@@ -6697,9 +6765,9 @@ Future<void> _dayHeadingRecord(
   expect(location().queryParameters['date'], today.iso);
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(field('record-form-kind'))
+        .widget<SegmentedControl<TransactionKind>>(field('record-form-kind'))
         .selected,
-    {TransactionKind.expense},
+    TransactionKind.expense,
   );
   await takeScreenshot(binding, tester, '31b-record-from-day-heading');
   await _tap(tester, find.byType(CloseButton));
@@ -7510,6 +7578,7 @@ Future<void> _reports(
   expect(expense.rows, isNotEmpty);
   expect(expense.total, totals.expense);
   await takeScreenshot(binding, tester, '31a-reports-category');
+  await takeScreenshot(binding, tester, 'calm_reports');
   await expectRows(expense);
   final parent = expense.rows
       .where((share) => share.children.isNotEmpty)

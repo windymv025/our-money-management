@@ -431,7 +431,7 @@ class _BookTableState extends ConsumerState<BookTable> {
     final caption = l10n.bookTableCaption(
       bookRangeText(l10n, language, view.filter.effectiveRange(view.range)),
     );
-    const radius = Radius.circular(AppRadius.md);
+    const radius = Radius.circular(AppRadius.lg);
     final padding = widget.padding;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -481,6 +481,7 @@ class _BookTableState extends ConsumerState<BookTable> {
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
                       borderRadius: const BorderRadius.all(radius),
+                      border: Border.all(color: colors.outlineVariant),
                       boxShadow: context.appElevation.level1,
                     ),
                     sliver: SliverMainAxisGroup(

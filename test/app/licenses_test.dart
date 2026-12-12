@@ -8,7 +8,7 @@ void main() {
 
   tearDown(LicenseRegistry.reset);
 
-  test('registerFontLicenses adds the OFL of Plus Jakarta Sans', () async {
+  test('registerFontLicenses adds the OFL of Inter', () async {
     registerFontLicenses();
 
     final entries = await LicenseRegistry.licenses.toList();
@@ -18,7 +18,7 @@ void main() {
     expect(font, hasLength(1));
     final text = font.single.paragraphs.map((p) => p.text).join('\n');
     expect(text, contains('SIL OPEN FONT LICENSE Version 1.1'));
-    expect(text, contains('Plus Jakarta Sans Project Authors'));
+    expect(text, contains('The Inter Project Authors'));
   });
 
   test('the license text is the bundled asset', () async {

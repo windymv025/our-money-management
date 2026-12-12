@@ -9,8 +9,9 @@ enum RecordButtonStyle {
   /// `primary` background, `on-primary` label and icon, no shadow.
   primary,
 
-  /// DESIGN `button-secondary`: no background, a 1px `outline` border,
-  /// `primary` label and icon.
+  /// DESIGN `button-tonal`: `primary` at 10% over the card (dark
+  /// `primary-container`), `primary` label and icon (dark
+  /// `on-primary-container`), no border.
   secondary,
 }
 
@@ -84,21 +85,28 @@ class RecordButton extends RecordButtonBase {
     return 2 * horizontalPadding +
         iconSize +
         AppSpacing.spaceSm +
-        width.ceilToDouble() +
-        (style == RecordButtonStyle.secondary
-            ? 2 * RecordButtonTokens.secondaryBorderWidth
-            : 0);
+        width.ceilToDouble();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final primary = style == RecordButtonStyle.primary;
-    final foreground = primary ? colors.onPrimary : colors.primary;
-    final shape = RoundedRectangleBorder(
-      borderRadius: _radius,
-      side: primary ? BorderSide.none : BorderSide(color: colors.outline),
-    );
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = primary
+        ? colors.onPrimary
+        : (dark ? colors.onPrimaryContainer : colors.primary);
+    final background = primary
+        ? colors.primary
+        : (dark
+              ? colors.primaryContainer
+              : Color.alphaBlend(
+                  colors.primary.withValues(
+                    alpha: ButtonTonalTokens.backgroundOpacity,
+                  ),
+                  colors.surfaceContainerLowest,
+                ));
+    const shape = RoundedRectangleBorder(borderRadius: _radius);
     return Semantics(
       container: true,
       button: true,
@@ -106,7 +114,7 @@ class RecordButton extends RecordButtonBase {
       child: FocusRing(
         borderRadius: _radius,
         child: Material(
-          color: primary ? colors.primary : Colors.transparent,
+          color: background,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(

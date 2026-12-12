@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -19,6 +20,10 @@ const List<AppDestination> householdHubItems = [
   AppDestination.trash,
   AppDestination.settings,
 ];
+
+/// Where the hairline between two hub rows starts: under the row text, past
+/// the 24 icon and its gap.
+const double hubDividerInset = 16 + 24 + 16;
 
 /// The content of the household hub, for `DestinationPage(body:)`.
 Widget householdHubBody(BuildContext context, EdgeInsets padding) =>
@@ -46,8 +51,13 @@ class HouseholdHub extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final destination in householdHubItems)
-              HubLinkRow(destination: destination),
+            GroupedListSection(
+              dividerInsetStart: hubDividerInset,
+              rows: [
+                for (final destination in householdHubItems)
+                  HubLinkRow(destination: destination),
+              ],
+            ),
           ],
         ),
       ),

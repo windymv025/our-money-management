@@ -69,6 +69,14 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.navTabPosition(label, index, count));
 
   @override
+  String segmentedControlSelectedSpoken(String name, int index, int count) =>
+      lengthened(_base.segmentedControlSelectedSpoken(name, index, count));
+
+  @override
+  String segmentedControlItemSpoken(String name, int index, int count) =>
+      lengthened(_base.segmentedControlItemSpoken(name, index, count));
+
+  @override
   String pendingSyncCount(int count) =>
       lengthened(_base.pendingSyncCount(count));
 

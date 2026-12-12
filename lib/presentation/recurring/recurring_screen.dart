@@ -22,6 +22,7 @@ import 'package:our_money/presentation/amount/amount_input_controller.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart'
     show amountToneOf;
@@ -119,39 +120,43 @@ class RecurringBody extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.spaceSm),
           ],
-          for (final rule in rules)
-            RecurringListRow(
-              key: ValueKey('recurring-row-${rule.id}'),
-              rule: rule,
-              snapshot: snapshot,
-              language: language,
-              onTap: canWrite
-                  ? () => unawaited(
-                      context.push<void>(AppRoutes.editRecurring(rule.id)),
-                    )
-                  : null,
-            ),
-          if (upcoming.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            Semantics(
-              header: true,
-              child: Text(
-                l10n.recurringUpcomingTitle,
-                key: const ValueKey('recurring-upcoming-title'),
-                style: AppTypography.headlineSm.copyWith(
-                  color: context.appColors.onSurface,
+          GroupedListSection(
+            dividerInsetStart:
+                GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
+            rows: [
+              for (final rule in rules)
+                RecurringListRow(
+                  key: ValueKey('recurring-row-${rule.id}'),
+                  rule: rule,
+                  snapshot: snapshot,
+                  language: language,
+                  onTap: canWrite
+                      ? () => unawaited(
+                          context.push<void>(AppRoutes.editRecurring(rule.id)),
+                        )
+                      : null,
                 ),
-              ),
+            ],
+          ),
+          if (upcoming.isNotEmpty) ...[
+            const SizedBox(height: GroupedListTokens.groupGap),
+            GroupedListSection(
+              title: l10n.recurringUpcomingTitle,
+              dividerInsetStart:
+                  GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
+              rows: [
+                for (final occurrence in upcoming)
+                  _UpcomingRow(
+                    key: ValueKey(
+                      'recurring-upcoming-${occurrence.transactionId}',
+                    ),
+                    occurrence: occurrence,
+                    snapshot: snapshot,
+                    language: language,
+                    canWrite: canWrite,
+                  ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            for (final occurrence in upcoming)
-              _UpcomingRow(
-                key: ValueKey('recurring-upcoming-${occurrence.transactionId}'),
-                occurrence: occurrence,
-                snapshot: snapshot,
-                language: language,
-                canWrite: canWrite,
-              ),
           ],
         ],
       ),
@@ -245,7 +250,7 @@ class _UpcomingRow extends ConsumerWidget {
     final suffix = '${rule.id}-${day.iso}';
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.spaceXs,
+        horizontal: AppSpacing.spaceMd,
         vertical: AppSpacing.spaceXs,
       ),
       child: Column(
@@ -430,7 +435,7 @@ class RecurringListRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: recurringRowMinHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceXs,
+          horizontal: AppSpacing.spaceMd,
           vertical: AppSpacing.spaceSm,
         ),
         child: Row(

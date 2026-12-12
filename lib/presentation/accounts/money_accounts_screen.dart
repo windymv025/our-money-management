@@ -29,6 +29,7 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -301,70 +302,76 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         top: padding.top + AppSpacing.spaceSmMd,
         bottom: padding.bottom + AppSpacing.spaceXl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NetWorthChart(
-            points: netWorthTrend(
-              state!.snapshot,
-              current!.mainCurrency,
-              startDay: current.periodStartDay,
-              today: todayOf(ref),
-            ),
-            currency: current.mainCurrency,
-            language: language,
-            open: ref.watch(netWorthChartOpenProvider),
-            onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
-          ),
-          const SizedBox(height: AppSpacing.spaceSm),
-          AccountSections(
-            layout: layout,
-            language: language,
-            showEmptyGroups: canManage,
-            showHidden: true,
-            onTapAccount: _openDetail,
-            sectionTrailing: canManage
-                ? (section) => switch (section.group) {
-                    final AccountGroup group => _GroupMenu(
-                      group: group,
-                      // Hidden accounts are not in the section but still
-                      // keep the group from being deleted.
-                      canDelete: !state.snapshot.accounts.any(
-                        (account) =>
-                            account.deletedAt == null &&
-                            account.groupId == group.id,
-                      ),
-                      onRename: () => unawaited(_renameGroup(group)),
-                      onDelete: () => unawaited(_deleteGroup(group)),
-                    ),
-                    null => null,
-                  }
-                : null,
-            hiddenAction: canManage
-                ? (entry) => TextButton(
-                    onPressed: () => unawaited(
-                      _run(
-                        (useCases, snapshot) => useCases.setHidden(
-                          snapshot,
-                          entry.account.id,
-                          hidden: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              NetWorthChart(
+                points: netWorthTrend(
+                  state!.snapshot,
+                  current!.mainCurrency,
+                  startDay: current.periodStartDay,
+                  today: todayOf(ref),
+                ),
+                currency: current.mainCurrency,
+                language: language,
+                open: ref.watch(netWorthChartOpenProvider),
+                onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              AccountSections(
+                layout: layout,
+                language: language,
+                showEmptyGroups: canManage,
+                showHidden: true,
+                onTapAccount: _openDetail,
+                sectionTrailing: canManage
+                    ? (section) => switch (section.group) {
+                        final AccountGroup group => _GroupMenu(
+                          group: group,
+                          // Hidden accounts are not in the section but still
+                          // keep the group from being deleted.
+                          canDelete: !state.snapshot.accounts.any(
+                            (account) =>
+                                account.deletedAt == null &&
+                                account.groupId == group.id,
+                          ),
+                          onRename: () => unawaited(_renameGroup(group)),
+                          onDelete: () => unawaited(_deleteGroup(group)),
                         ),
-                      ),
-                    ),
-                    child: Text(
-                      l10n.accountUnhide,
-                      semanticsLabel: l10n.accountUnhideLabel(
-                        entry.account.name,
-                      ),
-                    ),
-                  )
-                : null,
+                        null => null,
+                      }
+                    : null,
+                hiddenAction: canManage
+                    ? (entry) => TextButton(
+                        onPressed: () => unawaited(
+                          _run(
+                            (useCases, snapshot) => useCases.setHidden(
+                              snapshot,
+                              entry.account.id,
+                              hidden: false,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          l10n.accountUnhide,
+                          semanticsLabel: l10n.accountUnhideLabel(
+                            entry.account.name,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              if (deletedEntry != null) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                deletedEntry,
+              ],
+            ],
           ),
-          if (deletedEntry != null) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            deletedEntry,
-          ],
-        ],
+        ),
       ),
     );
   }

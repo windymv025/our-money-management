@@ -28,6 +28,7 @@ import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/record_button.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -315,7 +316,7 @@ void main() {
 
       expect(
         tester.getSize(find.byType(PeriodCard)).height,
-        lessThanOrEqualTo(190),
+        lessThanOrEqualTo(270),
       );
       final eyebrow = find.byKey(const ValueKey('period-card-eyebrow'));
       expect(
@@ -374,19 +375,45 @@ void main() {
       }
     });
 
-    testWidgets('the remaining figure is primary, in currency-display', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
+    testWidgets(
+      'the Period card is a hero card with chips, a progress bar and a white '
+      'scope note (Story 19.4)',
+      (tester) async {
+        await _pumpHome(tester);
 
-      final figure = tester.widget<Text>(
-        _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
-      );
-      expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
-      expect(figure.style!.color, AppColors.defaultLight.primary);
-    });
+        expect(
+          find.descendant(
+            of: find.byType(PeriodCard),
+            matching: find.byType(HeroCard),
+          ),
+          findsOneWidget,
+        );
+        expect(_inPeriodCard(find.byType(HeroChip)), findsNWidgets(2));
+        expect(_inPeriodCard(find.byType(HeroProgress)), findsOneWidget);
+        final note = tester.widget<Text>(
+          _inPeriodCard(find.byKey(const ValueKey('scope-note-line'))),
+        );
+        expect(
+          note.style!.color,
+          heroForeground.withValues(alpha: HeroCardTokens.eyebrowOpacity),
+        );
+      },
+    );
 
-    testWidgets('the income and expense tiles: an unsigned 0 in on-surface, '
+    testWidgets(
+      'the remaining figure is white on the hero card, in currency-display',
+      (tester) async {
+        await _pumpHome(tester);
+
+        final figure = tester.widget<Text>(
+          _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
+        );
+        expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
+        expect(figure.style!.color, heroForeground);
+      },
+    );
+
+    testWidgets('the income and expense chips: an unsigned 0 in white, '
         'read after the tile label once', (tester) async {
       final handle = tester.ensureSemantics();
       await _pumpHome(tester);
@@ -399,7 +426,7 @@ void main() {
       expect(zeros, hasLength(3));
       // The remaining figure first, then the two tiles.
       for (final tile in zeros.skip(1)) {
-        expect(tile.style!.color, AppColors.defaultLight.onSurface);
+        expect(tile.style!.color, heroForeground);
       }
       expect(find.semantics.byLabel(RegExp(r'^Thu\s+0 đồng$')), findsOneWidget);
       expect(find.semantics.byLabel(RegExp(r'^Chi\s+0 đồng$')), findsOneWidget);
@@ -407,32 +434,35 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('income has + in income-text, expense − in expense-text', (
-      tester,
-    ) async {
-      setUpTestView(tester);
-      await tester.pumpWidget(
-        themedApp(
-          home: Scaffold(
-            body: PeriodCard(
-              period: currentPeriod(
-                startDay: 1,
-                today: DateTime.utc(2026, 11, 24),
+    testWidgets(
+      'income +, expense −, the remainder signed, all white on the hero',
+      (tester) async {
+        setUpTestView(tester);
+        await tester.pumpWidget(
+          themedApp(
+            home: Scaffold(
+              body: PeriodCard(
+                period: currentPeriod(
+                  startDay: 1,
+                  today: DateTime.utc(2026, 11, 24),
+                ),
+                currency: 'VND',
+                language: AppLanguage.vi,
+                income: 5000000,
+                expense: 392000,
               ),
-              currency: 'VND',
-              language: AppLanguage.vi,
-              income: 5000000,
-              expense: 392000,
             ),
           ),
-        ),
-      );
-      Color colorOf(String text) =>
-          tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
-      expect(colorOf('+5.000.000 ₫'), AppColors.defaultLight.incomeText);
-      expect(colorOf('−392.000 ₫'), AppColors.defaultLight.expenseText);
-      expect(colorOf('4.608.000 ₫'), AppColors.defaultLight.primary);
-    });
+        );
+        Color colorOf(String text) =>
+            tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
+        // On the hero card every figure is white; the sign carries the
+        // meaning.
+        expect(colorOf('+5.000.000 ₫'), heroForeground);
+        expect(colorOf('−392.000 ₫'), heroForeground);
+        expect(colorOf('+4.608.000 ₫'), heroForeground);
+      },
+    );
 
     testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '
         'tiền", which opens the money accounts', (tester) async {
@@ -574,8 +604,11 @@ void main() {
             (materialOf(tile).shape! as RoundedRectangleBorder).side;
         expect(
           materialOf(expense).color,
-          colors.expense.withValues(
-            alpha: QuickEntryTileTokens.expenseTileBackgroundOpacity,
+          Color.alphaBlend(
+            colors.expense.withValues(
+              alpha: QuickEntryTileTokens.expenseTileBackgroundOpacity,
+            ),
+            colors.surfaceContainerLowest,
           ),
         );
         expect(
@@ -585,7 +618,7 @@ void main() {
           ),
         );
         for (final tile in [income, transfer]) {
-          expect(materialOf(tile).color, Colors.transparent);
+          expect(materialOf(tile).color, colors.surfaceContainerLowest);
           expect(sideOf(tile).color, colors.outlineVariant);
         }
         for (final tile in [expense, income, transfer]) {
@@ -655,16 +688,23 @@ void main() {
     );
     expect(
       materialOf('expense').color,
-      colors.expense.withValues(
-        alpha: QuickEntryTileTokens.expenseTileBackgroundOpacityDark,
+      Color.alphaBlend(
+        colors.expense.withValues(
+          alpha: QuickEntryTileTokens.expenseTileBackgroundOpacityDark,
+        ),
+        colors.surfaceContainerLowest,
       ),
     );
-    expect(materialOf('income').color, Colors.transparent);
+    expect(materialOf('income').color, colors.surfaceContainerLowest);
     final circle = tester.widget<DecoratedBox>(
       find
           .descendant(
             of: find.byKey(const ValueKey('quick-record-income')),
-            matching: find.byType(DecoratedBox),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is DecoratedBox &&
+                  (widget.decoration as BoxDecoration).shape == BoxShape.circle,
+            ),
           )
           .first,
     );
@@ -828,7 +868,9 @@ void main() {
       expect(card.income, 10000000);
       expect(card.expense, 370300);
       expect(
-        _inPeriodCard(find.text(formatMoney(vnd(9629700), AppLanguage.vi))),
+        _inPeriodCard(
+          find.text('+${formatMoney(vnd(9629700), AppLanguage.vi)}'),
+        ),
         findsOneWidget,
       );
       expect(_inPeriodCard(find.text(vi.scopeNoteLine)), findsOneWidget);
@@ -1485,7 +1527,7 @@ void main() {
     }
 
     testWidgets('compact: Period card, Ghi nhanh, Mẫu, recent rows, Số dư; '
-        'headings in label-lg, on-surface; sections 16 apart', (tester) async {
+        'headings in group-title; sections 16 apart', (tester) async {
       await pumpBook(tester, location: '/home');
       final order = sections();
       final tops = [for (final finder in order) tester.getTopLeft(finder).dy];
@@ -1497,14 +1539,18 @@ void main() {
         vi.homeBalancesHeading,
       ]) {
         final style = tester.widget<Text>(find.text(heading)).style!;
-        expect(style.fontSize, AppTypography.labelLg.fontSize, reason: heading);
-        expect(style.color, AppColors.defaultLight.onSurface, reason: heading);
+        expect(
+          style.fontSize,
+          AppTypography.groupTitle.fontSize,
+          reason: heading,
+        );
+        expect(style.color, AppColors.defaultLight.groupTitle, reason: heading);
       }
       expect(find.byKey(const ValueKey('home-right-column')), findsNothing);
     });
 
-    testWidgets('360 × 800: 2 recent rows whole and a 3rd started on the first '
-        'screen, before any scroll', (tester) async {
+    testWidgets('360 × 800: 1 recent row whole and a 2nd started on the first '
+        'screen, before any scroll (the hero card is taller)', (tester) async {
       await pumpBook(
         tester,
         location: '/home',
@@ -1523,12 +1569,12 @@ void main() {
         ),
       );
       expect(find.byType(TransactionRow), findsNWidgets(5));
-      // The bottom navigation covers the last 64 of the 800: the first two
-      // rows show whole and the third starts above it (about 30 short of
-      // whole; the 48 tall heading rows keep their touch targets).
+      // The bottom navigation covers the last 64 of the 800: the first row
+      // shows whole and the second starts above it (the hero card of the
+      // period is about 75 taller than the old card).
       final rows = find.byType(TransactionRow);
-      expect(tester.getBottomLeft(rows.at(1)).dy, lessThanOrEqualTo(736));
-      expect(tester.getTopLeft(rows.at(2)).dy, lessThan(736));
+      expect(tester.getBottomLeft(rows.at(0)).dy, lessThanOrEqualTo(736));
+      expect(tester.getTopLeft(rows.at(1)).dy, lessThan(736));
     });
 
     testWidgets('a viewer has no "Ghi nhanh"; the rest keeps its order', (

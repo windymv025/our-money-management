@@ -21,7 +21,10 @@ import 'package:our_money/presentation/categories/category_form_screen.dart'
 import 'package:our_money/presentation/categories/delete_category_flow.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -154,22 +157,14 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
     final header = <Widget>[
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<CategoryKind>(
+        child: SegmentedControl<CategoryKind>(
           key: const ValueKey('categories-kind'),
-          showSelectedIcon: false,
-          segments: [
-            for (final kind in const [
-              CategoryKind.expense,
-              CategoryKind.income,
-            ])
-              ButtonSegment(
-                value: kind,
-                label: Text(categoryKindLabel(l10n, kind)),
-              ),
-          ],
-          selected: {_kind},
-          onSelectionChanged: (selected) =>
-              setState(() => _kind = selected.first),
+          label: l10n.transactionDetailKind,
+          keyPrefix: 'categories-kind',
+          values: const [CategoryKind.expense, CategoryKind.income],
+          selected: _kind,
+          labelOf: (kind) => categoryKindLabel(l10n, kind),
+          onSelected: (kind) => setState(() => _kind = kind),
         ),
       ),
       if (!subcategoriesEnabled)
@@ -273,7 +268,7 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                   label: Text(l10n.categoryCreate),
                 ),
                 if (tree.active.isNotEmpty)
-                  OutlinedButton.icon(
+                  TonalButton.icon(
                     key: const ValueKey('categories-reorder'),
                     onPressed: () => setState(() => _reordering = true),
                     icon: const Icon(Symbols.swap_vert_rounded),
@@ -299,27 +294,35 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                 ),
               ),
             ),
-          for (final node in tree.active) ...[
-            CategoryRow(
-              key: ValueKey('category-row-${node.parent.id}'),
-              title: node.parent.name,
-              onTap: editOf(node.parent),
-              menu: menuOf(node.parent),
-              action: canManage
-                  ? TextButton(
-                      key: ValueKey('category-add-child-${node.parent.id}'),
-                      onPressed: () => _openNew(parentId: node.parent.id),
-                      child: Text(
-                        l10n.categoryAddChild,
-                        semanticsLabel: l10n.categoryAddChildLabel(
-                          node.parent.name,
-                        ),
-                      ),
-                    )
-                  : null,
+          if (tree.active.isNotEmpty)
+            GroupedListSection(
+              rows: [
+                for (final node in tree.active) ...[
+                  CategoryRow(
+                    key: ValueKey('category-row-${node.parent.id}'),
+                    title: node.parent.name,
+                    onTap: editOf(node.parent),
+                    menu: menuOf(node.parent),
+                    action: canManage
+                        ? TextButton(
+                            key: ValueKey(
+                              'category-add-child-${node.parent.id}',
+                            ),
+                            onPressed: () => _openNew(parentId: node.parent.id),
+                            child: Text(
+                              l10n.categoryAddChild,
+                              semanticsLabel: l10n.categoryAddChildLabel(
+                                node.parent.name,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  for (final child in node.children)
+                    childRow(node.parent, child),
+                ],
+              ],
             ),
-            for (final child in node.children) childRow(node.parent, child),
-          ],
           if (tree.hidden.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceSm),
             AccountGroupHeader(
@@ -331,32 +334,38 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                   ref.read(collapsedGroupsProvider.notifier).toggle(hiddenKey),
             ),
             if (!hiddenCollapsed)
-              for (final entry in tree.hidden) ...[
-                CategoryRow(
-                  key: ValueKey('category-row-${entry.category.id}'),
-                  title: entry.parent == null
-                      ? entry.category.name
-                      : '${entry.parent!.name}'
-                            '$categoryLabelSeparator'
-                            '${entry.category.name}',
-                  onTap: editOf(entry.category),
-                  menu: menuOf(entry.category),
-                  action: canManage
-                      ? TextButton(
-                          key: ValueKey('category-unhide-${entry.category.id}'),
-                          onPressed: () => _unhide(entry.category),
-                          child: Text(
-                            l10n.accountUnhide,
-                            semanticsLabel: l10n.categoryUnhideLabel(
-                              entry.category.name,
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-                for (final child in entry.children)
-                  childRow(entry.category, child),
-              ],
+              GroupedListSection(
+                rows: [
+                  for (final entry in tree.hidden) ...[
+                    CategoryRow(
+                      key: ValueKey('category-row-${entry.category.id}'),
+                      title: entry.parent == null
+                          ? entry.category.name
+                          : '${entry.parent!.name}'
+                                '$categoryLabelSeparator'
+                                '${entry.category.name}',
+                      onTap: editOf(entry.category),
+                      menu: menuOf(entry.category),
+                      action: canManage
+                          ? TextButton(
+                              key: ValueKey(
+                                'category-unhide-${entry.category.id}',
+                              ),
+                              onPressed: () => _unhide(entry.category),
+                              child: Text(
+                                l10n.accountUnhide,
+                                semanticsLabel: l10n.categoryUnhideLabel(
+                                  entry.category.name,
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                    for (final child in entry.children)
+                      childRow(entry.category, child),
+                  ],
+                ],
+              ),
           ],
         ],
       ),
@@ -429,7 +438,7 @@ class CategoryRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
       child: Padding(
         padding: EdgeInsetsDirectional.only(
-          start: child ? AppSpacing.spaceLg : AppSpacing.spaceXs,
+          start: child ? AppSpacing.spaceXl : AppSpacing.spaceMd,
           end: AppSpacing.spaceXs,
           top: AppSpacing.spaceSm,
           bottom: AppSpacing.spaceSm,

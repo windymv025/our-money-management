@@ -6,6 +6,7 @@ import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
@@ -156,21 +157,12 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
     final stacked = reportsTextStacked(context);
     final ids = {for (final row in breakdown.rows) row.categoryId};
     _rowKeys.removeWhere((id, _) => !ids.contains(id));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          container: true,
-          header: true,
-          child: Text(
-            widget.heading,
-            style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        if (breakdown.rows.isEmpty)
+    if (breakdown.rows.isEmpty) {
+      return GroupedListSection(
+        title: widget.heading,
+        rows: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
             child: Text(
               widget.emptyText,
               key: const ValueKey('reports-kind-empty'),
@@ -178,96 +170,85 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
                 color: colors.onSurfaceVariant,
               ),
             ),
-          )
-        else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLowest,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.md),
+          ),
+        ],
+      );
+    }
+    return GroupedListSection(
+      title: widget.heading,
+      rows: [
+        for (final row in breakdown.rows)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KeyedSubtree(
+                key: _rowKeys.putIfAbsent(row.categoryId, GlobalKey.new),
+                child: _CategoryRow(
+                  key: reportsCategoryKey(row.categoryId),
+                  row: row,
+                  kind: breakdown.kind,
+                  currency: widget.currency,
+                  language: widget.language,
+                  name: widget.nameOf(row.categoryId),
+                  iconKey: widget.iconKeyOf?.call(row.categoryId),
+                  open: _open.contains(row.categoryId),
+                  stacked: stacked,
+                  onToggle: row.children.isEmpty
+                      ? null
+                      : () => _toggle(row.categoryId),
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceXs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, row) in breakdown.rows.indexed) ...[
-                    if (index > 0)
-                      Divider(height: 1, color: colors.outlineVariant),
-                    KeyedSubtree(
-                      key: _rowKeys.putIfAbsent(row.categoryId, GlobalKey.new),
-                      child: _CategoryRow(
-                        key: reportsCategoryKey(row.categoryId),
-                        row: row,
-                        kind: breakdown.kind,
-                        currency: widget.currency,
-                        language: widget.language,
-                        name: widget.nameOf(row.categoryId),
-                        iconKey: widget.iconKeyOf?.call(row.categoryId),
-                        open: _open.contains(row.categoryId),
-                        stacked: stacked,
-                        onToggle: row.children.isEmpty
-                            ? null
-                            : () => _toggle(row.categoryId),
+              if (_open.contains(row.categoryId))
+                for (final line in row.children)
+                  _SubcategoryLine(
+                    key: reportsSubcategoryKey(row.categoryId, line),
+                    name: line.parentOwn
+                        ? AppLocalizations.of(context)
+                              .reportsParentOnly(widget.nameOf(line.categoryId))
+                        : widget.nameOf(line.categoryId),
+                    money: Money(line.amount, widget.currency),
+                    tone: categoryAmountTone(breakdown.kind),
+                    language: widget.language,
+                    stacked: stacked,
+                  ),
+              if (widget.onTrend case final onTrend?
+                  when !row.isAccount &&
+                      (row.children.isEmpty || _open.contains(row.categoryId)))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.spaceMd + subcategoryIndent,
+                    ),
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: AppLocalizations.of(
+                        context,
+                      ).trendViewCategorySpoken(widget.nameOf(row.categoryId)),
+                      excludeSemantics: true,
+                      onTap: () => onTrend(row.categoryId),
+                      child: TextButton.icon(
+                        key: ValueKey('reports-trend-${row.categoryId}'),
+                        onPressed: () => onTrend(row.categoryId),
+                        icon: const Icon(Symbols.trending_up_rounded),
+                        label: Text(
+                          AppLocalizations.of(context).trendViewCategory,
+                        ),
                       ),
                     ),
-                    if (_open.contains(row.categoryId))
-                      for (final line in row.children)
-                        _SubcategoryLine(
-                          key: reportsSubcategoryKey(row.categoryId, line),
-                          name: line.parentOwn
-                              ? AppLocalizations.of(context).reportsParentOnly(
-                                  widget.nameOf(line.categoryId),
-                                )
-                              : widget.nameOf(line.categoryId),
-                          money: Money(line.amount, widget.currency),
-                          tone: categoryAmountTone(breakdown.kind),
-                          language: widget.language,
-                          stacked: stacked,
-                        ),
-                    if (widget.onTrend case final onTrend?
-                        when !row.isAccount &&
-                            (row.children.isEmpty ||
-                                _open.contains(row.categoryId)))
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: AppSpacing.spaceSm + subcategoryIndent,
-                          ),
-                          child: Semantics(
-                            container: true,
-                            button: true,
-                            label: AppLocalizations.of(context)
-                                .trendViewCategorySpoken(
-                                  widget.nameOf(row.categoryId),
-                                ),
-                            excludeSemantics: true,
-                            onTap: () => onTrend(row.categoryId),
-                            child: TextButton.icon(
-                              key: ValueKey('reports-trend-${row.categoryId}'),
-                              onPressed: () => onTrend(row.categoryId),
-                              icon: const Icon(Symbols.trending_up_rounded),
-                              label: Text(
-                                AppLocalizations.of(context).trendViewCategory,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
+                ),
+            ],
           ),
       ],
     );
   }
 }
+
+/// The largest share of a row the amount (and percent) may take; a larger one
+/// shrinks instead of pushing the name out.
+const double _figuresMaxRowShare = 0.75;
 
 /// A top-level row of the breakdown; a button that shows or hides its
 /// lines when [onToggle] is given.
@@ -352,7 +333,7 @@ class _CategoryRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceSm,
+          horizontal: AppSpacing.spaceMd,
           vertical: AppSpacing.spaceSm,
         ),
         child: Row(
@@ -371,12 +352,27 @@ class _CategoryRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [nameBlock, figures],
                     )
-                  : Row(
-                      children: [
-                        Expanded(child: nameBlock),
-                        const SizedBox(width: AppSpacing.spaceSm),
-                        figures,
-                      ],
+                  : LayoutBuilder(
+                      // A very large amount shrinks to its share of the row
+                      // instead of pushing the name out (Inter is wider than
+                      // the former font).
+                      builder: (context, constraints) => Row(
+                        children: [
+                          Expanded(child: nameBlock),
+                          const SizedBox(width: AppSpacing.spaceSm),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  constraints.maxWidth * _figuresMaxRowShare,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: figures,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
             ),
             if (chevron != null) ...[
@@ -471,8 +467,8 @@ class _SubcategoryLine extends StatelessWidget {
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.spaceSm + subcategoryIndent,
-          end: AppSpacing.spaceSm + AppSpacing.spaceXs + _chevronSize,
+          start: AppSpacing.spaceMd + subcategoryIndent,
+          end: AppSpacing.spaceMd + AppSpacing.spaceXs + _chevronSize,
           top: AppSpacing.spaceSm,
           bottom: AppSpacing.spaceSm,
         ),
@@ -481,13 +477,24 @@ class _SubcategoryLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [nameText, amountText],
               )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: nameText),
-                  const SizedBox(width: AppSpacing.spaceMd),
-                  amountText,
-                ],
+            : LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: nameText),
+                    const SizedBox(width: AppSpacing.spaceMd),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * _figuresMaxRowShare,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: amountText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
       ),
     );

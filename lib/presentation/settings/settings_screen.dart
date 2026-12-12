@@ -19,6 +19,7 @@ import 'package:our_money/presentation/applock/app_lock_setup_screen.dart';
 import 'package:our_money/presentation/auth/delete_account_flow.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/common/danger_zone.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
@@ -123,239 +124,253 @@ class _SettingsContent extends ConsumerWidget {
               const QuickNotificationSection(),
               const QuickTileSection(),
               const AnnouncementSection(),
-              SettingsGroupHeading(l10n.settingsDisplayHeading),
-              SettingsRow(
-                key: const ValueKey('settings-language'),
-                label: l10n.settingsLanguageHeading,
-                value: language == AppLanguage.vi
-                    ? l10n.languageVietnamese
-                    : l10n.languageEnglish,
-                onTap: () => unawaited(
-                  _pick<AppLanguage>(
-                    context,
-                    title: l10n.settingsLanguageHeading,
-                    choices: [
-                      SettingsChoice(
-                        value: AppLanguage.vi,
-                        label: l10n.languageVietnamese,
-                        labelLocale: Locale(AppLanguage.vi.code),
-                      ),
-                      SettingsChoice(
-                        value: AppLanguage.en,
-                        label: l10n.languageEnglish,
-                        labelLocale: Locale(AppLanguage.en.code),
-                      ),
-                    ],
-                    selected: language,
-                    apply: controller.setLanguage,
-                  ),
-                ),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-theme'),
-                label: l10n.settingsThemeLabel,
-                value: switch (theme) {
-                  ThemePreference.system => l10n.settingsThemeSystem,
-                  ThemePreference.light => l10n.settingsThemeLight,
-                  ThemePreference.dark => l10n.settingsThemeDark,
-                },
-                onTap: () => unawaited(
-                  _pick<ThemePreference>(
-                    context,
-                    title: l10n.settingsThemeLabel,
-                    choices: [
-                      SettingsChoice(
-                        value: ThemePreference.system,
-                        label: l10n.settingsThemeSystem,
-                      ),
-                      SettingsChoice(
-                        value: ThemePreference.light,
-                        label: l10n.settingsThemeLight,
-                      ),
-                      SettingsChoice(
-                        value: ThemePreference.dark,
-                        label: l10n.settingsThemeDark,
-                      ),
-                    ],
-                    selected: theme,
-                    apply: controller.setTheme,
-                  ),
-                ),
-              ),
-              _ColorThemeRow(
-                name: colorThemeNameOf(
-                  l10n,
-                  colorThemeNamed(colorThemeInUse.name) ?? colorThemes.first,
-                ),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-category-icon-style'),
-                label: l10n.settingsCategoryIconStyleRow,
-                value: categoryIconStyleNameOf(l10n, categoryIconStyle),
-                trailingIcon: Symbols.chevron_right_rounded,
-                onTap: () => unawaited(
-                  _pickCategoryIconStyle(
-                    context,
-                    selected: categoryIconStyle,
-                    apply: controller.setCategoryIconStyle,
-                  ),
-                ),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-income-expense-colors'),
-                label: l10n.settingsIncomeExpenseColorsRow,
-                value: incomeExpensePairNameOf(l10n, incomeExpensePair),
-                trailingIcon: Symbols.chevron_right_rounded,
-                onTap: () => unawaited(
-                  _pickIncomeExpenseColors(
-                    context,
-                    selectedId: incomeExpensePair.id,
-                    apply: controller.setIncomeExpenseColors,
-                  ),
-                ),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-book-opening-view'),
-                label: l10n.settingsBookOpeningViewRow,
-                value: bookOpeningView == BookOpeningView.calendar
-                    ? l10n.bookViewCalendar
-                    : l10n.bookViewDay,
-                onTap: () => unawaited(
-                  _pick<BookOpeningView>(
-                    context,
-                    title: l10n.settingsBookOpeningViewRow,
-                    choices: [
-                      SettingsChoice(
-                        value: BookOpeningView.day,
-                        label: l10n.bookViewDay,
-                      ),
-                      SettingsChoice(
-                        value: BookOpeningView.calendar,
-                        label: l10n.bookViewCalendar,
-                      ),
-                    ],
-                    selected: bookOpeningView,
-                    apply: controller.setBookOpeningView,
-                  ),
-                ),
-              ),
-              if (showWidgetOpacity)
-                SettingsRow(
-                  key: const ValueKey('settings-widget-opacity'),
-                  label: l10n.settingsWidgetOpacityRow,
-                  value: l10n.settingsTextSizeValue(widgetOpacity),
-                  onTap: () => unawaited(
-                    _pick<int>(
-                      context,
-                      title: l10n.settingsWidgetOpacityRow,
-                      choices: [
-                        for (
-                          var percent = widgetMaxOpacityPercent;
-                          percent >= widgetMinOpacityPercent;
-                          percent -= widgetOpacityPercentStep
-                        )
+              SettingsGroup(
+                title: l10n.settingsDisplayHeading,
+                rows: [
+                  SettingsRow(
+                    key: const ValueKey('settings-language'),
+                    label: l10n.settingsLanguageHeading,
+                    value: language == AppLanguage.vi
+                        ? l10n.languageVietnamese
+                        : l10n.languageEnglish,
+                    onTap: () => unawaited(
+                      _pick<AppLanguage>(
+                        context,
+                        title: l10n.settingsLanguageHeading,
+                        choices: [
                           SettingsChoice(
-                            value: percent,
-                            label: l10n.settingsTextSizeValue(percent),
+                            value: AppLanguage.vi,
+                            label: l10n.languageVietnamese,
+                            labelLocale: Locale(AppLanguage.vi.code),
                           ),
-                      ],
-                      selected: widgetOpacity,
-                      apply: controller.setWidgetOpacity,
-                    ),
-                  ),
-                ),
-              SettingsRow(
-                key: const ValueKey('settings-text-size'),
-                label: l10n.settingsTextSizeLabel,
-                value: textScalePercent == null
-                    ? l10n.settingsTextSizeSystem
-                    : l10n.settingsTextSizeValue(textScalePercent),
-                onTap: () => unawaited(
-                  _pick<int>(
-                    context,
-                    title: l10n.settingsTextSizeLabel,
-                    choices: [
-                      SettingsChoice(
-                        value: _followSystem,
-                        label: l10n.settingsTextSizeSystem,
+                          SettingsChoice(
+                            value: AppLanguage.en,
+                            label: l10n.languageEnglish,
+                            labelLocale: Locale(AppLanguage.en.code),
+                          ),
+                        ],
+                        selected: language,
+                        apply: controller.setLanguage,
                       ),
-                      for (
-                        var percent = minTextScalePercent;
-                        percent <= maxTextScalePercent;
-                        percent += textScalePercentStep
-                      )
-                        SettingsChoice(
-                          value: percent,
-                          label: l10n.settingsTextSizeValue(percent),
-                        ),
-                    ],
-                    selected: textScalePercent ?? _followSystem,
-                    apply: (percent) => controller.setTextScale(
-                      percent == _followSystem ? null : percent,
                     ),
                   ),
-                ),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-clear-note-suggestions'),
-                label: l10n.settingsClearNoteSuggestionsRow,
-                onTap: () => unawaited(
-                  _confirmClearNoteSuggestions(
-                    context,
-                    clear: controller.clearNoteSuggestions,
+                  SettingsRow(
+                    key: const ValueKey('settings-theme'),
+                    label: l10n.settingsThemeLabel,
+                    value: switch (theme) {
+                      ThemePreference.system => l10n.settingsThemeSystem,
+                      ThemePreference.light => l10n.settingsThemeLight,
+                      ThemePreference.dark => l10n.settingsThemeDark,
+                    },
+                    onTap: () => unawaited(
+                      _pick<ThemePreference>(
+                        context,
+                        title: l10n.settingsThemeLabel,
+                        choices: [
+                          SettingsChoice(
+                            value: ThemePreference.system,
+                            label: l10n.settingsThemeSystem,
+                          ),
+                          SettingsChoice(
+                            value: ThemePreference.light,
+                            label: l10n.settingsThemeLight,
+                          ),
+                          SettingsChoice(
+                            value: ThemePreference.dark,
+                            label: l10n.settingsThemeDark,
+                          ),
+                        ],
+                        selected: theme,
+                        apply: controller.setTheme,
+                      ),
+                    ),
                   ),
-                ),
+                  _ColorThemeRow(
+                    name: colorThemeNameOf(
+                      l10n,
+                      colorThemeNamed(colorThemeInUse.name) ??
+                          colorThemes.first,
+                    ),
+                  ),
+                  SettingsRow(
+                    key: const ValueKey('settings-category-icon-style'),
+                    label: l10n.settingsCategoryIconStyleRow,
+                    value: categoryIconStyleNameOf(l10n, categoryIconStyle),
+                    trailingIcon: Symbols.chevron_right_rounded,
+                    onTap: () => unawaited(
+                      _pickCategoryIconStyle(
+                        context,
+                        selected: categoryIconStyle,
+                        apply: controller.setCategoryIconStyle,
+                      ),
+                    ),
+                  ),
+                  SettingsRow(
+                    key: const ValueKey('settings-income-expense-colors'),
+                    label: l10n.settingsIncomeExpenseColorsRow,
+                    value: incomeExpensePairNameOf(l10n, incomeExpensePair),
+                    trailingIcon: Symbols.chevron_right_rounded,
+                    onTap: () => unawaited(
+                      _pickIncomeExpenseColors(
+                        context,
+                        selectedId: incomeExpensePair.id,
+                        apply: controller.setIncomeExpenseColors,
+                      ),
+                    ),
+                  ),
+                  SettingsRow(
+                    key: const ValueKey('settings-book-opening-view'),
+                    label: l10n.settingsBookOpeningViewRow,
+                    value: bookOpeningView == BookOpeningView.calendar
+                        ? l10n.bookViewCalendar
+                        : l10n.bookViewDay,
+                    onTap: () => unawaited(
+                      _pick<BookOpeningView>(
+                        context,
+                        title: l10n.settingsBookOpeningViewRow,
+                        choices: [
+                          SettingsChoice(
+                            value: BookOpeningView.day,
+                            label: l10n.bookViewDay,
+                          ),
+                          SettingsChoice(
+                            value: BookOpeningView.calendar,
+                            label: l10n.bookViewCalendar,
+                          ),
+                        ],
+                        selected: bookOpeningView,
+                        apply: controller.setBookOpeningView,
+                      ),
+                    ),
+                  ),
+                  if (showWidgetOpacity)
+                    SettingsRow(
+                      key: const ValueKey('settings-widget-opacity'),
+                      label: l10n.settingsWidgetOpacityRow,
+                      value: l10n.settingsTextSizeValue(widgetOpacity),
+                      onTap: () => unawaited(
+                        _pick<int>(
+                          context,
+                          title: l10n.settingsWidgetOpacityRow,
+                          choices: [
+                            for (
+                              var percent = widgetMaxOpacityPercent;
+                              percent >= widgetMinOpacityPercent;
+                              percent -= widgetOpacityPercentStep
+                            )
+                              SettingsChoice(
+                                value: percent,
+                                label: l10n.settingsTextSizeValue(percent),
+                              ),
+                          ],
+                          selected: widgetOpacity,
+                          apply: controller.setWidgetOpacity,
+                        ),
+                      ),
+                    ),
+                  SettingsRow(
+                    key: const ValueKey('settings-text-size'),
+                    label: l10n.settingsTextSizeLabel,
+                    value: textScalePercent == null
+                        ? l10n.settingsTextSizeSystem
+                        : l10n.settingsTextSizeValue(textScalePercent),
+                    onTap: () => unawaited(
+                      _pick<int>(
+                        context,
+                        title: l10n.settingsTextSizeLabel,
+                        choices: [
+                          SettingsChoice(
+                            value: _followSystem,
+                            label: l10n.settingsTextSizeSystem,
+                          ),
+                          for (
+                            var percent = minTextScalePercent;
+                            percent <= maxTextScalePercent;
+                            percent += textScalePercentStep
+                          )
+                            SettingsChoice(
+                              value: percent,
+                              label: l10n.settingsTextSizeValue(percent),
+                            ),
+                        ],
+                        selected: textScalePercent ?? _followSystem,
+                        apply: (percent) => controller.setTextScale(
+                          percent == _followSystem ? null : percent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SettingsRow(
+                    key: const ValueKey('settings-clear-note-suggestions'),
+                    label: l10n.settingsClearNoteSuggestionsRow,
+                    onTap: () => unawaited(
+                      _confirmClearNoteSuggestions(
+                        context,
+                        clear: controller.clearNoteSuggestions,
+                      ),
+                    ),
+                  ),
+                  _PreviewRow(language: language),
+                ],
               ),
-              _GroupLabel(l10n.settingsPreviewLabel),
-              _Preview(language: language),
               const _DataSection(),
               const _AiConnectionsSection(),
-              SettingsGroupHeading(l10n.settingsAboutHeading),
-              SettingsRow(
-                key: const ValueKey('settings-privacy-policy'),
-                icon: Symbols.privacy_tip_rounded,
-                label: l10n.settingsAboutPrivacyPolicy,
-                trailingIcon: Symbols.open_in_new_rounded,
-                link: true,
-                onTap: () => unawaited(openPrivacyPolicy(context, ref)),
-              ),
-              SettingsRow(
-                key: const ValueKey('settings-withdraw-consent'),
-                icon: Symbols.verified_user_rounded,
-                label: l10n.settingsAboutWithdrawConsent,
-                trailingIcon: Symbols.chevron_right_rounded,
-                onTap: () => unawaited(showWithdrawConsentSheet(context)),
-              ),
-              SettingsGroupHeading(l10n.settingsAccountHeading),
-              if (email != null && email.isNotEmpty) ...[
-                _GroupLabel(l10n.settingsSignedInEmail),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceSm,
+              SettingsGroup(
+                title: l10n.settingsAboutHeading,
+                rows: [
+                  SettingsRow(
+                    key: const ValueKey('settings-privacy-policy'),
+                    icon: Symbols.privacy_tip_rounded,
+                    label: l10n.settingsAboutPrivacyPolicy,
+                    trailingIcon: Symbols.open_in_new_rounded,
+                    link: true,
+                    onTap: () => unawaited(openPrivacyPolicy(context, ref)),
                   ),
-                  // As the user typed it, never translated or reformatted.
-                  child: Text(
-                    email,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: context.appColors.onSurface,
+                  SettingsRow(
+                    key: const ValueKey('settings-withdraw-consent'),
+                    icon: Symbols.verified_user_rounded,
+                    label: l10n.settingsAboutWithdrawConsent,
+                    trailingIcon: Symbols.chevron_right_rounded,
+                    onTap: () => unawaited(showWithdrawConsentSheet(context)),
+                  ),
+                ],
+              ),
+              SettingsGroup(
+                title: l10n.settingsAccountHeading,
+                rows: [
+                  if (email != null && email.isNotEmpty)
+                    // As the user typed it, never translated or reformatted.
+                    SettingsRow(
+                      key: const ValueKey('settings-signed-in-email'),
+                      label: l10n.settingsSignedInEmail,
+                      value: email,
                     ),
+                  SettingsRow(
+                    key: const ValueKey('settings-sign-out'),
+                    icon: Symbols.logout_rounded,
+                    label: l10n.signOutAction,
+                    onTap: () => unawaited(showSignOutDialog(context)),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.spaceSm),
-              ],
-              SettingsRow(
-                key: const ValueKey('settings-sign-out'),
-                icon: Symbols.logout_rounded,
-                label: l10n.signOutAction,
-                onTap: () => unawaited(showSignOutDialog(context)),
+                ],
               ),
-              SettingsRow(
-                key: const ValueKey('settings-delete-account'),
-                icon: Symbols.person_remove_rounded,
-                label: l10n.deleteUserAccountAction,
-                iconColor: context.appColors.error,
-                labelColor: context.appColors.error,
-                onTap: () => unawaited(showDeleteAccountFlow(context)),
+              Padding(
+                padding: const EdgeInsets.only(
+                  top:
+                      GroupedListTokens.dangerZoneGap -
+                      GroupedListTokens.groupGap,
+                ),
+                child: DangerZone(
+                  actions: [
+                    DangerZoneAction(
+                      title: l10n.deleteUserAccountAction,
+                      description: l10n.dangerZoneDeleteAccountConsequence,
+                      buttonLabel: l10n.deleteUserAccountAction,
+                      buttonKey: const ValueKey('settings-delete-account'),
+                      onPressed: () =>
+                          unawaited(showDeleteAccountFlow(context)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -381,10 +396,9 @@ class _SecuritySection extends ConsumerWidget {
     final controller = ref.read(appLockControllerProvider.notifier);
     final biometricAvailable =
         ref.watch(biometricAvailableProvider).value ?? false;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroupHeading(l10n.appLockHeading),
+    return SettingsGroup(
+      title: l10n.appLockHeading,
+      rows: [
         SettingsRow(
           key: const ValueKey('settings-app-lock'),
           label: l10n.appLockRowLabel,
@@ -562,10 +576,9 @@ class _DataSection extends ConsumerWidget {
     if (range == null) return const SizedBox.shrink();
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroupHeading(l10n.settingsDataHeading),
+    return SettingsGroup(
+      title: l10n.settingsDataHeading,
+      rows: [
         SettingsRow(
           key: const ValueKey('settings-export'),
           icon: Symbols.file_download_rounded,
@@ -597,12 +610,16 @@ class _AiConnectionsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     if (household == null) return const SizedBox.shrink();
-    return SettingsRow(
-      key: const ValueKey('settings-ai-connections'),
-      icon: Symbols.hub_rounded,
-      label: AppLocalizations.of(context).settingsAiConnectionsRow,
-      trailingIcon: Symbols.chevron_right_rounded,
-      onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
+    return SettingsGroup(
+      rows: [
+        SettingsRow(
+          key: const ValueKey('settings-ai-connections'),
+          icon: Symbols.hub_rounded,
+          label: AppLocalizations.of(context).settingsAiConnectionsRow,
+          trailingIcon: Symbols.chevron_right_rounded,
+          onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
+        ),
+      ],
     );
   }
 }
@@ -647,6 +664,29 @@ class _GroupLabel extends StatelessWidget {
           color: context.appColors.onSurfaceVariant,
         ),
       ),
+    ),
+  );
+}
+
+/// The preview line of the display group, under its own label.
+class _PreviewRow extends StatelessWidget {
+  const new({required this.language});
+
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppSpacing.spaceMd,
+      right: AppSpacing.spaceMd,
+      bottom: AppSpacing.spaceMd,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GroupLabel(AppLocalizations.of(context).settingsPreviewLabel),
+        _Preview(language: language),
+      ],
     ),
   );
 }

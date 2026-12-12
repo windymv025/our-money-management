@@ -581,6 +581,7 @@
   "bookColumnAmount": "Amount",
   "bookNoCategory": "No category",
   "transactionDetailTitle": "Transaction details",
+  "transactionDetailInfoTitle": "Details",
   "transactionDetailKind": "Type",
   "transactionDetailCreatedBy": "Created by",
   "transactionDetailBy": "{name} · {moment}",
@@ -2767,5 +2768,28 @@
   "mcpAuthorizeDoneAllowed": "Allowed. Go back to your AI app.",
   "mcpAuthorizeDoneDenied": "You denied the connection.",
   "mcpAuthorizeOpenApp": "Open your AI app",
-  "mcpAuthorizeGoHome": "Go to OurMoney"
+  "mcpAuthorizeGoHome": "Go to OurMoney",
+  "segmentedControlSelectedSpoken": "{name}, selected, {index} of {count}",
+  "@segmentedControlSelectedSpoken": {
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "segmentedControlItemSpoken": "{name}, {index} of {count}",
+  "@segmentedControlItemSpoken": {
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "dangerZoneTitle": "Danger zone",
+  "householdSettingsPeriodGroup": "Period and week",
+  "householdSettingsBookGroup": "Recording",
+  "householdSettingsCurrencyGroup": "Currency",
+  "dangerZoneLeaveHouseholdConsequence": "You lose access to this household's book. Your Private funds here are deleted.",
+  "dangerZoneDeleteHouseholdConsequence": "Deletes the household and all its data for every member. This cannot be undone.",
+  "dangerZoneDeleteAccountConsequence": "Deletes your sign-in and your data for good. This cannot be undone."
 }

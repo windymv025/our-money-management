@@ -8,6 +8,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/presentation/auth/sign_in_controller.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -37,6 +38,18 @@ ButtonStyleButton _button(WidgetTester tester, String text) =>
         matching: find.bySubtype<ButtonStyleButton>(),
       ),
     );
+
+/// Whether the button with [text] is enabled, a filled or a tonal one.
+bool _enabled(WidgetTester tester, String text) {
+  final tonal = find.ancestor(
+    of: find.text(text),
+    matching: find.byType(TonalButton),
+  );
+  if (tonal.evaluate().isNotEmpty) {
+    return tester.widget<TonalButton>(tonal).onPressed != null;
+  }
+  return _button(tester, text).enabled;
+}
 
 void main() {
   group('SignInController.createdAccount (Story 5.5)', () {
@@ -262,7 +275,7 @@ void main() {
         l10n.authSignInWithEmail,
         l10n.authCreateAccountWithEmail,
       ]) {
-        expect(_button(tester, label).enabled, isFalse, reason: label);
+        expect(_enabled(tester, label), isFalse, reason: label);
       }
       expect(
         tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).enabled,

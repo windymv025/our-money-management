@@ -31,7 +31,7 @@ void main() {
       BookToolbarTokens.searchFieldWidthExpanded,
     );
     expect(toolbar['searchFieldWidthExpanded'], '320px');
-    expect(toolbar['filterButtonExpanded'], '{components.button-secondary}');
+    expect(toolbar['filterButtonExpanded'], '{components.button-tonal}');
     expect(toolbar['divider'], '{colors.outline-variant}');
   });
 

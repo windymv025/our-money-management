@@ -247,7 +247,14 @@ void main() {
     expect(xs, orderedEquals([...xs]..sort()));
     expect(
       tester.getSemantics(tabs.first),
-      isSemantics(label: vi.reportsBreakdownCategory, isSelected: true),
+      isSemantics(
+        label: vi.segmentedControlSelectedSpoken(
+          vi.reportsBreakdownCategory,
+          1,
+          tabs.length,
+        ),
+        isSelected: true,
+      ),
     );
     for (final (index, label) in [
       vi.reportsBreakdownAccount,
@@ -257,7 +264,7 @@ void main() {
       expect(
         tester.getSemantics(tabs[index + 1]),
         isSemantics(
-          label: label,
+          label: vi.segmentedControlItemSpoken(label, index + 2, tabs.length),
           isButton: true,
           isSelected: false,
           hasTapAction: true,
@@ -1025,12 +1032,18 @@ void main() {
     expect(_summary, findsNothing);
   });
 
-  for (final (name, brightness) in [
-    ('reports_category_compact', Brightness.light),
-    ('reports_category_compact_dark', Brightness.dark),
+  for (final (name, brightness, scale) in [
+    ('reports_category_compact', Brightness.light, 1.0),
+    ('reports_category_compact_dark', Brightness.dark, 1.0),
+    ('reports_category_compact_200', Brightness.light, 2.0),
   ]) {
     testWidgets('S16 compact golden $name (Story 4.16)', (tester) async {
-      await _pump(tester, size: compactSize, brightness: brightness);
+      await _pump(
+        tester,
+        size: compactSize,
+        brightness: brightness,
+        textScale: scale,
+      );
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/${Platform.operatingSystem}/$name.png'),

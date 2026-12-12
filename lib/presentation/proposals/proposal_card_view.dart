@@ -12,6 +12,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart'
     show timeOfDayText;
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -299,7 +300,7 @@ class ProposalCardView extends ConsumerWidget {
                   child: Text(l10n.proposalEditFields),
                 ),
               if (card.canConfirm && needsReview)
-                OutlinedButton(
+                TonalButton(
                   key: proposalReviewedKey,
                   onPressed: busy ? null : onReviewed,
                   child: Text(l10n.proposalReviewed),

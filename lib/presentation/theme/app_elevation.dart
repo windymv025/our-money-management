@@ -75,6 +75,9 @@ class AppElevation extends ThemeExtension<AppElevation> {
   /// `level-2`: floating elements (record button, sheets, snackbar).
   List<BoxShadow> get level2 => this['level-2'];
 
+  /// `level-hero`: the hero card (none in dark mode).
+  List<BoxShadow> get levelHero => this['level-hero'];
+
   /// `level-3`: dialogs and the desktop record form.
   List<BoxShadow> get level3 => this['level-3'];
 
