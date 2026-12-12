@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>OurMoney — Đề xuất UI "Calm Layers"</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* ---- Calm Layers tokens (light) ---- */
+  --canvas:#F2F2F5;          /* nền màn: xám lạnh, đủ đậm để thẻ trắng tách ra */
+  --card:#FFFFFF;            /* thẻ: mọi nhóm nội dung */
+  --card-line:rgba(17,24,39,.06);
+  --shadow:0 1px 2px rgba(17,24,39,.05),0 6px 18px rgba(17,24,39,.05);
+  --field:#F2F2F5;           /* ô nhập: lõm xuống, nền xám trong thẻ */
+  --field-focus:#FFFFFF;
+  --ink:#141A24;             /* chữ chính  ~16:1 trên thẻ, 14:1 trên nền */
+  --ink-2:#3C3C44;           /* chữ phụ    ~9:1 trên thẻ */
+  --label:#3A3A42;           /* tiêu đề nhóm trên nền: ~8.6:1 */
+  --ink-3:#5C5C66;           /* meta       ~6.4:1 trên thẻ, 5.5:1 trên nền */
+  --divider:#E9E9EE;
+  --primary:#223A5E;         /* deepBlue */
+  --primary-2:#2E4C78;
+  --tonal:#E7EDF6;           /* nút phụ: nền tông thương hiệu, không viền */
+  --on-tonal:#223A5E;
+  --danger-tonal:#FCE8EC; --danger:#B4234A;
+  --income:#047857; --expense:#BE123C;
+  --gold:#C8A96A;            /* điểm nhấn riêng: viền mảnh vàng trên thẻ hero */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:#E2E2E8;color:var(--ink);padding:40px 48px 80px;font-feature-settings:"tnum"}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:24px;font-weight:700;margin:56px 0 6px;letter-spacing:-.01em}
+.lead{color:var(--ink-2);font-size:16px;line-height:1.6;max-width:1100px;margin-top:10px}
+.sub{color:var(--ink-2);font-size:14px;margin-bottom:22px;max-width:1100px;line-height:1.55}
+.grid{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-start}
+.pair{display:flex;gap:18px;align-items:flex-start}
+.cap{font-size:13px;font-weight:700;color:var(--ink-2);margin-bottom:8px;text-transform:none}
+.cap b{color:var(--primary)}
+.before img{width:300px;border-radius:26px;border:6px solid #b9c0cb;display:block;opacity:.96}
+/* ---- phone ---- */
+.phone{color:var(--ink);width:360px;height:760px;border-radius:34px;background:var(--canvas);border:8px solid #10151d;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone.dark{--canvas:#111214;--card:#1C1D21;--card-line:rgba(255,255,255,.05);--shadow:none;--field:#26282D;--ink:#EEF1F5;--ink-2:#C4CCD7;--ink-3:#A7B0BE;--label:#C9D1DC;--divider:#2B2D33;--tonal:#22324A;--on-tonal:#C9D7EC;--income:#6EE7B7;--expense:#FDA4AF;--danger-tonal:#3A1C25;--danger:#FDA4AF}
+.status{height:26px;flex:none}
+.appbar{display:flex;align-items:center;gap:10px;padding:6px 16px 10px;flex:none}
+.appbar .t{font-size:20px;font-weight:700;letter-spacing:-.01em;flex:1}
+.ib{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--ink-2);font-size:18px}
+.ib.solid{background:var(--card);box-shadow:var(--shadow);border:1px solid var(--card-line)}
+.scroll{flex:1;overflow:hidden;padding:0 14px 90px}
+.hh{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--card-line);box-shadow:var(--shadow);border-radius:999px;padding:7px 12px 7px 8px;font-weight:700;font-size:14px}
+.hh .dot{width:24px;height:24px;border-radius:50%;background:var(--tonal);display:grid;place-items:center;font-size:12px;color:var(--primary)}
+.role{font-size:11px;font-weight:700;color:var(--ink-2);background:var(--card);border:1px solid var(--card-line);border-radius:999px;padding:4px 9px}
+.sec{font-size:13px;font-weight:700;color:var(--label);margin:18px 6px 8px;letter-spacing:.01em}
+.sec.row{display:flex;justify-content:space-between}
+.sec a{color:var(--primary);text-decoration:none}
+.phone.dark .sec a{color:#9DB6DA}
+.card{background:var(--card);border:1px solid var(--card-line);border-radius:18px;box-shadow:var(--shadow)}
+.pad{padding:14px 16px}
+.row{display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:56px}
+.row + .row{border-top:1px solid var(--divider)}
+.row .main{flex:1;min-width:0}
+.row .l1{font-size:15px;font-weight:600}
+.row .l2{font-size:12.5px;color:var(--ink-3);margin-top:2px;line-height:1.4}
+.row .val{font-size:14px;color:var(--ink-2);font-weight:500}
+.chev{color:#A0A8B5;font-size:16px}
+.ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
+.amt{font-weight:700;font-size:15px;white-space:nowrap}
+.inc{color:var(--income)} .exp{color:var(--expense)}
+.tog{width:44px;height:26px;border-radius:999px;background:#C9CFD9;position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog.on{background:var(--primary)} .tog.on::after{left:21px}
+/* buttons vs fields */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 18px;border-radius:14px;font-weight:700;font-size:14.5px;border:none}
+.btn.p{background:var(--primary);color:#fff;box-shadow:0 6px 16px rgba(34,58,94,.28)}
+.btn.t{background:var(--tonal);color:var(--on-tonal)}
+.btn.d{background:var(--danger-tonal);color:var(--danger)}
+.btn.g{background:transparent;color:var(--primary);padding:0 8px}
+.btn.full{width:100%}
+.field{background:var(--field);border-radius:14px;padding:9px 14px 10px;border:1.5px solid transparent}
+.field .lb{font-size:11.5px;font-weight:600;color:var(--ink-3)}
+.field .v{font-size:15.5px;font-weight:500;margin-top:1px;display:flex;justify-content:space-between}
+.field.focus{background:var(--field-focus);border-color:var(--primary);box-shadow:0 0 0 4px rgba(34,58,94,.10)}
+.ph{color:var(--ink-3);font-weight:500}
+/* segmented */
+.seg{display:flex;background:#E4E4EA;border-radius:14px;padding:4px;gap:2px}
+.phone.dark .seg{background:#26282D}
+.seg div{flex:1;text-align:center;font-size:13px;font-weight:600;color:var(--ink-2);padding:8px 4px;border-radius:10px}
+.seg .on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(17,24,39,.12)}
+.seg.exp .on{color:var(--expense)}
+/* hero */
+.hero{border-radius:22px;padding:18px 18px 16px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,#3B5C8C 0%,#223A5E 45%,#18293F 100%);position:relative;overflow:hidden;box-shadow:0 14px 30px rgba(24,41,63,.30)}
+.hero::before{content:"";position:absolute;inset:0;border-radius:22px;border:1px solid rgba(200,169,106,.45);pointer-events:none}
+.hero .eb{font-size:12px;opacity:.78;font-weight:600}
+.hero .big{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:4px 0 12px}
+.hero .chips{display:flex;gap:8px}
+.hero .chip{flex:1;background:rgba(255,255,255,.10);border-radius:14px;padding:9px 12px}
+.hero .chip .k{font-size:11.5px;opacity:.75;font-weight:600}
+.hero .chip .n{font-size:15px;font-weight:700;margin-top:2px}
+.hero .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.14);margin:2px 0 12px;overflow:hidden}
+.hero .bar i{display:block;height:100%;width:23%;background:linear-gradient(90deg,#E7CF9B,#C8A96A);border-radius:9px}
+.qe{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.qe .card{padding:14px 8px 12px;text-align:center;font-weight:700;font-size:13.5px}
+.qe .ic{margin:0 auto 7px;width:40px;height:40px;border-radius:13px;font-size:20px;font-weight:700}
+/* nav */
+.nav{position:absolute;left:0;right:0;bottom:0;height:74px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:1px solid var(--card-line);display:flex;align-items:center;justify-content:space-around;padding:0 8px 6px}
+.phone.dark .nav{background:rgba(23,28,36,.95)}
+.nav div{font-size:10.5px;font-weight:600;color:var(--ink-3);text-align:center;width:56px}
+.nav div span{display:block;font-size:19px;margin-bottom:2px}
+.nav .on{color:var(--primary)} .nav .on span{background:var(--tonal);border-radius:999px;padding:2px 0}
+.phone.dark .nav .on{color:#C9D7EC}
+.nav .fab{width:54px;height:54px;border-radius:18px;background:var(--primary);color:#fff;font-size:28px;display:grid;place-items:center;box-shadow:0 8px 18px rgba(34,58,94,.35);margin-top:-26px}
+.daytitle{display:flex;align-items:baseline;gap:8px;padding:12px 16px 10px;border-bottom:1px solid var(--divider)}
+.daytitle .d{font-size:24px;font-weight:800}
+.daytitle .w{font-size:11px;font-weight:700;background:var(--field);border-radius:6px;padding:2px 6px;color:var(--ink-2)}
+.daytitle .s{flex:1;font-size:12.5px;color:var(--ink-3)}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;background:var(--field);color:var(--ink-2);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
+.kv{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;font-size:14.5px}
+.kv + .kv{border-top:1px solid var(--divider)}
+.kv .k{color:var(--ink-3);font-weight:500}
+.kv .v{font-weight:600;text-align:right}
+.key{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.key div{height:46px;border-radius:13px;background:var(--card);border:1px solid var(--card-line);box-shadow:0 1px 1px rgba(17,24,39,.05);display:grid;place-items:center;font-size:19px;font-weight:600}
+.key .op{background:var(--tonal);color:var(--primary);border:none}
+/* principles */
+.pr{display:grid;grid-template-columns:repeat(3,minmax(280px,1fr));gap:16px;max-width:1240px;margin-top:20px}
+.pr .card{padding:18px 20px}
+.pr h3{font-size:16px;margin-bottom:6px}
+.pr p{font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.issue{max-width:1240px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 28px;margin-top:14px}
+.issue div{font-size:14px;line-height:1.5;color:var(--ink-2)}
+.issue b{color:var(--ink)}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.sw div{width:128px;height:78px;border-radius:14px;padding:10px;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid rgba(0,0,0,.06)}
+.layers{display:flex;gap:28px;align-items:flex-start;margin-top:16px}
+.demo{background:var(--canvas);border-radius:22px;padding:22px;width:560px}
+/* desktop */
+.desk{color:var(--ink);width:1180px;height:640px;border-radius:18px;border:8px solid #10151d;background:var(--canvas);display:flex;overflow:hidden}
+.side{width:250px;background:var(--card);border-right:1px solid var(--card-line);padding:20px 14px;display:flex;flex-direction:column;gap:6px}
+.side .logo{font-weight:800;font-size:19px;color:var(--primary);padding:0 8px 10px}
+.side .it{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:12px;font-weight:600;font-size:14px;color:var(--ink-2)}
+.side .it.on{background:var(--tonal);color:var(--primary);font-weight:700}
+.dmain{flex:1;padding:28px 40px;overflow:hidden}
+.dcol{max-width:680px}
+</style>
+</head>
+<body>
+
+<h1>OurMoney · Đề xuất giao diện “Calm Layers”</h1><p class="lead" style="color:#223A5E;font-weight:700">Vuong chốt 11/12/2026: nền C “Xám trung tính” (sáng #F2F2F5 · thẻ #FFFFFF) và 2 “Than trung tính” (tối #111214 · thẻ #1C1D21), giống iOS/Samsung; chủ đề màu chỉ đổi màu nhấn; font Inter.</p>
+<p class="lead">Phong cách: <b>Minimalism &amp; Clean UI kiểu “soft layered”</b>, gần với Revolut, Monzo, Apple Wallet và bộ Cài đặt của iOS. Ba tầng rõ ràng: <b>nền xám trung tính</b>, <b>thẻ trắng</b> chứa mọi nhóm nội dung, và <b>ô nhập lõm, nền xám</b> nằm trong thẻ. Nút là khối đặc hoặc khối tông màu, không bao giờ chỉ có viền, nên nhìn ra ngay đâu là nút, đâu là ô nhập, đâu là nền. Mỗi màn chỉ có <b>một con số chính</b>. Điểm nhấn riêng của OurMoney: <b>thẻ hero xanh navy với viền mảnh màu vàng champagne</b> ở Trang chủ, Tài khoản tiền và Chi tiết Giao dịch.</p>
+
+<h2>1. Rà soát hiện trạng (216 ảnh test của PR #80, cộng ảnh web anh gửi)</h2>
+<div class="issue">
+  <div><b>Nền và thẻ gần như cùng màu.</b> Nền màn <code>#F6F7FB</code> và thẻ <code>#FCFCFD</code> chỉ chênh khoảng 1,03:1, bóng đổ lại quá nhạt (4–5%). Thẻ có nhưng mắt gần như không thấy.</div>
+  <div><b>Chỗ có thẻ, chỗ không.</b> Trang chủ, Sổ (khối ngày) và Tài khoản tiền có thẻ. Cài đặt, Cài đặt Hộ, Hộ và Cài đặt, Chi tiết Giao dịch, Danh mục, Ngân sách và Báo cáo rỗng thì chữ nằm thẳng trên nền. Đây chính là cảm giác “chỗ nổi, chỗ chìm”.</div>
+  <div><b>Nút trông giống ô nhập.</b> “Thêm Tiền tệ phụ”, “Tạo Mẫu”, “Gắn Trả góp”, “Rời Hộ”, “Xoá Hộ” là nút chỉ có viền. Ô nhập cũng có viền cùng độ dày và cùng bo góc. Nút Lưu khi bị tắt có nền xám, trông như một ô trống.</div>
+  <div><b>Chi tiết Giao dịch chỉ là danh sách nhãn và giá trị.</b> Không có icon Danh mục, không có khối nhóm. Nút Sửa và Xoá chỉ là icon nhỏ trên thanh đầu.</div>
+  <div><b>Năm kiểu bộ chọn khác nhau.</b> Tab gạch chân (Báo cáo), viên thuốc đặc (Ngày/Lịch/Tuần, Tài khoản/Quỹ), viền ô (Chi/Thu/Chuyển khoản), chip cam (Chi/Thu ở Danh mục, lạc hẳn màu thương hiệu) và nút ô vuông (Ngày/Tháng/Năm).</div>
+  <div><b>Phân cấp chữ yếu.</b> Tiêu đề hàng dùng chữ 400 cùng cỡ với giá trị. Tiêu đề nhóm màu primary nhỏ, trông như link. Dòng meta dài (“Thành viên chưa đặt tên • 11:07”) xuống dòng, làm dòng tiền rối.</div>
+  <div><b>Lặp chi tiết thừa.</b> Mỗi hàng Danh mục đều có link “Thêm Danh mục con”, bị xuống dòng. Dòng “Không gồm Chuyển khoản…” kèm nút ⓘ lặp lại ở bốn màn.</div>
+  <div><b>Web rộng nhưng trống.</b> Cột nội dung trôi giữa nền lớn, các mục không được gom vào khối nào. Ở màn Hộ &amp; Thành viên, hai nút nguy hiểm nằm sát nút chính.</div>
+</div>
+
+<h2>2. Nguyên tắc thiết kế</h2>
+<div class="pr">
+  <div class="card"><h3>① Ba tầng, không có tầng thứ tư</h3><p>Nền <code>#F2F2F5</code>, thẻ <code>#FFFFFF</code> có viền 6% cộng bóng mềm, ô nhập <code>#F2F2F5</code> lõm trong thẻ. Thẻ tách khỏi nền khoảng 1,13:1 nhờ cả tông màu, viền lẫn bóng, chứ không chỉ dựa vào bóng.</p></div>
+  <div class="card"><h3>② Mọi nhóm thông tin nằm trong thẻ</h3><p>Danh sách theo kiểu “inset grouped”: tiêu đề nhóm nhỏ, màu xám, nằm <i>ngoài</i> thẻ; các hàng nằm <i>trong</i> thẻ, ngăn bằng đường kẻ mảnh thụt lề. Áp dụng cho Cài đặt, Chi tiết, Danh mục và Ngân sách.</p></div>
+  <div class="card"><h3>③ Nút ra nút, ô ra ô</h3><p>Nút chính: navy đặc, có bóng. Nút phụ: nền tông navy nhạt, không viền. Nút nguy hiểm: nền hồng nhạt, chữ đỏ. Ô nhập: nền xám, không viền; khi được chọn thì chuyển nền trắng và có viền navy. Bỏ hẳn nút chỉ có viền.</p></div>
+  <div class="card"><h3>④ Chữ tương phản cao mà không chói</h3><p>Chữ chính <code>#141A24</code> (≈16:1), chữ phụ <code>#3C3C44</code> (≈9:1), meta <code>#5C5C66</code> (≈6,4:1 trên thẻ). Tiêu đề nhóm nằm trên nền xám dùng <code>#3A3A42</code> đậm 700 (≈8,6:1 trên nền). Mọi chữ, kể cả chữ nhỏ, tối thiểu 5,5:1 — vượt AA, gần AAA. Không dùng đen tuyền trên trắng tuyền làm nền toàn màn: nền xám trung tính giảm chói, thẻ trắng chỉ chiếm vùng nội dung.</p></div>
+  <div class="card"><h3>⑤ Một con số chính, một điểm nhấn</h3><p>Mỗi màn chỉ có một số lớn (34px, đậm 800), các số khác dùng 15px đậm 700. Thẻ hero navy có viền vàng champagne là dấu ấn riêng, chỉ dùng cho “con số của màn” để không bị loãng.</p></div>
+  <div class="card"><h3>⑥ Một kiểu bộ chọn, thao tác theo thói quen</h3><p>Một bộ chọn dạng rãnh xám có miếng trắng nổi, dùng cho mọi chỗ chọn chế độ (Chi/Thu, Ngày/Tuần, Tài khoản tiền/Quỹ). Tab gạch chân chỉ dùng cho tab cấp trang. Vị trí nút cố định: hành động chính luôn ở góc dưới hoặc cuối thẻ.</p></div>
+</div>
+
+<h2>3. Hệ tầng: nền, thẻ, ô nhập, nút</h2>
+<div class="layers">
+  <div class="demo">
+    <div class="sec" style="margin-top:0">Tầng 2 nằm trên tầng 1</div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px">
+      <div class="field"><div class="lb">Danh mục</div><div class="v">Ăn uống <span class="chev">›</span></div></div>
+      <div class="field focus"><div class="lb">Ghi chú</div><div class="v">Đi chợ sáng|</div></div>
+      <div class="field"><div class="lb">Tài khoản tiền</div><div class="v"><span class="ph">Chọn Tài khoản tiền</span><span class="chev">›</span></div></div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn p" style="flex:1">Lưu</button><button class="btn t">Lưu &amp; ghi tiếp</button>
+      </div>
+      <div style="display:flex;gap:8px"><button class="btn t">＋ Thêm Tiền tệ phụ</button><button class="btn d">Xoá Hộ</button><button class="btn g">Huỷ</button></div>
+    </div>
+  </div>
+  <div>
+    <div class="sw">
+      <div style="background:#F2F2F5">Nền<br>#F2F2F5</div>
+      <div style="background:#fff">Thẻ<br>#FFFFFF</div>
+      <div style="background:#F2F2F5">Ô nhập<br>#F2F2F5</div>
+      <div style="background:#E7EDF6;color:#223A5E">Nút phụ<br>#E7EDF6</div>
+      <div style="background:#223A5E;color:#fff">Primary<br>#223A5E</div>
+      <div style="background:#FCE8EC;color:#B4234A">Nguy hiểm<br>#FCE8EC</div>
+    </div>
+    <div class="sw">
+      <div style="background:#141A24;color:#fff">Chữ chính<br>#141A24</div>
+      <div style="background:#3C3C44;color:#fff">Chữ phụ<br>#3C3C44</div>
+      <div style="background:#5C5C66;color:#fff">Meta<br>#5C5C66</div><div style="background:#3A3A42;color:#fff">Tiêu đề nhóm<br>#3A3A42</div>
+      <div style="background:#C8A96A;color:#141A24">Champagne<br>#C8A96A</div>
+      <div style="background:#0D1117;color:#E8ECF2">Nền tối<br>#0D1117</div>
+      <div style="background:#171C24;color:#E8ECF2">Thẻ tối<br>#171C24</div>
+    </div>
+    <p class="sub" style="margin-top:14px">Bo góc: thẻ 18, ô nhập và nút 14, hero 22. Khoảng cách: 16 bên trong thẻ, 18–24 giữa các nhóm. Chế độ tối: tách tầng bằng tông màu, không dùng bóng. Các màu Thu, Chi, biểu đồ và icon Danh mục giữ nguyên như hiện tại.</p>
+  </div>
+</div>
+
+<h2>4. Trước và sau, từng màn</h2>
+<p class="sub">Bên trái: ảnh test thật của PR #80. Bên phải: đề xuất. Mockup chỉ minh hoạ bố cục và tầng; nội dung, nhãn và chức năng giữ đúng như PRD và EXPERIENCE.md.</p>
+
+<div class="grid">
+
+<!-- Settings -->
+<div><div class="cap"><b>A.</b> Cài đặt Hộ (S36)</div><div class="pair">
+<div class="before"><img src="calm-layers/19d-household-settings.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="ib solid">←</div><div class="t">Cài đặt Hộ</div></div>
+ <div class="scroll">
+  <div class="sec">Kỳ và tuần</div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:#E7EDF6;color:#223A5E">📅</div><div class="main"><div class="l1">Ngày bắt đầu Kỳ</div></div><div class="val">Ngày 5</div><span class="chev">›</span></div>
+   <div class="row"><div class="ic" style="background:#E7EDF6;color:#223A5E">🗓</div><div class="main"><div class="l1">Ngày đầu tuần</div></div><div class="val">Thứ Hai</div><span class="chev">›</span></div>
+  </div>
+  <div class="sec">Ghi sổ</div>
+  <div class="card">
+   <div class="row"><div class="main"><div class="l1">Danh mục con</div><div class="l2">Khi tắt, chỉ chọn được Danh mục cha. Giao dịch cũ giữ nguyên.</div></div><div class="tog on"></div></div>
+   <div class="row"><div class="main"><div class="l1">Chuyển số dư sang Kỳ sau</div><div class="l2">Cộng số Còn lại vào đầu Kỳ kế tiếp trong Sổ.</div></div><div class="tog"></div></div>
+  </div>
+  <div class="sec">Tiền tệ</div>
+  <div class="card">
+   <div class="row"><div class="main"><div class="l1">Tiền chính</div><div class="l2">Không đổi được sau khi tạo Hộ</div></div><div class="val">VND ₫ 🔒</div></div>
+   <div class="row"><div class="main"><div class="l1">Tiền tệ phụ</div><div class="l2">Chưa có. Thêm để tạo Tài khoản tiền bằng tiền tệ đó.</div></div></div>
+   <div style="padding:0 16px 14px"><button class="btn t full">＋ Thêm Tiền tệ phụ</button></div>
+  </div>
+ </div>
+</div></div></div>
+
+<!-- Transaction detail -->
+<div><div class="cap"><b>B.</b> Chi tiết Giao dịch (S12)</div><div class="pair">
+<div class="before"><img src="calm-layers/22b-transaction-detail.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="ib solid">←</div><div class="t">Chi tiết</div><div class="ib">⧉</div></div>
+ <div class="scroll">
+  <div class="card" style="padding:20px 18px;text-align:center">
+   <div class="ic" style="width:56px;height:56px;border-radius:18px;margin:0 auto 10px;background:rgba(153,96,15,.12);color:#99600F;font-size:26px">🍴</div>
+   <div style="font-size:13px;font-weight:600;color:var(--ink-3)">Chi · Ăn uống</div>
+   <div style="font-size:34px;font-weight:800;letter-spacing:-.02em;color:var(--expense);margin:4px 0 6px">−392.000 ₫</div>
+   <div style="font-size:13px;color:var(--ink-2)">Thứ Sáu, 11/12/2026 · 11:06</div>
+  </div>
+  <div class="sec">Thông tin</div>
+  <div class="card">
+   <div class="kv"><span class="k">Tài khoản tiền</span><span class="v">Ví E2E</span></div>
+   <div class="kv"><span class="k">Quỹ</span><span class="v">Quỹ chi tiêu nhà</span></div>
+   <div class="kv"><span class="k">Ghi chú</span><span class="v" style="color:var(--ink-3);font-weight:500">Không có</span></div>
+   <div class="kv"><span class="k">Tag</span><span class="v" style="color:var(--ink-3);font-weight:500">Không có</span></div>
+   <div class="kv"><span class="k">Người tạo</span><span class="v">Mai · 11:07</span></div>
+  </div>
+  <div class="sec">Lịch sử sửa</div>
+  <div class="card"><div class="row"><div class="main"><div class="l1" style="font-size:14px">Tạo</div><div class="l2">Mai · 11/12/2026, 11:07</div></div><span class="chev">›</span></div></div>
+ </div>
+ <div style="position:absolute;left:14px;right:14px;bottom:18px;display:flex;gap:10px">
+  <button class="btn d" style="width:110px">Xoá</button><button class="btn p" style="flex:1">✎ Sửa Giao dịch</button>
+ </div>
+</div></div></div>
+
+<!-- Home -->
+<div><div class="cap"><b>C.</b> Trang chủ (S1)</div><div class="pair">
+<div class="before"><img src="calm-layers/03-home.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="hh"><span class="dot">⌂</span>Nhà E2E ▾</div><span class="role">Chủ hộ</span><div style="flex:1"></div><div class="ib solid">⚙</div></div>
+ <div class="scroll">
+  <div class="hero">
+   <div class="eb">Kỳ này · 05/12 – 04/01 · Ngày 7/31</div>
+   <div class="big">7.000.000 ₫</div>
+   <div class="bar"><i></i></div>
+   <div class="chips"><div class="chip"><div class="k">Thu</div><div class="n">+7.417.500 ₫</div></div><div class="chip"><div class="k">Chi</div><div class="n">−417.500 ₫</div></div></div>
+  </div>
+  <div class="sec">Ghi nhanh</div>
+  <div class="qe">
+   <div class="card"><div class="ic" style="background:#FCE8EC;color:#BE123C">−</div>Chi</div>
+   <div class="card"><div class="ic" style="background:#E3F4EC;color:#047857">+</div>Thu</div>
+   <div class="card"><div class="ic" style="background:#E7EDF6;color:#223A5E">⇄</div>Chuyển</div>
+  </div>
+  <div class="sec row"><span>Giao dịch gần đây</span><a>Xem Sổ ›</a></div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:rgba(153,96,15,.12);color:#99600F">🍴</div><div class="main"><div class="l1">Ăn uống</div><div class="l2">Ví E2E · 11:08</div></div><div class="amt exp">−12.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(85,96,111,.12);color:#55606F">⇄</div><div class="main"><div class="l1">Ví E2E → Techcombank</div><div class="l2">Chuyển khoản · 11:07</div></div><div class="amt">2.000.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(22,122,69,.12);color:#167A45">₫</div><div class="main"><div class="l1">Lương</div><div class="l2">Ví E2E · 11:07</div></div><div class="amt inc">+5.000.000 ₫</div></div>
+  </div>
+ </div>
+ <div class="nav"><div class="on"><span>⌂</span>Trang chủ</div><div><span>▤</span>Sổ</div><div class="fab">+</div><div><span>◔</span>Báo cáo</div><div><span>▣</span>Tài khoản</div></div>
+</div></div></div>
+
+<!-- Book -->
+<div><div class="cap"><b>D.</b> Sổ · Ngày (S2)</div><div class="pair">
+<div class="before"><img src="calm-layers/22a-book-day.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="t">Sổ</div><div class="ib solid">⌕</div><div class="ib solid">⚲</div></div>
+ <div class="scroll">
+  <div class="seg"><div class="on">Ngày</div><div>Lịch</div><div>Tuần</div><div>Tháng</div><div>Tổng kết</div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 4px 10px;font-weight:700;font-size:14.5px"><span class="ib solid" style="width:34px;height:34px">‹</span>05/12/2026 – 04/01/2027<span class="ib solid" style="width:34px;height:34px">›</span></div>
+  <div class="card" style="display:flex;padding:12px 16px">
+   <div style="flex:1"><div style="font-size:11.5px;color:var(--ink-3);font-weight:600">Thu</div><div class="amt inc">+5.327.000</div></div>
+   <div style="flex:1"><div style="font-size:11.5px;color:var(--ink-3);font-weight:600">Chi</div><div class="amt exp">−395.300</div></div>
+   <div style="flex:1;text-align:right"><div style="font-size:11.5px;color:var(--ink-3);font-weight:600">Còn lại</div><div class="amt">4.931.700 ₫</div></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+   <div class="daytitle"><span class="d">11</span><span class="w">T6</span><span class="s">Hôm nay</span><span class="amt inc" style="font-size:12.5px">+5.327.000</span><span class="amt exp" style="font-size:12.5px">−392.000</span></div>
+   <div class="row"><div class="ic" style="background:rgba(22,122,69,.12);color:#167A45">✋</div><div class="main"><div class="l1">Trợ cấp</div><div class="l2">Ví E2E · Mai · 11:07</div></div><div class="amt inc">+77.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(22,122,69,.12);color:#167A45">₫</div><div class="main"><div class="l1">Lương</div><div class="l2">Ví E2E · Mai · 11:07</div></div><div class="amt inc">+5.000.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(153,96,15,.12);color:#99600F">🍴</div><div class="main"><div class="l1">Ăn uống</div><div class="l2">Ví E2E · Mai · 11:06</div></div><div class="amt exp">−392.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(85,96,111,.12);color:#55606F">⇄</div><div class="main"><div class="l1">Quỹ nhà → Quỹ riêng <span class="tag">🔒 Riêng</span></div><div class="l2">Chuyển khoản · 11:05</div></div><div class="amt">30.000 ₫</div></div>
+  </div>
+ </div>
+ <div class="nav"><div><span>⌂</span>Trang chủ</div><div class="on"><span>▤</span>Sổ</div><div class="fab">+</div><div><span>◔</span>Báo cáo</div><div><span>▣</span>Tài khoản</div></div>
+</div></div></div>
+
+<!-- Record form -->
+<div><div class="cap"><b>E.</b> Ghi Giao dịch (S3)</div><div class="pair">
+<div class="before"><img src="calm-layers/20a-record-form.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="ib solid">✕</div><div class="t">Giao dịch mới</div></div>
+ <div class="scroll" style="padding-bottom:0">
+  <div class="seg exp"><div class="on">Chi</div><div>Thu</div><div>Chuyển khoản</div></div>
+  <div class="card pad" style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+   <div class="field focus" style="padding:12px 14px"><div class="lb">Số tiền</div><div class="v" style="font-size:24px;font-weight:800;color:var(--expense)">350.000 + 42.000|</div><div style="font-size:14px;color:var(--ink-2);font-weight:700;margin-top:2px">= −392.000 ₫</div></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="field"><div class="lb">Danh mục</div><div class="v">🍴 Ăn uống</div></div>
+    <div class="field"><div class="lb">Tài khoản tiền</div><div class="v">Ví E2E</div></div>
+   </div>
+   <div class="field"><div class="lb">Ghi chú</div><div class="v"><span class="ph">Thêm ghi chú</span><span class="ph">🏷 📷</span></div></div>
+  </div>
+  <div class="key" style="margin-top:12px">
+   <div>7</div><div>8</div><div>9</div><div class="op">÷</div>
+   <div>4</div><div>5</div><div>6</div><div class="op">×</div>
+   <div>1</div><div>2</div><div>3</div><div class="op">−</div>
+   <div>000</div><div>0</div><div>⌫</div><div class="op">+</div>
+  </div>
+  <button class="btn p full" style="margin-top:12px;height:52px">Lưu · 392.000 ₫</button>
+ </div>
+</div></div></div>
+
+<!-- Reports -->
+<div><div class="cap"><b>F.</b> Báo cáo (S5)</div><div class="pair">
+<div class="before"><img src="calm-layers/08-reports.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="t">Báo cáo</div><div class="ib solid">⋯</div></div>
+ <div class="scroll">
+  <div style="display:flex;gap:22px;padding:0 6px 10px;font-weight:700;font-size:14.5px;color:var(--ink-3)"><span style="color:var(--ink);border-bottom:3px solid var(--primary);padding-bottom:6px">Báo cáo</span><span>Xu hướng</span><span>Ngân sách</span></div>
+  <div class="card pad">
+   <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px"><span class="ib" style="width:30px;height:30px">‹</span>Kỳ 12/2026<span class="ib" style="width:30px;height:30px">›</span></div>
+   <div class="seg exp" style="margin-top:10px"><div>Thu +7,4tr</div><div class="on">Chi −551.500</div></div>
+   <div style="display:flex;align-items:center;gap:18px;margin-top:14px">
+    <svg width="120" height="120" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF0F4" stroke-width="6"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="#6D28D9" stroke-width="6" stroke-dasharray="39 61" stroke-dashoffset="25"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="#C026D3" stroke-width="6" stroke-dasharray="30 70" stroke-dashoffset="86"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="#2563EB" stroke-width="6" stroke-dasharray="31 69" stroke-dashoffset="56"/></svg>
+    <div><div style="font-size:12px;color:var(--ink-3);font-weight:600">Tổng Chi</div><div style="font-size:24px;font-weight:800;color:var(--expense)">−551.500 ₫</div><div style="font-size:12.5px;color:var(--ink-2);margin-top:4px">Lớn nhất: Ăn uống 39%</div></div>
+   </div>
+  </div>
+  <div class="sec">Theo Danh mục</div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:rgba(109,40,217,.12);color:#6D28D9">🍴</div><div class="main"><div class="l1">Ăn uống</div><div style="height:5px;background:#EEF0F4;border-radius:9px;margin-top:6px"><i style="display:block;width:39%;height:100%;background:#6D28D9;border-radius:9px"></i></div></div><div class="amt exp">−215.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(37,99,235,.12);color:#2563EB">📚</div><div class="main"><div class="l1">Văn hoá</div><div style="height:5px;background:#EEF0F4;border-radius:9px;margin-top:6px"><i style="display:block;width:31%;height:100%;background:#2563EB;border-radius:9px"></i></div></div><div class="amt exp">−171.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(192,38,211,.12);color:#C026D3">🎉</div><div class="main"><div class="l1">Xã giao</div><div style="height:5px;background:#EEF0F4;border-radius:9px;margin-top:6px"><i style="display:block;width:30%;height:100%;background:#C026D3;border-radius:9px"></i></div></div><div class="amt exp">−165.500 ₫</div></div>
+  </div>
+ </div>
+ <div class="nav"><div><span>⌂</span>Trang chủ</div><div><span>▤</span>Sổ</div><div class="fab">+</div><div class="on"><span>◔</span>Báo cáo</div><div><span>▣</span>Tài khoản</div></div>
+</div></div></div>
+
+<!-- Accounts -->
+<div><div class="cap"><b>G.</b> Tài khoản tiền (S6)</div><div class="pair">
+<div class="before"><img src="calm-layers/17b-money-accounts.png"></div>
+<div class="phone"><div class="status"></div>
+ <div class="appbar"><div class="t">Tài khoản</div><div class="ib solid">＋</div><div class="ib solid">⋯</div></div>
+ <div class="scroll">
+  <div class="seg"><div class="on">Tài khoản tiền</div><div>Quỹ</div></div>
+  <div class="hero" style="margin-top:12px">
+   <div class="eb">Tài sản ròng</div>
+   <div class="big" style="margin-bottom:6px">1.250.000 ₫</div>
+   <div style="font-size:12.5px;opacity:.8">▼ 78.000 ₫ so với Kỳ trước</div>
+  </div>
+  <div class="sec row"><span>Ngân hàng</span><span style="color:var(--ink)">1.000.000 ₫</span></div>
+  <div class="card"><div class="row"><div class="ic" style="background:#E7EDF6;color:#223A5E">🏦</div><div class="main"><div class="l1">Techcombank</div><div class="l2">Tài khoản ngân hàng</div></div><div class="amt">1.000.000 ₫</div></div></div>
+  <div class="sec row"><span>Tiền mặt</span><span style="color:var(--expense)">−18.820.000 ₫</span></div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:#E7EDF6;color:#223A5E">💵</div><div class="main"><div class="l1">Cash</div><div class="l2">Tiền mặt</div></div><div class="amt exp">−18.820.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:#E7EDF6;color:#223A5E">👛</div><div class="main"><div class="l1">Ví E2E</div><div class="l2">Tiền mặt</div></div><div class="amt">250.000 ₫</div></div>
+  </div>
+ </div>
+ <div class="nav"><div><span>⌂</span>Trang chủ</div><div><span>▤</span>Sổ</div><div class="fab">+</div><div><span>◔</span>Báo cáo</div><div class="on"><span>▣</span>Tài khoản</div></div>
+</div></div></div>
+
+<!-- Dark -->
+<div><div class="cap"><b>H.</b> Chế độ tối: Trang chủ và Cài đặt</div><div class="pair">
+<div class="phone dark"><div class="status"></div>
+ <div class="appbar"><div class="hh"><span class="dot">⌂</span>Nhà E2E ▾</div><span class="role">Chủ hộ</span><div style="flex:1"></div><div class="ib solid">⚙</div></div>
+ <div class="scroll">
+  <div class="hero" style="box-shadow:none"><div class="eb">Kỳ này · Ngày 7/31</div><div class="big">6.466.000 ₫</div><div class="bar"><i></i></div>
+   <div class="chips"><div class="chip"><div class="k">Thu</div><div class="n">+7.417.500 ₫</div></div><div class="chip"><div class="k">Chi</div><div class="n">−951.500 ₫</div></div></div></div>
+  <div class="sec">Ghi nhanh</div>
+  <div class="qe"><div class="card"><div class="ic" style="background:#3A1C25;color:#FDA4AF">−</div>Chi</div><div class="card"><div class="ic" style="background:#12352A;color:#6EE7B7">+</div>Thu</div><div class="card"><div class="ic" style="background:#22324A;color:#C9D7EC">⇄</div>Chuyển</div></div>
+  <div class="sec row"><span>Giao dịch gần đây</span><a>Xem Sổ ›</a></div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:rgba(233,180,111,.16);color:#E9B46F">🍴</div><div class="main"><div class="l1">Ăn uống</div><div class="l2">Ví E2E · 11:12</div></div><div class="amt exp">−7.000 ₫</div></div>
+   <div class="row"><div class="ic" style="background:rgba(176,184,198,.16);color:#B0B8C6">⇄</div><div class="main"><div class="l1">Ví E2E → Ví USD</div><div class="l2">Chuyển khoản · 11:18</div></div><div class="amt">500.000 ₫</div></div>
+  </div>
+ </div>
+ <div class="nav"><div class="on"><span>⌂</span>Trang chủ</div><div><span>▤</span>Sổ</div><div class="fab">+</div><div><span>◔</span>Báo cáo</div><div><span>▣</span>Tài khoản</div></div>
+</div>
+<div class="phone dark"><div class="status"></div>
+ <div class="appbar"><div class="ib solid">←</div><div class="t">Cài đặt</div></div>
+ <div class="scroll">
+  <div class="sec">Bảo mật</div>
+  <div class="card"><div class="row"><div class="main"><div class="l1">Khoá app bằng PIN</div><div class="l2">Che màn hình khi bạn rời app</div></div><div class="tog"></div></div></div>
+  <div class="sec">Hiển thị</div>
+  <div class="card">
+   <div class="row"><div class="main"><div class="l1">Ngôn ngữ</div></div><div class="val">Tiếng Việt</div><span class="chev">›</span></div>
+   <div class="row"><div class="main"><div class="l1">Giao diện</div></div><div class="val">Tối</div><span class="chev">›</span></div>
+   <div class="row"><div class="main"><div class="l1">Chủ đề màu</div></div><div class="val">Deep Blue</div><span class="chev">›</span></div>
+   <div class="row"><div class="main"><div class="l1">Màu icon Danh mục</div></div><div class="val">Theo danh mục</div><span class="chev">›</span></div>
+   <div class="row"><div class="main"><div class="l1">Màn mở Sổ</div></div><div class="val">Ngày</div><span class="chev">›</span></div>
+  </div>
+  <div class="sec">Thông báo</div>
+  <div class="card"><div class="row"><div class="main"><div class="l1">Nhắc ghi sổ hằng ngày</div><div class="l2">21:00</div></div><div class="tog on"></div></div></div>
+ </div>
+</div>
+</div></div>
+
+</div>
+
+<h2>5. Web (Expanded): Cài đặt Hộ</h2>
+<p class="sub">Cùng hệ tầng: thanh bên là một thẻ trắng, nội dung nằm trong cột 680 chia thành các nhóm có thẻ. Nút nguy hiểm (Rời Hộ, Xoá Hộ) gom xuống một nhóm “Vùng nguy hiểm” riêng ở cuối trang, không nằm sát nút chính.</p>
+<div class="desk">
+ <div class="side"><div class="logo">OurMoney</div>
+  <div class="hh" style="margin:0 4px 10px;box-shadow:none"><span class="dot">⌂</span>Minifamily ▾ <span class="role" style="margin-left:auto">Chủ hộ</span></div>
+  <button class="btn p" style="margin:0 4px 12px">＋ Ghi giao dịch</button>
+  <div class="it">⌂ Trang chủ</div><div class="it">▤ Sổ</div><div class="it">◔ Báo cáo</div><div class="it">▣ Tài khoản</div><div class="it on">⚙ Hộ và Cài đặt</div>
+ </div>
+ <div class="dmain"><div class="dcol">
+  <div style="font-size:24px;font-weight:800;margin-bottom:4px">Cài đặt Hộ</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+   <div><div class="sec">Kỳ và tuần</div><div class="card">
+    <div class="row"><div class="main"><div class="l1">Ngày bắt đầu Kỳ</div></div><div class="val">Ngày 1</div><span class="chev">›</span></div>
+    <div class="row"><div class="main"><div class="l1">Ngày đầu tuần</div></div><div class="val">Thứ Hai</div><span class="chev">›</span></div></div></div>
+   <div><div class="sec">Tiền tệ</div><div class="card">
+    <div class="row"><div class="main"><div class="l1">Tiền chính</div><div class="l2">Không đổi được</div></div><div class="val">VND ₫ 🔒</div></div>
+    <div class="row"><div class="main"><div class="l1">Tiền tệ phụ</div><div class="l2">Chưa có</div></div><button class="btn t" style="height:38px">＋ Thêm</button></div></div></div>
+  </div>
+  <div class="sec">Ghi sổ</div><div class="card">
+   <div class="row"><div class="main"><div class="l1">Danh mục con</div><div class="l2">Khi tắt, lúc ghi Giao dịch chỉ chọn được Danh mục cha. Giao dịch cũ giữ nguyên Danh mục con.</div></div><div class="tog on"></div></div>
+   <div class="row"><div class="main"><div class="l1">Chuyển số dư sang Kỳ sau</div><div class="l2">Số Còn lại cuối mỗi Kỳ được cộng vào đầu Kỳ kế tiếp trong Sổ. Không ghi gì vào Giao dịch.</div></div><div class="tog"></div></div></div>
+  <div class="sec">Vùng nguy hiểm</div><div class="card">
+   <div class="row"><div class="main"><div class="l1">Rời Hộ</div><div class="l2">Bạn sẽ không còn thấy Sổ của Hộ này.</div></div><button class="btn d" style="height:38px">Rời Hộ</button></div>
+   <div class="row"><div class="main"><div class="l1">Xoá Hộ</div><div class="l2">Xoá toàn bộ dữ liệu của Hộ cho mọi Thành viên.</div></div><button class="btn d" style="height:38px">Xoá Hộ</button></div></div>
+ </div></div>
+</div>
+
+<h2>6. Phạm vi nếu anh duyệt</h2>
+<div class="issue">
+  <div><b>Token (DESIGN.md):</b> nền, thẻ, ô nhập, nút phụ dạng tông màu, chữ 3 bậc, bóng thẻ mới, bo góc 18/14/22. Chủ đề <code>flex_color_scheme</code> giữ nguyên, chỉ chỉnh các bậc surface.</div>
+  <div><b>Component:</b> <code>grouped-list</code> (inset grouped), <code>hero-card</code>, <code>segmented-control</code> thống nhất, <code>button-tonal</code> và <code>button-danger-tonal</code>; bỏ <code>button-secondary</code> chỉ có viền; <code>text-field</code> dạng nền xám.</div>
+  <div><b>Màn hình:</b> khoảng 25 màn theo thứ tự: Cài đặt và các màn con, Chi tiết Giao dịch, Trang chủ, Sổ, Form ghi, Báo cáo, Tài khoản tiền, Danh mục, Ngân sách, rồi web.</div>
+  <div><b>Cách làm:</b> một sprint change proposal, kèm một epic “UI refresh” gồm 4–5 story chạy batch. Golden test sẽ thay đổi gần như toàn bộ, đây là thay đổi chủ ý. Không đổi logic hay dữ liệu.</div>
+</div>
+</body>
+</html>

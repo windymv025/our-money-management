@@ -190,6 +190,14 @@ development_status:
   14-4-hộp-đề-xuất-từ-ai-và-xác-nhận-vào-sổ: done
   14-5-kết-nối-từ-claude-ai-bằng-oauth: done
   epic-14-retrospective: optional
+
+  epic-19: backlog
+  19-1-token-calm-layers-chủ-đề-chỉ-đổi-màu-nhấn-và-font-inter: backlog
+  19-2-thành-phần-dùng-chung-calm-layers: backlog
+  19-3-cài-đặt-hộ-danh-mục-ngân-sách-và-thành-viên-theo-nhóm-thẻ: backlog
+  19-4-trang-chủ-sổ-chi-tiết-giao-dịch-và-form-ghi-theo-calm-layers: backlog
+  19-5-báo-cáo-tài-khoản-bản-web-và-rà-chế-độ-tối: backlog
+  epic-19-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2
