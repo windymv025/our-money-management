@@ -581,6 +581,7 @@
   "bookColumnAmount": "Amount",
   "bookNoCategory": "No category",
   "transactionDetailTitle": "Transaction details",
+  "transactionDetailInfoTitle": "Details",
   "transactionDetailKind": "Type",
   "transactionDetailCreatedBy": "Created by",
   "transactionDetailBy": "{name} · {moment}",

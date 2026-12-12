@@ -91,10 +91,7 @@ void main() {
         find.byKey(const ValueKey('period-card-eyebrow')),
       );
       expect(title.text.style!.fontFamily, appFontFamily);
-      expect(
-        title.text.style!.fontSize,
-        typographyTokens['label-md']!.fontSize,
-      );
+      expect(title.text.style!.fontSize, typographyTokens['body-sm']!.fontSize);
     });
   });
 

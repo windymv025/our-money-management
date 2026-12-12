@@ -2937,6 +2937,10 @@
   "@transactionDetailTitle": {
     "description": "Title of the transaction details screen and side panel."
   },
+  "transactionDetailInfoTitle": "Thông tin",
+  "@transactionDetailInfoTitle": {
+    "description": "Title of the group of fields (account, date, note, tags, creator) in the transaction details."
+  },
   "transactionDetailKind": "Loại",
   "@transactionDetailKind": {
     "description": "Label of the kind of the transaction in the transaction details, and column heading of the book table."

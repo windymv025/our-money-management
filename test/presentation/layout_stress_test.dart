@@ -878,8 +878,8 @@ void main() {
               findsOneWidget,
               reason: id,
             );
-            // Story 4.17: the top bar keeps "Sửa" and "Xoá" on screen, the
-            // title giving way.
+            // Story 19.4: the bottom action bar keeps "Sửa" and "Xoá" on
+            // screen, side by side or (at 200%) one above the other.
             for (final key in const [
               ValueKey('transaction-detail-edit'),
               ValueKey('transaction-detail-delete'),
@@ -890,6 +890,11 @@ void main() {
               expect(
                 rect.right,
                 lessThanOrEqualTo(layout.size.width),
+                reason: '$id $key',
+              );
+              expect(
+                rect.bottom,
+                lessThanOrEqualTo(layout.size.height),
                 reason: '$id $key',
               );
             }

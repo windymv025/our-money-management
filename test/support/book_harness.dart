@@ -316,6 +316,11 @@ bool hasFocusIn(Finder finder) {
 
 /// Deletes the transaction open in S12: "Xoá", then "Xoá" in the dialog.
 Future<void> deleteFromDetail(WidgetTester tester) async {
+  // The snackbar of an earlier delete floats over the bottom action bar.
+  tester
+      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
   final delete = find.byKey(const ValueKey('transaction-detail-delete'));
   await tester.ensureVisible(delete);
   await tester.pumpAndSettle();

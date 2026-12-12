@@ -123,6 +123,7 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/bottom_action_bar.dart';
 import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -626,6 +627,7 @@ void main() {
     );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+    await takeScreenshot(binding, tester, 'calm_home');
     await _expectQuickEntryTiles(tester, binding, l10n);
 
     // The Command wrote the household, the owner, the membership, both
@@ -1443,6 +1445,7 @@ void main() {
     _routerOf(tester).go(AppRoutes.home);
     await _pumpUntilFound(tester, find.byType(HomeBody));
     await takeScreenshot(binding, tester, '12-home-dark');
+    await takeScreenshot(binding, tester, 'calm_home_dark');
     _routerOf(tester).go(AppRoutes.book);
     await _pumpUntilFound(tester, find.byType(BookBody));
     await takeScreenshot(binding, tester, '12-book-day-dark');
@@ -4188,6 +4191,7 @@ Future<void> _funds(
     find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
   );
   expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  await takeScreenshot(binding, tester, 'calm_record_form');
   await _tap(tester, find.byKey(const ValueKey('record-form-save')));
   await _pumpUntilFound(
     tester,
@@ -5652,21 +5656,40 @@ Future<void> _book(
     expect(find.text(label), findsOneWidget, reason: label);
   }
   expect(find.text('Ví E2E'), findsOneWidget);
-  // On for the owner since Story 3.11; icon buttons in the top bar since
-  // Story 4.17, with no "Người sửa cuối" line.
+  // On for the owner since Story 3.11; since Story 19.4 "Xoá" and "Sửa" are
+  // in the bottom action bar and "Sao chép" stays in the top bar, with no
+  // "Người sửa cuối" line. The keys did not change.
   for (final key in const [
     ValueKey('transaction-detail-edit'),
     ValueKey('transaction-detail-delete'),
   ]) {
     expect(find.byKey(key), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+      find.descendant(
+        of: find.byType(BottomActionBar),
+        matching: find.byKey(key),
+      ),
       findsOneWidget,
     );
-    expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
   }
+  expect(
+    find.descendant(
+      of: find.byType(AppTopBar),
+      matching: find.byKey(const ValueKey('transaction-detail-copy')),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    tester
+        .widget<FilledButton>(
+          find.byKey(const ValueKey('transaction-detail-edit')),
+        )
+        .onPressed,
+    isNotNull,
+  );
   expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  await takeScreenshot(binding, tester, 'calm_transaction_detail');
   // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
   // the expense and not saved; closing it changes nothing.
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));

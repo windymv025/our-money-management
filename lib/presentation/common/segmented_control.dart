@@ -35,6 +35,7 @@ class SegmentedControl<T> extends StatefulWidget {
     required this.onSelected,
     this.keyOf,
     this.selectedColorOf,
+    this.notifyReselect = false,
   });
 
   /// The name of the group, read by screen readers.
@@ -63,6 +64,10 @@ class SegmentedControl<T> extends StatefulWidget {
   /// The colour of the selected label for `value`, or `null` for
   /// `on-surface` (S11 uses `expense-text` and `income-text`).
   final Color? Function(T value)? selectedColorOf;
+
+  /// Whether [onSelected] is also called when the selected segment is
+  /// tapped again (the book's "Ngày" takes the list back to its top).
+  final bool notifyReselect;
 
   @override
   State<SegmentedControl<T>> createState() => _SegmentedControlState<T>();
@@ -144,7 +149,9 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>> {
 
   void _select(int index) {
     final value = widget.values[index];
-    if (value != widget.selected) widget.onSelected?.call(value);
+    if (value != widget.selected || widget.notifyReselect) {
+      widget.onSelected?.call(value);
+    }
   }
 
   void _step(int delta) {

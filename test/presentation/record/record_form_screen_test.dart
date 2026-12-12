@@ -29,6 +29,7 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
 
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
@@ -867,6 +868,53 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$locale');
     }
     expect(en.recordFormTitle, isNotEmpty);
+  });
+
+  testWidgets('S11: the kind is a segmented control above one white card '
+      'that holds the fields in their fixed order (Story 19.4)', (
+    tester,
+  ) async {
+    seedLastUsed(server, walletId);
+    await pumpRecord(tester, server);
+    await openWithFab(tester);
+
+    expect(find.byType(SegmentedControl<TransactionKind>), findsOneWidget);
+    final card = find.byKey(const ValueKey('record-form-fields-card'));
+    expect(card, findsOneWidget);
+    for (final key in const [
+      'record-form-amount',
+      'record-form-category',
+      'record-form-account',
+    ]) {
+      expect(
+        find.descendant(of: card, matching: find.byKey(ValueKey(key))),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    // The kind is outside the card, above it; fields stack, never side by
+    // side.
+    expect(
+      find.descendant(of: card, matching: find.byKey(recordKind)),
+      findsNothing,
+    );
+    final tops = [
+      for (final key in const [
+        'record-form-amount',
+        'record-form-category',
+        'record-form-account',
+      ])
+        tester.getTopLeft(find.byKey(ValueKey(key))).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(tops.toSet(), hasLength(3));
+    expect(
+      tester.getTopLeft(find.byKey(recordKind)).dy,
+      lessThan(tester.getTopLeft(card).dy),
+    );
+    final decoration =
+        tester.widget<DecoratedBox>(card).decoration as BoxDecoration;
+    expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
   });
 
   testWidgets('S11 compact light golden: an expense filled in', (tester) async {
