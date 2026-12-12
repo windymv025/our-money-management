@@ -14,6 +14,7 @@ import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/events/event_costs_tab.dart';
+import 'package:our_money/presentation/events/event_excel_actions.dart';
 import 'package:our_money/presentation/events/event_guests_tab.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/event_overview.dart';
@@ -48,13 +49,10 @@ class EventDetailScreen extends ConsumerWidget {
     final name = ref.watch(
       eventProvider(eventId).select((event) => event?.name),
     );
-    final canWrite = ref.watch(canWriteEventsProvider);
     return DestinationPage(
       destination: AppDestination.events,
       title: name ?? l10n.navEvents,
-      actions: [
-        if (name != null && canWrite) _EventDetailMenu(eventId: eventId),
-      ],
+      actions: [if (name != null) _EventDetailMenu(eventId: eventId)],
       body: (context, padding) => _GuestQueryOpener(
         eventId: eventId,
         query: guestQuery,
@@ -116,16 +114,20 @@ class _GuestQueryOpenerState extends ConsumerState<_GuestQueryOpener> {
   Widget build(BuildContext context) => widget.child;
 }
 
-enum _DetailMenuAction { edit }
+enum _DetailMenuAction { edit, import, export, template }
 
-class _EventDetailMenu extends StatelessWidget {
+/// The ⋮ menu of S49: "Sửa" and "Nhập từ Excel" for those who may write (the
+/// owner and recorders without a lock), "Xuất Excel" and "Tải file mẫu" for
+/// every role (Story 15.6).
+class _EventDetailMenu extends ConsumerWidget {
   const new({required this.eventId});
 
   final String eventId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final canWrite = ref.watch(canWriteEventsProvider);
     return PopupMenuButton<_DetailMenuAction>(
       key: const ValueKey('event-detail-more'),
       tooltip: l10n.eventsDetailMenu,
@@ -134,12 +136,42 @@ class _EventDetailMenu extends StatelessWidget {
         _DetailMenuAction.edit => unawaited(
           context.push<void>(AppRoutes.editEvent(eventId)),
         ),
+        _DetailMenuAction.import => unawaited(
+          context.push<void>(AppRoutes.eventImport(eventId)),
+        ),
+        _DetailMenuAction.export => unawaited(
+          shareEventExport(context, ref, eventId),
+        ),
+        _DetailMenuAction.template => unawaited(
+          shareEventTemplate(
+            context,
+            ref,
+            type: ref.read(eventProvider(eventId))?.eventType,
+          ),
+        ),
       },
       itemBuilder: (_) => [
+        if (canWrite) ...[
+          PopupMenuItem(
+            key: const ValueKey('event-detail-edit'),
+            value: _DetailMenuAction.edit,
+            child: Text(l10n.eventsDetailEdit),
+          ),
+          PopupMenuItem(
+            key: const ValueKey('event-detail-import'),
+            value: _DetailMenuAction.import,
+            child: Text(l10n.eventsExcelMenuImport),
+          ),
+        ],
         PopupMenuItem(
-          key: const ValueKey('event-detail-edit'),
-          value: _DetailMenuAction.edit,
-          child: Text(l10n.eventsDetailEdit),
+          key: const ValueKey('event-detail-export'),
+          value: _DetailMenuAction.export,
+          child: Text(l10n.eventsExcelMenuExport),
+        ),
+        PopupMenuItem(
+          key: const ValueKey('event-detail-template'),
+          value: _DetailMenuAction.template,
+          child: Text(l10n.eventsExcelMenuTemplate),
         ),
       ],
     );

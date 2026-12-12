@@ -7,6 +7,7 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_excel.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -15,6 +16,8 @@ import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
+import '../../support/fake_connectivity_service.dart';
+import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
@@ -177,6 +180,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('events-menu-deleted')));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/events/deleted');
+  });
+
+  testWidgets('every role has Tải file mẫu in the ⋮ menu; it shares the '
+      'template and works offline', (tester) async {
+    for (final role in [HouseholdRole.owner, HouseholdRole.viewer]) {
+      final sharer = FakeFileSharer();
+      await pumpShell(
+        tester,
+        location: _path,
+        households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+        ledger: MemoryLedgerBackend(_seeded()),
+        fileSharer: sharer,
+        connectivity: FakeConnectivityService.offline(),
+      );
+      await tester.tap(find.byKey(const ValueKey('events-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('events-menu-template')));
+      await tester.pumpAndSettle();
+      expect(sharer.lastFiles.single.name, eventTemplateFileName);
+    }
   });
 
   for (final (name, role, locked) in [

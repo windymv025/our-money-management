@@ -7,12 +7,15 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_excel.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/events/event_detail_screen.dart';
 
+import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
@@ -162,10 +165,76 @@ void main() {
     expect(currentPath(router), '/events/edit/wedding');
   });
 
-  testWidgets('a viewer reads the detail without the menu', (tester) async {
-    await _pump(tester, _seeded(), role: HouseholdRole.viewer);
-    expect(find.text('Đám cưới An'), findsOneWidget);
-    expect(find.byKey(const ValueKey('event-detail-more')), findsNothing);
+  testWidgets('the owner has Nhập từ Excel, Xuất Excel and Tải file mẫu in '
+      'the menu; Nhập opens the import', (tester) async {
+    final router = await _pump(tester, _seeded());
+    await tester.tap(find.byKey(const ValueKey('event-detail-more')));
+    await tester.pumpAndSettle();
+    for (final key in ['edit', 'import', 'export', 'template']) {
+      expect(find.byKey(ValueKey('event-detail-$key')), findsOneWidget);
+    }
+    expect(find.text(_vi.eventsExcelMenuImport), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('event-detail-import')));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/events/import/wedding');
+  });
+
+  for (final (name, role, locked) in [
+    ('a viewer', HouseholdRole.viewer, false),
+    ('a locked editor', HouseholdRole.editor, true),
+  ]) {
+    testWidgets('$name reads the detail; the menu has only Xuất Excel and '
+        'Tải file mẫu', (tester) async {
+      final sharer = FakeFileSharer();
+      await pumpShell(
+        tester,
+        location: _path,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: role, writeLocked: locked),
+        ),
+        ledger: MemoryLedgerBackend(_seeded()),
+        fileSharer: sharer,
+      );
+      expect(find.text('Đám cưới An'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('event-detail-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('event-detail-edit')), findsNothing);
+      expect(find.byKey(const ValueKey('event-detail-import')), findsNothing);
+      expect(find.text(_vi.eventsExcelMenuImport), findsNothing);
+      expect(
+        find.byKey(const ValueKey('event-detail-template')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('event-detail-export')));
+      await tester.pumpAndSettle();
+      final file = sharer.lastFiles.single;
+      expect(file.name, 'Đám cưới An.xlsx');
+      expect(readXlsx(file.bytes).map((sheet) => sheet.name), [
+        _vi.eventsExcelSheetSummary,
+        _vi.eventsExcelSheetGuests,
+        _vi.eventsExcelSheetCosts,
+      ]);
+    });
+  }
+
+  testWidgets('Tải file mẫu from the detail shares the template, and a '
+      'failed share says so', (tester) async {
+    final sharer = FakeFileSharer()..succeeds = false;
+    await pumpShell(
+      tester,
+      location: _path,
+      households: FakeHouseholdRepository.owner(testHousehold()),
+      ledger: MemoryLedgerBackend(_seeded()),
+      fileSharer: sharer,
+    );
+    await tester.tap(find.byKey(const ValueKey('event-detail-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-detail-template')));
+    await tester.pumpAndSettle();
+
+    expect(sharer.lastFiles.single.name, eventTemplateFileName);
+    expect(find.text(_vi.eventsExcelTemplateFailed), findsOneWidget);
   });
 
   for (final id in ['missing', 'removed']) {

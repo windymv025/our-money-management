@@ -135,14 +135,18 @@ final class ImportRunner {
     CategoryChange(:final after) => after.parentId == null ? 1 : 2,
     // An undone row comes back with a restore, then its update (Story 9.4):
     // the update waits for the restore to be confirmed.
-    TransactionChange(op: WriteOp.update) => 4,
+    TransactionChange(op: WriteOp.update) ||
+    EventGuestChange(op: WriteOp.update) => 4,
     _ => 3,
   };
 
-  /// Whether [operation] is one imported row (a transaction), not a new
-  /// account or category, nor the update that follows a restored row.
+  /// Whether [operation] is one imported row (a transaction, or a guest of an
+  /// event, Story 15.6), not a new account or category, nor the update that
+  /// follows a restored row.
   static bool _isRow(LedgerOperation operation) =>
-      operation.primary is TransactionChange && _stage(operation) == 3;
+      (operation.primary is TransactionChange ||
+          operation.primary is EventGuestChange) &&
+      _stage(operation) == 3;
 
   static const _confirmTimeout = Duration(minutes: 2);
 

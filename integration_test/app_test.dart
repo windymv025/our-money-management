@@ -58,6 +58,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_excel.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_link.dart' show eventIdOf;
 import 'package:our_money/domain/events/event_use_cases.dart';
@@ -141,6 +142,7 @@ import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/events/deleted_events_screen.dart';
 import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_excel_labels.dart';
 import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
@@ -1175,6 +1177,13 @@ void main() {
     // opens S11 Thu filled in, Lưu brings the difference to zero; the charts
     // show; S48's event card has Tổng; it ends on the hub.
     await _eventSummary(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 15.6: S49 ⋮ downloads the event template; a filled file (two
+    // guests and a cost) is previewed, imported and shown on the Overview;
+    // the import is undone, then S49 ⋮ exports the event; it ends on the
+    // hub.
+    await _eventExcel(tester, binding, l10n, sharedFiles, importPicker);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -12287,6 +12296,173 @@ Future<void> _eventSummary(
   expect(deletedEvent.isOk, isTrue);
 
   await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.6: the Excel file of an event. S49 ⋮ "Tải file mẫu" shares the
+/// template; a filled file (two guests, one cost) is previewed on the import
+/// screen (nothing is written), imported (guests and cost carry the batch),
+/// the Overview shows the cost, "Hoàn tác lần nhập này" deletes both, and S49
+/// ⋮ "Xuất Excel" shares the event with its three sheets. The event is deleted
+/// at the end. Ends on the hub.
+Future<void> _eventExcel(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptFiles kept,
+  _KeptPicker picker,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  Finder key(String name) => find.byKey(ValueKey(name));
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Excel',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S49 ⋮ "Tải file mẫu": the template, built on the device.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, key('event-detail-more'));
+  await _tap(tester, key('event-detail-template'));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(kept.shares.last.single.name, eventTemplateFileName);
+
+  // 2. The filled file, with an account and a category of the household.
+  final lists = eventTemplateListsOf(store.current.snapshot);
+  final labels = eventExcelLabelsOf(l10n);
+  const empty = ExportEmpty();
+  picker.file = PickedFile(
+    name: 'event.xlsx',
+    bytes: encodeXlsx([
+      ExportTable(
+        key: 'guests',
+        title: labels.guestsSheet,
+        headers: [
+          for (final c in EventGuestColumn.values) labels.guestColumn(c),
+        ],
+        rows: const [
+          [
+            ExportText('Khách Excel Một'),
+            ExportText('Bạn bè'),
+            ExportNumber(300000, 0),
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+          ],
+          [
+            ExportText('Khách Excel Hai'),
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+          ],
+        ],
+      ),
+      ExportTable(
+        key: 'costs',
+        title: labels.costsSheet,
+        headers: [for (final c in EventCostColumn.values) labels.costColumn(c)],
+        rows: [
+          [
+            ExportDate(today),
+            const ExportText('Đặt cọc nhà hàng'),
+            ExportText(lists.categories.first),
+            empty,
+            const ExportNumber(2000000, 0),
+            ExportText(lists.accounts.first),
+            empty,
+          ],
+        ],
+      ),
+    ]),
+  );
+
+  // 3. The preview: nothing is written yet.
+  router.go(AppRoutes.eventImport(event.id));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  await _tap(tester, key('event-import-pick'));
+  await _pumpUntilFound(tester, key('event-import-run'));
+  expect(find.text(l10n.eventsExcelRun('3')), findsOneWidget);
+  expect(store.current.snapshot.eventGuests, isEmpty);
+  await takeScreenshot(binding, tester, '52a-event-import-preview');
+
+  // 4. Nhập: the guests and the cost are in the ledger with one batch.
+  await _tap(tester, key('event-import-run'));
+  await _pumpUntilFound(tester, key('event-import-done'));
+  expect(find.text(l10n.eventsExcelDone('2', '1')), findsOneWidget);
+  final batches = {
+    for (final guest in store.current.snapshot.eventGuests)
+      if (guest.eventId == event.id) guest.importBatchId,
+  };
+  expect(batches, hasLength(1));
+  expect(batches.single, isNotNull);
+
+  // 5. The Overview shows the cost.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, key('event-summary'));
+  await takeScreenshot(binding, tester, '52b-event-import-overview');
+
+  // 6. Hoàn tác lần nhập này: asks with the counts, deletes both.
+  router.go(AppRoutes.eventImport(event.id));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  final undo = find.byWidgetPredicate(
+    (widget) =>
+        widget is TextButton &&
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith(
+          'event-import-undo-',
+        ),
+  );
+  await _pumpUntilFound(tester, undo);
+  await _tap(tester, undo);
+  await _pumpUntilFound(tester, key('event-import-undo-confirm'));
+  expect(find.text(l10n.eventsExcelUndoConfirmBody('2', '1')), findsOneWidget);
+  await _tap(tester, key('event-import-undo-confirm'));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  await tester.pumpAndSettle();
+  expect(
+    store.current.snapshot.eventGuests.where((g) => g.deletedAt == null),
+    isEmpty,
+  );
+  await takeScreenshot(binding, tester, '52c-event-import-undone');
+
+  // 7. S49 ⋮ "Xuất Excel": the event with its three sheets.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, key('event-detail-more'));
+  await _tap(tester, key('event-detail-export'));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(kept.shares.last.single.name, 'Cưới Excel.xlsx');
+
+  // Clean up: the event goes.
+  final writer = container.read(ledgerWriterProvider)!;
+  final deleted = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
+  ]);
+  expect(deleted.isOk, isTrue);
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

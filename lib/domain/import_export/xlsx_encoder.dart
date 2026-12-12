@@ -47,19 +47,32 @@ const String _xmlHeader =
 /// Row 1 of each table is its headers, in bold; on the [info] sheet the
 /// names of the items are bold. Sheet names are cut to
 /// [maxSheetNameLength] characters, without the characters a sheet name
-/// cannot hold.
+/// cannot hold. A [ExportTable.hidden] table is a hidden sheet; its
+/// [ExportTable.validations] become drop-down lists that point at the sheet
+/// of another table (Story 15.6).
 Uint8List encodeXlsx(List<ExportTable> tables, {ExportInfo? info}) {
-  final sheets = <(String, String)>[
-    for (final table in tables) (table.title, _tableSheet(table)),
-    if (info != null) (info.title, _infoSheet(info)),
+  final names = _sheetNames([
+    for (final table in tables) table.title,
+    if (info != null) info.title,
+  ]);
+  final nameOfKey = <String, String>{};
+  for (final (index, table) in tables.indexed) {
+    nameOfKey.putIfAbsent(table.key, () => names[index]);
+  }
+  final sheets = <String>[
+    for (final table in tables) _tableSheet(table, nameOfKey),
+    if (info != null) _infoSheet(info),
   ];
-  final names = _sheetNames([for (final (name, _) in sheets) name]);
+  final hidden = [
+    for (final table in tables) table.hidden,
+    if (info != null) false,
+  ];
   final archive = Archive()
     ..add(
       ArchiveFile.string('[Content_Types].xml', _contentTypes(sheets.length)),
     )
     ..add(ArchiveFile.string('_rels/.rels', _rootRels))
-    ..add(ArchiveFile.string('xl/workbook.xml', _workbook(names)))
+    ..add(ArchiveFile.string('xl/workbook.xml', _workbook(names, hidden)))
     ..add(
       ArchiveFile.string(
         'xl/_rels/workbook.xml.rels',
@@ -67,7 +80,7 @@ Uint8List encodeXlsx(List<ExportTable> tables, {ExportInfo? info}) {
       ),
     )
     ..add(ArchiveFile.string('xl/styles.xml', _styles));
-  for (final (index, (_, xml)) in sheets.indexed) {
+  for (final (index, xml) in sheets.indexed) {
     archive.add(ArchiveFile.string('xl/worksheets/sheet${index + 1}.xml', xml));
   }
   return ZipEncoder().encodeBytes(archive);
@@ -123,7 +136,7 @@ bool _isXmlChar(int rune) =>
 int _serialOf(ExportDate cell) =>
     cell.day.utcMidnight.difference(_serialEpoch).inDays;
 
-String _tableSheet(ExportTable table) {
+String _tableSheet(ExportTable table, Map<String, String> nameOfKey) {
   final rows = StringBuffer();
   _writeRow(rows, 1, [
     for (final header in table.headers) (ExportText(header), xlsxHeaderStyle),
@@ -131,7 +144,35 @@ String _tableSheet(ExportTable table) {
   for (final (index, row) in table.rows.indexed) {
     _writeRow(rows, index + 2, [for (final cell in row) (cell, null)]);
   }
-  return _worksheet(rows);
+  return _worksheet(rows, validations: _validations(table, nameOfKey));
+}
+
+/// The most rows a drop-down list covers.
+const int _validationLastRow = 2000;
+
+/// The `dataValidations` element of [table]: one list for each validation
+/// whose list table is there and has choices; empty when there is none.
+String _validations(ExportTable table, Map<String, String> nameOfKey) {
+  final out = StringBuffer();
+  var count = 0;
+  for (final validation in table.validations) {
+    final listName = nameOfKey[validation.listKey];
+    if (listName == null || validation.count <= 0) continue;
+    final listColumn = xlsxColumnName(validation.listColumn);
+    final column = xlsxColumnName(validation.column);
+    final quoted = listName.replaceAll("'", "''");
+    final last = validation.count + 1;
+    final source = "'$quoted'!\$$listColumn\$2:\$$listColumn\$$last";
+    out.write(
+      '<dataValidation type="list" allowBlank="1" showErrorMessage="1" '
+      'errorStyle="warning" '
+      'sqref="${column}2:$column$_validationLastRow">'
+      '<formula1>${xmlText(source)}</formula1></dataValidation>',
+    );
+    count++;
+  }
+  if (count == 0) return '';
+  return '<dataValidations count="$count">$out</dataValidations>';
 }
 
 String _infoSheet(ExportInfo info) {
@@ -145,9 +186,9 @@ String _infoSheet(ExportInfo info) {
   return _worksheet(rows);
 }
 
-String _worksheet(StringBuffer rows) =>
+String _worksheet(StringBuffer rows, {String validations = ''}) =>
     '$_xmlHeader<worksheet xmlns="$_mainNs"><sheetData>$rows</sheetData>'
-    '</worksheet>';
+    '$validations</worksheet>';
 
 /// Writes row [number] (1-based) of [cells], each with its style, or its
 /// type's style when `null`. Empty cells are left out.
@@ -235,14 +276,14 @@ const String _rootRels =
     'Target="xl/workbook.xml"/>'
     '</Relationships>';
 
-String _workbook(List<String> names) {
+String _workbook(List<String> names, List<bool> hidden) {
   final out = StringBuffer(
     '$_xmlHeader<workbook xmlns="$_mainNs" xmlns:r="$_relNs"><sheets>',
   );
   for (final (index, name) in names.indexed) {
     out.write(
       '<sheet name="${xmlText(name)}" sheetId="${index + 1}" '
-      'r:id="rId${index + 1}"/>',
+      '${hidden[index] ? 'state="hidden" ' : ''}r:id="rId${index + 1}"/>',
     );
   }
   out.write('</sheets></workbook>');

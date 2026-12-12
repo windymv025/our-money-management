@@ -39,6 +39,7 @@ import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
 import 'package:our_money/presentation/events/deleted_events_screen.dart';
 import 'package:our_money/presentation/events/event_detail_screen.dart';
 import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/event_import_screen.dart';
 import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
@@ -538,6 +539,14 @@ abstract final class AppRoutes {
   static String editEvent(String id) =>
       '/events/edit/${Uri.encodeComponent(id)}';
 
+  /// The route of the Excel import of an event (Story 15.6): a root route,
+  /// outside the shell.
+  static const String eventImportPath = '/events/import/:$eventIdParameter';
+
+  /// The location of the Excel import of event [id]: `/events/import/<id>`.
+  static String eventImport(String id) =>
+      '/events/import/${Uri.encodeComponent(id)}';
+
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
   /// and the edits it did not keep. A root route, outside the shell: Home
   /// opens it on every window size.
@@ -723,6 +732,12 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.deletedEvents,
     builder: (_, _) => const DeletedEventsScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.eventImportPath,
+    builder: (_, state) => EventImportScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter]!,
+    ),
   ),
   GoRoute(
     path: AppRoutes.editEventPath,

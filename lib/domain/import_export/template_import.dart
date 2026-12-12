@@ -648,6 +648,23 @@ String importCategoryKey(
   String subcategory = '',
 ]) => '${kind.wireName}\u001f${_norm(category)}\u001f${_norm(subcategory)}';
 
+/// The number in [cell] as plain decimal text (`14000`, `12.5`), or `null`
+/// when it is not one: the reading of the amount columns, for the other
+/// imports of the same kind of file (Story 15.6).
+String? readImportDecimal(XlsxCell cell) => _readDecimal(cell);
+
+/// The day in [cell] (a date cell, or text as `yyyy-MM-dd` or `dd/MM/yyyy`),
+/// or `null` when it is not one.
+CalendarDay? readImportDay(XlsxCell cell) => _readDay(cell)?.day;
+
+/// [decimal] (from [readImportDecimal]) in the minor unit of [currency], or
+/// `null` when it has more decimals than the currency or is too large.
+int? importMinorOf(String decimal, String currency) =>
+    _minorOf(decimal, currency);
+
+/// [text] as the import compares names: trimmed and lower case.
+String importNameKey(String text) => _norm(text);
+
 /// How a new account is made when the file does not say (Money Manager).
 @immutable
 final class ImportAccountSetup {

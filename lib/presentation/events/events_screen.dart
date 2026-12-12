@@ -16,6 +16,7 @@ import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/events/event_excel_actions.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
@@ -327,16 +328,17 @@ class _NetTotal extends StatelessWidget {
   }
 }
 
-enum _EventsMenuAction { deleted }
+enum _EventsMenuAction { deleted, template }
 
-/// The ⋮ menu of S48: "Đám tiệc đã xoá". Every role has it (viewers read
-/// the deleted events but cannot restore them).
-class EventsMoreMenu extends StatelessWidget {
+/// The ⋮ menu of S48: "Đám tiệc đã xoá" and "Tải file mẫu" (the Excel
+/// template, Story 15.6). Every role has them (viewers read the deleted events
+/// but cannot restore them).
+class EventsMoreMenu extends ConsumerWidget {
   /// Creates the menu.
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<_EventsMenuAction>(
       key: const ValueKey('events-more'),
@@ -346,12 +348,20 @@ class EventsMoreMenu extends StatelessWidget {
         _EventsMenuAction.deleted => unawaited(
           context.push<void>(AppRoutes.deletedEvents),
         ),
+        _EventsMenuAction.template => unawaited(
+          shareEventTemplate(context, ref),
+        ),
       },
       itemBuilder: (_) => [
         PopupMenuItem(
           key: const ValueKey('events-menu-deleted'),
           value: _EventsMenuAction.deleted,
           child: Text(l10n.eventsMenuDeleted),
+        ),
+        PopupMenuItem(
+          key: const ValueKey('events-menu-template'),
+          value: _EventsMenuAction.template,
+          child: Text(l10n.eventsExcelMenuTemplate),
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/import_export/import_undo.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -24,6 +25,14 @@ Transaction _row(
   origin: TransactionOrigin.import,
   deletedAt: deletedAt,
 ).copyWith(importBatchId: batch);
+
+Transaction _eventRow(String id) => expense(
+  id,
+  amount: vnd(1000),
+  account: owned('wallet'),
+  eventId: 'E',
+  origin: TransactionOrigin.import,
+).copyWith(importBatchId: 'b1');
 
 LedgerSnapshot _book(List<Transaction> transactions) => LedgerSnapshot(
   accounts: [
@@ -136,6 +145,75 @@ void main() {
       );
 
       expect(importLeftoversOf(snapshot, 'b1').isEmpty, isTrue);
+    });
+  });
+
+  group('guests of an event (Story 15.6)', () {
+    LedgerSnapshot withGuests(
+      List<EventGuest> guests, [
+      List<Transaction> txs = const [],
+    ]) => LedgerSnapshot(
+      accounts: [account('wallet')],
+      categories: [category('food')],
+      events: [event('E')],
+      transactions: txs,
+      eventGuests: guests,
+    );
+
+    test('lists an import of an event with its guests and costs counted '
+        'together, apart from the ledger imports', () {
+      final snapshot = withGuests(
+        [
+          eventGuest('g1', importBatchId: 'b1'),
+          eventGuest('g2', importBatchId: 'b1'),
+          eventGuest('g3', importBatchId: 'b1', deletedAt: fixedMoment),
+        ],
+        [_eventRow('c1'), _row('ledger', batch: 'b2')],
+      );
+
+      final forEvent = importBatchesOf(snapshot, eventId: 'E');
+      expect(forEvent.map((b) => b.batchId), ['b1']);
+      expect(forEvent.single.liveCount, 3);
+      expect(forEvent.single.guestCount, 2);
+      expect(forEvent.single.transactionCount, 1);
+      expect(importBatchesOf(snapshot).map((b) => b.batchId), ['b2']);
+      expect(importBatchesOf(snapshot, eventId: 'other'), isEmpty);
+    });
+
+    test('a batch of guests only still has days and a time', () {
+      final snapshot = withGuests([eventGuest('g1', importBatchId: 'b1')]);
+      final batch = importBatchesOf(snapshot, eventId: 'E').single;
+      expect(batch.firstDay, batch.lastDay);
+      expect(batch.importedAt, fixedMoment);
+    });
+
+    test('undoing deletes the live guests and transactions of the batch', () {
+      final snapshot = withGuests(
+        [
+          eventGuest('g1', importBatchId: 'b1'),
+          eventGuest('g2', importBatchId: 'b1', deletedAt: fixedMoment),
+          eventGuest('g3', importBatchId: 'b9'),
+        ],
+        [_eventRow('c1')],
+      );
+
+      final operations = undoImportOperations(snapshot, 'b1');
+
+      expect(
+        operations.map((o) => o.primary.id),
+        unorderedEquals(['c1', 'g1']),
+      );
+      expect(operations.every((o) => o.primary.op == WriteOp.delete), isTrue);
+      expect(undoImportPlan(snapshot, 'b1').rowCount, 2);
+    });
+
+    test('a batch with deleted guests and nothing live was undone', () {
+      final snapshot = withGuests([
+        eventGuest('g1', importBatchId: 'b1', deletedAt: fixedMoment),
+        eventGuest('g2', importBatchId: 'b2'),
+        eventGuest('g3', importBatchId: 'b2', deletedAt: fixedMoment),
+      ]);
+      expect(undoneBatchesOf(snapshot), {'b1'});
     });
   });
 }
