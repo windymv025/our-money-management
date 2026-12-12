@@ -17,6 +17,7 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/day_notes/day_note_colors.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
@@ -388,12 +389,9 @@ class _DayNoteFormScreenState extends ConsumerState<DayNoteFormScreen> {
             ),
             if (!_isNew) ...[
               const SizedBox(height: AppSpacing.spaceSm),
-              OutlinedButton(
+              DangerTonalButton(
                 key: const ValueKey('day-note-delete'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.error,
-                  minimumSize: const Size(0, AppSpacing.minTouchTarget),
-                ),
+                expand: true,
                 onPressed: enabled ? () => unawaited(_delete()) : null,
                 child: Text(l10n.commonDelete),
               ),

@@ -24,12 +24,16 @@ abstract final class HistoryFields {
   /// it stays in [HistoryDto.extra].
   static const String rejectedVersion = 'rejected_version';
 
+  /// `via`: see [HistoryDto.via].
+  static const String via = 'via';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
     transactionId,
     before,
     after,
+    via,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
     ...LedgerFields.protocol,
@@ -56,6 +60,7 @@ final class HistoryDto {
     required this.createdAt,
     required this.stamp,
     this.before,
+    this.via,
     this.extra = const {},
   });
 
@@ -70,6 +75,7 @@ final class HistoryDto {
       transactionId: reader.string(HistoryFields.transactionId),
       before: reader.optionalMap(HistoryFields.before),
       after: reader.map(HistoryFields.after),
+      via: reader.optionalString(HistoryFields.via),
       createdBy: reader.string(LedgerFields.createdBy),
       createdAt: reader.time(LedgerFields.createdAt),
       stamp: switch (stamp) {
@@ -99,6 +105,10 @@ final class HistoryDto {
 
   /// The transaction's content after the write.
   final Map<String, Object?> after;
+
+  /// What asked for the write when it was not the member themselves (`ai`
+  /// for a confirmed AI proposal, Story 14.4), or `null`.
+  final String? via;
 
   /// The uid of the writer.
   final String createdBy;
@@ -161,6 +171,7 @@ final class HistoryDto {
         after: (after as Ok<Transaction, Failure>).value,
         editedBy: createdBy,
         editedAt: createdAt,
+        via: via,
         rejectedVersion: rejectedVersion,
       ),
     );
@@ -173,6 +184,7 @@ final class HistoryDto {
     HistoryFields.transactionId: transactionId,
     HistoryFields.before: before,
     HistoryFields.after: after,
+    if (via != null) HistoryFields.via: via,
     LedgerFields.createdBy: createdBy,
     LedgerFields.createdAt: createdAt.toUtc(),
     ...stamp.toMap(),

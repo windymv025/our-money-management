@@ -86,16 +86,18 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
 
-  # Plus Jakarta Sans, SIL OFL 1.1. TTFs from github.com/tokotype/PlusJakartaSans
-  # fonts/ttf/ at commit 6d4ffaf7a0c04a1bc2f31be2f1069e84d2433797; OFL.txt from
-  # github.com/google/fonts ofl/plusjakartasans/OFL.txt at commit
-  # 092204231c6bf36c0871c0cad11077660106cef5.
+  # Inter 4.0, SIL OFL 1.1. Static TTFs (extras/ttf/) and LICENSE.txt (saved as
+  # OFL.txt) from the official release github.com/rsms/inter v4.0 (Inter-4.0.zip).
   fonts:
-    - family: PlusJakartaSans
+    - family: Inter
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/Inter-Regular.ttf
           weight: 400
-        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800

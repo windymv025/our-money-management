@@ -41,6 +41,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 ## Conventions that differ from defaults
 
 - Follow the spine's Ports & Adapters layout (`lib/app|presentation|domain|data|services`), Riverpod `@riverpod` codegen and freezed; ignore the `flutter-apply-architecture-best-practices` skill (no ChangeNotifier MVVM, no `ui/` folder).
+- State: follow `docs/riverpod-guide.md` when adding or changing a provider, a screen or a list (derived data in providers, never in `build`; rows never watch the whole ledger; `.select`; lazy lists). Code review checks its section 9 checklist and reports each miss as a finding.
 - Only `lib/data/` and `lib/services/impl/` import Firebase, AdMob or RevenueCat SDKs; `domain/` is pure Dart and returns `Result<T, Failure>` instead of throwing.
 - All ledger writes go from a use case through `LedgerWriter`; screens read the household's single `LedgerStore`, never their own Firestore query.
 - Icons come from `material_symbols_icons` (`Symbols.<name>_rounded`); the theme sets weight 300 and fill 0, a selected nav item passes `fill: 1`. Never Flutter `Icons.*` in `lib/` (`tool/check_imports.dart` fails on it). The one exception is category icons: Phosphor duotone through `DuotoneIcon` and the catalog in `lib/presentation/categories/category_icons.dart`.

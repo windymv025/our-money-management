@@ -28,6 +28,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
+import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
@@ -36,6 +37,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -96,6 +98,7 @@ import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_controller.dart';
@@ -120,11 +123,13 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/bottom_action_bar.dart';
 import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
@@ -153,6 +158,17 @@ import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/ai_connections_screen.dart'
+    show
+        aiConnectionRevokeConfirmKey,
+        aiConnectionsConsentAcceptKey,
+        aiConnectionsCreateConfirmKey,
+        aiConnectionsCreateKey,
+        aiConnectionsNameFieldKey,
+        aiConnectionsSwitchKey,
+        tokenRevealDoneKey,
+        tokenRevealKey,
+        tokenRevealTokenKey;
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -285,6 +301,10 @@ void main() {
     // Every invite text the app shares.
     final sharedTexts = <String>[];
 
+    // Every link the app opens outside itself: the browser would take the
+    // device away from the test (S43 goes back to the AI app this way).
+    final openedLinks = <Uri>[];
+
     // The files of every export (Story 5.1), kept instead of shared.
     final sharedFiles = _KeptFiles();
 
@@ -388,6 +408,19 @@ void main() {
           ),
           householdSettingsRepositoryProvider.overrideWithValue(
             FirestoreHouseholdSettingsRepository(reporter: reporter),
+          ),
+          linkOpenerProvider.overrideWithValue((uri) async {
+            openedLinks.add(uri);
+            return true;
+          }),
+          aiConnectionsRepositoryProvider.overrideWithValue(
+            FirestoreAiConnectionsRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
+          ),
+          proposalRepositoryProvider.overrideWithValue(
+            FirestoreProposalRepository(reporter: reporter),
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
@@ -594,6 +627,7 @@ void main() {
     );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+    await takeScreenshot(binding, tester, 'calm_home');
     await _expectQuickEntryTiles(tester, binding, l10n);
 
     // The Command wrote the household, the owner, the membership, both
@@ -962,6 +996,14 @@ void main() {
     await _pumpUntilFound(tester, find.text(l10n.inviteRemainingDays(7)));
     await takeScreenshot(binding, tester, '09d-pending-invites');
 
+    // Story 19.3: "Vùng nguy hiểm" is the last group, away from "Tạo Lời
+    // mời"; scroll back for the revoke below.
+    await tester.ensureVisible(find.byKey(const ValueKey('leave-household')));
+    await tester.pumpAndSettle();
+    await takeScreenshot(binding, tester, 'calm_danger_zone');
+    await tester.ensureVisible(find.text(l10n.inviteRevokeAction));
+    await tester.pumpAndSettle();
+
     // Revoke it: it leaves the list at once, and the Emulator has
     // `revoked_at`.
     await _tap(tester, find.text(l10n.inviteRevokeAction));
@@ -1097,6 +1139,29 @@ void main() {
     // colour, a text); the card is in the list and the document
     // `day_notes/{id}` is on the server; it ends on the hub.
     await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 14.1: S41 turns AI connections on, creates a connection code and
+    // revokes it; it ends on the hub.
+    await _aiConnections(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 14.4: a proposal from an AI (written as the `mcp` function would)
+    // shows on the Home banner and on S42; Xác nhận puts the transaction in
+    // the book with `origin: ai`; it ends on the hub.
+    await _aiProposals(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 14.5: a claude.ai authorization request (written as the `mcp`
+    // function would) opens S43; Cho phép records the decision on the server;
+    // it ends on the hub.
+    await _mcpOauthConsent(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+      openedLinks: openedLinks,
+    );
     _expectHub(tester, l10n);
 
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
@@ -1274,6 +1339,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
+    // Story 19.5: the expanded Calm Layers frame on Sổ, Báo cáo and the
+    // household settings (sidebar card, Book table card, 680 column).
+    await takeScreenshot(binding, tester, 'calm_book_expanded');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(AppDestination.reports.label(l10n)),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_expanded');
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    await takeScreenshot(binding, tester, 'calm_settings_expanded');
     await tester.tap(
       find.descendant(
         of: find.byType(AppSidebarNav),
@@ -1320,6 +1399,7 @@ void main() {
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
     expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
     await takeScreenshot(binding, tester, '11-settings');
+    await takeScreenshot(binding, tester, 'calm_settings');
 
     // Story 12.1: the app lock on S34, S6 after leaving the app, the right
     // PIN, then the lock off again for the rest of the run.
@@ -1373,14 +1453,23 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+    await takeScreenshot(binding, tester, 'calm_settings_dark');
 
     // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
     _routerOf(tester).go(AppRoutes.home);
     await _pumpUntilFound(tester, find.byType(HomeBody));
     await takeScreenshot(binding, tester, '12-home-dark');
+    await takeScreenshot(binding, tester, 'calm_home_dark');
     _routerOf(tester).go(AppRoutes.book);
     await _pumpUntilFound(tester, find.byType(BookBody));
     await takeScreenshot(binding, tester, '12-book-day-dark');
+    // Story 19.5: Báo cáo and Tài khoản in dark mode.
+    _routerOf(tester).go(AppRoutes.reports);
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_dark');
+    _routerOf(tester).go(AppRoutes.accounts);
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await takeScreenshot(binding, tester, 'calm_accounts_dark');
     _routerOf(tester).go(AppRoutes.settings);
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
@@ -1481,13 +1570,11 @@ void main() {
 
     // Clear note suggestions (Story 13.4): the confirm dialog, then the
     // cut-off lands on the user's document.
-    await tester.ensureVisible(
+    // Centred on the screen, away from the snackbar of the step before.
+    await _tap(
+      tester,
       find.byKey(const ValueKey('settings-clear-note-suggestions')),
     );
-    await tester.tap(
-      find.byKey(const ValueKey('settings-clear-note-suggestions')),
-    );
-    await tester.pumpAndSettle();
     expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
     await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
     await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
@@ -3718,8 +3805,8 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  // The net worth chart (Stories 7.6 and 4.18) is one summary row; with
-  // less than three Periods of data it has no chevron and cannot open.
+  // The net worth chart (Stories 7.6, 4.18 and 19.5) is a hero card; with
+  // less than three Periods of data it cannot open.
   expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
   expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
   expect(find.text(money(1250000)), findsOneWidget);
@@ -3727,6 +3814,7 @@ Future<void> _moneyAccounts(
   await _tap(tester, find.byKey(const ValueKey('net-worth-row')));
   expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
   await takeScreenshot(binding, tester, '17b-money-accounts');
+  await takeScreenshot(binding, tester, 'calm_accounts');
 
   // 3. A debit card on Techcombank.
   await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
@@ -4123,6 +4211,7 @@ Future<void> _funds(
     find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
   );
   expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  await takeScreenshot(binding, tester, 'calm_record_form');
   await _tap(tester, find.byKey(const ValueKey('record-form-save')));
   await _pumpUntilFound(
     tester,
@@ -4305,6 +4394,9 @@ Future<void> _funds(
       .read(routerProvider)
       .go(AppRoutes.transactionDetail(AppDestination.book, toOwnFundId));
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  // Since Story 19.4 "Xoá" is in the bottom bar, which the "Đã lưu" snackbar
+  // of the step before covers until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -4394,6 +4486,8 @@ Future<void> _funds(
     find.byKey(const ValueKey('transaction-detail-private-reason')),
     findsNothing,
   );
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   final lockedTo = tester.widget<RecordPickerField>(
@@ -4627,6 +4721,8 @@ Future<void> _funds(
       );
   final movedPath = '$zonePath/transactions/${toMove.id}';
   Future<void> moveTo(Finder account) async {
+    // The "saved" snackbar of the step before covers the bottom bar.
+    await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
     await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
     await _pumpUntilFound(tester, find.byType(RecordFormScreen));
     await _tap(tester, find.byKey(const ValueKey('record-form-account')));
@@ -4679,7 +4775,9 @@ Future<void> _funds(
     (fields) => fields['write_op']?['stringValue'] == 'move_out',
   );
   expect(leftPrivate?['moved']?['booleanValue'], isTrue);
-  // Deleted again, so the rest of the flow sees the ledger it had.
+  // Deleted again, so the rest of the flow sees the ledger it had. The
+  // "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
@@ -4953,6 +5051,7 @@ Future<void> _categories(
   await _tap(tester, subcategories);
   await _pumpUntil(tester, () => !_rowSwitchOn(tester, subcategories));
   await takeScreenshot(binding, tester, '19d-household-settings');
+  await takeScreenshot(binding, tester, 'calm_household_settings');
 
   // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
   final deadline = DateTime.now().add(const Duration(seconds: 20));
@@ -5314,11 +5413,11 @@ Future<void> _recordTransfer(
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(
+        .widget<SegmentedControl<TransactionKind>>(
           find.byKey(const ValueKey('record-form-kind')),
         )
         .selected,
-    {TransactionKind.transfer},
+    TransactionKind.transfer,
   );
   expect(find.byKey(const ValueKey('record-form-category')), findsNothing);
   expect(fieldValue('record-form-from'), 'Ví E2E');
@@ -5586,21 +5685,40 @@ Future<void> _book(
     expect(find.text(label), findsOneWidget, reason: label);
   }
   expect(find.text('Ví E2E'), findsOneWidget);
-  // On for the owner since Story 3.11; icon buttons in the top bar since
-  // Story 4.17, with no "Người sửa cuối" line.
+  // On for the owner since Story 3.11; since Story 19.4 "Xoá" and "Sửa" are
+  // in the bottom action bar and "Sao chép" stays in the top bar, with no
+  // "Người sửa cuối" line. The keys did not change.
   for (final key in const [
     ValueKey('transaction-detail-edit'),
     ValueKey('transaction-detail-delete'),
   ]) {
     expect(find.byKey(key), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+      find.descendant(
+        of: find.byType(BottomActionBar),
+        matching: find.byKey(key),
+      ),
       findsOneWidget,
     );
-    expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
   }
+  expect(
+    find.descendant(
+      of: find.byType(AppTopBar),
+      matching: find.byKey(const ValueKey('transaction-detail-copy')),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    tester
+        .widget<FilledButton>(
+          find.byKey(const ValueKey('transaction-detail-edit')),
+        )
+        .onPressed,
+    isNotNull,
+  );
   expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  await takeScreenshot(binding, tester, 'calm_transaction_detail');
   // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
   // the expense and not saved; closing it changes nothing.
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));
@@ -5821,6 +5939,8 @@ Future<void> _editDeleteRestore(
 
   // 1. S12 → "Sửa": S11 filled, the kind locked.
   await openBookRow(expense.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(router.state.uri.path, AppRoutes.editTransaction(expense.id));
@@ -5924,6 +6044,8 @@ Future<void> _editDeleteRestore(
   );
   final feeId = transferFeeId(transfer.id);
   await openBookRow(transfer.id);
+  // A snackbar of the step before covers the bottom bar until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(find.text(l10n.recordEditTitle), findsOneWidget);
@@ -6643,9 +6765,9 @@ Future<void> _dayHeadingRecord(
   expect(location().queryParameters['date'], today.iso);
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(field('record-form-kind'))
+        .widget<SegmentedControl<TransactionKind>>(field('record-form-kind'))
         .selected,
-    {TransactionKind.expense},
+    TransactionKind.expense,
   );
   await takeScreenshot(binding, tester, '31b-record-from-day-heading');
   await _tap(tester, find.byType(CloseButton));
@@ -7456,6 +7578,7 @@ Future<void> _reports(
   expect(expense.rows, isNotEmpty);
   expect(expense.total, totals.expense);
   await takeScreenshot(binding, tester, '31a-reports-category');
+  await takeScreenshot(binding, tester, 'calm_reports');
   await expectRows(expense);
   final parent = expense.rows
       .where((share) => share.children.isNotEmpty)
@@ -11110,6 +11233,289 @@ Future<void> _dayNotes(
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
+
+/// Story 14.1, S41: the owner turns "Cho phép kết nối AI" on, agrees to the
+/// consent when it is asked, names a connection code and sees it once; the
+/// list shows it, and "Thu hồi" removes it. The Commands run on the
+/// Functions Emulator (`createMcpToken`, `revokeMcpToken`).
+Future<void> _aiConnections(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  const label = 'Claude E2E';
+
+  // 1. S41 with the switch off: the explanation, no create button.
+  router.go(AppRoutes.aiConnections);
+  await _pumpUntilFound(tester, find.byKey(aiConnectionsSwitchKey));
+  expect(find.text(l10n.aiConnectionsOffMessage), findsOneWidget);
+  expect(find.byKey(aiConnectionsCreateKey), findsNothing);
+  await takeScreenshot(binding, tester, '29a-ai-connections-off');
+
+  // 2. The owner turns it on: the create button shows.
+  await _tap(tester, find.byKey(aiConnectionsSwitchKey));
+  await _pumpUntilFound(tester, find.byKey(aiConnectionsCreateKey));
+  expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
+  await takeScreenshot(binding, tester, '29b-ai-connections-on');
+
+  // CI web does not build functions/ (and the Functions Emulator has no
+  // Secret Manager there), so `recordConsent` and `createMcpToken` are not
+  // loaded: the rest runs where they are (Android, a local web run).
+  if (!await _commandIsLoaded(createMcpTokenCommand)) {
+    router.go(AppRoutes.household);
+    await _pumpUntilFound(tester, find.byType(HubLinkRow));
+    return;
+  }
+
+  // 3. Consent (once), then the name, then the code shown once.
+  final consentAccept = find.byKey(aiConnectionsConsentAcceptKey);
+  await _pumpUntil(
+    tester,
+    () =>
+        tester.widget<FilledButton>(find.byKey(aiConnectionsCreateKey)).enabled,
+  );
+  await _tap(tester, find.byKey(aiConnectionsCreateKey));
+  await tester.pump(const Duration(seconds: 1));
+  if (consentAccept.evaluate().isNotEmpty) {
+    await takeScreenshot(binding, tester, '29c-ai-connections-consent');
+    await _tap(tester, consentAccept);
+  }
+  final nameField = find.byKey(aiConnectionsNameFieldKey);
+  await _pumpUntilFound(tester, nameField);
+  await tester.enterText(nameField, label);
+  await tester.pump();
+  await takeScreenshot(binding, tester, '29d-ai-connections-name');
+  await _tap(tester, find.byKey(aiConnectionsCreateConfirmKey));
+  await _pumpUntilFound(tester, find.byKey(tokenRevealKey));
+  expect(find.byKey(tokenRevealTokenKey), findsOneWidget);
+  expect(find.text(l10n.aiConnectionsRevealWarning), findsOneWidget);
+  await takeScreenshot(binding, tester, '29e-ai-connections-code');
+  await _tap(tester, find.byKey(tokenRevealDoneKey));
+
+  // 4. The list has the connection; the code is gone.
+  await _pumpUntilFound(tester, find.text(label));
+  expect(find.byKey(tokenRevealKey), findsNothing);
+  await takeScreenshot(binding, tester, '29f-ai-connections-list');
+
+  // 5. Thu hồi: the connection leaves the list.
+  final revoke = find.descendant(
+    of: find.widgetWithText(ListTile, label),
+    matching: find.text(l10n.aiConnectionsRevoke),
+  );
+  await _tap(tester, revoke);
+  await _tap(tester, find.byKey(aiConnectionRevokeConfirmKey));
+  await _pumpUntil(tester, () => find.text(label).evaluate().isEmpty);
+  expect(find.text(l10n.aiConnectionsEmpty), findsOneWidget);
+  await takeScreenshot(binding, tester, '29g-ai-connections-revoked');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 14.4: the box "Đề xuất từ AI". A `pending` proposal is written to
+/// the member's private zone on the Emulator with `Bearer owner`, as the
+/// `mcp` function does with the Admin SDK (the function itself is tested in
+/// `functions/test/`). Home shows the banner, S42 the card; Xác nhận writes
+/// the transaction with `origin: ai` and the proposal ID, and the proposal
+/// is `confirmed` on the server.
+Future<void> _aiProposals(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final scope = container.read(ledgerScopeProvider)!;
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final account = snapshot.accounts.firstWhere(
+    (item) => item.deletedAt == null && !item.hidden,
+  );
+  final category = snapshot.categories.firstWhere(
+    (item) =>
+        item.deletedAt == null &&
+        !item.hidden &&
+        item.parentId == null &&
+        item.kind == CategoryKind.expense,
+  );
+  final proposalId = newId();
+  const note = 'Cà phê từ AI';
+  final now = DateTime.now().toUtc();
+  final today = DateTime.now();
+  final proposalPath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}'
+      '/proposals/$proposalId';
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  await rest.set(proposalPath, {
+    'id': proposalId,
+    'action': 'create',
+    'target_id': null,
+    'target_zone': null,
+    'base_edited_at': null,
+    'payload': {
+      'kind': 'expense',
+      'amount': 45000,
+      'account_id': account.id,
+      'to_account_id': null,
+      'category_id': category.id,
+      'occurred_on': CalendarDay(today.year, today.month, today.day).iso,
+      'occurred_time': '08:15',
+      'note': note,
+      'currency': account.currency,
+    },
+    'client_name': 'Claude Code',
+    'token_id': 'e2e-token',
+    'created_at': now,
+    'expires_at': now.add(const Duration(days: 7)),
+    'status': 'pending',
+    'resolved_at': null,
+  });
+
+  // 1. Home: the banner below the Period card.
+  router.go(AppRoutes.home);
+  final banner = find.byKey(const ValueKey('proposal-banner'));
+  await _pumpUntilFound(tester, banner);
+  expect(find.text(l10n.proposalBannerCount(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '30a-proposal-banner');
+
+  // 2. S42: the card with the action, the AI app and the values.
+  await _tap(tester, banner);
+  final card = find.byKey(ValueKey('proposal-card-$proposalId'));
+  await _pumpUntilFound(tester, card);
+  expect(find.text(l10n.proposalActionCreate), findsOneWidget);
+  expect(find.textContaining(note), findsOneWidget);
+  await takeScreenshot(binding, tester, '30b-proposal-card');
+
+  // 3. Xác nhận: "Đã lưu", the card goes.
+  await _tap(
+    tester,
+    find.descendant(
+      of: card,
+      matching: find.byKey(const ValueKey('proposal-confirm')),
+    ),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.proposalSaved));
+  expect(card, findsNothing);
+  await takeScreenshot(binding, tester, '30c-proposal-confirmed');
+
+  // 4. The server: a transaction with `origin: ai` and the proposal ID, made
+  // by the member who confirmed, and the proposal `confirmed`.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? proposal;
+  while (true) {
+    proposal = await rest.get(proposalPath);
+    if (proposal?['status'] == 'confirmed' ||
+        DateTime.now().isAfter(deadline)) {
+      break;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(proposal?['status'], 'confirmed');
+  expect(proposal?['resolved_at'], isNotNull);
+  final stored = snapshotTransactionsOf(container)
+      .singleWhere((item) => item.proposalId == proposalId);
+  expect(stored.origin, TransactionOrigin.ai);
+  expect(stored.createdBy, scope.uid);
+  expect(stored.note, note);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 14.5, S43: an OAuth request as the `mcp` function's `/authorize`
+/// writes it, with the household's AI connections on. The member opens
+/// `/connect-ai?request=<id>`, sees the AI app name and the redirect domain,
+/// taps "Cho phép" (agreeing to the consent first when it is asked), and the
+/// server marks the request used and holds a one-time code.
+Future<void> _mcpOauthConsent(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required List<Uri> openedLinks,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final requestId = newId();
+  final now = DateTime.now().toUtc();
+  await rest.set('$householdsCollection/$householdId/settings/integrations', {
+    'mcp_enabled': true,
+    'server_updated_at': now,
+  });
+  await rest.set('mcp_oauth_requests/$requestId', {
+    'id': requestId,
+    'client_id': 'e2e-client',
+    'client_name': 'Claude',
+    'redirect_uri': 'http://localhost:9/callback',
+    'code_challenge': 'e2e-challenge',
+    'state': 'e2e-state',
+    'scopes': ['ledger:read', 'ledger:propose'],
+    'status': 'pending',
+    'created_at': now,
+    'expires_at': now.add(const Duration(minutes: 10)),
+    'used_at': null,
+  });
+
+  // S43 reads the request through `describeMcpAuthorization`, and Cho phép
+  // calls Commands: where they are not loaded (CI web, see `_aiConnections`)
+  // there is nothing to show.
+  if (!await _commandIsLoaded(describeMcpAuthorizationCallable)) return;
+
+  // 1. S43: who asks, where the browser goes back to, the permissions.
+  router.go(AppRoutes.mcpAuthorizeWith(requestId));
+  await _pumpUntilFound(tester, find.byKey(mcpAuthorizeAllowKey));
+  expect(find.text(l10n.mcpAuthorizeIntro('Claude')), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeRedirect('localhost:9')), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeScopeRead), findsOneWidget);
+  expect(find.text(l10n.mcpAuthorizeScopePropose), findsOneWidget);
+  await takeScreenshot(binding, tester, '31a-mcp-authorize');
+
+  // 2. Cho phép: the consent first when the member has not given it.
+  await _tap(tester, find.byKey(mcpAuthorizeAllowKey));
+  final accept = find.byKey(aiConnectionsConsentAcceptKey);
+  await tester.pump(const Duration(seconds: 1));
+  if (accept.evaluate().isNotEmpty) await _tap(tester, accept);
+  await _pumpUntilFound(tester, find.byKey(mcpAuthorizeDoneKey));
+  expect(find.text(l10n.mcpAuthorizeDoneAllowed), findsOneWidget);
+  await takeScreenshot(binding, tester, '31b-mcp-authorized');
+
+  // 3. The server: the request is used.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? request;
+  while (true) {
+    request = await rest.get('mcp_oauth_requests/$requestId');
+    if (request?['used_at'] != null || DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(request?['used_at'], isNotNull);
+
+  // 4. The browser goes back to the AI app with the one-time code and the
+  // state it sent.
+  expect(openedLinks, hasLength(1));
+  expect(openedLinks.single.host, 'localhost');
+  expect(openedLinks.single.queryParameters['state'], 'e2e-state');
+  expect(openedLinks.single.queryParameters['code'], isNotEmpty);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// The transactions of the ledger the app shows now.
+Iterable<Transaction> snapshotTransactionsOf(ProviderContainer container) =>
+    container.read(ledgerStoreProvider)!.current.snapshot.transactions;
 
 /// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
 /// sách", picks an expense category, types a limit and saves; the tab shows

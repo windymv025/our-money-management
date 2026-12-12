@@ -803,7 +803,7 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        'goldens/${Platform.operatingSystem}/budget_tab_compact.png',
+        'goldens/${Platform.operatingSystem}/budget_list_compact.png',
       ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));

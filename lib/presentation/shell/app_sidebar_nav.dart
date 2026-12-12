@@ -93,103 +93,123 @@ class AppSidebarNav extends StatelessWidget {
       explicitChildNodes: true,
       role: SemanticsRole.navigation,
       label: l10n.mainNavigation,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLowest,
-          boxShadow: context.appElevation.barTop,
-        ),
-        child: SizedBox(
-          width: sidebarNavWidth,
-          child: SafeArea(
-            right: false,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.spaceMd,
-                  AppSpacing.spaceLg,
-                  AppSpacing.spaceMd,
-                  AppSpacing.spaceMd,
+      child: SizedBox(
+        width: sidebarNavWidth,
+        child: SafeArea(
+          right: false,
+          child: Padding(
+            // The sidebar is a white card on the screen background.
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.spaceSmMd,
+              AppSpacing.spaceSmMd,
+              0,
+              AppSpacing.spaceSmMd,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLowest,
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(AppRadius.lg),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.spaceSm,
-                                0,
-                                AppSpacing.spaceSm,
-                                AppSpacing.spaceMd,
-                              ),
-                              child: Text(
-                                l10n.appTitle,
-                                style: AppTypography.headlineSm.copyWith(
-                                  color: colors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (household case final identity?)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.spaceXs,
-                                  0,
-                                  AppSpacing.spaceXs,
-                                  AppSpacing.spaceMd,
-                                ),
-                                child: identity,
-                              ),
-                            if (onRecord case final record?)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.spaceSm,
-                                  0,
-                                  AppSpacing.spaceSm,
-                                  AppSpacing.spaceMd,
-                                ),
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: RecordButton(
-                                    key: const ValueKey('sidebar-record'),
-                                    label: l10n.sidebarRecordTransaction,
-                                    icon: Symbols.add_rounded,
-                                    onPressed: record,
-                                    focusNode: recordFocusNode,
-                                    minHeight: RecordButtonTokens.sidebarHeight,
-                                    iconSize:
-                                        RecordButtonTokens.sidebarIconSize,
-                                    horizontalPadding: AppSpacing.spaceLg,
+                border: Border.all(color: colors.outlineVariant),
+                boxShadow: context.appElevation.level1,
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(AppRadius.lg),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.spaceMd,
+                      AppSpacing.spaceLg,
+                      AppSpacing.spaceMd,
+                      AppSpacing.spaceMd,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.spaceSm,
+                                    0,
+                                    AppSpacing.spaceSm,
+                                    AppSpacing.spaceMd,
+                                  ),
+                                  child: Text(
+                                    l10n.appTitle,
+                                    style: AppTypography.headlineSm.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            for (final destination
-                                in AppDestination.sidebarItems)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.space2xs,
-                                ),
-                                child: _SidebarItem(
-                                  destination: destination,
-                                  selected: destination == selected,
-                                  onTap: () => onSelected(destination),
-                                ),
-                              ),
-                          ],
+                                if (household case final identity?)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      AppSpacing.spaceXs,
+                                      0,
+                                      AppSpacing.spaceXs,
+                                      AppSpacing.spaceMd,
+                                    ),
+                                    child: identity,
+                                  ),
+                                if (onRecord case final record?)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      AppSpacing.spaceSm,
+                                      0,
+                                      AppSpacing.spaceSm,
+                                      AppSpacing.spaceMd,
+                                    ),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: RecordButton(
+                                        key: const ValueKey('sidebar-record'),
+                                        label: l10n.sidebarRecordTransaction,
+                                        icon: Symbols.add_rounded,
+                                        onPressed: record,
+                                        focusNode: recordFocusNode,
+                                        minHeight:
+                                            RecordButtonTokens.sidebarHeight,
+                                        iconSize:
+                                            RecordButtonTokens.sidebarIconSize,
+                                        horizontalPadding: AppSpacing.spaceLg,
+                                      ),
+                                    ),
+                                  ),
+                                for (final destination
+                                    in AppDestination.sidebarItems)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.space2xs,
+                                    ),
+                                    child: _SidebarItem(
+                                      destination: destination,
+                                      selected: destination == selected,
+                                      onTap: () => onSelected(destination),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
+                        SidebarFooter(
+                          pendingCount: pendingCount,
+                          account: account,
+                          onSignOut: onSignOut,
+                          onShowShortcuts: onShowShortcuts,
+                        ),
+                      ],
                     ),
-                    SidebarFooter(
-                      pendingCount: pendingCount,
-                      account: account,
-                      onSignOut: onSignOut,
-                      onShowShortcuts: onShowShortcuts,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

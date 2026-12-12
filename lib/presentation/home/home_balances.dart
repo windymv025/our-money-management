@@ -69,35 +69,33 @@ class HomeBalances extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final section in sections) ...[
-          AccountGroupHeader(
-            key: ValueKey('account-group-header-${section.key}'),
-            title: accountSectionTitle(l10n, section),
-            total: section.total,
-            language: language,
-            collapsed: collapsed(section),
-            onToggle: () => ref
-                .read(collapsedGroupsProvider.notifier)
-                .toggle(
-                  wide
-                      ? homeWideSectionKey(section.key)
-                      : homeSectionKey(section.key),
-                ),
-          ),
-          if (!collapsed(section)) ...[
-            AccountCardGrid(
-              columns: 1,
-              cards: [
-                for (final entry in section.entries)
-                  AccountCard(
-                    key: ValueKey('account-card-${entry.account.id}'),
-                    entry: entry,
-                    language: language,
-                    onTap: onTap == null ? null : () => onTap(entry),
+          AccountGroupList(
+            header: AccountGroupHeader(
+              key: ValueKey('account-group-header-${section.key}'),
+              title: accountSectionTitle(l10n, section),
+              total: section.total,
+              language: language,
+              collapsed: collapsed(section),
+              onToggle: () => ref
+                  .read(collapsedGroupsProvider.notifier)
+                  .toggle(
+                    wide
+                        ? homeWideSectionKey(section.key)
+                        : homeSectionKey(section.key),
                   ),
-              ],
             ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
+            collapsed: collapsed(section),
+            cards: [
+              for (final entry in section.entries)
+                AccountCard(
+                  key: ValueKey('account-card-${entry.account.id}'),
+                  entry: entry,
+                  language: language,
+                  onTap: onTap == null ? null : () => onTap(entry),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
         ],
         AccountTotalLine(total: layout.total, language: language),
         Align(

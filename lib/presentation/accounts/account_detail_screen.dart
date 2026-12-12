@@ -32,6 +32,8 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
@@ -931,7 +933,7 @@ class _RunningInstallments extends ConsumerWidget {
           const SizedBox(height: AppSpacing.spaceSm),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
+            child: TonalButton.icon(
               key: const ValueKey('account-detail-add-installment'),
               onPressed: () => unawaited(
                 pickAttachInstallmentExpense(context, ref, card: account),
@@ -956,35 +958,18 @@ class _ModeSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    return Semantics(
-      container: true,
+    return SegmentedControl<AccountDetailMode>(
+      key: const ValueKey('account-detail-mode'),
       label: l10n.accountDetailViewSwitcher,
-      child: SegmentedButton<AccountDetailMode>(
-        key: const ValueKey('account-detail-mode'),
-        showSelectedIcon: false,
-        style: SegmentedButton.styleFrom(
-          selectedBackgroundColor: colors.primary,
-          selectedForegroundColor: colors.onPrimary,
-          textStyle: AppTypography.labelMd,
-        ),
-        segments: [
-          for (final (value, label) in [
-            (AccountDetailMode.day, l10n.accountDetailViewDay),
-            (AccountDetailMode.month, l10n.accountDetailViewMonth),
-            (AccountDetailMode.year, l10n.accountDetailViewYear),
-          ])
-            ButtonSegment(
-              value: value,
-              label: Text(
-                label,
-                key: ValueKey('account-detail-mode-${value.name}'),
-              ),
-            ),
-        ],
-        selected: {mode},
-        onSelectionChanged: (selected) => onChanged(selected.first),
-      ),
+      keyPrefix: 'account-detail-mode',
+      values: AccountDetailMode.values,
+      selected: mode,
+      labelOf: (value) => switch (value) {
+        AccountDetailMode.day => l10n.accountDetailViewDay,
+        AccountDetailMode.month => l10n.accountDetailViewMonth,
+        AccountDetailMode.year => l10n.accountDetailViewYear,
+      },
+      onSelected: onChanged,
     );
   }
 }

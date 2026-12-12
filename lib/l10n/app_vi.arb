@@ -2937,6 +2937,10 @@
   "@transactionDetailTitle": {
     "description": "Title of the transaction details screen and side panel."
   },
+  "transactionDetailInfoTitle": "Thông tin",
+  "@transactionDetailInfoTitle": {
+    "description": "Title of the group of fields (account, date, note, tags, creator) in the transaction details."
+  },
   "transactionDetailKind": "Loại",
   "@transactionDetailKind": {
     "description": "Label of the kind of the transaction in the transaction details, and column heading of the book table."
@@ -8082,5 +8086,445 @@
   "settingsClearNoteSuggestionsConfirm": "Xoá gợi ý",
   "@settingsClearNoteSuggestionsConfirm": {
     "description": "Confirm button of the dialog that clears the user's note suggestions."
+  },
+  "settingsAiConnectionsRow": "Kết nối AI",
+  "@settingsAiConnectionsRow": {
+    "description": "Settings: row that opens S41, where members connect an AI such as Claude to the ledger."
+  },
+  "aiConnectionsTitle": "Kết nối AI",
+  "@aiConnectionsTitle": {
+    "description": "S41 title."
+  },
+  "aiConnectionsEnableLabel": "Cho phép kết nối AI trong Hộ",
+  "@aiConnectionsEnableLabel": {
+    "description": "S41: owner's switch that turns AI connections on for the household."
+  },
+  "aiConnectionsEnableHelper": "Khi bật, mỗi Thành viên có thể nối AI của mình để đọc sổ trong phạm vi người đó được thấy. Khi tắt, mọi kết nối của Hộ dừng ngay.",
+  "@aiConnectionsEnableHelper": {
+    "description": "S41: helper under the owner's switch."
+  },
+  "aiConnectionsOwnerOnly": "Chỉ Chủ hộ bật hoặc tắt được.",
+  "@aiConnectionsOwnerOnly": {
+    "description": "S41: line shown to members who are not the owner."
+  },
+  "aiConnectionsOffMessage": "Kết nối AI đang tắt trong Hộ này. Nhờ Chủ hộ bật để tạo mã kết nối.",
+  "@aiConnectionsOffMessage": {
+    "description": "S41: shown when AI connections are off."
+  },
+  "aiConnectionsCreate": "Tạo mã kết nối",
+  "@aiConnectionsCreate": {
+    "description": "S41: button that starts creating a connection code."
+  },
+  "aiConnectionsListHeading": "Kết nối của bạn",
+  "@aiConnectionsListHeading": {
+    "description": "S41: heading of the list of the member's live connection codes."
+  },
+  "aiConnectionsEmpty": "Bạn chưa có kết nối nào.",
+  "@aiConnectionsEmpty": {
+    "description": "S41: empty list."
+  },
+  "aiConnectionsLoading": "Đang tải kết nối…",
+  "@aiConnectionsLoading": {
+    "description": "S41: shown while the list loads."
+  },
+  "aiConnectionsRetry": "Thử lại",
+  "@aiConnectionsRetry": {
+    "description": "S41: button that loads the list again after an error."
+  },
+  "aiConnectionsExpires": "Hết hạn {date}",
+  "@aiConnectionsExpires": {
+    "description": "S41: when a connection code stops working.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionsLastUsed": "Dùng lần cuối {date}",
+  "@aiConnectionsLastUsed": {
+    "description": "S41: when an AI last used a connection code.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionsNeverUsed": "Chưa dùng",
+  "@aiConnectionsNeverUsed": {
+    "description": "S41: a connection code no AI has used yet."
+  },
+  "aiConnectionsRevoke": "Thu hồi",
+  "@aiConnectionsRevoke": {
+    "description": "S41: button that revokes a connection code."
+  },
+  "aiConnectionsRevokeTitle": "Thu hồi kết nối này?",
+  "@aiConnectionsRevokeTitle": {
+    "description": "S41: title of the confirmation dialog of a revoke."
+  },
+  "aiConnectionsRevokeMessage": "AI dùng mã này sẽ không đọc được sổ nữa. Việc này không hoàn tác được.",
+  "@aiConnectionsRevokeMessage": {
+    "description": "S41: body of the confirmation dialog of a revoke."
+  },
+  "aiConnectionsConsentTitle": "Dữ liệu sổ đi tới nhà cung cấp AI",
+  "@aiConnectionsConsentTitle": {
+    "description": "S41: title of the consent dialog before the first code."
+  },
+  "aiConnectionsConsentBody": "Khi bạn nối một AI (ví dụ Claude), dữ liệu sổ mà bạn được thấy (Tài khoản tiền, Danh mục, Giao dịch, kể cả ghi chú) sẽ được gửi tới nhà cung cấp AI do bạn chọn, theo chính sách của họ. OurMoney không kiểm soát dữ liệu sau khi đã gửi. Bạn có thể thu hồi kết nối bất cứ lúc nào.",
+  "@aiConnectionsConsentBody": {
+    "description": "S41: body of the consent dialog before the first code."
+  },
+  "aiConnectionsConsentAccept": "Đồng ý và tiếp tục",
+  "@aiConnectionsConsentAccept": {
+    "description": "S41: button of the consent dialog."
+  },
+  "aiConnectionsNameTitle": "Tạo mã kết nối",
+  "@aiConnectionsNameTitle": {
+    "description": "S41: title of the sheet where the member names the code and picks its lifetime."
+  },
+  "aiConnectionsNameLabel": "Tên kết nối",
+  "@aiConnectionsNameLabel": {
+    "description": "S41: label of the name field."
+  },
+  "aiConnectionsNameHint": "Claude trên laptop",
+  "@aiConnectionsNameHint": {
+    "description": "S41: example name."
+  },
+  "aiConnectionsLifetimeLabel": "Hạn dùng",
+  "@aiConnectionsLifetimeLabel": {
+    "description": "S41: label of the lifetime choice."
+  },
+  "aiConnectionsLifetimeDays": "{count} ngày",
+  "@aiConnectionsLifetimeDays": {
+    "description": "S41: one lifetime choice.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiConnectionsCreateConfirm": "Tạo mã",
+  "@aiConnectionsCreateConfirm": {
+    "description": "S41: button that creates the code."
+  },
+  "aiConnectionsLimitReached": "Bạn đã có tối đa 5 kết nối còn hiệu lực. Thu hồi một kết nối rồi tạo lại.",
+  "@aiConnectionsLimitReached": {
+    "description": "S41: shown when the server refuses a sixth code."
+  },
+  "aiConnectionsRevealTitle": "Mã kết nối của bạn",
+  "@aiConnectionsRevealTitle": {
+    "description": "S41: title of token-reveal."
+  },
+  "aiConnectionsRevealWarning": "Mã chỉ hiện một lần. Đóng cửa sổ này là không xem lại được. Đừng chia sẻ mã cho ai.",
+  "@aiConnectionsRevealWarning": {
+    "description": "S41: warning in token-reveal."
+  },
+  "aiConnectionsCopy": "Sao chép",
+  "@aiConnectionsCopy": {
+    "description": "S41: button that copies the code or a command."
+  },
+  "aiConnectionsCopied": "Đã sao chép",
+  "@aiConnectionsCopied": {
+    "description": "S41: snackbar after copying."
+  },
+  "aiConnectionsClaudeCodeHeading": "Claude Code",
+  "@aiConnectionsClaudeCodeHeading": {
+    "description": "S41: heading of the Claude Code instructions."
+  },
+  "aiConnectionsClaudeCodeHelp": "Chạy lệnh này trong terminal:",
+  "@aiConnectionsClaudeCodeHelp": {
+    "description": "S41: line above the Claude Code command."
+  },
+  "aiConnectionsClaudeDesktopHeading": "Claude Desktop",
+  "@aiConnectionsClaudeDesktopHeading": {
+    "description": "S41: heading of the Claude Desktop instructions."
+  },
+  "aiConnectionsClaudeDesktopHelp": "Thêm vào tệp claude_desktop_config.json, mục mcpServers:",
+  "@aiConnectionsClaudeDesktopHelp": {
+    "description": "S41: line above the Claude Desktop settings."
+  },
+  "aiConnectionsDone": "Xong",
+  "@aiConnectionsDone": {
+    "description": "S41: button that closes token-reveal."
+  },
+  "proposalBannerCount": "{count, plural, other{{count} đề xuất từ AI đang chờ}}",
+  "@proposalBannerCount": {
+    "description": "Home: banner that opens S42; count is the number of pending proposals.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalsTitle": "Đề xuất từ AI",
+  "@proposalsTitle": {
+    "description": "S42 title."
+  },
+  "proposalsRowLabel": "Đề xuất từ AI",
+  "@proposalsRowLabel": {
+    "description": "S41: row that opens S42."
+  },
+  "proposalsEmpty": "Không có đề xuất nào đang chờ.",
+  "@proposalsEmpty": {
+    "description": "S42: empty state."
+  },
+  "proposalActionCreate": "Thêm",
+  "@proposalActionCreate": {
+    "description": "S42: action of a proposal that adds a transaction."
+  },
+  "proposalActionEdit": "Sửa",
+  "@proposalActionEdit": {
+    "description": "S42: action of a proposal that edits a transaction."
+  },
+  "proposalActionDelete": "Xoá",
+  "@proposalActionDelete": {
+    "description": "S42: action of a proposal that deletes a transaction."
+  },
+  "proposalSource": "{app} · {time}",
+  "@proposalSource": {
+    "description": "S42: the AI app that proposed and when.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalSourceUnknownApp": "Ứng dụng AI",
+  "@proposalSourceUnknownApp": {
+    "description": "S42: name shown when the proposal has no app name."
+  },
+  "proposalConfirm": "Xác nhận",
+  "@proposalConfirm": {
+    "description": "S42: button that applies a proposal to the book."
+  },
+  "proposalDismiss": "Bỏ",
+  "@proposalDismiss": {
+    "description": "S42: button that drops a proposal."
+  },
+  "proposalEditFields": "Sửa trước khi lưu",
+  "@proposalEditFields": {
+    "description": "S42: button that opens the sheet to edit the proposed values."
+  },
+  "proposalConfirmAll": "Xác nhận tất cả",
+  "@proposalConfirmAll": {
+    "description": "S42: button that applies every proposal without a warning."
+  },
+  "proposalReviewed": "Tôi đã xem lại",
+  "@proposalReviewed": {
+    "description": "S42: button that unlocks Confirm on a card with a warning."
+  },
+  "proposalChangedWarning": "Giao dịch này đã được sửa sau khi AI đề xuất. Xem lại bản hiện tại trước khi xác nhận.",
+  "@proposalChangedWarning": {
+    "description": "S42: warning of a card whose target changed."
+  },
+  "proposalCurrentLabel": "Hiện tại",
+  "@proposalCurrentLabel": {
+    "description": "S42: label of the current values of the target."
+  },
+  "proposalBlockTargetGone": "Giao dịch này đã bị xoá, không áp dụng được.",
+  "@proposalBlockTargetGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockNoPermission": "Bạn không còn quyền ghi hoặc sửa giao dịch này.",
+  "@proposalBlockNoPermission": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockAccountGone": "Tài khoản tiền trong đề xuất không còn dùng được.",
+  "@proposalBlockAccountGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockCategoryGone": "Danh mục trong đề xuất không còn dùng được.",
+  "@proposalBlockCategoryGone": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalBlockInvalid": "Đề xuất này không hợp lệ.",
+  "@proposalBlockInvalid": {
+    "description": "S42: reason a card only offers Dismiss."
+  },
+  "proposalDismissedSnack": "Đã bỏ đề xuất",
+  "@proposalDismissedSnack": {
+    "description": "S42: snackbar after Dismiss, with Undo for 5 seconds."
+  },
+  "proposalUndo": "Hoàn tác",
+  "@proposalUndo": {
+    "description": "S42: snackbar action that brings a dismissed card back."
+  },
+  "proposalSaved": "Đã lưu",
+  "@proposalSaved": {
+    "description": "S42: snackbar after a proposal is confirmed."
+  },
+  "proposalConfirmAllDone": "Đã lưu {count} đề xuất.",
+  "@proposalConfirmAllDone": {
+    "description": "S42: snackbar after Confirm all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalConfirmAllPartial": "Đã lưu {done} đề xuất, còn {skipped} đề xuất chưa áp.",
+  "@proposalConfirmAllPartial": {
+    "description": "S42: snackbar after Confirm all when some cards were skipped.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalEditTitle": "Sửa đề xuất",
+  "@proposalEditTitle": {
+    "description": "S42: title of the sheet that edits the proposed values."
+  },
+  "proposalEditDone": "Xong",
+  "@proposalEditDone": {
+    "description": "S42: button that closes the edit sheet."
+  },
+  "proposalAmountInvalid": "Số tiền không hợp lệ",
+  "@proposalAmountInvalid": {
+    "description": "S42: error of the amount field."
+  },
+  "proposalDeleteSummary": "Xoá giao dịch này",
+  "@proposalDeleteSummary": {
+    "description": "S42: line of a delete proposal."
+  },
+  "editHistoryViaAi": "{action} (qua AI)",
+  "@editHistoryViaAi": {
+    "description": "Edit history: heading of a change confirmed from an AI proposal.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionsOauthLabel": "claude.ai",
+  "@aiConnectionsOauthLabel": {
+    "description": "S41: label of a connection made from claude.ai with OAuth."
+  },
+  "mcpAuthorizeTitle": "Kết nối ứng dụng AI",
+  "@mcpAuthorizeTitle": {
+    "description": "S43: title of the page that asks to allow an AI app."
+  },
+  "mcpAuthorizeLoading": "Đang tải yêu cầu…",
+  "@mcpAuthorizeLoading": {
+    "description": "S43: shown while the request loads."
+  },
+  "mcpAuthorizeIntro": "{app} muốn kết nối với sổ OurMoney của bạn.",
+  "@mcpAuthorizeIntro": {
+    "description": "S43: who asks; app is the self-declared name of the AI app.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAuthorizeRedirect": "Sau khi chọn, bạn được chuyển về {host}.",
+  "@mcpAuthorizeRedirect": {
+    "description": "S43: the domain the browser returns to.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAuthorizeHouseholdLabel": "Hộ",
+  "@mcpAuthorizeHouseholdLabel": {
+    "description": "S43: label of the household picker."
+  },
+  "mcpAuthorizePermissionsHeading": "Ứng dụng này sẽ có thể",
+  "@mcpAuthorizePermissionsHeading": {
+    "description": "S43: heading of the permission list."
+  },
+  "mcpAuthorizeScopeRead": "Đọc sổ trong phạm vi bạn xem được",
+  "@mcpAuthorizeScopeRead": {
+    "description": "S43: the read permission."
+  },
+  "mcpAuthorizeScopePropose": "Đề xuất thay đổi, bạn xác nhận trong OurMoney",
+  "@mcpAuthorizeScopePropose": {
+    "description": "S43: the propose permission."
+  },
+  "mcpAuthorizeWarning": "Chỉ cho phép nếu bạn vừa bấm kết nối từ ứng dụng AI của mình.",
+  "@mcpAuthorizeWarning": {
+    "description": "S43: warning above the buttons."
+  },
+  "mcpAuthorizeAllow": "Cho phép",
+  "@mcpAuthorizeAllow": {
+    "description": "S43: button that allows the connection."
+  },
+  "mcpAuthorizeDeny": "Từ chối",
+  "@mcpAuthorizeDeny": {
+    "description": "S43: button that denies the connection."
+  },
+  "mcpAuthorizeDisabled": "Kết nối AI đang tắt trong Hộ này. Nhờ Chủ hộ bật rồi thử lại.",
+  "@mcpAuthorizeDisabled": {
+    "description": "S43: the chosen household has AI connections off."
+  },
+  "mcpAuthorizeNoHousehold": "Bạn chưa ở trong Hộ nào. Hãy tạo hoặc tham gia một Hộ trước.",
+  "@mcpAuthorizeNoHousehold": {
+    "description": "S43: the user has no household."
+  },
+  "mcpAuthorizeExpired": "Yêu cầu này đã hết hạn hoặc đã được dùng. Hãy bắt đầu kết nối lại từ ứng dụng AI.",
+  "@mcpAuthorizeExpired": {
+    "description": "S43: the request is gone."
+  },
+  "mcpAuthorizeDoneAllowed": "Đã cho phép. Quay lại ứng dụng AI của bạn.",
+  "@mcpAuthorizeDoneAllowed": {
+    "description": "S43: shown after Allow."
+  },
+  "mcpAuthorizeDoneDenied": "Bạn đã từ chối kết nối.",
+  "@mcpAuthorizeDoneDenied": {
+    "description": "S43: shown after Deny."
+  },
+  "mcpAuthorizeOpenApp": "Mở ứng dụng AI",
+  "@mcpAuthorizeOpenApp": {
+    "description": "S43: button that opens the redirect link again."
+  },
+  "mcpAuthorizeGoHome": "Về OurMoney",
+  "@mcpAuthorizeGoHome": {
+    "description": "S43: button that leaves the page."
+  },
+  "segmentedControlSelectedSpoken": "{name}, đã chọn, {index} trên {count}",
+  "@segmentedControlSelectedSpoken": {
+    "description": "What a screen reader says for the selected segment of a segmented control.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "segmentedControlItemSpoken": "{name}, {index} trên {count}",
+  "@segmentedControlItemSpoken": {
+    "description": "What a screen reader says for a segment that is not selected.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "dangerZoneTitle": "Vùng nguy hiểm",
+  "householdSettingsPeriodGroup": "Kỳ và tuần",
+  "@householdSettingsPeriodGroup": {"description": "Group title on S23: period start day and first day of the week."},
+  "householdSettingsBookGroup": "Ghi sổ",
+  "@householdSettingsBookGroup": {"description": "Group title on S23: subcategories and carry-over."},
+  "householdSettingsCurrencyGroup": "Tiền tệ",
+  "@householdSettingsCurrencyGroup": {"description": "Group title on S23: main and secondary currencies."},
+  "@dangerZoneTitle": {
+    "description": "Title of the last group of a screen that holds destructive actions."
+  },
+  "dangerZoneLeaveHouseholdConsequence": "Bạn mất quyền xem sổ của Hộ này. Quỹ riêng của bạn ở đây bị xoá.",
+  "@dangerZoneLeaveHouseholdConsequence": {
+    "description": "One-line consequence under Leave household in the danger zone."
+  },
+  "dangerZoneDeleteHouseholdConsequence": "Xoá Hộ và toàn bộ dữ liệu của mọi Thành viên. Không hoàn tác được.",
+  "@dangerZoneDeleteHouseholdConsequence": {
+    "description": "One-line consequence under Delete household in the danger zone."
+  },
+  "dangerZoneDeleteAccountConsequence": "Xoá hẳn tài khoản đăng nhập và dữ liệu của bạn. Không hoàn tác được.",
+  "@dangerZoneDeleteAccountConsequence": {
+    "description": "One-line consequence under Delete account in the danger zone."
   }
 }

@@ -14,6 +14,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 
 import '../../support/fake_auth_service.dart';
@@ -90,9 +91,9 @@ void main() {
 
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(recordKind))
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(recordKind))
           .selected,
-      {TransactionKind.expense},
+      TransactionKind.expense,
     );
     expect(find.text(vi.recordDateYesterday('10:16')), findsOneWidget);
     expect(_fieldValue(tester, recordAccount), 'Ví');

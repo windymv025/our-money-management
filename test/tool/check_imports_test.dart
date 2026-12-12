@@ -196,6 +196,26 @@ const bad = Icon(Icons.home);
     expect(out.toString(), contains('never Flutter Icons.*'));
   });
 
+  test('fails on OutlinedButton in lib/presentation/ but not on tonal '
+      'buttons, theme data or comments', () {
+    writeFile('lib/presentation/a.dart', '''
+// OutlinedButton in a comment is fine.
+const ok = TonalButton(onPressed: null, child: Text('a'));
+const alsoOk = OutlinedButtonThemeData();
+const bad = OutlinedButton(onPressed: null, child: Text('a'));
+const alsoBad = OutlinedButton.icon(onPressed: null, label: Text('a'));
+''');
+    writeFile('lib/data/b.dart', 'const fine = OutlinedButton();');
+    final out = StringBuffer();
+
+    expect(findViolations(root).map((v) => v.toString()), [
+      'lib/presentation/a.dart:4: uses OutlinedButton (use TonalButton)',
+      'lib/presentation/a.dart:5: uses OutlinedButton (use TonalButton)',
+    ]);
+    expect(runCheck(root, out), isNot(0));
+    expect(out.toString(), contains('never an OutlinedButton'));
+  });
+
   test('the real project passes', () {
     expect(findViolations(Directory.current), isEmpty);
   });

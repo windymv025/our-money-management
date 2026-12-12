@@ -18,6 +18,7 @@ import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/presentation/theme/hero_gradient.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
 /// The name of [theme] in the language of [l10n].
@@ -198,7 +199,6 @@ class _ColorThemeTile extends StatelessWidget {
                             for (final color in [
                               swatches.primary,
                               swatches.primaryContainer,
-                              swatches.surface,
                             ])
                               Padding(
                                 padding: const EdgeInsetsDirectional.only(
@@ -213,6 +213,7 @@ class _ColorThemeTile extends StatelessWidget {
                                   child: const SizedBox.square(dimension: 24),
                                 ),
                               ),
+                            HeroSwatch(scheme: theme.scheme),
                             const Spacer(),
                             if (selected)
                               Icon(

@@ -21,6 +21,7 @@ import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
@@ -28,6 +29,7 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
 
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
@@ -117,10 +119,10 @@ void main() {
     expect(find.byType(AppBottomNav), findsNothing);
     expect(find.byType(WriteAccessGate), findsOneWidget);
     expect(find.byType(AmountKeypad), findsOneWidget);
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
+    expect(kind.selected, TransactionKind.expense);
     double top(Key key) => tester.getTopLeft(find.byKey(key)).dy;
     final order = [
       recordKind,
@@ -268,10 +270,10 @@ void main() {
     expect(find.text(vi.homeQuickRecordHeading), findsOneWidget);
     await tapShown(tester, find.byKey(quickIncome));
 
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.income});
+    expect(kind.selected, TransactionKind.income);
     await tapShown(tester, find.byKey(recordCategory));
     expect(find.text('Lương'), findsOneWidget);
     expect(find.text('Ăn uống'), findsNothing);
@@ -828,10 +830,10 @@ void main() {
     tester,
   ) async {
     await pumpRecord(tester, server, location: '/transaction/new/gift');
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
+    expect(kind.selected, TransactionKind.expense);
   });
 
   testWidgets('from 175% text, "Lưu" drops the amount but still reads it', (
@@ -866,6 +868,53 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$locale');
     }
     expect(en.recordFormTitle, isNotEmpty);
+  });
+
+  testWidgets('S11: the kind is a segmented control above one white card '
+      'that holds the fields in their fixed order (Story 19.4)', (
+    tester,
+  ) async {
+    seedLastUsed(server, walletId);
+    await pumpRecord(tester, server);
+    await openWithFab(tester);
+
+    expect(find.byType(SegmentedControl<TransactionKind>), findsOneWidget);
+    final card = find.byKey(const ValueKey('record-form-fields-card'));
+    expect(card, findsOneWidget);
+    for (final key in const [
+      'record-form-amount',
+      'record-form-category',
+      'record-form-account',
+    ]) {
+      expect(
+        find.descendant(of: card, matching: find.byKey(ValueKey(key))),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    // The kind is outside the card, above it; fields stack, never side by
+    // side.
+    expect(
+      find.descendant(of: card, matching: find.byKey(recordKind)),
+      findsNothing,
+    );
+    final tops = [
+      for (final key in const [
+        'record-form-amount',
+        'record-form-category',
+        'record-form-account',
+      ])
+        tester.getTopLeft(find.byKey(ValueKey(key))).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(tops.toSet(), hasLength(3));
+    expect(
+      tester.getTopLeft(find.byKey(recordKind)).dy,
+      lessThan(tester.getTopLeft(card).dy),
+    );
+    final decoration =
+        tester.widget<DecoratedBox>(card).decoration as BoxDecoration;
+    expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
   });
 
   testWidgets('S11 compact light golden: an expense filled in', (tester) async {

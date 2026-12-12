@@ -16,6 +16,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
+import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
@@ -24,6 +25,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -301,6 +303,15 @@ void bootstrap(
             householdSettingsRepositoryProvider.overrideWithValue(
               householdSettings ??
                   FirestoreHouseholdSettingsRepository(reporter: errorReporter),
+            ),
+            aiConnectionsRepositoryProvider.overrideWithValue(
+              FirestoreAiConnectionsRepository(
+                reporter: errorReporter,
+                connectivity: connectivityService,
+              ),
+            ),
+            proposalRepositoryProvider.overrideWithValue(
+              FirestoreProposalRepository(reporter: errorReporter),
             ),
             currencyRatesRepositoryProvider.overrideWithValue(
               currencyRates ??

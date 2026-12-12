@@ -25,6 +25,7 @@ import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/proposals/proposal_banner.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -197,7 +198,9 @@ class HomeBody extends ConsumerWidget {
         income: totals.income,
         expense: totals.expense,
       ),
-      // Below the Period card, above "Ghi nhanh" (Story 12.9, UX-DR448).
+      // Below the Period card: the proposals waiting (Story 14.4), then the
+      // announcement, above "Ghi nhanh" (Story 12.9, UX-DR448).
+      const ProposalBanner(),
       const AnnouncementBanner(),
       if (current.can(HouseholdPermission.recordTransactions)) ...[
         const SizedBox(height: _sectionGap),
@@ -390,7 +393,7 @@ class _RecentTransactionsList extends ConsumerWidget {
   }
 }
 
-/// A Home section heading (`label-lg`, `on-surface`).
+/// A Home section heading (DESIGN `group-title`, Calm Layers).
 class _SectionHeading extends StatelessWidget {
   const new(this.text);
 
@@ -401,7 +404,9 @@ class _SectionHeading extends StatelessWidget {
     header: true,
     child: Text(
       text,
-      style: AppTypography.labelLg.copyWith(color: context.appColors.onSurface),
+      style: AppTypography.groupTitle.copyWith(
+        color: context.appColors.groupTitle,
+      ),
     ),
   );
 }

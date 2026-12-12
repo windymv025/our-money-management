@@ -28,21 +28,19 @@ void main() {
     expect(button['transferIcon'], 'swap_horiz');
     expect(button['primaryBackground'], '{colors.primary}');
     expect(button['primaryForeground'], '{colors.on-primary}');
-    expect(button['secondaryStyle'], '{components.button-secondary}');
+    expect(button['secondaryStyle'], '{components.button-tonal}');
     expect(button['focus'], '{components.focus-ring}');
     expect(button['focusBackground'], 'none');
   });
 
-  test('button-secondary', () {
-    final button = component('button-secondary');
-    expect(button['background'], 'transparent');
+  test('button-tonal replaces the outlined button-secondary', () {
+    expect(components.containsKey('button-secondary'), isFalse);
+    final button = component('button-tonal');
+    expect(button['background'], '{colors.primary}');
+    expect(button['backgroundOpacity'], 0.10);
     expect(button['foreground'], '{colors.primary}');
-    expect(button['border'], '{colors.outline}');
-    expect(
-      parsePx(button['borderWidth']),
-      RecordButtonTokens.secondaryBorderWidth,
-    );
-    expect(button['radius'], '{rounded.lg}');
+    expect(button['border'], 'none');
+    expect(button['radius'], '{rounded.md}');
     expect(parsePx(button['minHeight']), RecordButtonTokens.minHeight);
   });
 
@@ -61,7 +59,7 @@ void main() {
 
   test('book-header-actions', () {
     final actions = component('book-header-actions');
-    expect(actions['transferStyle'], '{components.button-secondary}');
+    expect(actions['transferStyle'], '{components.button-tonal}');
     expect(actions['transferIcon'], 'swap_horiz');
     expect(actions['newTransactionBackground'], '{colors.primary}');
     expect(actions['newTransactionForeground'], '{colors.on-primary}');

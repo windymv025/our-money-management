@@ -7,6 +7,14 @@
         { "fieldPath": "household_id", "order": "ASCENDING" },
         { "fieldPath": "last_used_at", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "expires_at", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [

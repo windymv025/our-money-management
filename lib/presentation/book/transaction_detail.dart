@@ -28,10 +28,18 @@ import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/edit_history_section.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/categories/category_icons.dart';
+import 'package:our_money/presentation/common/bottom_action_bar.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
+import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
@@ -73,18 +81,64 @@ class TransactionDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) => DestinationPage(
     destination: tab,
     title: AppLocalizations.of(context).transactionDetailTitle,
-    actions: [
-      TransactionDetailActions(
-        transactionId: transactionId,
-        onClose: (result) => context.pop(result),
-      ),
-    ],
-    body: (context, padding) => TransactionDetailView(
+    actions: [TransactionDetailActions(transactionId: transactionId)],
+    body: (context, padding) => _TransactionDetailBody(
       transactionId: transactionId,
       padding: padding,
       onClose: (result) => context.pop(result),
     ),
   );
+}
+
+/// The body of the S12 route: [TransactionDetailView] over the
+/// [TransactionDetailBottomBar]. While the bar shows, it already keeps clear
+/// of the bottom navigation, so the content does not leave room for it too.
+class _TransactionDetailBody extends ConsumerWidget {
+  const new({
+    required this.transactionId,
+    required this.padding,
+    required this.onClose,
+  });
+
+  final String transactionId;
+  final EdgeInsets padding;
+  final void Function(TransactionDetailResult? result) onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showsBar = canChangeTransactionNow(ref, transactionId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: TransactionDetailView(
+            transactionId: transactionId,
+            padding: showsBar ? padding.copyWith(bottom: 0) : padding,
+            onClose: onClose,
+          ),
+        ),
+        TransactionDetailBottomBar(
+          transactionId: transactionId,
+          onClose: onClose,
+        ),
+      ],
+    );
+  }
+}
+
+/// Whether the signed-in member may record and change transaction
+/// [transactionId] now, so S12 shows its bottom bar.
+bool canChangeTransactionNow(WidgetRef ref, String transactionId) {
+  final ledgerState = ref.watch(ledgerStateProvider);
+  final uid = ref.watch(ledgerScopeProvider)?.uid;
+  final canRecord =
+      shownHouseholdOf(ref.watch(currentHouseholdProvider))
+          ?.can(HouseholdPermission.recordTransactions) ??
+      false;
+  if (isLedgerLoading(ledgerState) || !canRecord || uid == null) return false;
+  final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
+  final entry = bookEntryOf(snapshot, transactionId);
+  return entry != null && canChangeTransaction(entry.transaction, uid);
 }
 
 /// The content of S12 (UX-DR151) for transaction [transactionId], read from
@@ -438,21 +492,47 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: BookAmount(
-              entry: entry,
-              language: language,
-              style: AppTypography.currencyDisplay,
-              alignment: CrossAxisAlignment.start,
+          HeroCard.transaction(
+            key: const ValueKey('transaction-detail-hero'),
+            icon: _HeroGlyph(
+              transaction: transaction,
+              name: labels.categoryIconNameOf(transaction),
+              iconKey: labels.categoryIconKeyOf(transaction),
             ),
-          ),
-          const SizedBox(height: AppSpacing.spaceXs),
-          Text(
-            labels.kindOf(transaction),
-            style: AppTypography.labelLg.copyWith(
-              color: colors.onSurfaceVariant,
+            eyebrow: switch (labels.categoryOf(transaction)) {
+              final category? => '${labels.kindOf(transaction)} · $category',
+              null => labels.kindOf(transaction),
+            },
+            figure: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HeroFigure(
+                  formatSignedMoney(
+                    transaction.amount,
+                    amountToneOfTransaction(transaction),
+                    language,
+                  ),
+                  semanticLabel: amountSpokenLabel(
+                    l10n,
+                    language,
+                    transaction.amount,
+                    amountToneOfTransaction(transaction),
+                  ),
+                ),
+                if (fee != null)
+                  HeroEyebrow(
+                    l10n.bookRowFee(
+                      formatSignedMoney(
+                        fee.amount,
+                        AmountTone.expense,
+                        language,
+                      ),
+                    ),
+                  ),
+              ],
             ),
+            caption: when,
           ),
           if (tags.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceSm),
@@ -478,10 +558,11 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
             ),
           ],
           const SizedBox(height: AppSpacing.spaceLg),
-          for (final (index, field) in fields.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
-            field,
-          ],
+          GroupedListSection(
+            key: const ValueKey('transaction-detail-info'),
+            title: l10n.transactionDetailInfoTitle,
+            rows: fields,
+          ),
           if (snapshot.attachmentsOf(transaction.id) case final photos
               when photos.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceMd),
@@ -533,7 +614,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               children: [
                 if (canChange) ...[
                   if (canAttachInstallment(snapshot, transaction.id))
-                    OutlinedButton.icon(
+                    TonalButton.icon(
                       key: const ValueKey('transaction-detail-add-installment'),
                       onPressed: () => unawaited(
                         attachInstallmentFlow(
@@ -547,7 +628,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                     ),
                 ],
                 if (transaction is Transfer && repinTo.isNotEmpty)
-                  OutlinedButton.icon(
+                  TonalButton.icon(
                     key: const ValueKey('transaction-detail-repin'),
                     onPressed: () =>
                         unawaited(_repin(transaction, repinTo, pinnedFundId)),
@@ -563,24 +644,89 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
   }
 }
 
-/// The buttons of the top bar of S12 (Story 4.17, UX-DR438): "Sửa Giao
-/// dịch" (`edit`, S11 editing it, [openEditForm]) then "Xoá Giao dịch"
-/// (`delete`), as icon buttons with a tooltip and a screen reader label; "Sao
-/// chép Giao dịch" (`content_copy`, Story 11.1) comes first and opens a menu
-/// "Giữ ngày gốc" / "Lấy hôm nay" ([openCopyForm]).
+/// The button of the top bar of S12 (Story 4.17, UX-DR438, Story 19.4): "Sao
+/// chép Giao dịch" (`content_copy`, Story 11.1), an icon button with a
+/// tooltip and a screen reader label that opens a menu "Giữ ngày gốc" /
+/// "Lấy hôm nay" ([openCopyForm]). "Sửa" and "Xoá" moved to the
+/// [TransactionDetailBottomBar].
 ///
-/// Only for a member who may record transactions: "Sửa" and "Xoá" only when
-/// they may change this one too ([canChangeTransaction]); "Sao chép" even
-/// when they may not (another member's private fund), but never for a
-/// transfer fee or a balance adjustment. A viewer gets nothing, not even a
+/// Only for a member who may record transactions, even when they may not
+/// change this one (another member's private fund), but never for a transfer
+/// fee or a balance adjustment. A viewer gets nothing, not even a gap, and a
+/// change of role shows at once.
+class TransactionDetailActions extends ConsumerWidget {
+  /// Creates the button of transaction [transactionId]; [onClose] is kept
+  /// for the callers that pass it and is not used.
+  const new({super.key, required this.transactionId, this.onClose});
+
+  /// The ID of the transaction shown.
+  final String transactionId;
+
+  /// Closes S12 with a result (not used by the copy button).
+  final void Function(TransactionDetailResult? result)? onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final ledgerState = ref.watch(ledgerStateProvider);
+    final canRecord =
+        shownHouseholdOf(ref.watch(currentHouseholdProvider))
+            ?.can(HouseholdPermission.recordTransactions) ??
+        false;
+    if (isLedgerLoading(ledgerState) || !canRecord) {
+      return const SizedBox.shrink();
+    }
+    final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
+    final entry = bookEntryOf(snapshot, transactionId);
+    if (entry == null) return const SizedBox.shrink();
+    // A fee and a balance adjustment are never copied (Story 11.1).
+    final canCopy = switch (entry.transaction.origin) {
+      TransactionOrigin.fee || TransactionOrigin.adjustment => false,
+      _ => true,
+    };
+    if (!canCopy) return const SizedBox.shrink();
+    return PopupMenuButton<bool>(
+      key: const ValueKey('transaction-detail-copy'),
+      tooltip: l10n.transactionDetailCopy,
+      icon: const Icon(Symbols.content_copy_rounded),
+      onSelected: (keepDate) => unawaited(
+        openCopyForm(
+          context,
+          transactionId: entry.transaction.id,
+          keepDate: keepDate,
+        ),
+      ),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          key: const ValueKey('transaction-copy-keep-date'),
+          value: true,
+          child: Text(l10n.transactionCopyKeepDate),
+        ),
+        PopupMenuItem(
+          key: const ValueKey('transaction-copy-today'),
+          value: false,
+          child: Text(l10n.transactionCopyToday),
+        ),
+      ],
+    );
+  }
+}
+
+/// The `bottom-action-bar` of S12 (Story 19.4, UX-DR492): "Xoá" (a
+/// `DangerTonalButton`, read "Xoá Giao dịch", key `transaction-detail-delete`)
+/// first and "Sửa Giao dịch" (the primary button, key
+/// `transaction-detail-edit`) last, so the focus goes Xoá, then Sửa. "Sửa"
+/// opens S11 editing it ([openEditForm]). "Xoá" asks "Xoá Giao dịch này?"
+/// ("Huỷ" first and focused), soft-deletes it (a transfer with its fee), calls
+/// [onClose] with [TransactionDetailResult.deleted] and says "Đã chuyển Giao
+/// dịch vào Thùng rác."; a failure shows in a snackbar and S12 stays.
+///
+/// Only for a member who may record transactions and may change this one
+/// ([canChangeTransaction]); otherwise there is no bar at all, not even a
 /// gap, and a change of role shows at once.
-/// "Xoá" asks "Xoá Giao dịch này?" ("Huỷ" first and focused), soft-deletes it
-/// (a transfer with its fee), calls [onClose] with
-/// [TransactionDetailResult.deleted] and says "Đã chuyển Giao dịch vào Thùng
-/// rác."; a failure shows in a snackbar and S12 stays.
-class TransactionDetailActions extends ConsumerStatefulWidget {
-  /// Creates the buttons of transaction [transactionId]; [onClose] closes
-  /// S12 with a result.
+class TransactionDetailBottomBar extends ConsumerStatefulWidget {
+  /// Creates the bar of transaction [transactionId]; [onClose] closes S12
+  /// with a result.
   const new({super.key, required this.transactionId, required this.onClose});
 
   /// The ID of the transaction shown.
@@ -590,12 +736,12 @@ class TransactionDetailActions extends ConsumerStatefulWidget {
   final void Function(TransactionDetailResult? result) onClose;
 
   @override
-  ConsumerState<TransactionDetailActions> createState() =>
-      _TransactionDetailActionsState();
+  ConsumerState<TransactionDetailBottomBar> createState() =>
+      _TransactionDetailBottomBarState();
 }
 
-class _TransactionDetailActionsState
-    extends ConsumerState<TransactionDetailActions> {
+class _TransactionDetailBottomBarState
+    extends ConsumerState<TransactionDetailBottomBar> {
   final FocusNode _editFocus = FocusNode(debugLabel: 'TransactionDetail edit');
   bool _deleting = false;
 
@@ -678,84 +824,89 @@ class _TransactionDetailActionsState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ledgerState = ref.watch(ledgerStateProvider);
-    final uid = ref.watch(ledgerScopeProvider)?.uid;
-    final canRecord =
-        shownHouseholdOf(ref.watch(currentHouseholdProvider))
-            ?.can(HouseholdPermission.recordTransactions) ??
-        false;
-    if (isLedgerLoading(ledgerState) || !canRecord || uid == null) {
+    if (!canChangeTransactionNow(ref, widget.transactionId)) {
       return const SizedBox.shrink();
     }
-    final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
-    final entry = bookEntryOf(snapshot, widget.transactionId);
-    if (entry == null) return const SizedBox.shrink();
-    final canChange = canChangeTransaction(entry.transaction, uid);
-    // A fee and a balance adjustment are never copied (Story 11.1).
-    final canCopy = switch (entry.transaction.origin) {
-      TransactionOrigin.fee || TransactionOrigin.adjustment => false,
-      _ => true,
-    };
-    if (!canChange && !canCopy) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (canCopy)
-          PopupMenuButton<bool>(
-            key: const ValueKey('transaction-detail-copy'),
-            tooltip: l10n.transactionDetailCopy,
-            enabled: !_deleting,
-            icon: const Icon(Symbols.content_copy_rounded),
-            onSelected: (keepDate) => unawaited(
-              openCopyForm(
-                context,
-                transactionId: entry.transaction.id,
-                keepDate: keepDate,
+    final snapshot = ref.watch(ledgerStateProvider).value!.snapshot;
+    final entry = bookEntryOf(snapshot, widget.transactionId)!;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        BottomActionBarTokens.stackAtScale;
+    return BottomActionBar(
+      start: DangerTonalButton(
+        key: const ValueKey('transaction-detail-delete'),
+        semanticLabel: l10n.transactionDetailDelete,
+        expand: stacked,
+        onPressed: _deleting ? null : () => unawaited(_delete(entry)),
+        child: Text(l10n.commonDelete),
+      ),
+      end: FilledButton(
+        key: const ValueKey('transaction-detail-edit'),
+        focusNode: _editFocus,
+        onPressed: _deleting
+            ? null
+            : () => unawaited(
+                openEditForm(
+                  context,
+                  transactionId: entry.transaction.id,
+                  returnFocus: _editFocus,
+                ),
               ),
-            ),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                key: const ValueKey('transaction-copy-keep-date'),
-                value: true,
-                child: Text(l10n.transactionCopyKeepDate),
-              ),
-              PopupMenuItem(
-                key: const ValueKey('transaction-copy-today'),
-                value: false,
-                child: Text(l10n.transactionCopyToday),
-              ),
-            ],
-          ),
-        if (canChange) ...[
-          IconButton(
-            key: const ValueKey('transaction-detail-edit'),
-            focusNode: _editFocus,
-            tooltip: l10n.transactionDetailEdit,
-            onPressed: _deleting
-                ? null
-                : () => unawaited(
-                    openEditForm(
-                      context,
-                      transactionId: entry.transaction.id,
-                      returnFocus: _editFocus,
-                    ),
-                  ),
-            icon: const Icon(Symbols.edit_rounded),
-          ),
-          IconButton(
-            key: const ValueKey('transaction-detail-delete'),
-            tooltip: l10n.transactionDetailDelete,
-            onPressed: _deleting ? null : () => unawaited(_delete(entry)),
-            icon: const Icon(Symbols.delete_rounded),
-          ),
-        ],
-      ],
+        child: Text(l10n.transactionDetailEdit),
+      ),
+    );
+  }
+}
+
+/// The glyph of the category (or the transfer) on the icon tile of the hero
+/// card of S12, in white.
+/// The padding of a row of the "Thông tin" group.
+const EdgeInsets _fieldPadding = EdgeInsets.symmetric(
+  horizontal: AppSpacing.spaceMd,
+  vertical: AppSpacing.spaceSmMd,
+);
+
+class _HeroGlyph extends StatelessWidget {
+  const new({
+    required this.transaction,
+    required this.name,
+    required this.iconKey,
+  });
+
+  final Transaction transaction;
+  final String? name;
+  final String? iconKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = this.name?.trim();
+    final entry = name == null ? null : categoryIconOf(iconKey);
+    if (transaction is Transfer || name == null) {
+      return const Icon(
+        Symbols.swap_horiz_rounded,
+        weight: 400,
+        size: transferIconGlyphSize,
+      );
+    }
+    if (entry != null) {
+      return DuotoneIcon(
+        entry.glyph,
+        size: categoryGlyphSize,
+        color: heroForeground,
+        secondaryColor: heroForeground,
+      );
+    }
+    return Text(
+      name.isEmpty ? '' : name.characters.first.toUpperCase(),
+      textScaler: TextScaler.noScaling,
+      style: AppTypography.labelLg.copyWith(color: heroForeground),
     );
   }
 }
 
 /// One field of S12: [label] (`label-md`, `on-surface-variant`) over
-/// [value] (`body-lg`), read as one node "label, value".
+/// [value] (`body-lg`), read as one node "label, value". It is a row of the
+/// "Thông tin" group.
 class _DetailField extends StatelessWidget {
   const new({required this.label, required this.value});
 
@@ -769,20 +920,23 @@ class _DetailField extends StatelessWidget {
       container: true,
       label: AppLocalizations.of(context).recordFieldSemantics(label, value),
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.labelMd.copyWith(
-              color: colors.onSurfaceVariant,
+      child: Padding(
+        padding: _fieldPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: AppTypography.labelMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
-          Text(
-            value,
-            style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-          ),
-        ],
+            Text(
+              value,
+              style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -812,44 +966,47 @@ class _TagsField extends StatelessWidget {
         names.join(bookSpokenSeparator),
       ),
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.recordTags,
-            style: AppTypography.labelMd.copyWith(
-              color: colors.onSurfaceVariant,
+      child: Padding(
+        padding: _fieldPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.recordTags,
+              style: AppTypography.labelMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.spaceXs),
-          Wrap(
-            spacing: AppSpacing.spaceSm,
-            runSpacing: AppSpacing.spaceXs,
-            children: [
-              for (final name in names)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHigh,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(AppRadius.full),
+            const SizedBox(height: AppSpacing.spaceXs),
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceXs,
+              children: [
+                for (final name in names)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(AppRadius.full),
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.spaceXs,
-                      horizontal: AppSpacing.spaceSmMd,
-                    ),
-                    child: Text(
-                      name,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.spaceXs,
+                        horizontal: AppSpacing.spaceSmMd,
+                      ),
+                      child: Text(
+                        name,
+                        style: AppTypography.labelLg.copyWith(
+                          color: colors.onSurface,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

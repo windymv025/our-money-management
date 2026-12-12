@@ -31,7 +31,7 @@ void main() {
     expect(tile['gap'], '{spacing.space-sm}');
     expect(parsePx(spacing['space-sm']), AppSpacing.spaceSm);
     expect(tile['radius'], '{rounded.lg}');
-    expect(tile['background'], 'transparent');
+    expect(tile['background'], '{colors.surface-container-lowest}');
     expect(tile['border'], '{colors.outline-variant}');
     expect(parsePx(tile['borderWidth']), QuickEntryTileTokens.borderWidth);
     expect(tile['labelTypography'], '{typography.label-lg}');
@@ -88,7 +88,7 @@ void main() {
             final colors = base
                 .withColorScheme(colorSchemeFor(theme.scheme, brightness))
                 .withIncomeExpenseTones(dark ? pair.dark : pair.light);
-            final page = colors.surface;
+            final page = colors.surfaceContainerLowest;
             final tint = dark
                 ? QuickEntryTileTokens.tintOpacityDark
                 : QuickEntryTileTokens.tintOpacity;

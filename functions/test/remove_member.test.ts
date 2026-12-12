@@ -162,7 +162,7 @@ describe('removeMember', () => {
         const previous = (await memberOf(seeded.hid, target))!;
         const previousMembership = (await membershipOf(seeded.hid, membershipId))!;
         const zonesBefore = await zonesOf(seeded);
-        assert.equal(zonesBefore[name]!.length, 8);
+        assert.equal(zonesBefore[name]!.length, 9);
 
         assert.deepEqual(await remove(seeded, owner, target), {});
 
