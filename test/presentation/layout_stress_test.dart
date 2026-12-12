@@ -1465,6 +1465,8 @@ void main() {
             await tester.pumpAndSettle();
             final switcher = find.byKey(ValueKey('account-detail-mode-$mode'));
             await tester.ensureVisible(switcher);
+            // ensureVisible puts it at the very top, under the top bar.
+            await tester.drag(list.first, const Offset(0, 150));
             await tester.pumpAndSettle();
             await tester.tap(switcher);
             await tester.pumpAndSettle();

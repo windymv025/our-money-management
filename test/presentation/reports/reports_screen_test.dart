@@ -247,7 +247,14 @@ void main() {
     expect(xs, orderedEquals([...xs]..sort()));
     expect(
       tester.getSemantics(tabs.first),
-      isSemantics(label: vi.reportsBreakdownCategory, isSelected: true),
+      isSemantics(
+        label: vi.segmentedControlSelectedSpoken(
+          vi.reportsBreakdownCategory,
+          1,
+          tabs.length,
+        ),
+        isSelected: true,
+      ),
     );
     for (final (index, label) in [
       vi.reportsBreakdownAccount,
@@ -257,7 +264,7 @@ void main() {
       expect(
         tester.getSemantics(tabs[index + 1]),
         isSemantics(
-          label: label,
+          label: vi.segmentedControlItemSpoken(label, index + 2, tabs.length),
           isButton: true,
           isSelected: false,
           hasTapAction: true,

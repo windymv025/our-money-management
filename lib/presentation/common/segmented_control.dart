@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -115,13 +117,28 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>> {
       if (index < 0 || index >= _keys.length) return;
       final context = _keys[index].currentContext;
       if (context == null || !_scroll.hasClients) return;
-      Scrollable.ensureVisible(
-        context,
-        duration: animate && !reduceMotionOf(this.context)
-            ? SegmentedControlTokens.slideDuration
-            : Duration.zero,
-        alignment: 0.5,
-      );
+      // Only this strip scrolls: Scrollable.ensureVisible would also move the
+      // page that holds it.
+      final box = context.findRenderObject();
+      if (box == null) return;
+      final viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport == null) return;
+      final position = _scroll.position;
+      final target = viewport
+          .getOffsetToReveal(box, 0.5)
+          .offset
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      if (animate && !reduceMotionOf(this.context)) {
+        unawaited(
+          position.animateTo(
+            target,
+            duration: SegmentedControlTokens.slideDuration,
+            curve: Curves.easeInOut,
+          ),
+        );
+      } else {
+        position.jumpTo(target);
+      }
     });
   }
 
