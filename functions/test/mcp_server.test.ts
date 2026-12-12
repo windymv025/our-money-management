@@ -612,7 +612,10 @@ describe('mcp endpoint', () => {
       assert.equal(row.command, 'propose_transaction');
       assert.equal(row.uid, seeded.uids.editor);
       assert.deepEqual(row.target_ids, [receipt.proposal_id, tokens.editor!.id]);
-      const text = JSON.stringify(row) + JSON.stringify(logs);
+      // Ids and timestamps are random digits that can contain '45000' by chance, so leave them out.
+      const withoutNoise = (_key: string, value: unknown) =>
+        value instanceof Timestamp || (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(value)) ? undefined : value;
+      const text = JSON.stringify(row, withoutNoise) + JSON.stringify(logs, withoutNoise);
       for (const secret of ['45000', 'phở bò', 'Ví']) assert.equal(text.includes(secret), false, secret);
     });
 
