@@ -132,6 +132,10 @@ import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/events/deleted_events_screen.dart';
+import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -1139,6 +1143,11 @@ void main() {
     // colour, a text); the card is in the list and the document
     // `day_notes/{id}` is on the server; it ends on the hub.
     await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.2: Hộ và Cài đặt › Đám tiệc: the owner creates an event on
+    // S50, opens S49, edits, deletes and restores it; it ends on the hub.
+    await _events(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -11801,6 +11810,175 @@ Future<void> _desktopKeyboard(
   );
 
   tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.2: Hộ và Cài đặt › Đám tiệc: S48 is empty, the owner creates an
+/// event on S50 (the document `events/{id}` is on the server and the row is
+/// in "Sắp tới"), opens S49, edits the name, deletes the event (a soft delete
+/// on the server) and restores it from "Đám tiệc đã xoá". The event is
+/// deleted again at the end, so later steps see the book as it was. Ends on
+/// the hub.
+Future<void> _events(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  Future<Map<String, Map<String, Object?>>> serverEventWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'events', 1);
+      final found = docs.where(test);
+      if (found.isNotEmpty) return found.first;
+      if (DateTime.now().isAfter(deadline)) {
+        fail('The event never matched on the server');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  String stringOf(Map<String, Map<String, Object?>> doc, String field) =>
+      '${doc[field]?['stringValue']}';
+
+  // 1. Hộ › Đám tiệc: no event yet.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navEvents),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  expect(router.state.uri.path, AppRoutes.events);
+  expect(find.text(l10n.eventsEmptyTitle), findsOneWidget);
+  await takeScreenshot(binding, tester, '48a-events-empty');
+
+  // 2. "Tạo Đám tiệc": the name, then Lưu; the row is in "Sắp tới".
+  await _tap(tester, find.byKey(const ValueKey('events-create')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  expect(find.text(l10n.eventsFormNewTitle), findsOneWidget);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-name')),
+    'Đám cưới E2E',
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-venue')),
+    'Nhà hàng E2E',
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '48b-event-form');
+  await _tap(tester, find.byKey(const ValueKey('event-form-save')));
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  final created = store.current.snapshot.events.singleWhere(
+    (event) => event.deletedAt == null,
+  );
+  final row = find.byKey(ValueKey('events-row-${created.id}'));
+  await _pumpUntilFound(tester, row);
+  expect(find.text(l10n.eventsGroupUpcoming), findsWidgets);
+  final stored = await serverEventWhere(
+    (doc) => stringOf(doc, 'id') == created.id,
+  );
+  expect(stringOf(stored, 'name'), 'Đám cưới E2E');
+  expect(stringOf(stored, 'venue'), 'Nhà hàng E2E');
+  expect(stringOf(stored, 'status'), 'planned');
+  expect(stringOf(stored, 'write_op'), 'create');
+  expect(stringOf(stored, 'created_by'), uid);
+
+  // 3. A tap on the row opens S49 with the three tabs.
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(router.state.uri.path, AppRoutes.eventDetail(created.id));
+  expect(find.text(l10n.eventsTabOverview), findsOneWidget);
+  expect(find.text(l10n.eventsTabCosts), findsOneWidget);
+  expect(find.text(l10n.eventsTabGuests), findsOneWidget);
+  await takeScreenshot(binding, tester, '48c-event-detail');
+
+  // 4. ⋮ › Sửa: the name changes; the server has the new name.
+  await _tap(tester, find.byKey(const ValueKey('event-detail-more')));
+  await _tap(tester, find.byKey(const ValueKey('event-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  expect(find.text(l10n.eventsFormEditTitle), findsOneWidget);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-name')),
+    'Đám cưới E2E (sửa)',
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('event-form-save')));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  final edited = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        stringOf(doc, 'name') == 'Đám cưới E2E (sửa)',
+  );
+  expect(stringOf(edited, 'write_op'), 'update');
+
+  // 5. S50 › "Xoá Đám tiệc" asks first; confirmed, S48 is empty and the
+  // server has `deleted_at`.
+  await _tap(tester, find.byKey(const ValueKey('event-detail-more')));
+  await _tap(tester, find.byKey(const ValueKey('event-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('event-form-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.eventsDeleteTitle));
+  await takeScreenshot(binding, tester, '48d-event-delete');
+  await _tap(tester, find.byKey(const ValueKey('event-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+  expect(find.text(l10n.eventsEmptyTitle), findsOneWidget);
+  final deleted = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        (doc['deleted_at']?.containsKey('timestampValue') ?? false),
+  );
+  expect(stringOf(deleted, 'write_op'), 'delete');
+
+  // 6. ⋮ › "Đám tiệc đã xoá" › Khôi phục: the row is back on S48.
+  await _tap(tester, find.byKey(const ValueKey('events-more')));
+  await _tap(tester, find.byKey(const ValueKey('events-menu-deleted')));
+  await _pumpUntilFound(tester, find.byType(DeletedEventsScreen));
+  final restore = find.byKey(ValueKey('deleted-event-restore-${created.id}'));
+  await _pumpUntilFound(tester, restore);
+  await takeScreenshot(binding, tester, '48e-events-deleted');
+  await _tap(tester, restore);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-restored-snackbar')),
+  );
+  final restored = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        stringOf(doc, 'write_op') == 'restore',
+  );
+  expect(restored['deleted_at']?.containsKey('timestampValue'), isNot(true));
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, row);
+
+  // The event goes again, so the later steps see the book as it was.
+  final writer = container.read(ledgerWriterProvider)!;
+  final live = store.current.snapshot.event(created.id)!;
+  final result = await writer.write([
+    LedgerOperation(EventChange.delete(live)),
+  ]);
+  expect(result.isOk, isTrue);
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+
+  // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

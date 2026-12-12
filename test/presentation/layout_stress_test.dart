@@ -1887,11 +1887,11 @@ void main() {
           });
         }
 
-        testWidgets('the hub has seven rows and no bottom bar '
+        testWidgets('the hub has eight rows and no bottom bar '
             '(Story 4.19)', (tester) async {
           await pumpAt(tester, location: '/household');
           expect(find.byType(AppBottomNav), findsNothing);
-          expect(find.byType(HubLinkRow), findsNWidgets(7));
+          expect(find.byType(HubLinkRow), findsNWidgets(8));
         });
       });
     }

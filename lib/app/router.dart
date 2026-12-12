@@ -36,6 +36,10 @@ import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
+import 'package:our_money/presentation/events/deleted_events_screen.dart';
+import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -475,6 +479,30 @@ abstract final class AppRoutes {
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
+  /// The events (S48, Story 15.2), under the household.
+  static final String events = AppDestination.events.path;
+
+  /// Path parameter of the event ID of S49 under [events].
+  static const String eventIdParameter = 'eventId';
+
+  /// The location of S49 (the event detail) for event [id]:
+  /// `/household/events/<id>`.
+  static String eventDetail(String id) => '$events/${Uri.encodeComponent(id)}';
+
+  /// The route of the event form (S50) for a new event: a root route,
+  /// outside the shell.
+  static const String newEvent = '/events/new';
+
+  /// The route of the deleted events: a root route, outside the shell.
+  static const String deletedEvents = '/events/deleted';
+
+  /// The route of the event form (S50) for an existing event.
+  static const String editEventPath = '/events/edit/:$eventIdParameter';
+
+  /// The location of the event form for event [id]: `/events/edit/<id>`.
+  static String editEvent(String id) =>
+      '/events/edit/${Uri.encodeComponent(id)}';
+
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
   /// and the edits it did not keep. A root route, outside the shell: Home
   /// opens it on every window size.
@@ -656,6 +684,17 @@ List<RouteBase> appRoutes() => [
       ruleId: state.pathParameters[AppRoutes.recurringIdParameter],
     ),
   ),
+  GoRoute(path: AppRoutes.newEvent, builder: (_, _) => const EventFormScreen()),
+  GoRoute(
+    path: AppRoutes.deletedEvents,
+    builder: (_, _) => const DeletedEventsScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.editEventPath,
+    builder: (_, state) => EventFormScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter],
+    ),
+  ),
   GoRoute(
     path: AppRoutes.newDayNotePath,
     builder: (_, state) => DayNoteFormScreen(
@@ -794,6 +833,11 @@ List<RouteBase> appRoutes() => [
                     destination: child,
                     body: templatesBody,
                   ),
+                  AppDestination.events => DestinationPage(
+                    destination: child,
+                    body: eventsBody,
+                    actions: const [EventsMoreMenu()],
+                  ),
                   AppDestination.recurring => DestinationPage(
                     destination: child,
                     body: recurringBody,
@@ -824,6 +868,14 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.importFileSegment,
                       builder: (_, _) => const ImportScreen(),
+                    ),
+                  if (child == AppDestination.events)
+                    GoRoute(
+                      path: ':${AppRoutes.eventIdParameter}',
+                      builder: (_, state) => EventDetailScreen(
+                        eventId:
+                            state.pathParameters[AppRoutes.eventIdParameter]!,
+                      ),
                     ),
                   if (child == AppDestination.householdMembers)
                     GoRoute(
