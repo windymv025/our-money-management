@@ -191,6 +191,23 @@ development_status:
   14-5-kết-nối-từ-claude-ai-bằng-oauth: done
   epic-14-retrospective: optional
 
+  epic-15: backlog
+  15-1-dữ-liệu-đám-tiệc-khách-mời-và-liên-kết-giao-dịch: backlog
+  15-2-tạo-sửa-và-xem-danh-sách-đám-tiệc: backlog
+  15-3-gắn-khoản-thu-chi-vào-đám-tiệc: backlog
+  15-4-khách-mời-và-tiền-mừng: backlog
+  15-5-tổng-kết-đối-chiếu-tiền-mừng-và-biểu-đồ-của-một-đám-tiệc: backlog
+  15-6-nhập-và-xuất-excel-cho-đám-tiệc: backlog
+  epic-15-retrospective: optional
+
+  epic-16: backlog
+  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: backlog
+  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: backlog
+  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: backlog
+  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: backlog
+  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: backlog
+  epic-16-retrospective: optional
+
   epic-19: in-progress
   19-1-token-calm-layers-chủ-đề-chỉ-đổi-màu-nhấn-và-font-inter: done
   19-2-thành-phần-dùng-chung-calm-layers: done

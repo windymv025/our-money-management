@@ -23,6 +23,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Sources, in precedence order when they disagree (under `_bmad-output/planning-artifacts/`): `prds/prd-our-money-management-2026-11-24/prd.md` → `architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md` → `ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md` and `DESIGN.md` → mockups. The spine overrides the PRD addendum and `docs/tong-quan-ky-thuat.md` on technical points.
 - Stories: `_bmad-output/planning-artifacts/epics.md`; status: `_bmad-output/implementation-artifacts/sprint-status.yaml`.
 - Before editing `lib/domain/ledger/`, `lib/data/firestore/`, `firestore.rules`, `storage.rules` or `functions/`, read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22.
+- Also read AD-30 before editing `lib/domain/events/`, and AD-10 and AD-31 before editing `lib/domain/money/` or `functions/src/market-prices/`.
 
 ## Running and verifying
 
@@ -44,7 +45,8 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Only `lib/data/` and `lib/services/impl/` import Firebase, AdMob or RevenueCat SDKs; `domain/` is pure Dart and returns `Result<T, Failure>` instead of throwing.
 - All ledger writes go from a use case through `LedgerWriter`; screens read the household's single `LedgerStore`, never their own Firestore query.
 - Icons come from `material_symbols_icons` (`Symbols.<name>_rounded`); the theme sets weight 300 and fill 0, a selected nav item passes `fill: 1`. Never Flutter `Icons.*` in `lib/` (`tool/check_imports.dart` fails on it). The one exception is category icons: Phosphor duotone through `DuotoneIcon` and the catalog in `lib/presentation/categories/category_icons.dart`.
-- Money is a signed integer in the currency's minor unit plus an ISO 4217 code, never `double`; FX rates are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` function.
+- Money is a signed integer in the currency's minor unit plus a currency code, never `double`. The code is ISO 4217 or a gold code `XAU-<CHI|LUONG|GRAM>-<uuid v7>` (spine AD-31); minor digits come from the code, only in `domain/money/`. FX rates and gold prices are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by `domain/money/` functions.
+- Market prices (`market_prices/latest`) are suggestions only: a household's current rate changes only by the owner's Apply or auto-apply setting (read through `effectiveRate`), and stored transactions never change.
 - Group by `occurred_on` (`YYYY-MM-DD`); `occurred_at` is for sorting only, never for deriving the date.
 - Never store derived values (balances, totals, net worth, carry-over); compute them in pure `domain/` functions and decide visibility and balance effect only via `ledgerVisibility` / `balanceContribution`.
 - IDs are app-generated UUID v7 strings (UUID v5 only in the AD-7 cases), never Firestore auto-IDs or document references.
@@ -52,7 +54,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - `households/{hid}/private/{membership_id}/…` is readable by that membership only, with no exception for the owner; only `LedgerWriter` picks the zone and sets the `pf:` alias.
 - Analytics, push, logs and error reports never carry amounts, notes, or account, category or fund names.
 - Use Firestore `limit` only on non-ledger queries; never truncate data that feeds `LedgerStore`.
-- Code, comments, identifiers and tests use plain, common English; UI strings go only through ARB (`vi`, `en`). Terms: Hộ = household, Thành viên = member, Chủ hộ = owner, Tài khoản tiền = account, Quỹ chung/riêng = shared/private fund, Giao dịch = transaction, Thu/Chi/Chuyển khoản = income/expense/transfer, Danh mục = category, Kỳ = period, Ngân sách = budget, Sổ = book, Định kỳ = recurring, Trả góp = installment.
+- Code, comments, identifiers and tests use plain, common English; UI strings go only through ARB (`vi`, `en`). Terms: Hộ = household, Thành viên = member, Chủ hộ = owner, Tài khoản tiền = account, Quỹ chung/riêng = shared/private fund, Giao dịch = transaction, Thu/Chi/Chuyển khoản = income/expense/transfer, Danh mục = category, Kỳ = period, Ngân sách = budget, Sổ = book, Định kỳ = recurring, Trả góp = installment, Đám tiệc = event, Khách mời = guest, Tiền mừng = gift money, Tài khoản vàng = gold account, Loại vàng = gold type, Giá quy đổi = conversion price, Giá thị trường = market price.
 - Money Manager parity: for shared features, an explicit PRD statement wins; otherwise match Money Manager Android 4.13.3. Never "fix" the PRD's intentional differences, and never apply parity to OurMoney-only parts (household, roles, private funds, plans, AI).
 - Story keys in `sprint-status.yaml` keep Vietnamese diacritics; after editing `epics.md`, rerun `bmad-sprint-planning` instead of hand-editing keys.
 
