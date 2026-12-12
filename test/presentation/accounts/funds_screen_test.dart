@@ -725,13 +725,15 @@ void main() {
     expect(_card('F1'), findsOneWidget);
   });
 
-  group('columns by window class', () {
-    for (final (size, columns) in [
-      (compactSize, 1),
-      (const Size(700, 900), 2),
-      (const Size(1280, 900), 3),
+  group('one grouped list column on every window class', () {
+    for (final size in [
+      compactSize,
+      const Size(700, 900),
+      const Size(1280, 900),
     ]) {
-      testWidgets('${size.width}: $columns per row', (tester) async {
+      testWidgets('${size.width}: one fund per row, in a 680 column', (
+        tester,
+      ) async {
         final server = MemoryLedgerServer();
         for (final (i, id) in ['a', 'b', 'c', 'd'].indexed) {
           seedAccount(
@@ -740,12 +742,14 @@ void main() {
           );
         }
         await _pump(tester, server, size: size);
-        final top = tester.getTopLeft(_card('a')).dy;
-        final sameRow = [
+        final lefts = {
           for (final id in ['a', 'b', 'c', 'd'])
-            if (tester.getTopLeft(_card(id)).dy == top) id,
-        ];
-        expect(sameRow, hasLength(columns));
+            tester.getTopLeft(_card(id)).dx,
+        };
+        expect(lefts, hasLength(1));
+        for (final id in ['a', 'b', 'c', 'd']) {
+          expect(tester.getSize(_card(id)).width, lessThanOrEqualTo(680));
+        }
       });
     }
   });

@@ -79,7 +79,8 @@ class _QuickRecordPanelState extends State<QuickRecordPanel> {
 
 /// One DESIGN `quick-entry-tile`: a button with a round icon and the name of
 /// [kind]. Chi has a solid `expense` circle and a tinted tile and border, Thu
-/// a light `income` circle, Chuyển a light `primary` circle. On a compact or
+/// a light `income` circle, Chuyển a light `primary` circle, all on a white
+/// card (Calm Layers). On a compact or
 /// medium window the circle is above a short label; with [wide] (an expanded
 /// window) it is left of the full label. Screen readers read "Ghi khoản chi",
 /// "Ghi khoản thu", "Ghi Chuyển khoản" as a button; the tile has no selected
@@ -185,58 +186,71 @@ class QuickEntryTile extends StatelessWidget {
       label: semanticLabel,
       child: FocusRing(
         borderRadius: _radius,
-        child: Material(
-          color: expense
-              ? colors.expense.withValues(
-                  alpha: dark
-                      ? QuickEntryTileTokens.expenseTileBackgroundOpacityDark
-                      : QuickEntryTileTokens.expenseTileBackgroundOpacity,
-                )
-              : Colors.transparent,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            focusNode: focusNode,
-            customBorder: shape,
-            focusColor: Colors.transparent,
-            hoverColor: labelColor.withValues(
-              alpha: QuickEntryTileTokens.hoverOpacity,
-            ),
-            highlightColor: labelColor.withValues(
-              alpha: QuickEntryTileTokens.pressedOpacity,
-            ),
-            splashColor: labelColor.withValues(
-              alpha: QuickEntryTileTokens.pressedOpacity,
-            ),
-            child: ExcludeSemantics(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: wide
-                      ? QuickEntryTileTokens.expandedMinHeight
-                      : QuickEntryTileTokens.minHeight,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: wide ? AppSpacing.spaceMd : AppSpacing.spaceXs,
-                    vertical: AppSpacing.spaceSmMd,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: _radius,
+            boxShadow: context.appElevation.level1,
+          ),
+          child: Material(
+            // A white card (Calm Layers); Chi keeps its tint over the white.
+            color: expense
+                ? Color.alphaBlend(
+                    colors.expense.withValues(
+                      alpha: dark
+                          ? QuickEntryTileTokens
+                                .expenseTileBackgroundOpacityDark
+                          : QuickEntryTileTokens.expenseTileBackgroundOpacity,
+                    ),
+                    colors.surfaceContainerLowest,
+                  )
+                : colors.surfaceContainerLowest,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              focusNode: focusNode,
+              customBorder: shape,
+              focusColor: Colors.transparent,
+              hoverColor: labelColor.withValues(
+                alpha: QuickEntryTileTokens.hoverOpacity,
+              ),
+              highlightColor: labelColor.withValues(
+                alpha: QuickEntryTileTokens.pressedOpacity,
+              ),
+              splashColor: labelColor.withValues(
+                alpha: QuickEntryTileTokens.pressedOpacity,
+              ),
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: wide
+                        ? QuickEntryTileTokens.expandedMinHeight
+                        : QuickEntryTileTokens.minHeight,
                   ),
-                  child: wide
-                      ? Row(
-                          children: [
-                            iconCircle,
-                            const SizedBox(width: AppSpacing.spaceSm),
-                            Flexible(child: text),
-                          ],
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            iconCircle,
-                            const SizedBox(height: AppSpacing.spaceXs),
-                            text,
-                          ],
-                        ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: wide
+                          ? AppSpacing.spaceMd
+                          : AppSpacing.spaceXs,
+                      vertical: AppSpacing.spaceSmMd,
+                    ),
+                    child: wide
+                        ? Row(
+                            children: [
+                              iconCircle,
+                              const SizedBox(width: AppSpacing.spaceSm),
+                              Flexible(child: text),
+                            ],
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              iconCircle,
+                              const SizedBox(height: AppSpacing.spaceXs),
+                              text,
+                            ],
+                          ),
+                  ),
                 ),
               ),
             ),

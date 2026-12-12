@@ -2,7 +2,9 @@
 // may import the Firebase, Sentry, AdMob or RevenueCat SDKs, and
 // `lib/domain/` stays pure Dart (no Flutter, `material_ui` or `dart:ui`).
 // It also keeps the Flutter `Icons.*` set out of `lib/`: icons come from
-// `material_symbols_icons` (Story 4.8, UX-DR28).
+// `material_symbols_icons` (Story 4.8, UX-DR28), and `OutlinedButton` out of
+// `lib/presentation/`: a secondary action is a `TonalButton` (Story 19.2,
+// UX-DR487).
 //
 // Usage: dart run tool/check_imports.dart [project_root]
 // Exits with code 1 and lists every violation when one is found.
@@ -34,6 +36,16 @@ const String flutterIconsUse = 'Icons.';
 // `Icons.` as a whole word, so `Symbols.` and `MyIcons.` do not match.
 final RegExp _flutterIcons = RegExp(r'(?<![\w.])Icons\.[A-Za-z_]');
 
+/// Marks a use of `OutlinedButton`, in place of a package name.
+const String outlinedButtonUse = 'OutlinedButton';
+
+/// Folder where `OutlinedButton` is not used.
+const String presentationFolder = 'lib/presentation/';
+
+// `OutlinedButton` as a whole word, so `TonalButton` and
+// `OutlinedButtonThemeData` do not match.
+final RegExp _outlinedButton = RegExp(r'(?<![\w.])OutlinedButton(?!\w)');
+
 /// An SDK import in a file that may not import it, or a use of `Icons.*`.
 class ImportViolation {
   /// Creates a violation.
@@ -51,6 +63,7 @@ class ImportViolation {
   @override
   String toString() => switch (package) {
     flutterIconsUse => '$path:$line: uses Flutter Icons.*',
+    outlinedButtonUse => '$path:$line: uses OutlinedButton (use TonalButton)',
     _ when package.startsWith('dart:') => '$path:$line: imports $package',
     _ => '$path:$line: imports package:$package',
   };
@@ -105,6 +118,10 @@ List<ImportViolation> findViolations(Directory projectRoot) {
       if (_flutterIcons.hasMatch(lines[i])) {
         violations.add(ImportViolation(relative, i + 1, flutterIconsUse));
       }
+      if (relative.startsWith(presentationFolder) &&
+          _outlinedButton.hasMatch(lines[i])) {
+        violations.add(ImportViolation(relative, i + 1, outlinedButtonUse));
+      }
     }
   }
   return violations;
@@ -123,7 +140,8 @@ int runCheck(Directory projectRoot, StringSink out) {
     'Firebase, Sentry, AdMob or RevenueCat SDKs, and $domainFolder may not '
     'import '
     'Flutter, material_ui or dart:ui (AD-1), and icons come from '
-    'material_symbols_icons, never Flutter Icons.* (UX-DR28).',
+    'material_symbols_icons, never Flutter Icons.* (UX-DR28), and a secondary '
+    'action is a TonalButton, never an OutlinedButton (UX-DR487).',
   );
   violations.forEach(out.writeln);
   return 1;

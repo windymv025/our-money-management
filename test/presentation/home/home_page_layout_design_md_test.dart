@@ -30,9 +30,9 @@ void main() {
   test('page-layout gaps and section headings', () {
     expect(layout['columnGap'], '{spacing.space-lg}');
     expect(parsePx(spacing['space-lg']), AppSpacing.spaceLg);
-    expect(layout['sectionGap'], '{spacing.space-md}');
+    expect(layout['sectionGap'], '{spacing.space-lg}');
     expect(parsePx(spacing['space-md']), AppSpacing.spaceMd);
-    expect(layout['sectionHeadingTypography'], '{typography.label-lg}');
-    expect(layout['sectionHeadingColor'], '{colors.on-surface}');
+    expect(layout['sectionHeadingTypography'], '{typography.group-title}');
+    expect(layout['sectionHeadingColor'], '{colors.group-title}');
   });
 }

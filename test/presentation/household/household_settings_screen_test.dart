@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +56,50 @@ String _textOf(WidgetTester tester, Finder finder) =>
     tester.widget<Text>(finder).data!;
 
 void main() {
+  for (final (name, brightness, scale) in [
+    ('', Brightness.light, 1.0),
+    ('_dark', Brightness.dark, 1.0),
+    ('_200', Brightness.light, 2.0),
+  ]) {
+    testWidgets('S23 compact golden$name', (tester) async {
+      final households = FakeHouseholdRepository.owner(testHousehold());
+      await pumpShell(
+        tester,
+        location: _path,
+        brightness: brightness,
+        textScale: scale,
+        households: households,
+        householdSettings: FakeHouseholdSettingsRepository(households),
+      );
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/'
+          'household_settings_compact$name.png',
+        ),
+      );
+    }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
+  }
+
+  testWidgets('S23 expanded golden', (tester) async {
+    final households = FakeHouseholdRepository.owner(testHousehold());
+    await pumpShell(
+      tester,
+      location: _path,
+      size: expandedSize,
+      households: households,
+      householdSettings: FakeHouseholdSettingsRepository(households),
+    );
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/household_settings_expanded.png',
+      ),
+    );
+  }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
+
   late AppLocalizations vi;
   late AppLocalizations en;
 
@@ -90,6 +136,30 @@ void main() {
     );
     return (households, settings);
   }
+
+  testWidgets('S23 shows three groups, their titles are headings, and the '
+      'add-currency button is inside the Tiền tệ card', (tester) async {
+    await pump(tester);
+    for (final title in [
+      vi.householdSettingsPeriodGroup,
+      vi.householdSettingsBookGroup,
+      vi.householdSettingsCurrencyGroup,
+    ]) {
+      expect(find.text(title), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(title)),
+        matchesSemantics(label: title, isHeader: true),
+      );
+    }
+    final add = find.byKey(const ValueKey('household-settings-currency-add'));
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    expect(add, findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(vi.householdSettingsCurrencyGroup)).dy,
+      lessThan(tester.getTopLeft(add).dy),
+    );
+  });
 
   testWidgets('the owner turns "Danh mục con" off and on; the switch '
       'follows the household at once', (tester) async {

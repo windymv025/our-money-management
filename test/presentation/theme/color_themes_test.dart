@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 void main() {
   group('colorThemes', () {
@@ -109,16 +110,110 @@ void main() {
   });
 
   group('buildAppTheme with a colour theme', () {
-    test('takes the brand and surface colours from the theme', () {
+    test('takes the six accent colours from the theme', () {
       for (final brightness in Brightness.values) {
         final scheme = colorSchemeFor(FlexScheme.sakura, brightness);
         final theme = buildAppTheme(brightness, colorTheme: FlexScheme.sakura);
         final colors = theme.extension<AppColors>()!;
         expect(colors.primary, scheme.primary);
         expect(colors.onPrimary, scheme.onPrimary);
-        expect(colors.surface, scheme.surface);
+        expect(colors.primaryContainer, scheme.primaryContainer);
+        expect(colors.onPrimaryContainer, scheme.onPrimaryContainer);
+        expect(colors.primaryFixed, scheme.primaryFixed);
+        expect(colors.onPrimaryFixedVariant, scheme.onPrimaryFixedVariant);
         expect(theme.colorScheme.primary, scheme.primary);
-        expect(theme.scaffoldBackgroundColor, scheme.surface);
+        expect(theme.scaffoldBackgroundColor, colors.surface);
+      }
+    });
+
+    // Story 19.1 (UX-DR482): a theme changes the accent only. Every other
+    // token of AppColors, in all 11 themes, is the DESIGN frontmatter value.
+    test('every other colour is the fixed DESIGN token in all 11 themes', () {
+      const accent = {
+        'primary',
+        'on-primary',
+        'primary-container',
+        'on-primary-container',
+        'primary-fixed',
+        'on-primary-fixed-variant',
+      };
+      expect(colorThemes, hasLength(11));
+      for (final theme in colorThemes) {
+        for (final brightness in Brightness.values) {
+          final dark = brightness == Brightness.dark;
+          final base = dark ? AppColors.dark : AppColors.light;
+          final tokens = dark ? darkColorTokens : lightColorTokens;
+          final colors = buildAppTheme(
+            brightness,
+            colorTheme: theme.scheme,
+          ).extension<AppColors>()!;
+          for (final key in base.keys.where((key) => !accent.contains(key))) {
+            final token = tokens[dark ? '$key$darkTokenSuffix' : key];
+            expect(
+              colors[key],
+              token,
+              reason: '$key in ${theme.name} ${brightness.name}',
+            );
+          }
+        }
+      }
+    });
+
+    test('the ColorScheme surface, text and outline roles are the tokens', () {
+      for (final theme in colorThemes) {
+        for (final brightness in Brightness.values) {
+          final dark = brightness == Brightness.dark;
+          Color token(String key) => (dark
+              ? darkColorTokens
+              : lightColorTokens)[dark ? '$key$darkTokenSuffix' : key]!;
+          final scheme = colorSchemeFor(theme.scheme, brightness);
+          final reason = '${theme.name} ${brightness.name}';
+          expect(scheme.surface, token('surface'), reason: reason);
+          expect(
+            scheme.surfaceContainerLowest,
+            token('surface-container-lowest'),
+            reason: reason,
+          );
+          expect(
+            scheme.surfaceContainerLow,
+            token('surface-container-low'),
+            reason: reason,
+          );
+          expect(scheme.surfaceContainer, token('surface-container'));
+          expect(scheme.surfaceContainerHigh, token('surface-container-high'));
+          expect(
+            scheme.surfaceContainerHighest,
+            token('surface-container-highest'),
+          );
+          expect(scheme.onSurface, token('on-surface'), reason: reason);
+          expect(scheme.onSurfaceVariant, token('on-surface-variant'));
+          expect(scheme.outline, token('outline'), reason: reason);
+          expect(scheme.outlineVariant, token('outline-variant'));
+          expect(scheme.inverseSurface, token('inverse-surface'));
+          expect(scheme.onInverseSurface, token('inverse-on-surface'));
+        }
+      }
+    });
+
+    test('the default theme accent is the DESIGN reference value', () {
+      final light = colorSchemeFor(defaultColorScheme, Brightness.light);
+      final dark = colorSchemeFor(defaultColorScheme, Brightness.dark);
+      for (final (scheme, tokens, suffix) in [
+        (light, lightColorTokens, ''),
+        (dark, darkColorTokens, darkTokenSuffix),
+      ]) {
+        expect(scheme.primary, tokens['primary$suffix']);
+        expect(scheme.onPrimary, tokens['on-primary$suffix']);
+        expect(scheme.primaryContainer, tokens['primary-container$suffix']);
+        expect(
+          scheme.onPrimaryContainer,
+          tokens['on-primary-container$suffix'],
+        );
+        expect(scheme.primaryFixed, tokens['primary-fixed$suffix']);
+        expect(
+          scheme.onPrimaryFixedVariant,
+          tokens['on-primary-fixed-variant$suffix'],
+        );
       }
     });
 

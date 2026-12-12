@@ -25,8 +25,10 @@ import 'package:our_money/presentation/accounts/money_accounts_screen.dart'
     show DeletedAccountsEntry;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -206,75 +208,82 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
         top: padding.top + AppSpacing.spaceSmMd,
         bottom: padding.bottom + AppSpacing.spaceXl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AccountTotalLine(total: layout.total, language: language),
-          const SizedBox(height: AppSpacing.spaceSm),
-          if (layout.active.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceXs,
-                vertical: AppSpacing.spaceSm,
-              ),
-              child: Text(
-                l10n.fundsAllArchived,
-                key: const ValueKey('funds-all-archived'),
-                style: AppTypography.bodyMd.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            )
-          else
-            AccountCardGrid(
-              cards: [
-                for (final entry in layout.active)
-                  _card(entry, language, canManage: canManage(entry)),
-              ],
-            ),
-          if (archived != null) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            AccountGroupHeader(
-              key: ValueKey('account-group-header-${archived.key}'),
-              title: l10n.fundsArchivedSection(archived.entries.length),
-              total: archived.total,
-              language: language,
-              collapsed: isSectionCollapsed(archived.key, toggled),
-              onToggle: () => ref
-                  .read(collapsedGroupsProvider.notifier)
-                  .toggle(archived.key),
-            ),
-            if (!isSectionCollapsed(archived.key, toggled))
-              AccountCardGrid(
-                cards: [
-                  for (final entry in archived.entries)
-                    _card(
-                      entry,
-                      language,
-                      canManage: canManage(entry),
-                      action: canManage(entry)
-                          ? TextButton(
-                              key: ValueKey(
-                                'fund-unarchive-${entry.account.id}',
-                              ),
-                              onPressed: () => _unarchive(entry),
-                              child: Text(
-                                l10n.fundUnarchive,
-                                semanticsLabel: l10n.fundUnarchiveLabel(
-                                  entry.account.name,
-                                ),
-                              ),
-                            )
-                          : null,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AccountTotalLine(total: layout.total, language: language),
+              const SizedBox(height: AppSpacing.spaceSm),
+              if (layout.active.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceXs,
+                    vertical: AppSpacing.spaceSm,
+                  ),
+                  child: Text(
+                    l10n.fundsAllArchived,
+                    key: const ValueKey('funds-all-archived'),
+                    style: AppTypography.bodyMd.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
-                ],
-              ),
-          ],
-          if (deletedEntry != null) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            deletedEntry,
-          ],
-        ],
+                  ),
+                )
+              else
+                GroupedListSection(
+                  dividerInsetStart: accountRowDividerInset,
+                  rows: [
+                    for (final entry in layout.active)
+                      _card(entry, language, canManage: canManage(entry)),
+                  ],
+                ),
+              if (archived != null) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                AccountGroupList(
+                  header: AccountGroupHeader(
+                    key: ValueKey('account-group-header-${archived.key}'),
+                    title: l10n.fundsArchivedSection(archived.entries.length),
+                    total: archived.total,
+                    language: language,
+                    collapsed: isSectionCollapsed(archived.key, toggled),
+                    onToggle: () => ref
+                        .read(collapsedGroupsProvider.notifier)
+                        .toggle(archived.key),
+                  ),
+                  collapsed: isSectionCollapsed(archived.key, toggled),
+                  cards: [
+                    for (final entry in archived.entries)
+                      _card(
+                        entry,
+                        language,
+                        canManage: canManage(entry),
+                        action: canManage(entry)
+                            ? TextButton(
+                                key: ValueKey(
+                                  'fund-unarchive-${entry.account.id}',
+                                ),
+                                onPressed: () => _unarchive(entry),
+                                child: Text(
+                                  l10n.fundUnarchive,
+                                  semanticsLabel: l10n.fundUnarchiveLabel(
+                                    entry.account.name,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+              ],
+              if (deletedEntry != null) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                deletedEntry,
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

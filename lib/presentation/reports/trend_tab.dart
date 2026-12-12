@@ -213,6 +213,7 @@ class _TrendTabState extends ConsumerState<TrendTab> {
           decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
             borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+            border: Border.all(color: colors.outlineVariant),
             boxShadow: context.appElevation.level1,
           ),
           child: Padding(

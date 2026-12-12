@@ -140,10 +140,17 @@ void main() {
       expect(tester.getTopLeft(transfer).dy, tester.getTopLeft(created).dy);
       final colors = AppColors.defaultLight;
       expect(materialOf(tester, created).color, colors.primary);
-      expect(materialOf(tester, transfer).color, Colors.transparent);
+      // `button-tonal`: `primary` at 10% over the card, no border.
+      expect(
+        materialOf(tester, transfer).color,
+        Color.alphaBlend(
+          colors.primary.withValues(alpha: ButtonTonalTokens.backgroundOpacity),
+          colors.surfaceContainerLowest,
+        ),
+      );
       final side =
           (materialOf(tester, transfer).shape! as RoundedRectangleBorder).side;
-      expect(side.color, colors.outline);
+      expect(side, BorderSide.none);
       final transferIcon = tester.widget<Icon>(
         find.descendant(of: transfer, matching: find.byType(Icon)),
       );

@@ -36,24 +36,28 @@ class AppColors extends ThemeExtension<AppColors> {
     suffix: darkTokenSuffix,
   );
 
-  /// [light] with the brand and surface colours of the default colour theme
+  /// [light] with the accent colours of the default colour theme
   /// ([defaultColorScheme], deepBlue): what the app shows before the user
   /// chooses a theme.
   static final AppColors defaultLight = light.withColorScheme(
     colorSchemeFor(defaultColorScheme, Brightness.light),
   );
 
-  /// [dark] with the brand and surface colours of the default colour theme.
+  /// [dark] with the accent colours of the default colour theme.
   static final AppColors defaultDark = dark.withColorScheme(
     colorSchemeFor(defaultColorScheme, Brightness.dark),
   );
 
   final Map<String, Color> _colors;
 
-  /// These colours with the brand and surface tokens taken from [scheme], the
-  /// [ColorScheme] of the chosen colour theme (Story 1.11). The meaning
-  /// tokens (Income, Expense, Transfer, Pending, error, charts, scrim) and
-  /// `secondary` stay as they are.
+  /// These colours with the six accent tokens taken from [scheme], the
+  /// [ColorScheme] of the chosen colour theme (Story 1.11, Calm Layers). Only
+  /// `primary`, `on-primary`, `primary-container`, `on-primary-container`,
+  /// `primary-fixed` and `on-primary-fixed-variant` change with the theme;
+  /// every surface, text and outline token, the meaning tokens (Income,
+  /// Expense, Transfer, Pending, error, charts, scrim), `secondary`,
+  /// `on-surface-muted`, `group-title`, `danger-tonal`, `on-danger-tonal`
+  /// and `hero-accent` stay the fixed DESIGN tokens.
   AppColors withColorScheme(ColorScheme scheme) => copyWith(
     colors: {
       'primary': scheme.primary,
@@ -62,18 +66,6 @@ class AppColors extends ThemeExtension<AppColors> {
       'on-primary-container': scheme.onPrimaryContainer,
       'primary-fixed': scheme.primaryFixed,
       'on-primary-fixed-variant': scheme.onPrimaryFixedVariant,
-      'surface': scheme.surface,
-      'surface-container-lowest': scheme.surfaceContainerLowest,
-      'surface-container-low': scheme.surfaceContainerLow,
-      'surface-container': scheme.surfaceContainer,
-      'surface-container-high': scheme.surfaceContainerHigh,
-      'surface-container-highest': scheme.surfaceContainerHighest,
-      'on-surface': scheme.onSurface,
-      'on-surface-variant': scheme.onSurfaceVariant,
-      'outline': scheme.outline,
-      'outline-variant': scheme.outlineVariant,
-      'inverse-surface': scheme.inverseSurface,
-      'inverse-on-surface': scheme.onInverseSurface,
     },
   );
 
@@ -155,6 +147,21 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// `on-surface-variant`.
   Color get onSurfaceVariant => this['on-surface-variant'];
+
+  /// `on-surface-muted`: meta lines, captions, field labels and placeholders.
+  Color get onSurfaceMuted => this['on-surface-muted'];
+
+  /// `group-title`: title of a grouped list, on the screen background.
+  Color get groupTitle => this['group-title'];
+
+  /// `danger-tonal`: fill of the danger tonal button.
+  Color get dangerTonal => this['danger-tonal'];
+
+  /// `on-danger-tonal`: label of the danger tonal button.
+  Color get onDangerTonal => this['on-danger-tonal'];
+
+  /// `hero-accent`: champagne hairline and progress bar of the hero card.
+  Color get heroAccent => this['hero-accent'];
 
   /// `outline`: non-text details only.
   Color get outline => this['outline'];

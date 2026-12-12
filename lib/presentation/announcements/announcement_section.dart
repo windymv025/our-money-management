@@ -49,10 +49,9 @@ class AnnouncementSection extends ConsumerWidget {
       _ when !granted => l10n.announcementPermissionNeeded,
       _ => l10n.announcementRowHelper,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroupHeading(l10n.announcementHeading),
+    return SettingsGroup(
+      title: l10n.announcementHeading,
+      rows: [
         SettingsRow(
           key: const ValueKey('settings-announcements'),
           label: l10n.announcementRowLabel,

@@ -14,6 +14,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/ai_connections/mcp_authorize_providers.dart';
 import 'package:our_money/presentation/auth/auth_page.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/settings/ai_connections_providers.dart';
 import 'package:our_money/presentation/settings/ai_connections_screen.dart'
     show AiConnectionsConsentDialog;
@@ -390,8 +391,9 @@ class _Request extends ConsumerWidget {
           child: Text(l10n.mcpAuthorizeAllow),
         ),
         const SizedBox(height: AppSpacing.spaceSm),
-        OutlinedButton(
+        TonalButton(
           key: mcpAuthorizeDenyKey,
+          expand: true,
           onPressed: canDecide
               ? () => unawaited(
                   onDecide(

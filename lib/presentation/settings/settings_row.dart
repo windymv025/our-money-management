@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/record/record_pickers.dart'
     show PickerSheetFrame, pickerSheetConstraintsOf, pickerSheetMaxWidth;
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
@@ -134,25 +135,18 @@ class _SettingsRowState extends State<SettingsRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.label,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: widget.labelColor ?? colors.onSurface,
-                    ),
+                  _LabelAndValue(
+                    label: widget.label,
+                    labelColor: widget.labelColor ?? colors.onSurface,
+                    value: widget.value,
+                    valueKey: widget.valueKey,
+                    valueColor: colors.onSurfaceVariant,
                   ),
-                  if (widget.value != null)
-                    Text(
-                      widget.value!,
-                      key: widget.valueKey,
-                      style: AppTypography.bodyMd.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
                   if (widget.helper != null)
                     Text(
                       widget.helper!,
-                      style: AppTypography.bodyMd.copyWith(
-                        color: colors.onSurfaceVariant,
+                      style: AppTypography.bodySm.copyWith(
+                        color: colors.onSurfaceMuted,
                       ),
                     ),
                 ],
@@ -201,30 +195,95 @@ class _SettingsRowState extends State<SettingsRow> {
   }
 }
 
-/// A group heading of a settings list (DESIGN `settings-row`
-/// `groupHeaderTypography`: `label-lg`, `primary`), a heading for screen
-/// readers.
-class SettingsGroupHeading extends StatelessWidget {
-  /// Creates a heading.
-  const new(this.text, {super.key});
+/// The name of a [SettingsRow] in `label-lg` with its value in `body-md` at
+/// the end of the same line; the value drops under the name when there is
+/// no room and from a text scale of
+/// `GroupedListTokens.dangerActionStackAtScale`.
+class _LabelAndValue extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.labelColor,
+    required this.value,
+    required this.valueKey,
+    required this.valueColor,
+  });
 
-  /// The title of the group.
-  final String text;
+  final String label;
+  final Color labelColor;
+  final String? value;
+  final Key? valueKey;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = Text(
+      label,
+      style: AppTypography.labelLg.copyWith(color: labelColor),
+    );
+    final value = this.value;
+    if (value == null) return name;
+    final valueText = Text(
+      value,
+      key: valueKey,
+      style: AppTypography.bodyMd.copyWith(
+        color: valueColor,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+    final stack =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        GroupedListTokens.dangerActionStackAtScale;
+    if (stack) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [name, valueText],
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.spaceSm,
+        children: [name, valueText],
+      ),
+    );
+  }
+}
+
+/// One settings group (DESIGN `grouped-list`): the [title] as a heading
+/// outside a white card of [rows], an optional [footer] note, and the
+/// `group-gap` below it.
+class SettingsGroup extends StatelessWidget {
+  /// Creates a group.
+  const new({
+    super.key,
+    required this.rows,
+    this.title,
+    this.footer,
+    this.action,
+  });
+
+  /// The title of the group, or `null` for none.
+  final String? title;
+
+  /// The rows of the card.
+  final List<Widget> rows;
+
+  /// A note under the card, or `null`.
+  final String? footer;
+
+  /// A tonal button shown inside the card after the last row, or `null`.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(
-      left: AppSpacing.spaceMd,
-      right: AppSpacing.spaceMd,
-      top: AppSpacing.spaceMd,
-      bottom: AppSpacing.spaceXs,
-    ),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: AppTypography.labelLg.copyWith(color: context.appColors.primary),
-      ),
+    padding: const EdgeInsets.only(bottom: GroupedListTokens.groupGap),
+    child: GroupedListSection(
+      title: title,
+      rows: rows,
+      footer: footer,
+      action: action,
     ),
   );
 }

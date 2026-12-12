@@ -393,7 +393,7 @@ class _RecentTransactionsList extends ConsumerWidget {
   }
 }
 
-/// A Home section heading (`label-lg`, `on-surface`).
+/// A Home section heading (DESIGN `group-title`, Calm Layers).
 class _SectionHeading extends StatelessWidget {
   const new(this.text);
 
@@ -404,7 +404,9 @@ class _SectionHeading extends StatelessWidget {
     header: true,
     child: Text(
       text,
-      style: AppTypography.labelLg.copyWith(color: context.appColors.onSurface),
+      style: AppTypography.groupTitle.copyWith(
+        color: context.appColors.groupTitle,
+      ),
     ),
   );
 }

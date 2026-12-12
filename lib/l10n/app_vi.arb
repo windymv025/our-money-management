@@ -2937,6 +2937,10 @@
   "@transactionDetailTitle": {
     "description": "Title of the transaction details screen and side panel."
   },
+  "transactionDetailInfoTitle": "Thông tin",
+  "@transactionDetailInfoTitle": {
+    "description": "Title of the group of fields (account, date, note, tags, creator) in the transaction details."
+  },
   "transactionDetailKind": "Loại",
   "@transactionDetailKind": {
     "description": "Label of the kind of the transaction in the transaction details, and column heading of the book table."
@@ -8482,5 +8486,45 @@
   "mcpAuthorizeGoHome": "Về OurMoney",
   "@mcpAuthorizeGoHome": {
     "description": "S43: button that leaves the page."
+  },
+  "segmentedControlSelectedSpoken": "{name}, đã chọn, {index} trên {count}",
+  "@segmentedControlSelectedSpoken": {
+    "description": "What a screen reader says for the selected segment of a segmented control.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "segmentedControlItemSpoken": "{name}, {index} trên {count}",
+  "@segmentedControlItemSpoken": {
+    "description": "What a screen reader says for a segment that is not selected.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "dangerZoneTitle": "Vùng nguy hiểm",
+  "householdSettingsPeriodGroup": "Kỳ và tuần",
+  "@householdSettingsPeriodGroup": {"description": "Group title on S23: period start day and first day of the week."},
+  "householdSettingsBookGroup": "Ghi sổ",
+  "@householdSettingsBookGroup": {"description": "Group title on S23: subcategories and carry-over."},
+  "householdSettingsCurrencyGroup": "Tiền tệ",
+  "@householdSettingsCurrencyGroup": {"description": "Group title on S23: main and secondary currencies."},
+  "@dangerZoneTitle": {
+    "description": "Title of the last group of a screen that holds destructive actions."
+  },
+  "dangerZoneLeaveHouseholdConsequence": "Bạn mất quyền xem sổ của Hộ này. Quỹ riêng của bạn ở đây bị xoá.",
+  "@dangerZoneLeaveHouseholdConsequence": {
+    "description": "One-line consequence under Leave household in the danger zone."
+  },
+  "dangerZoneDeleteHouseholdConsequence": "Xoá Hộ và toàn bộ dữ liệu của mọi Thành viên. Không hoàn tác được.",
+  "@dangerZoneDeleteHouseholdConsequence": {
+    "description": "One-line consequence under Delete household in the danger zone."
+  },
+  "dangerZoneDeleteAccountConsequence": "Xoá hẳn tài khoản đăng nhập và dữ liệu của bạn. Không hoàn tác được.",
+  "@dangerZoneDeleteAccountConsequence": {
+    "description": "One-line consequence under Delete account in the danger zone."
   }
 }

@@ -180,12 +180,32 @@ class _KeypadKeyState extends State<KeypadKey> {
     final colors = context.appColors;
     final key = widget.amountKey;
     final isOperator = key.operator != null;
+    // Number keys are white and raised, operator keys tonal as a
+    // `TonalButton` (Calm Layers).
+    final dark = Theme.brightnessOf(context) == Brightness.dark;
+    final tonal = dark
+        ? colors.primaryContainer
+        : Color.alphaBlend(
+            colors.primary.withValues(
+              alpha: ButtonTonalTokens.backgroundOpacity,
+            ),
+            colors.surfaceContainerLowest,
+          );
     final background = isOperator
         ? (_pressed
-              ? colors.surfaceContainerHighest
-              : colors.surfaceContainerHigh)
-        : (_pressed ? colors.surfaceContainerHigh : colors.surfaceContainer);
-    final foreground = isOperator ? colors.primary : colors.onSurface;
+              ? Color.alphaBlend(
+                  colors.primary.withValues(
+                    alpha: ButtonTonalTokens.stateLayerOpacity,
+                  ),
+                  tonal,
+                )
+              : tonal)
+        : (_pressed
+              ? colors.surfaceContainerHigh
+              : colors.surfaceContainerLowest);
+    final foreground = isOperator
+        ? (dark ? colors.onPrimaryContainer : colors.primary)
+        : colors.onSurface;
     final textScaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: keypadGlyphMaxScale);
     final glyph = key == AmountKey.backspace
@@ -222,27 +242,33 @@ class _KeypadKeyState extends State<KeypadKey> {
       child: FocusRing(
         borderRadius: radius,
         child: PressScale(
-          child: Material(
-            color: background,
-            borderRadius: radius,
-            child: InkWell(
-              onTap: widget.onPressed,
-              onLongPress: onLongPress,
-              onHighlightChanged: (pressed) =>
-                  setState(() => _pressed = pressed),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               borderRadius: radius,
-              splashFactory: NoSplash.splashFactory,
-              highlightColor: Colors.transparent,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: keypadKeyMinHeight,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.spaceSm,
-                    horizontal: AppSpacing.spaceXs,
+              boxShadow: isOperator ? null : context.appElevation.level1,
+            ),
+            child: Material(
+              color: background,
+              borderRadius: radius,
+              child: InkWell(
+                onTap: widget.onPressed,
+                onLongPress: onLongPress,
+                onHighlightChanged: (pressed) =>
+                    setState(() => _pressed = pressed),
+                borderRadius: radius,
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: keypadKeyMinHeight,
                   ),
-                  child: Center(child: glyph),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.spaceSm,
+                      horizontal: AppSpacing.spaceXs,
+                    ),
+                    child: Center(child: glyph),
+                  ),
                 ),
               ),
             ),

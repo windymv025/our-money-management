@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 const String fontLicenseAsset = 'assets/fonts/OFL.txt';
 
 /// Package name under which the font license shows in the licenses page.
-const String fontLicensePackage = 'Plus Jakarta Sans';
+const String fontLicensePackage = 'Inter';
 
-/// Adds the OFL 1.1 license of the bundled Plus Jakarta Sans font to the
+/// Adds the OFL 1.1 license of the bundled Inter font to the
 /// [LicenseRegistry], read lazily from [bundle] (the root bundle by default).
 void registerFontLicenses({AssetBundle? bundle}) {
   LicenseRegistry.addLicense(() async* {

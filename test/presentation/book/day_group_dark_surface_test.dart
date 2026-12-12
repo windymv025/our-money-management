@@ -12,8 +12,9 @@ import 'package:yaml/yaml.dart';
 import '../../support/design_md.dart';
 import '../../support/theme_harness.dart';
 
-/// The block of one day in dark mode (Story 4.20): `surface-container`, one
-/// step above the page, and readable text on it in every free colour theme.
+/// The block of one day in dark mode (Story 4.20, Calm Layers): the card
+/// layer `surface-container-lowest`, lighter than the page, the same tokens as
+/// light mode, and readable text on it in every free colour theme.
 void main() {
   final frontmatter = readDesignFrontmatter();
   final components = frontmatter['components'] as YamlMap;
@@ -30,14 +31,14 @@ void main() {
     final row = components['transaction-row'] as YamlMap;
     final header = components['day-group-header'] as YamlMap;
     expect(group['background'], '{colors.surface-container-lowest}');
-    expect(group['backgroundDark'], '{colors.surface-container}');
-    expect(group['pageSeparationMinDark'], 1.12);
+    expect(group['backgroundDark'], '{colors.surface-container-lowest}');
+    expect(group['pageSeparationMinDark'], 1.10);
     expect(row['selectedBackground'], '{colors.surface-container}');
-    expect(row['selectedBackgroundDark'], '{colors.surface-container-high}');
+    expect(row['selectedBackgroundDark'], '{colors.surface-container}');
     expect(header['hoverBackground'], '{colors.surface-container-low}');
     expect(header['pressedBackground'], '{colors.surface-container-low}');
-    expect(header['hoverBackgroundDark'], '{colors.surface-container-high}');
-    expect(header['pressedBackgroundDark'], '{colors.surface-container-high}');
+    expect(header['hoverBackgroundDark'], '{colors.surface-container-low}');
+    expect(header['pressedBackgroundDark'], '{colors.surface-container-low}');
     expect(group['headerDivider'], 'none');
   });
 
@@ -45,8 +46,11 @@ void main() {
     for (final theme in colorThemes.where((theme) => !theme.paid)) {
       test(theme.name, () {
         final colors = colorsOf(theme, Brightness.dark);
-        final ratio = contrastRatio(colors.surfaceContainer, colors.surface);
-        expect(ratio, greaterThanOrEqualTo(1.12));
+        final ratio = contrastRatio(
+          colors.surfaceContainerLowest,
+          colors.surface,
+        );
+        expect(ratio, greaterThanOrEqualTo(1.10));
       });
     }
   });
@@ -55,7 +59,7 @@ void main() {
     for (final theme in colorThemes.where((theme) => !theme.paid)) {
       test(theme.name, () {
         final colors = colorsOf(theme, Brightness.dark);
-        final block = colors.surfaceContainer;
+        final block = colors.surfaceContainerLowest;
         for (final (name, text) in [
           ('on-surface', colors.onSurface),
           ('on-surface-variant', colors.onSurfaceVariant),
@@ -77,9 +81,9 @@ void main() {
           greaterThanOrEqualTo(4.5),
           reason: 'weekday chip',
         );
-        // A selected row and a hovered heading are one step up.
+        // A selected row is one step up from the block.
         expect(
-          contrastRatio(colors.onSurface, colors.surfaceContainerHigh),
+          contrastRatio(colors.onSurface, colors.surfaceContainer),
           greaterThanOrEqualTo(4.5),
           reason: 'selected row',
         );
@@ -115,16 +119,12 @@ void main() {
               as BoxDecoration)
           .color;
 
-  testWidgets('dark: the block is surface-container, light is unchanged', (
+  testWidgets('dark: the block is the card layer, the same as light', (
     tester,
   ) async {
     setUpTestView(tester, brightness: Brightness.dark);
     await tester.pumpWidget(themedApp(home: block()));
-    expect(blockColor(tester), AppColors.defaultDark.surfaceContainer);
-    expect(
-      blockColor(tester),
-      isNot(AppColors.defaultDark.surfaceContainerLowest),
-    );
+    expect(blockColor(tester), AppColors.defaultDark.surfaceContainerLowest);
 
     setUpTestView(tester);
     await tester.pumpWidget(themedApp(home: block()));
@@ -132,8 +132,8 @@ void main() {
     expect(blockColor(tester), AppColors.defaultLight.surfaceContainerLowest);
   });
 
-  testWidgets('the selected row and the heading hover step up from the block '
-      'in dark mode only', (tester) async {
+  testWidgets('the block, the selected row and the heading hover use the same '
+      'tokens in both modes', (tester) async {
     Future<(Color, Color, Color)> read(Brightness brightness) async {
       setUpTestView(tester, brightness: brightness);
       late Color selected;
@@ -157,9 +157,9 @@ void main() {
 
     final dark = AppColors.defaultDark;
     expect(await read(Brightness.dark), (
+      dark.surfaceContainerLowest,
       dark.surfaceContainer,
-      dark.surfaceContainerHigh,
-      dark.surfaceContainerHigh,
+      dark.surfaceContainerLow,
     ));
     final light = AppColors.defaultLight;
     expect(await read(Brightness.light), (

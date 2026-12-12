@@ -3,6 +3,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart'
@@ -87,21 +88,12 @@ class ShareListState extends State<ShareList> {
     final stacked = reportsTextStacked(context);
     final ids = {for (final row in breakdown.rows) row.id};
     _rowKeys.removeWhere((id, _) => !ids.contains(id));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          container: true,
-          header: true,
-          child: Text(
-            widget.heading,
-            style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        if (breakdown.rows.isEmpty)
+    if (breakdown.rows.isEmpty) {
+      return GroupedListSection(
+        title: widget.heading,
+        rows: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
             child: Text(
               widget.emptyText,
               key: const ValueKey('reports-kind-empty'),
@@ -109,41 +101,24 @@ class ShareListState extends State<ShareList> {
                 color: colors.onSurfaceVariant,
               ),
             ),
-          )
-        else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLowest,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.md),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceXs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, row) in breakdown.rows.indexed) ...[
-                    if (index > 0)
-                      Divider(height: 1, color: colors.outlineVariant),
-                    KeyedSubtree(
-                      key: _rowKeys.putIfAbsent(row.id, GlobalKey.new),
-                      child: _ShareRow(
-                        key: ValueKey('${widget.keyPrefix}-${row.id}'),
-                        row: row,
-                        tone: categoryAmountTone(breakdown.kind),
-                        currency: widget.currency,
-                        language: widget.language,
-                        name: widget.nameOf(row.id),
-                        stacked: stacked,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+          ),
+        ],
+      );
+    }
+    return GroupedListSection(
+      title: widget.heading,
+      rows: [
+        for (final row in breakdown.rows)
+          KeyedSubtree(
+            key: _rowKeys.putIfAbsent(row.id, GlobalKey.new),
+            child: _ShareRow(
+              key: ValueKey('${widget.keyPrefix}-${row.id}'),
+              row: row,
+              tone: categoryAmountTone(breakdown.kind),
+              currency: widget.currency,
+              language: widget.language,
+              name: widget.nameOf(row.id),
+              stacked: stacked,
             ),
           ),
       ],
@@ -218,7 +193,10 @@ class _ShareRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceSm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.spaceMd,
+            vertical: AppSpacing.spaceSm,
+          ),
           child: Row(
             children: [
               ChartSlotMarker(slot: row.slot),

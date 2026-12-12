@@ -546,6 +546,16 @@ void main() {
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
+  testWidgets('S14 expanded dark golden', (tester) async {
+    await pumpBook(tester, size: expandedSize, brightness: Brightness.dark);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_table_expanded_dark.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
   testWidgets('a row deleted from the panel: the row now at its place (the '
       'next, or the one before for the last) is selected and the table has '
       'the focus; then the empty state', (tester) async {

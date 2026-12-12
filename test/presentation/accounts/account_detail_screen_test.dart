@@ -23,6 +23,7 @@ import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -468,7 +469,7 @@ void main() {
 
     // On the top bar, not in the content.
     expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(TonalButton), findsNothing);
     expect(
       find.descendant(
         of: find.byType(AppTopBar),
@@ -1116,7 +1117,7 @@ void main() {
     expect(firstDay, lessThanOrEqualTo(330));
     // No big buttons any more.
     expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(TonalButton), findsNothing);
   });
 
   testWidgets('golden: S26 compact, light', (tester) async {

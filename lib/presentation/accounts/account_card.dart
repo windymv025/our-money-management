@@ -28,8 +28,9 @@ Widget boundedAmount(double rowWidth, Widget amount) => ConstrainedBox(
   child: amount,
 );
 
-/// DESIGN `account-card`: the type icon, the name (`label-lg`), the type
-/// line (`body-sm`) with the "Không tính vào tổng" tag when the account is
+/// DESIGN `account-card`: one row of a grouped list (the card around it comes
+/// from `GroupedListSection`): the tonal type icon, the name (`label-lg`), the
+/// type line (`body-sm`) with the "Không tính vào tổng" tag when the account is
 /// left out of the totals, and the balance at the end (`currency-body`; a
 /// negative one has `−` and `expense-text`).
 ///
@@ -68,6 +69,7 @@ class AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final account = entry.account;
     final isCard = account.type == AccountType.debitCard;
     final linkedName = entry.linked?.name;
@@ -107,7 +109,10 @@ class AccountCard extends StatelessWidget {
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: accountCardMinHeight),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceMd,
+          vertical: AppSpacing.spaceSmMd,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
@@ -116,12 +121,19 @@ class AccountCard extends StatelessWidget {
                   width: accountCardIconSize,
                   height: accountCardIconSize,
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainer,
+                    color: dark
+                        ? colors.primaryContainer
+                        : Color.alphaBlend(
+                            colors.primary.withValues(
+                              alpha: ButtonTonalTokens.backgroundOpacity,
+                            ),
+                            colors.surfaceContainerLowest,
+                          ),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     accountTypeIcon(account.type),
-                    color: colors.onSurfaceVariant,
+                    color: dark ? colors.onPrimaryContainer : colors.primary,
                   ),
                 ),
               ),
@@ -160,44 +172,31 @@ class AccountCard extends StatelessWidget {
     final tappable = onTap == null
         ? content
         : FocusRing(
-            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.md),
-              ),
-              child: content,
-            ),
+            borderRadius: BorderRadius.zero,
+            child: InkWell(onTap: onTap, child: content),
           );
     final action = this.action;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
-        boxShadow: context.appElevation.level1,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MergeSemantics(
-              child: Semantics(button: onTap != null, child: tappable),
-            ),
-            if (action != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.spaceSm,
-                  end: AppSpacing.spaceSm,
-                  bottom: AppSpacing.spaceXs,
-                ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: action,
-                ),
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Semantics(button: onTap != null, child: tappable),
+          ),
+          if (action != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.spaceSm,
+                end: AppSpacing.spaceSm,
+                bottom: AppSpacing.spaceXs,
               ),
-          ],
-        ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: action,
+              ),
+            ),
+        ],
       ),
     );
   }

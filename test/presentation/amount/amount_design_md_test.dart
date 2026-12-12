@@ -29,13 +29,13 @@ void main() {
   test('amount-input', () {
     final input = component('amount-input');
     expect(input['background'], '{colors.surface-container-low}');
-    expect(input['border'], '{colors.outline-field}');
-    expect(parsePx(input['borderWidth']), amountInputBorderWidth);
+    expect(input['border'], 'none');
     expect(input['focusedBorder'], '{colors.primary}');
     expect(parsePx(input['focusedBorderWidth']), amountInputFocusedBorderWidth);
     expect(input['errorBorder'], '{colors.error}');
-    expect(length(input['radius']), AppRadius.lg);
-    expect(length(input['padding']), AppSpacing.spaceMd);
+    expect(length(input['radius']), AppRadius.md);
+    // The box padding follows in the amount field rework of a later story.
+    expect(input['padding'], '{spacing.space-sm-md} {spacing.space-md}');
     expect(input['currencySymbolTypography'], '{typography.headline-lg}');
     expect(input['currencySymbolColor'], '{colors.on-surface-variant}');
     expect(input['expressionTypography'], '{typography.display-lg-mobile}');
@@ -51,8 +51,8 @@ void main() {
 
   test('keypad-key', () {
     final key = component('keypad-key');
-    expect(key['background'], '{colors.surface-container}');
-    expect(key['backgroundPressed'], '{colors.surface-container-high}');
+    expect(key['background'], '{colors.surface-container-lowest}');
+    expect(key['backgroundPressed'], '{colors.surface-container}');
     expect(key['foreground'], '{colors.on-surface}');
     expect(key['typography'], '{typography.headline-sm}');
     expect(length(key['radius']), AppRadius.md);
@@ -64,8 +64,8 @@ void main() {
 
   test('keypad-key-operator', () {
     final key = component('keypad-key-operator');
-    expect(key['background'], '{colors.surface-container-high}');
-    expect(key['foreground'], '{colors.primary}');
+    // Tonal fill, primary glyph, no border, no shadow.
+    expect(key['style'], '{components.button-tonal}');
     expect(key['typography'], '{typography.headline-md}');
     expect(length(key['radius']), AppRadius.md);
     expect(parsePx(key['minHeight']), keypadKeyMinHeight);

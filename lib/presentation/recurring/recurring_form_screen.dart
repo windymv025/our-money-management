@@ -32,6 +32,8 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart'
@@ -624,33 +626,26 @@ class _RecurringFormScreenState extends ConsumerState<RecurringFormScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedButton<TransactionKind>(
+          SegmentedControl<TransactionKind>(
             key: const ValueKey('recurring-form-kind'),
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: colors.primary,
-              selectedForegroundColor: colors.onPrimary,
-              textStyle: AppTypography.labelMd,
-            ),
-            segments: [
-              for (final kind in const [
-                TransactionKind.expense,
-                TransactionKind.income,
-                TransactionKind.transfer,
-              ])
-                ButtonSegment(
-                  value: kind,
-                  label: Text(
-                    transactionKindLabel(l10n, kind),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            label: l10n.transactionDetailKind,
+            keyPrefix: 'recurring-form-kind',
+            values: const [
+              TransactionKind.expense,
+              TransactionKind.income,
+              TransactionKind.transfer,
             ],
-            selected: {_kind},
+            selected: _kind,
+            labelOf: (kind) => transactionKindLabel(l10n, kind),
+            selectedColorOf: (kind) => switch (kind) {
+              TransactionKind.expense => colors.expenseText,
+              TransactionKind.income => colors.incomeText,
+              TransactionKind.transfer => null,
+            },
             // The kind of a saved rule never changes, as for a saved
             // transaction (AD-12).
-            onSelectionChanged: enabled && !_editing
-                ? (selected) => _setKind(snapshot, selected.first)
+            onSelected: enabled && !_editing
+                ? (kind) => _setKind(snapshot, kind)
                 : null,
           ),
           if (_editing) ...[
@@ -842,9 +837,8 @@ class _RecurringFormScreenState extends ConsumerState<RecurringFormScreen> {
             const SizedBox(height: AppSpacing.spaceLg),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
+              child: DangerTonalButton.icon(
                 key: const ValueKey('recurring-form-delete'),
-                style: OutlinedButton.styleFrom(foregroundColor: colors.error),
                 onPressed: canWrite && enabled
                     ? () => unawaited(_delete())
                     : null,
