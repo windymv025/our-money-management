@@ -13,6 +13,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/settings/ai_connections_screen.dart';
 
 import '../../support/fake_ai_connections_repository.dart';
@@ -138,7 +139,7 @@ void main() {
     expect(allow.onPressed, isNull);
     // The member can still deny.
     expect(
-      tester.widget<OutlinedButton>(key(mcpAuthorizeDenyKey)).onPressed,
+      tester.widget<TonalButton>(key(mcpAuthorizeDenyKey)).onPressed,
       isNotNull,
     );
     expect(harness.fake.decideCalls, isEmpty);

@@ -25,6 +25,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -1079,7 +1080,7 @@ class BookNoMatch extends ConsumerWidget {
       icon: Symbols.search_off_rounded,
       title: l10n.bookNoMatchTitle,
       body: l10n.bookNoMatchBody,
-      action: OutlinedButton(
+      action: TonalButton(
         key: const ValueKey('book-filter-clear-all'),
         onPressed: () => ref.read(bookFilterProvider.notifier).clearAll(),
         child: Text(l10n.bookFilterClearAll),

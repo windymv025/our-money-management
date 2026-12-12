@@ -18,6 +18,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/delete_household_flow.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -305,9 +306,6 @@ class LeaveHouseholdSection extends ConsumerWidget {
             state.phase == HouseholdExitPhase.leaving ? state.reason : null,
       ),
     );
-    final style = OutlinedButton.styleFrom(
-      foregroundColor: context.appColors.error,
-    );
     const progress = SizedBox.square(
       dimension: leaveProgressSize,
       child: CircularProgressIndicator(strokeWidth: 2),
@@ -333,9 +331,8 @@ class LeaveHouseholdSection extends ConsumerWidget {
           spacing: AppSpacing.spaceSm,
           runSpacing: AppSpacing.spaceSm,
           children: [
-            OutlinedButton.icon(
+            DangerTonalButton.icon(
               key: const ValueKey('leave-household'),
-              style: style,
               onPressed: busy != null
                   ? null
                   : () => switch (option) {
@@ -359,9 +356,8 @@ class LeaveHouseholdSection extends ConsumerWidget {
               label: Text(l10n.leaveHouseholdAction),
             ),
             if (household.role == HouseholdRole.owner)
-              OutlinedButton.icon(
+              DangerTonalButton.icon(
                 key: const ValueKey('delete-household'),
-                style: style,
                 onPressed: busy != null ? null : delete,
                 icon: busy == HouseholdExitReason.deleted
                     ? progress
@@ -1134,7 +1130,7 @@ class _InviteResult extends ConsumerWidget {
               onPressed: () => Navigator.of(context).pop(),
               child: Text(l10n.inviteDoneAction),
             ),
-            OutlinedButton.icon(
+            TonalButton.icon(
               onPressed: onCopy,
               icon: const Icon(Symbols.content_copy_rounded),
               label: Text(l10n.inviteCopyAction),

@@ -22,6 +22,8 @@ import 'package:our_money/presentation/categories/delete_category_flow.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -154,22 +156,14 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
     final header = <Widget>[
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<CategoryKind>(
+        child: SegmentedControl<CategoryKind>(
           key: const ValueKey('categories-kind'),
-          showSelectedIcon: false,
-          segments: [
-            for (final kind in const [
-              CategoryKind.expense,
-              CategoryKind.income,
-            ])
-              ButtonSegment(
-                value: kind,
-                label: Text(categoryKindLabel(l10n, kind)),
-              ),
-          ],
-          selected: {_kind},
-          onSelectionChanged: (selected) =>
-              setState(() => _kind = selected.first),
+          label: l10n.transactionDetailKind,
+          keyPrefix: 'categories-kind',
+          values: const [CategoryKind.expense, CategoryKind.income],
+          selected: _kind,
+          labelOf: (kind) => categoryKindLabel(l10n, kind),
+          onSelected: (kind) => setState(() => _kind = kind),
         ),
       ),
       if (!subcategoriesEnabled)
@@ -273,7 +267,7 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                   label: Text(l10n.categoryCreate),
                 ),
                 if (tree.active.isNotEmpty)
-                  OutlinedButton.icon(
+                  TonalButton.icon(
                     key: const ValueKey('categories-reorder'),
                     onPressed: () => setState(() => _reordering = true),
                     icon: const Icon(Symbols.swap_vert_rounded),

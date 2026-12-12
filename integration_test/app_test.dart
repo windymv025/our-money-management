@@ -128,6 +128,7 @@ import 'package:our_money/presentation/common/category_icon.dart'
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
@@ -5368,11 +5369,11 @@ Future<void> _recordTransfer(
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(
+        .widget<SegmentedControl<TransactionKind>>(
           find.byKey(const ValueKey('record-form-kind')),
         )
         .selected,
-    {TransactionKind.transfer},
+    TransactionKind.transfer,
   );
   expect(find.byKey(const ValueKey('record-form-category')), findsNothing);
   expect(fieldValue('record-form-from'), 'Ví E2E');
@@ -6697,9 +6698,9 @@ Future<void> _dayHeadingRecord(
   expect(location().queryParameters['date'], today.iso);
   expect(
     tester
-        .widget<SegmentedButton<TransactionKind>>(field('record-form-kind'))
+        .widget<SegmentedControl<TransactionKind>>(field('record-form-kind'))
         .selected,
-    {TransactionKind.expense},
+    TransactionKind.expense,
   );
   await takeScreenshot(binding, tester, '31b-record-from-day-heading');
   await _tap(tester, find.byType(CloseButton));

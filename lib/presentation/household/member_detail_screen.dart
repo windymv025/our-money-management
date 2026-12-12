@@ -13,6 +13,7 @@ import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
@@ -295,7 +296,7 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
                     ),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: OutlinedButton.icon(
+                      child: TonalButton.icon(
                         onPressed: busy
                             ? null
                             : () => unawaited(_transfer(value)),
@@ -311,10 +312,7 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
                     ),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: context.appColors.error,
-                        ),
+                      child: DangerTonalButton.icon(
                         onPressed: busy
                             ? null
                             : () => unawaited(_remove(value)),

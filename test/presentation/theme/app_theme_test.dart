@@ -30,7 +30,6 @@ Widget _buttons() => Scaffold(
       children: [
         FilledButton(onPressed: () {}, child: const Text('A')),
         TextButton(onPressed: () {}, child: const Text('B')),
-        OutlinedButton(onPressed: () {}, child: const Text('C')),
         ElevatedButton(onPressed: () {}, child: const Text('D')),
         IconButton(
           onPressed: () {},
@@ -44,7 +43,6 @@ Widget _buttons() => Scaffold(
 const List<Type> _themeButtons = [
   FilledButton,
   TextButton,
-  OutlinedButton,
   ElevatedButton,
   IconButton,
 ];
@@ -278,12 +276,6 @@ void main() {
               TextButton,
               theme.textButtonTheme.style!,
               rounded(AppRadius.md),
-              Colors.transparent,
-            ),
-            (
-              OutlinedButton,
-              theme.outlinedButtonTheme.style!,
-              rounded(AppRadius.md, BorderSide(color: colors.outline)),
               Colors.transparent,
             ),
             (

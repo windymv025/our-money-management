@@ -31,6 +31,7 @@ import 'package:our_money/presentation/book/book_providers.dart'
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart'
     show currencyChoiceLabel;
@@ -1238,9 +1239,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         const SizedBox(height: AppSpacing.spaceLg),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
+          child: DangerTonalButton.icon(
             key: const ValueKey('account-form-delete'),
-            style: OutlinedButton.styleFrom(foregroundColor: colors.error),
             onPressed: _busy ? null : () => unawaited(_delete()),
             icon: const Icon(Symbols.delete_rounded),
             label: Text(l10n.accountDelete),

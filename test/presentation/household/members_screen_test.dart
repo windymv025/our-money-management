@@ -23,10 +23,12 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/services/connectivity_service.dart';
 
 import '../../support/book_harness.dart' show TestLedger;
@@ -632,7 +634,7 @@ void main() {
 
     Finder leaveButton(AppLocalizations l10n) => find.ancestor(
       of: find.text(l10n.leaveHouseholdAction),
-      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+      matching: find.byType(DangerTonalButton),
     );
 
     Finder inDialog(Finder finder) =>
@@ -665,12 +667,7 @@ void main() {
         final style = DefaultTextStyle.of(
           tester.element(find.text(vi.leaveHouseholdAction)),
         ).style;
-        expect(
-          style.color,
-          Theme.of(tester.element(find.text(vi.leaveHouseholdAction)))
-              .colorScheme
-              .error,
-        );
+        expect(style.color, AppColors.defaultLight.onDangerTonal);
 
         await tapLeave(tester, vi);
         expect(
@@ -846,7 +843,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.widget<OutlinedButton>(leaveButton(vi)).onPressed, isNull);
+      expect(
+        tester.widget<DangerTonalButton>(leaveButton(vi)).onPressed,
+        isNull,
+      );
       expect(
         find.descendant(
           of: leaveButton(vi),
@@ -889,7 +889,7 @@ void main() {
       );
       expect(localData.clears, 0);
       expect(
-        tester.widget<OutlinedButton>(leaveButton(vi)).onPressed,
+        tester.widget<DangerTonalButton>(leaveButton(vi)).onPressed,
         isNotNull,
       );
 
@@ -1138,7 +1138,7 @@ void main() {
       final text = find.text(vi.deleteHouseholdAction);
       expect(
         DefaultTextStyle.of(tester.element(text)).style.color,
-        Theme.of(tester.element(text)).colorScheme.error,
+        AppColors.defaultLight.onDangerTonal,
       );
       expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
     });
@@ -1521,7 +1521,7 @@ void main() {
       );
       expect(localData.clears, 0);
       expect(
-        tester.widget<OutlinedButton>(deleteButton()).onPressed,
+        tester.widget<DangerTonalButton>(deleteButton()).onPressed,
         isNotNull,
       );
 
@@ -1667,7 +1667,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       final leave = find.byKey(const ValueKey('leave-household'));
-      expect(tester.widget<OutlinedButton>(deleteButton()).onPressed, isNull);
+      expect(
+        tester.widget<DangerTonalButton>(deleteButton()).onPressed,
+        isNull,
+      );
       expect(
         find.descendant(
           of: deleteButton(),
@@ -1675,7 +1678,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(tester.widget<OutlinedButton>(leave).onPressed, isNull);
+      expect(tester.widget<DangerTonalButton>(leave).onPressed, isNull);
       expect(
         find.descendant(
           of: leave,

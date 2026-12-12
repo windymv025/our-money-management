@@ -53,6 +53,7 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
@@ -2227,33 +2228,24 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             const SizedBox(height: AppSpacing.spaceSm),
           ],
           // As wide as the form, so long labels wrap instead of overflowing.
-          SegmentedButton<TransactionKind>(
+          SegmentedControl<TransactionKind>(
             key: const ValueKey('record-form-kind'),
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: colors.primary,
-              selectedForegroundColor: colors.onPrimary,
-              textStyle: AppTypography.labelMd,
-            ),
-            segments: [
-              for (final kind in const [
-                TransactionKind.expense,
-                TransactionKind.income,
-                TransactionKind.transfer,
-              ])
-                ButtonSegment(
-                  value: kind,
-                  label: Text(
-                    transactionKindLabel(l10n, kind),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            label: l10n.transactionDetailKind,
+            keyPrefix: 'record-form-kind',
+            values: const [
+              TransactionKind.expense,
+              TransactionKind.income,
+              TransactionKind.transfer,
             ],
-            selected: {_kind},
+            selected: _kind,
+            labelOf: (kind) => transactionKindLabel(l10n, kind),
+            selectedColorOf: (kind) => switch (kind) {
+              TransactionKind.expense => colors.expenseText,
+              TransactionKind.income => colors.incomeText,
+              TransactionKind.transfer => null,
+            },
             // The kind of a saved transaction never changes (AD-12).
-            onSelectionChanged: enabled && !_editing
-                ? (selected) => _setKind(selected.first)
-                : null,
+            onSelected: enabled && !_editing ? _setKind : null,
           ),
           if (_editing) ...[
             const SizedBox(height: AppSpacing.spaceXs),

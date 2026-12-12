@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
@@ -26,7 +27,7 @@ Widget _page() => Scaffold(
         const SizedBox(height: 24),
         TextButton(onPressed: () {}, child: const Text('Huỷ')),
         const SizedBox(height: 24),
-        OutlinedButton(onPressed: () {}, child: const Text('Sửa')),
+        TonalButton(onPressed: () {}, child: const Text('Sửa')),
         const SizedBox(height: 24),
         ElevatedButton(onPressed: () {}, child: const Text('Xem')),
         const SizedBox(height: 24),
@@ -119,7 +120,7 @@ void main() {
         const buttons = [
           (FilledButton, AppRadius.md),
           (TextButton, AppRadius.md),
-          (OutlinedButton, AppRadius.md),
+          (TonalButton, AppRadius.md),
           (ElevatedButton, AppRadius.md),
           (IconButton, AppRadius.full),
         ];

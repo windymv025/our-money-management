@@ -9,6 +9,7 @@ import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart'
     show currencyChoiceLabel;
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -195,7 +196,7 @@ class CurrencyRatesSection extends ConsumerWidget {
             runSpacing: AppSpacing.spaceSm,
             children: [
               if (addable.isNotEmpty)
-                OutlinedButton.icon(
+                TonalButton.icon(
                   key: const ValueKey('household-settings-currency-add'),
                   onPressed: () => unawaited(
                     _edit(
@@ -211,7 +212,7 @@ class CurrencyRatesSection extends ConsumerWidget {
                   label: Text(l10n.householdSettingsAddCurrency),
                 ),
               if (codes.isNotEmpty)
-                OutlinedButton(
+                TonalButton(
                   key: const ValueKey('household-settings-currency-update-all'),
                   onPressed: () => unawaited(
                     _edit(

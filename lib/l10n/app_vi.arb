@@ -8482,5 +8482,27 @@
   "mcpAuthorizeGoHome": "Về OurMoney",
   "@mcpAuthorizeGoHome": {
     "description": "S43: button that leaves the page."
+  },
+  "segmentedControlSelectedSpoken": "{name}, đã chọn, {index} trên {count}",
+  "@segmentedControlSelectedSpoken": {
+    "description": "What a screen reader says for the selected segment of a segmented control.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "segmentedControlItemSpoken": "{name}, {index} trên {count}",
+  "@segmentedControlItemSpoken": {
+    "description": "What a screen reader says for a segment that is not selected.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Chi"},
+      "index": {"type": "int", "example": "1"},
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "dangerZoneTitle": "Vùng nguy hiểm",
+  "@dangerZoneTitle": {
+    "description": "Title of the last group of a screen that holds destructive actions."
   }
 }

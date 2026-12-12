@@ -24,7 +24,7 @@ Color heroBaseOf(FlexScheme scheme) => AppColors.light
 /// The hero gradient around the mid stop [base].
 RadialGradient heroGradientFromBase(Color base) => RadialGradient(
   center: AlignmentDirectional.topEnd,
-  radius: 1.2,
+  radius: HeroCardTokens.gradientRadius,
   colors: [
     Color.lerp(base, heroMixWhite, heroStartWhiteShare)!,
     base,
@@ -32,6 +32,35 @@ RadialGradient heroGradientFromBase(Color base) => RadialGradient(
   ],
   stops: const [0, 0.45, 1],
 );
+
+/// The hero gradient base of the colour theme of the current [Theme]: the
+/// LIGHT `on-primary-fixed-variant`, in both modes (DESIGN `hero-card`).
+@immutable
+class HeroPalette extends ThemeExtension<HeroPalette> {
+  /// Creates the palette around the mid stop [base].
+  const new(this.base);
+
+  /// The mid stop of the hero gradient.
+  final Color base;
+
+  /// The hero gradient of this palette.
+  RadialGradient get gradient => heroGradientFromBase(base);
+
+  @override
+  HeroPalette copyWith({Color? base}) => HeroPalette(base ?? this.base);
+
+  @override
+  HeroPalette lerp(covariant HeroPalette? other, double t) =>
+      other == null ? this : HeroPalette(Color.lerp(base, other.base, t)!);
+}
+
+/// Reads the [HeroPalette] of the current [Theme].
+extension HeroPaletteContext on BuildContext {
+  /// The hero palette of the theme, or the one of the default colour theme.
+  HeroPalette get heroPalette =>
+      Theme.of(this).extension<HeroPalette>() ??
+      HeroPalette(heroBaseOf(defaultColorScheme));
+}
 
 /// Opacity of the champagne hairline of the hero card (`hairlineOpacity`).
 const double heroHairlineOpacity = 0.45;

@@ -25,6 +25,7 @@ import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -387,9 +388,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         const SizedBox(height: AppSpacing.spaceLg),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
+          child: DangerTonalButton.icon(
             key: const ValueKey('category-form-delete'),
-            style: OutlinedButton.styleFrom(foregroundColor: colors.error),
             onPressed: _busy
                 ? null
                 : () => unawaited(

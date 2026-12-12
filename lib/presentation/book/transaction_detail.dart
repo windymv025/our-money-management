@@ -32,6 +32,7 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
@@ -533,7 +534,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               children: [
                 if (canChange) ...[
                   if (canAttachInstallment(snapshot, transaction.id))
-                    OutlinedButton.icon(
+                    TonalButton.icon(
                       key: const ValueKey('transaction-detail-add-installment'),
                       onPressed: () => unawaited(
                         attachInstallmentFlow(
@@ -547,7 +548,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                     ),
                 ],
                 if (transaction is Transfer && repinTo.isNotEmpty)
-                  OutlinedButton.icon(
+                  TonalButton.icon(
                     key: const ValueKey('transaction-detail-repin'),
                     onPressed: () =>
                         unawaited(_repin(transaction, repinTo, pinnedFundId)),

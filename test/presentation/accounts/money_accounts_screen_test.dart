@@ -23,6 +23,7 @@ import 'package:our_money/presentation/accounts/account_group_header.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
@@ -375,7 +376,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(TonalButton), findsNothing);
       expect(find.byTooltip(vi.homeCreateMoneyAccount), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('money-accounts-menu')));
       await tester.pumpAndSettle();

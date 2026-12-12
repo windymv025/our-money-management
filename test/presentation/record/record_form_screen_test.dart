@@ -21,6 +21,7 @@ import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
@@ -117,10 +118,10 @@ void main() {
     expect(find.byType(AppBottomNav), findsNothing);
     expect(find.byType(WriteAccessGate), findsOneWidget);
     expect(find.byType(AmountKeypad), findsOneWidget);
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
+    expect(kind.selected, TransactionKind.expense);
     double top(Key key) => tester.getTopLeft(find.byKey(key)).dy;
     final order = [
       recordKind,
@@ -268,10 +269,10 @@ void main() {
     expect(find.text(vi.homeQuickRecordHeading), findsOneWidget);
     await tapShown(tester, find.byKey(quickIncome));
 
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.income});
+    expect(kind.selected, TransactionKind.income);
     await tapShown(tester, find.byKey(recordCategory));
     expect(find.text('Lương'), findsOneWidget);
     expect(find.text('Ăn uống'), findsNothing);
@@ -828,10 +829,10 @@ void main() {
     tester,
   ) async {
     await pumpRecord(tester, server, location: '/transaction/new/gift');
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
+    expect(kind.selected, TransactionKind.expense);
   });
 
   testWidgets('from 175% text, "Lưu" drops the amount but still reads it', (

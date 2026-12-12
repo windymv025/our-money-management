@@ -286,6 +286,10 @@ const Color heroMixWhite = Color(0xFFFFFFFF);
 /// See [heroMixWhite].
 const Color heroMixBlack = Color(0xFF000000);
 
+/// DESIGN `hero-card` `foreground`: white in both modes, because the hero is a
+/// dark surface everywhere.
+const Color heroForeground = Color(0xFFFFFFFF);
+
 /// Share of [heroMixWhite] in the start stop of the hero gradient.
 const double heroStartWhiteShare = 0.12;
 
@@ -596,9 +600,6 @@ abstract final class RecordButtonTokens {
   /// Size of the icon of a quick record or Book header button.
   static const double iconSize = 20;
 
-  /// Border width of a secondary button.
-  static const double secondaryBorderWidth = 1;
-
   /// Height of the sidebar record button.
   static const double sidebarHeight = 56;
 
@@ -769,4 +770,117 @@ abstract final class CategoryIconTokens {
 
   /// Opacity of the lighter layer of the duotone glyph.
   static const double duotoneLayerOpacity = 0.20;
+}
+
+/// DESIGN `button-tonal` and `button-danger-tonal` (Calm Layers).
+abstract final class ButtonTonalTokens {
+  /// `minHeight`.
+  static const double minHeight = 48;
+
+  /// Opacity of `primary` over the card in light mode (`backgroundOpacity`).
+  static const double backgroundOpacity = 0.10;
+
+  /// `disabledOpacity`: the whole button, fill and label.
+  static const double disabledOpacity = 0.40;
+
+  /// Size of the icon before the label.
+  static const double iconSize = 20;
+
+  /// Opacity of the hover and pressed state layer.
+  static const double stateLayerOpacity = 0.10;
+}
+
+/// DESIGN `grouped-list` and `danger-zone`.
+abstract final class GroupedListTokens {
+  /// `borderWidth` of the card.
+  static const double borderWidth = 1;
+
+  /// Height of the hairline between two rows.
+  static const double dividerHeight = 1;
+
+  /// Least height of a row.
+  static const double rowMinHeight = 56;
+
+  /// Start inset of the divider and the row text when there is no icon.
+  static const double textInset = 16;
+
+  /// Width of a leading icon slot plus its gap, so a divider starts under the
+  /// row text.
+  static const double leadingSlot = 48;
+
+  /// `groupGap`: between a card and the next group title.
+  static const double groupGap = 24;
+
+  /// `titlePadding` at the start (`space-xs`).
+  static const double titleInset = 4;
+
+  /// `danger-zone` `position`: the gap above the zone (`space-xl`).
+  static const double dangerZoneGap = 32;
+
+  /// `danger-zone` `actionStackAt`: the text scale from which the button
+  /// moves under the text.
+  static const double dangerActionStackAtScale = 1.3;
+}
+
+/// DESIGN `segmented-control`.
+abstract final class SegmentedControlTokens {
+  /// `itemMinHeight`: the visual height of a segment.
+  static const double itemMinHeight = 36;
+
+  /// `minTouchTarget`: the touch height of a segment.
+  static const double minTouchTarget = AppSpacing.minTouchTarget;
+
+  /// `trackPadding` (`space-xs`).
+  static const double trackPadding = AppSpacing.spaceXs;
+
+  /// `gap` (`space-2xs`).
+  static const double gap = AppSpacing.space2xs;
+
+  /// `selectedWeight`.
+  static const FontWeight selectedWeight = FontWeight.w700;
+
+  /// The weight of a segment that is not selected.
+  static const FontWeight unselectedWeight = FontWeight.w600;
+
+  /// `motion`: the thumb slides this long (none under reduced motion).
+  static const Duration slideDuration = Duration(milliseconds: 200);
+}
+
+/// DESIGN `hero-card`.
+abstract final class HeroCardTokens {
+  /// `hairline` width.
+  static const double hairlineWidth = 1;
+
+  /// `eyebrowOpacity`.
+  static const double eyebrowOpacity = 0.80;
+
+  /// `progressHeight`.
+  static const double progressHeight = 6;
+
+  /// `progressTrack`: white at this opacity.
+  static const double progressTrackOpacity = 0.14;
+
+  /// `chipBackground`: white at this opacity.
+  static const double chipOpacity = 0.10;
+
+  /// `iconTile`: white at this opacity.
+  static const double iconTileOpacity = 0.12;
+
+  /// `iconTile` side.
+  static const double iconTileSize = 56;
+
+  /// The radial gradient radius, as a share of the card width (`120%`).
+  static const double gradientRadius = 1.2;
+}
+
+/// DESIGN `bottom-action-bar`.
+abstract final class BottomActionBarTokens {
+  /// `backgroundOpacity`.
+  static const double backgroundOpacity = 0.92;
+
+  /// `backdropBlur`.
+  static const double backdropBlur = 24;
+
+  /// `stackAt`: the text scale from which both buttons stack.
+  static const double stackAtScale = 2;
 }

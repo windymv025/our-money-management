@@ -7,6 +7,7 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/presentation/theme/hero_gradient.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
 /// Minimum height of a text field box (DESIGN `text-field` `minHeight`).
@@ -93,7 +94,7 @@ ThemeData buildAppTheme(
     colorScheme: appColorScheme(brightness, colors),
     fontFamily: appFontFamily,
     textTheme: AppTypography.textTheme,
-    extensions: [colors, elevation],
+    extensions: [colors, elevation, HeroPalette(heroBaseOf(colorTheme))],
     scaffoldBackgroundColor: colors.surface,
     cardTheme: _cardTheme(colors, elevation),
     // Keeps 48dp targets on desktop too, where the framework would default
@@ -105,9 +106,6 @@ ThemeData buildAppTheme(
       style: _filledButtonStyle(colors, elevation),
     ),
     textButtonTheme: TextButtonThemeData(style: _textButtonStyle(colors)),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: _outlinedButtonStyle(colors),
-    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: _elevatedButtonStyle(colors),
     ),
@@ -250,20 +248,6 @@ ButtonStyle _textButtonStyle(AppColors colors) => TextButton.styleFrom(
   textStyle: AppTypography.labelLg,
   minimumSize: const Size.square(AppSpacing.minTouchTarget),
   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSmMd),
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
-  ),
-  backgroundBuilder: focusRingLayer(AppRadius.md),
-);
-
-/// Outlined buttons are no longer a DESIGN component (Calm Layers replaces
-/// them with `button-tonal`, Story 19.2). Until every use is replaced they
-/// keep a plain shape, label and 48 minimum, with an `outline` border.
-ButtonStyle _outlinedButtonStyle(AppColors colors) => OutlinedButton.styleFrom(
-  foregroundColor: colors.primary,
-  side: BorderSide(color: colors.outline),
-  textStyle: AppTypography.labelLg,
-  minimumSize: const Size.square(AppSpacing.minTouchTarget),
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
   ),
