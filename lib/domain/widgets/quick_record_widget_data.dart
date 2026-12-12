@@ -227,7 +227,7 @@ final class QuickRecordWidgetData {
   /// The income button (tonal).
   final QuickRecordWidgetButton? income;
 
-  /// The transfer button (outlined).
+  /// The transfer button (tonal).
   final QuickRecordWidgetButton? transfer;
 
   /// The Mẫu buttons, at most [quickRecordWidgetMaxTemplates].

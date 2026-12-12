@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,7 +90,10 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>> {
   void didUpdateWidget(SegmentedControl<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncNodes();
-    if (oldWidget.selected != widget.selected) _scrollToSelected();
+    if (oldWidget.selected != widget.selected ||
+        !listEquals(oldWidget.values, widget.values)) {
+      _scrollToSelected();
+    }
   }
 
   @override
@@ -155,6 +159,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>> {
   }
 
   void _step(int delta) {
+    if (widget.onSelected == null) return;
     final index = widget.values.indexOf(widget.selected);
     final next = index + delta;
     if (index < 0 || next < 0 || next >= widget.values.length) return;
@@ -188,6 +193,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final reduce = reduceMotionOf(context);
     final count = widget.values.length;
+    if (count == 0) return const SizedBox.shrink();
     final names = [for (final value in widget.values) widget.labelOf(value)];
     final l10n = AppLocalizations.of(context);
     const trackRadius = BorderRadius.all(Radius.circular(AppRadius.md));
