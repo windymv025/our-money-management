@@ -90,8 +90,12 @@ Future<void> showReportsEventScopeSheet(
 /// "Không gồm N Giao dịch của Đám tiệc" while events are left out, "Chỉ gồm
 /// Giao dịch của Đám tiệc (tên)" for one event; nothing for "Tất cả".
 class EventScopeNote extends ConsumerWidget {
-  /// Creates the note.
-  const new({super.key});
+  /// Creates the note; [showCount] is false on the tabs whose period is not
+  /// the reports' one, where a count of the reports' range would be wrong.
+  const new({super.key, this.showCount = true});
+
+  /// Whether the note says how many event transactions are left out.
+  final bool showCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,7 +106,9 @@ class EventScopeNote extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final String text;
-    if (scope.isExcluded) {
+    if (scope.isExcluded && !showCount) {
+      text = l10n.reportsEventsLeftOutGeneric;
+    } else if (scope.isExcluded) {
       final count = ref.watch(
         reportsViewProvider.select((view) => view?.eventTransactionsLeftOut),
       );

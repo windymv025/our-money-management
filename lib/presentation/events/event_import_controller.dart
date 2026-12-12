@@ -276,12 +276,20 @@ class EventImportController extends _$EventImportController {
       isOnline: () =>
           !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
     );
-    final result = await runner.run(
-      plan.plan,
-      onProgress: (written, _) {
-        if (ref.mounted) state = state.copyWith(written: base + written);
-      },
-    );
+    // Closing the screen mid-run must not drop the state of a running import
+    // (a reopened screen would offer a second run beside it).
+    final keepAlive = ref.keepAlive();
+    final ImportRunResult result;
+    try {
+      result = await runner.run(
+        plan.plan,
+        onProgress: (written, _) {
+          if (ref.mounted) state = state.copyWith(written: base + written);
+        },
+      );
+    } finally {
+      keepAlive.close();
+    }
     if (!ref.mounted) return;
     state = state.copyWith(
       phase: switch (result.status) {

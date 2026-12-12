@@ -153,12 +153,6 @@ void main() {
         {
           ...map,
           'budget_items': [
-            {'id': 'b', 'label': 'x', 'amount': '5'},
-          ],
-        },
-        {
-          ...map,
-          'budget_items': [
             for (var i = 0; i < 51; i++)
               {'id': 'b$i', 'label': 'x', 'amount': 1},
           ],
@@ -170,6 +164,21 @@ void main() {
         expect(EventDto.fromMap(broken).isErr, isTrue, reason: '$broken');
       }
       expect(EventFields.all, contains(LedgerFields.createdBy));
+    });
+
+    test('leaves a malformed budget item out, the event stays visible', () {
+      final map = EventDto.fromEvent(wedding, stamp: _stamp()).toMap();
+      final read = _ok(
+        EventDto.fromMap({
+          ...map,
+          'budget_items': [
+            {'id': 'b', 'label': 'x', 'amount': '5'},
+            'junk',
+            {'id': 'c', 'label': 'ok', 'amount': 7},
+          ],
+        }),
+      );
+      expect(read.event.budgetItems.map((item) => item.id), ['c']);
     });
   });
 

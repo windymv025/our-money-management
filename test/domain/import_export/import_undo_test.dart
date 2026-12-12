@@ -180,6 +180,16 @@ void main() {
       expect(importBatchesOf(snapshot, eventId: 'other'), isEmpty);
     });
 
+    test('one record linked to an event later keeps a ledger import', () {
+      final snapshot = _book([
+        _row('t1'),
+        _row('t2'),
+        _eventRow('t3'),
+      ]);
+      expect(importBatchesOf(snapshot).map((b) => b.batchId), ['b1']);
+      expect(importBatchesOf(snapshot, eventId: 'E'), isEmpty);
+    });
+
     test('a batch of guests only still has days and a time', () {
       final snapshot = withGuests([eventGuest('g1', importBatchId: 'b1')]);
       final batch = importBatchesOf(snapshot, eventId: 'E').single;

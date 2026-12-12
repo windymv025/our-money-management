@@ -2913,6 +2913,8 @@
   "@reportsEventScopeMenu": {"description": "Menu item of the reports with the event choice now.", "placeholders": {"value": {"type": "String"}}},
   "reportsEventsLeftOutNote": "{count, plural, =1{Not counting 1 event transaction} other{Not counting {count} event transactions}}",
   "@reportsEventsLeftOutNote": {"description": "Scope note of the reports while events are left out.", "placeholders": {"count": {"type": "int"}}},
+  "reportsEventsLeftOutGeneric": "Not counting event transactions",
+  "@reportsEventsLeftOutGeneric": {"description": "Scope note of the budget and trend tabs while events are left out (no count: it would not match their period)."},
   "reportsEventOnlyNote": "Only transactions of the event {name}",
   "@reportsEventOnlyNote": {"description": "Scope note of the reports while one event is chosen.", "placeholders": {"name": {"type": "String"}}},
   "exportColumnEvent": "Event",

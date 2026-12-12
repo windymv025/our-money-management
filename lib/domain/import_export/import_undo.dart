@@ -108,9 +108,15 @@ List<ImportBatchSummary> importBatchesOf(
   for (final batchId in {...live.keys, ...guests.keys}) {
     final transactions = live[batchId] ?? const <Transaction>[];
     final batchGuests = guests[batchId] ?? const <EventGuest>[];
+    // A batch belongs to an event when it has guests, or when every one of
+    // its records is linked to the same event; one record linked later does
+    // not take a ledger import away from the ledger.
+    final linked = {
+      for (final transaction in transactions) eventIdOf(transaction),
+    };
     final owner =
         batchGuests.firstOrNull?.eventId ??
-        transactions.map(eventIdOf).whereType<String>().firstOrNull;
+        (linked.length == 1 ? linked.first : null);
     if (owner != eventId) continue;
     final days = transactions.isNotEmpty
         ? [for (final transaction in transactions) transaction.occurredOn]

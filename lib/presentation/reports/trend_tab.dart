@@ -198,7 +198,7 @@ class _TrendTabState extends ConsumerState<TrendTab> {
         ),
         const SizedBox(height: AppSpacing.spaceXs),
         ScopeNote(adjustmentsExcluded: view.excludeAdjustments),
-        const EventScopeNote(),
+        const EventScopeNote(showCount: false),
         if (categoryName != null) ...[
           const SizedBox(height: AppSpacing.spaceMd),
           Align(

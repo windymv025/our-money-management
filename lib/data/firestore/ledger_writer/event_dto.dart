@@ -169,13 +169,14 @@ final class EventDto {
     );
   }
 
-  /// The budget items of a stored list, or `null` when it is not a list of
-  /// well-formed items. [currency] is the currency of the document.
+  /// The budget items of a stored list, or `null` when it is not a list;
+  /// items that are not well formed are left out. [currency] is the currency
+  /// of the document.
   static List<EventBudgetItem>? _readItems(Object? value, String? currency) {
     if (value is! List<Object?>) return null;
     final items = <EventBudgetItem>[];
     for (final raw in value) {
-      if (raw is! Map<Object?, Object?>) return null;
+      if (raw is! Map<Object?, Object?>) continue;
       final id = raw[EventFields.itemId];
       final label = raw[EventFields.itemLabel];
       final categoryId = raw[EventFields.itemCategoryId];
@@ -185,7 +186,9 @@ final class EventDto {
           amount is! int ||
           currency == null ||
           (categoryId != null && categoryId is! String)) {
-        return null;
+        // The rules do not look inside an item: one bad item is left out, so
+        // it cannot hide the whole event from the household.
+        continue;
       }
       items.add(
         EventBudgetItem(

@@ -218,7 +218,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
           privateFundsOnly: true,
           adjustmentsExcluded: view.excludeAdjustments,
         ),
-        const EventScopeNote(),
+        const EventScopeNote(showCount: false),
         const SizedBox(height: AppSpacing.spaceSm),
         Semantics(
           container: true,
