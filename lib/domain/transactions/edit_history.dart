@@ -22,6 +22,7 @@ final class HistoryEntry {
     required this.editedBy,
     required this.editedAt,
     this.before,
+    this.via,
     this.rejectedVersion = false,
   });
 
@@ -51,6 +52,10 @@ final class HistoryEntry {
   /// The transaction after the write.
   final Transaction after;
 
+  /// What asked for the write when it was not the member themselves: `ai`
+  /// for a confirmed AI proposal (Story 14.4); `null` otherwise.
+  final String? via;
+
   /// The uid of the member who made the write (`created_by` of the entry).
   final String editedBy;
 
@@ -71,6 +76,7 @@ final class HistoryEntry {
       other.after == after &&
       other.editedBy == editedBy &&
       other.editedAt == editedAt &&
+      other.via == via &&
       other.rejectedVersion == rejectedVersion;
 
   @override
@@ -82,6 +88,7 @@ final class HistoryEntry {
     after,
     editedBy,
     editedAt,
+    via,
     rejectedVersion,
   );
 

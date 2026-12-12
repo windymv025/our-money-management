@@ -98,6 +98,7 @@ void main() {
         'recurring',
         'copy',
         'import',
+        'ai',
       ]);
       for (final origin in TransactionOrigin.values) {
         expect(TransactionOrigin.fromWire(origin.wireName), origin);

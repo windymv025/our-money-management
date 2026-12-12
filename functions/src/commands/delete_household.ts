@@ -33,6 +33,7 @@ import { defineCommand, type CommandAuth, type CommandWrites } from '../command/
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { NOTE_SUGGESTIONS_COLLECTION, USERS_COLLECTION } from './end_membership.ts';
+import { revokeHouseholdTokens } from './mcp_token_store.ts';
 import { hasExactKeys, isMemberUid, isPlainObject, UUID_V7 } from './request_checks.ts';
 
 const REQUEST_KEYS = ['household_id'];
@@ -192,6 +193,9 @@ export async function runHouseholdDeletion(db: Firestore, householdId: string): 
       .get();
     await deleteAll(db, suggestions.docs.map((doc) => doc.ref));
   }
+
+  // The AI connections of the household end with it (Story 14.1, AD-26).
+  await revokeHouseholdTokens(db, householdId);
 
   await db.recursiveDelete(db.collection(HOUSEHOLDS_COLLECTION).doc(householdId));
 

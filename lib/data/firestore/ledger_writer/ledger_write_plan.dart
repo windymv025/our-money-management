@@ -1314,12 +1314,18 @@ final class LedgerWritePlanner {
             createdBy: uid,
             createdAt: editedAt,
             stamp: stamp,
+            via: change.via,
           ).toMap(),
           merge: false,
         ),
       );
     }
-    return TransactionChange(change.op, before: change.before, after: stamped);
+    return TransactionChange(
+      change.op,
+      before: change.before,
+      after: stamped,
+      via: change.via,
+    );
   }
 
   /// The writes of the move [change] (Story 6.5, AD-22), in this order:
