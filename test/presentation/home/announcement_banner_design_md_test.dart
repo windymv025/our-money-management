@@ -14,10 +14,10 @@ void main() {
   final banner = components['announcement-banner'] as YamlMap;
 
   test('announcement-banner uses the existing tokens only', () {
-    expect(banner['background'], '{colors.surface-container-low}');
+    expect(banner['background'], '{colors.surface-container-lowest}');
     expect(banner['border'], '{colors.outline-variant}');
     expect(parsePx(banner['borderWidth']), 1);
-    expect(banner['radius'], '{rounded.md}');
+    expect(banner['radius'], '{rounded.lg}');
     expect(banner['shadow'], '{elevation.level-0}');
     expect(banner['titleTypography'], '{typography.label-lg}');
     expect(banner['titleColor'], '{colors.on-surface}');
@@ -41,7 +41,7 @@ void main() {
     expect(parsePx(spacing['space-sm']), AppSpacing.spaceSm);
     expect(banner['minTouchTarget'], '{spacing.min-touch-target}');
     expect(parsePx(spacing['min-touch-target']), AppSpacing.minTouchTarget);
-    expect(AppRadius.md, 12);
+    expect(AppRadius.md, 14);
   });
 
   test('announcement-banner adds no colour or typography token', () {

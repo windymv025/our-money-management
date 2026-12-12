@@ -28,12 +28,12 @@ const double barBackdropBlur = 24;
 
 /// Light-mode colours, keyed by the DESIGN token name.
 const Map<String, Color> lightColorTokens = {
-  'primary': Color(0xFF0F766E),
+  'primary': Color(0xFF223A5E),
   'on-primary': Color(0xFFFFFFFF),
-  'primary-container': Color(0xFF0F766E),
-  'on-primary-container': Color(0xFFA3FAEF),
-  'primary-fixed': Color(0xFF9CF2E8),
-  'on-primary-fixed-variant': Color(0xFF00504A),
+  'primary-container': Color(0xFFD6E3FF),
+  'on-primary-container': Color(0xFF254777),
+  'primary-fixed': Color(0xFFD6E3FF),
+  'on-primary-fixed-variant': Color(0xFF254777),
   'secondary': Color(0xFFD97706),
   'income': Color(0xFF10B981),
   'expense': Color(0xFFF43F5E),
@@ -41,25 +41,30 @@ const Map<String, Color> lightColorTokens = {
   'pending': Color(0xFFD97706),
   'pending-container': Color(0xFFFEF3C7),
   'on-pending-container': Color(0xFF92400E),
-  'surface': Color(0xFFFAF8FF),
+  'surface': Color(0xFFF2F2F5),
   'surface-container-lowest': Color(0xFFFFFFFF),
-  'surface-container-low': Color(0xFFF2F3FF),
-  'surface-container': Color(0xFFEAEDFF),
-  'surface-container-high': Color(0xFFE2E7FF),
-  'surface-container-highest': Color(0xFFDAE2FD),
-  'on-surface': Color(0xFF131B2E),
-  'on-surface-variant': Color(0xFF3E4947),
-  'outline': Color(0xFF6E7977),
-  'outline-variant': Color(0xFFBDC9C6),
-  'outline-field': Color(0xFF879290),
+  'surface-container-low': Color(0xFFF2F2F5),
+  'surface-container': Color(0xFFEBEBF0),
+  'surface-container-high': Color(0xFFE4E4EA),
+  'surface-container-highest': Color(0xFFDCDCE3),
+  'on-surface': Color(0xFF141A24),
+  'on-surface-variant': Color(0xFF3C3C44),
+  'on-surface-muted': Color(0xFF5C5C66),
+  'group-title': Color(0xFF3A3A42),
+  'outline': Color(0xFF75757F),
+  'outline-variant': Color(0xFFE9E9EE),
+  'outline-field': Color(0xFF8A8A94),
   'error': Color(0xFFBA1A1A),
   'on-error': Color(0xFFFFFFFF),
   'error-container': Color(0xFFFFDAD6),
   'on-error-container': Color(0xFF93000A),
+  'danger-tonal': Color(0xFFFCE8EC),
+  'on-danger-tonal': Color(0xFFAD2045),
+  'hero-accent': Color(0xFFC8A96A),
   'income-text': Color(0xFF047857),
   'expense-text': Color(0xFFBE123C),
-  'inverse-surface': Color(0xFF283044),
-  'inverse-on-surface': Color(0xFFEEF0FF),
+  'inverse-surface': Color(0xFF2C2D33),
+  'inverse-on-surface': Color(0xFFF2F2F5),
   'scrim': Color(0xFF000000),
   'chart-1': Color(0xFF6D28D9),
   'chart-2': Color(0xFF38BDF8),
@@ -74,12 +79,12 @@ const Map<String, Color> lightColorTokens = {
 
 /// Dark-mode colours, keyed by the DESIGN token name (light name + `-dark`).
 const Map<String, Color> darkColorTokens = {
-  'primary-dark': Color(0xFF4FD1C0),
-  'on-primary-dark': Color(0xFF00302B),
-  'primary-container-dark': Color(0xFF00504A),
-  'on-primary-container-dark': Color(0xFFA3FAEF),
-  'primary-fixed-dark': Color(0xFF9CF2E8),
-  'on-primary-fixed-variant-dark': Color(0xFF00504A),
+  'primary-dark': Color(0xFFA8C8FF),
+  'on-primary-dark': Color(0xFF07305F),
+  'primary-container-dark': Color(0xFF254777),
+  'on-primary-container-dark': Color(0xFFD6E3FF),
+  'primary-fixed-dark': Color(0xFFD6E3FF),
+  'on-primary-fixed-variant-dark': Color(0xFF254777),
   'secondary-dark': Color(0xFFF59E0B),
   'income-dark': Color(0xFF34D399),
   'expense-dark': Color(0xFFFB7185),
@@ -87,25 +92,30 @@ const Map<String, Color> darkColorTokens = {
   'pending-dark': Color(0xFFF59E0B),
   'pending-container-dark': Color(0xFF3B2A07),
   'on-pending-container-dark': Color(0xFFFCD34D),
-  'surface-dark': Color(0xFF061E1C),
-  'surface-container-lowest-dark': Color(0xFF0C2A27),
-  'surface-container-low-dark': Color(0xFF0F2522),
-  'surface-container-dark': Color(0xFF173835),
-  'surface-container-high-dark': Color(0xFF1E423F),
-  'surface-container-highest-dark': Color(0xFF264C49),
-  'on-surface-dark': Color(0xFFE2F2EF),
-  'on-surface-variant-dark': Color(0xFFA9C2BD),
-  'outline-dark': Color(0xFF7F9894),
-  'outline-variant-dark': Color(0xFF3F5A56),
-  'outline-field-dark': Color(0xFF5E7A76),
+  'surface-dark': Color(0xFF111214),
+  'surface-container-lowest-dark': Color(0xFF1C1D21),
+  'surface-container-low-dark': Color(0xFF26282D),
+  'surface-container-dark': Color(0xFF2A2C31),
+  'surface-container-high-dark': Color(0xFF303238),
+  'surface-container-highest-dark': Color(0xFF3A3C43),
+  'on-surface-dark': Color(0xFFEEF1F5),
+  'on-surface-variant-dark': Color(0xFFC4CCD7),
+  'on-surface-muted-dark': Color(0xFFA7B0BE),
+  'group-title-dark': Color(0xFFC9D1DC),
+  'outline-dark': Color(0xFF8E9099),
+  'outline-variant-dark': Color(0xFF2B2D33),
+  'outline-field-dark': Color(0xFF73767F),
   'error-dark': Color(0xFFFFB4AB),
   'on-error-dark': Color(0xFF690005),
   'error-container-dark': Color(0xFF93000A),
   'on-error-container-dark': Color(0xFFFFDAD6),
+  'danger-tonal-dark': Color(0xFF3A1C25),
+  'on-danger-tonal-dark': Color(0xFFFDA4AF),
+  'hero-accent-dark': Color(0xFFC8A96A),
   'income-text-dark': Color(0xFF6EE7B7),
   'expense-text-dark': Color(0xFFFDA4AF),
-  'inverse-surface-dark': Color(0xFFD2E7E3),
-  'inverse-on-surface-dark': Color(0xFF0C2A27),
+  'inverse-surface-dark': Color(0xFFE4E5EA),
+  'inverse-on-surface-dark': Color(0xFF1C1D21),
   'scrim-dark': Color(0xFF000000),
   'chart-1-dark': Color(0xFF8B5CF6),
   'chart-2-dark': Color(0xFFBAE6FD),
@@ -269,11 +279,24 @@ IncomeExpensePair? incomeExpensePairNamed(String? id) {
 IncomeExpensePair resolveIncomeExpensePair(String? id) =>
     incomeExpensePairNamed(id) ?? defaultIncomeExpensePair;
 
+/// White and black the hero gradient mixes into `on-primary-fixed-variant`
+/// (DESIGN `hero-card` `gradientStart` / `gradientEnd`).
+const Color heroMixWhite = Color(0xFFFFFFFF);
+
+/// See [heroMixWhite].
+const Color heroMixBlack = Color(0xFF000000);
+
+/// Share of [heroMixWhite] in the start stop of the hero gradient.
+const double heroStartWhiteShare = 0.12;
+
+/// Share of [heroMixBlack] in the end stop of the hero gradient.
+const double heroEndBlackShare = 0.35;
+
 /// Suffix of the dark-mode twin of a colour or elevation token.
 const String darkTokenSuffix = '-dark';
 
-/// The font family bundled from `assets/fonts/` (Plus Jakarta Sans).
-const String appFontFamily = 'PlusJakartaSans';
+/// The font family bundled from `assets/fonts/` (Inter).
+const String appFontFamily = 'Inter';
 
 /// One DESIGN typography token, in DESIGN units.
 @immutable
@@ -299,31 +322,32 @@ class TypographyToken {
   final double letterSpacingEm;
 }
 
-/// The 13 typography tokens, keyed by the DESIGN token name. Every token uses
+/// The 14 typography tokens, keyed by the DESIGN token name. Every token uses
 /// [appFontFamily].
 const Map<String, TypographyToken> typographyTokens = {
   'display-lg': TypographyToken(
     fontSize: 34,
-    fontWeight: FontWeight.w700,
-    lineHeight: 42,
+    fontWeight: FontWeight.w800,
+    lineHeight: 44,
     letterSpacingEm: -0.02,
   ),
   'display-lg-mobile': TypographyToken(
     fontSize: 28,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w800,
     lineHeight: 36,
     letterSpacingEm: -0.015,
   ),
   'headline-lg': TypographyToken(
     fontSize: 24,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     lineHeight: 32,
     letterSpacingEm: -0.01,
   ),
   'headline-md': TypographyToken(
     fontSize: 20,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     lineHeight: 28,
+    letterSpacingEm: -0.01,
   ),
   'headline-sm': TypographyToken(
     fontSize: 18,
@@ -331,9 +355,9 @@ const Map<String, TypographyToken> typographyTokens = {
     lineHeight: 24,
   ),
   'body-lg': TypographyToken(
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: FontWeight.w400,
-    lineHeight: 24,
+    lineHeight: 22,
   ),
   'body-md': TypographyToken(
     fontSize: 14,
@@ -341,37 +365,42 @@ const Map<String, TypographyToken> typographyTokens = {
     lineHeight: 20,
   ),
   'body-sm': TypographyToken(
-    fontSize: 12,
-    fontWeight: FontWeight.w400,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w500,
     lineHeight: 18,
   ),
   'label-lg': TypographyToken(
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     lineHeight: 20,
-    letterSpacingEm: 0.01,
   ),
   'label-md': TypographyToken(
     fontSize: 12,
     fontWeight: FontWeight.w600,
     lineHeight: 18,
-    letterSpacingEm: 0.02,
+    letterSpacingEm: 0.01,
   ),
   'label-sm': TypographyToken(
     fontSize: 11,
     fontWeight: FontWeight.w600,
     lineHeight: 16,
-    letterSpacingEm: 0.03,
+    letterSpacingEm: 0.02,
+  ),
+  'group-title': TypographyToken(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    lineHeight: 18,
+    letterSpacingEm: 0.01,
   ),
   'currency-display': TypographyToken(
-    fontSize: 32,
-    fontWeight: FontWeight.w700,
-    lineHeight: 42,
+    fontSize: 34,
+    fontWeight: FontWeight.w800,
+    lineHeight: 44,
     letterSpacingEm: -0.02,
   ),
   'currency-body': TypographyToken(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
     lineHeight: 22,
   ),
 };
@@ -436,22 +465,22 @@ const Map<String, double> spacingTokens = {
   'min-touch-target': AppSpacing.minTouchTarget,
 };
 
-/// The corner radius scale ("roundness 8"), in logical pixels.
+/// The corner radius scale (Calm Layers), in logical pixels.
 abstract final class AppRadius {
-  /// `sm`: checkbox frame.
+  /// `sm`: checkbox frame, weekday chip.
   static const double sm = 4;
 
-  /// `DEFAULT`: inner tiles, text fields, snackbar.
-  static const double base = 8;
+  /// `DEFAULT`: inner tiles, segmented-control thumb, snackbar.
+  static const double base = 10;
 
-  /// `md`: cards, transaction rows, keypad keys.
-  static const double md = 12;
+  /// `md`: text fields and buttons.
+  static const double md = 14;
 
-  /// `lg`: amount input, primary button, chart frame.
-  static const double lg = 16;
+  /// `lg`: cards and every content group.
+  static const double lg = 18;
 
-  /// `xl`: dialogs and the top corners of bottom sheets.
-  static const double xl = 24;
+  /// `xl`: hero card, dialogs and the top corners of bottom sheets.
+  static const double xl = 22;
 
   /// `full`: chips, pills, text buttons.
   static const double full = 9999;
@@ -475,53 +504,60 @@ const Map<String, List<BoxShadow>> lightElevationTokens = {
   'level-1': [
     BoxShadow(
       offset: Offset(0, 1),
-      blurRadius: 3,
-      color: Color.fromRGBO(15, 23, 42, 0.04),
+      blurRadius: 2,
+      color: Color.fromRGBO(17, 24, 39, 0.05),
     ),
     BoxShadow(
       offset: Offset(0, 6),
-      blurRadius: 16,
-      color: Color.fromRGBO(15, 118, 110, 0.05),
+      blurRadius: 18,
+      color: Color.fromRGBO(17, 24, 39, 0.05),
     ),
   ],
   'level-1-row': [
     BoxShadow(
       offset: Offset(0, 1),
-      blurRadius: 2,
-      color: Color.fromRGBO(0, 0, 0, 0.05),
+      blurRadius: 3,
+      color: Color.fromRGBO(17, 24, 39, 0.12),
     ),
   ],
   'bar-top': [
     BoxShadow(
       offset: Offset(0, 1),
-      blurRadius: 8,
-      color: Color.fromRGBO(0, 0, 0, 0.04),
+      blurRadius: 0,
+      color: Color.fromRGBO(17, 24, 39, 0.06),
     ),
   ],
   'bar-bottom': [
     BoxShadow(
-      offset: Offset(0, -4),
-      blurRadius: 20,
-      color: Color.fromRGBO(15, 118, 110, 0.06),
+      offset: Offset(0, -1),
+      blurRadius: 0,
+      color: Color.fromRGBO(17, 24, 39, 0.06),
     ),
   ],
   'level-2': [
     BoxShadow(
-      offset: Offset(0, 8),
-      blurRadius: 24,
-      color: Color.fromRGBO(15, 118, 110, 0.24),
+      offset: Offset(0, 6),
+      blurRadius: 16,
+      color: Color.fromRGBO(17, 24, 39, 0.18),
     ),
     BoxShadow(
       offset: Offset(0, 2),
-      blurRadius: 6,
-      color: Color.fromRGBO(15, 23, 42, 0.06),
+      blurRadius: 4,
+      color: Color.fromRGBO(17, 24, 39, 0.08),
     ),
   ],
   'level-3': [
     BoxShadow(
       offset: Offset(0, 12),
       blurRadius: 32,
-      color: Color.fromRGBO(15, 23, 42, 0.18),
+      color: Color.fromRGBO(17, 24, 39, 0.18),
+    ),
+  ],
+  'level-hero': [
+    BoxShadow(
+      offset: Offset(0, 14),
+      blurRadius: 30,
+      color: Color.fromRGBO(17, 24, 39, 0.22),
     ),
   ],
 };
@@ -548,6 +584,7 @@ const Map<String, List<BoxShadow>> darkElevationTokens = {
       color: Color.fromRGBO(0, 0, 0, 0.56),
     ),
   ],
+  'level-hero-dark': [],
 };
 
 /// Sizes of the record buttons (DESIGN `quick-record-button`,

@@ -83,7 +83,7 @@ void main() {
       expect(context.appElevation, AppElevation.dark);
     });
 
-    testWidgets('app text uses the bundled Plus Jakarta Sans', (tester) async {
+    testWidgets('app text uses the bundled Inter', (tester) async {
       setUpTestView(tester);
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
@@ -271,25 +271,25 @@ void main() {
             (
               FilledButton,
               theme.filledButtonTheme.style!,
-              rounded(AppRadius.lg),
+              rounded(AppRadius.md),
               colors.primary,
             ),
             (
               TextButton,
               theme.textButtonTheme.style!,
-              rounded(AppRadius.full),
+              rounded(AppRadius.md),
               Colors.transparent,
             ),
             (
               OutlinedButton,
               theme.outlinedButtonTheme.style!,
-              rounded(AppRadius.lg, BorderSide(color: colors.outline)),
+              rounded(AppRadius.md, BorderSide(color: colors.outline)),
               Colors.transparent,
             ),
             (
               ElevatedButton,
               theme.elevatedButtonTheme.style!,
-              rounded(AppRadius.lg),
+              rounded(AppRadius.md),
               colors.surfaceContainerLowest,
             ),
             (
@@ -350,6 +350,85 @@ void main() {
         const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSmMd),
       );
     });
+  });
+
+  group('Calm Layers theme parts (UX-DR485)', () {
+    for (final brightness in Brightness.values) {
+      final dark = brightness == Brightness.dark;
+      final colors = dark ? AppColors.defaultDark : AppColors.defaultLight;
+      final elevation = dark ? AppElevation.dark : AppElevation.light;
+
+      test('card is the white layer with a hairline, rounded.lg and level-1 '
+          '(${brightness.name})', () {
+        final card = buildAppTheme(brightness).cardTheme;
+        expect(card.color, colors.surfaceContainerLowest);
+        expect(card.surfaceTintColor, Colors.transparent);
+        final shape = card.shape! as RoundedRectangleBorder;
+        expect(
+          shape.borderRadius,
+          const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        );
+        expect(shape.side.color, colors.outlineVariant);
+        // Dark mode separates layers by tone, no shadow at rest.
+        expect(card.elevation, dark ? 0 : greaterThan(0));
+        if (!dark) {
+          expect(card.shadowColor, elevation.level1.first.color);
+        }
+      });
+
+      test('text field is recessed, borderless, white and primary when '
+          'focused (${brightness.name})', () {
+        final input = buildAppTheme(brightness).inputDecorationTheme;
+        expect(input.filled, isTrue);
+        expect(
+          (input.fillColor! as WidgetStateColor).resolve(const {}),
+          colors.surfaceContainerLow,
+        );
+        expect(
+          (input.fillColor! as WidgetStateColor).resolve({WidgetState.focused}),
+          colors.surfaceContainerLowest,
+        );
+        expect(input.enabledBorder!.borderSide, BorderSide.none);
+        expect(input.border!.borderSide, BorderSide.none);
+        final focused = input.focusedBorder! as OutlineInputBorder;
+        expect(focused.borderSide.color, colors.primary);
+        expect(focused.borderSide.width, 1.5);
+        expect(
+          focused.borderRadius,
+          const BorderRadius.all(Radius.circular(AppRadius.md)),
+        );
+        expect(input.hintStyle!.color, colors.onSurfaceMuted);
+        expect(input.helperStyle!.color, colors.onSurfaceMuted);
+      });
+
+      test('primary button has the level-2 shadow and stays filled when '
+          'disabled (${brightness.name})', () {
+        final style = buildAppTheme(brightness).filledButtonTheme.style!;
+        expect(style.elevation!.resolve(const {}), 2);
+        expect(
+          style.shadowColor!.resolve(const {}),
+          elevation.level2.first.color,
+        );
+        expect(
+          style.backgroundColor!.resolve({WidgetState.disabled}),
+          colors.primary.withValues(alpha: primaryButtonDisabledOpacity),
+        );
+      });
+
+      test('dialog and sheet use rounded.xl (${brightness.name})', () {
+        final theme = buildAppTheme(brightness);
+        const xl = BorderRadius.all(Radius.circular(AppRadius.xl));
+        expect(
+          (theme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
+          xl,
+        );
+        expect(
+          (theme.bottomSheetTheme.shape! as RoundedRectangleBorder)
+              .borderRadius,
+          const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        );
+      });
+    }
   });
 
   test('icons default to weight 300 and fill 0 (UX-DR28)', () {

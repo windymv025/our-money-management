@@ -269,6 +269,10 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
   }
 }
 
+/// The largest share of a row the amount (and percent) may take; a larger one
+/// shrinks instead of pushing the name out.
+const double _figuresMaxRowShare = 0.75;
+
 /// A top-level row of the breakdown; a button that shows or hides its
 /// lines when [onToggle] is given.
 class _CategoryRow extends StatelessWidget {
@@ -371,12 +375,27 @@ class _CategoryRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [nameBlock, figures],
                     )
-                  : Row(
-                      children: [
-                        Expanded(child: nameBlock),
-                        const SizedBox(width: AppSpacing.spaceSm),
-                        figures,
-                      ],
+                  : LayoutBuilder(
+                      // A very large amount shrinks to its share of the row
+                      // instead of pushing the name out (Inter is wider than
+                      // the former font).
+                      builder: (context, constraints) => Row(
+                        children: [
+                          Expanded(child: nameBlock),
+                          const SizedBox(width: AppSpacing.spaceSm),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  constraints.maxWidth * _figuresMaxRowShare,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: figures,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
             ),
             if (chevron != null) ...[
@@ -481,13 +500,24 @@ class _SubcategoryLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [nameText, amountText],
               )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: nameText),
-                  const SizedBox(width: AppSpacing.spaceMd),
-                  amountText,
-                ],
+            : LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: nameText),
+                    const SizedBox(width: AppSpacing.spaceMd),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * _figuresMaxRowShare,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: amountText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
       ),
     );

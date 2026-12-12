@@ -52,17 +52,17 @@ void main() {
     expect(parsePx(row['minHeight']), settingsRowMinHeight);
     expect(row['minHeight'], '56px');
     expect(parsePx(row['leadingIconSize']), settingsRowIconSize);
-    expect(row['padding'], '{spacing.space-sm} {spacing.space-md}');
+    expect(row['padding'], '{spacing.space-sm-md} {spacing.space-md}');
     expect(row['leadingIconColor'], '{colors.on-surface-variant}');
-    expect(row['titleTypography'], '{typography.body-lg}');
+    expect(row['titleTypography'], '{typography.label-lg}');
     expect(row['titleColor'], '{colors.on-surface}');
     expect(row['valueTypography'], '{typography.body-md}');
     expect(row['valueColor'], '{colors.on-surface-variant}');
     expect(row['trailingIcon'], 'chevron_right');
-    expect(row['groupHeaderTypography'], '{typography.label-lg}');
-    expect(row['groupHeaderColor'], '{colors.primary}');
-    expect(row['groupGap'], '{spacing.space-md}');
-    expect(row['divider'], 'none');
+    expect(row['groupHeaderTypography'], '{typography.group-title}');
+    expect(row['groupHeaderColor'], '{colors.group-title}');
+    expect(row['groupGap'], '{spacing.space-lg}');
+    expect(row['divider'], '{colors.outline-variant}');
   });
 
   testWidgets('a row opens something: name over value, a chevron, one '

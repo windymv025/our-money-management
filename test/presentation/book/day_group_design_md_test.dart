@@ -64,8 +64,8 @@ void main() {
   test('day-group constants match the frontmatter', () {
     final group = components['day-group'] as YamlMap;
     expect(group['background'], '{colors.surface-container-lowest}');
-    expect(group['radius'], '{rounded.md}');
-    expect(group['shadow'], '{elevation.level-1-row}');
+    expect(group['radius'], '{rounded.lg}');
+    expect(group['shadow'], '{elevation.level-1}');
     expect(group['padding'], '0');
     expect(group['gap'], '{spacing.space-sm}');
     expect(group['divider'], '{colors.outline-variant}');
@@ -86,13 +86,13 @@ void main() {
   test('summary-strip constants match the frontmatter', () {
     final strip = components['summary-strip'] as YamlMap;
     expect(parsePx(strip['minHeight']), SummaryStripTokens.minHeight);
-    expect(strip['background'], '{colors.surface-container-low}');
-    expect(strip['radius'], '{rounded.md}');
-    expect(strip['padding'], '{spacing.space-sm} {spacing.space-md}');
-    expect(strip['shadow'], '{elevation.level-0}');
+    expect(strip['background'], '{colors.surface-container-lowest}');
+    expect(strip['radius'], '{rounded.lg}');
+    expect(strip['padding'], '{spacing.space-sm-md} {spacing.space-md}');
+    expect(strip['shadow'], '{elevation.level-1}');
     expect(strip['columns'], 3);
-    expect(strip['labelTypography'], '{typography.label-md}');
-    expect(strip['labelColor'], '{colors.on-surface-variant}');
+    expect(strip['labelTypography'], '{typography.body-sm}');
+    expect(strip['labelColor'], '{colors.on-surface-muted}');
     expect(strip['figureTypography'], '{typography.currency-body}');
     expect(strip['figureIncome'], '{colors.income-text}');
     expect(strip['figureExpense'], '{colors.expense-text}');
@@ -113,7 +113,7 @@ void main() {
   test('scope-note constants match the frontmatter', () {
     final note = components['scope-note'] as YamlMap;
     expect(note['typography'], '{typography.body-sm}');
-    expect(note['color'], '{colors.on-surface-variant}');
+    expect(note['color'], '{colors.on-surface-muted}');
     expect(note['maxLines'], 1);
     expect(note['infoIcon'], 'info');
     expect(parsePx(note['infoIconSize']), ScopeNoteTokens.infoIconSize);
@@ -121,13 +121,13 @@ void main() {
     expect(note['sheet'], '{components.bottom-sheet}');
   });
 
-  test('summary-card: the Home variant has no tile icon and its eyebrow is '
-      'the heading', () {
+  test('summary-card: the Home Period card is the hero-card since Calm '
+      'Layers', () {
     final card = components['summary-card'] as YamlMap;
-    expect(card['homeTileIcon'], 'none');
-    expect(card['homeEyebrowIsHeading'], isTrue);
-    expect(card['eyebrowTypography'], '{typography.label-md}');
-    expect(card['eyebrowColor'], '{colors.on-surface-variant}');
+    expect(card['homeVariant'], '{components.hero-card}');
+    expect(card.containsKey('homeTileIcon'), isFalse);
+    expect(card['eyebrowTypography'], '{typography.body-sm}');
+    expect(card['eyebrowColor'], '{colors.on-surface-muted}');
     expect(card['scope'], '{components.scope-note}');
     expect(card['background'], '{colors.surface-container-lowest}');
     expect(card['padding'], '{spacing.space-md}');
@@ -152,6 +152,6 @@ void main() {
         reason: token,
       );
     }
-    expect((typography['currency-body'] as YamlMap)['fontWeight'], '600');
+    expect((typography['currency-body'] as YamlMap)['fontWeight'], '700');
   });
 }

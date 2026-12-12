@@ -30,6 +30,8 @@ TextStyle textStyleFromToken(
 abstract final class AppTypography {
   /// Typography tokens that show amounts and so use tabular figures.
   static const Set<String> currencyTokens = {
+    'display-lg',
+    'display-lg-mobile',
     'currency-display',
     'currency-body',
   };
@@ -43,10 +45,10 @@ abstract final class AppTypography {
       ),
   });
 
-  /// `display-lg`.
+  /// `display-lg`, with tabular figures.
   static TextStyle get displayLg => byToken['display-lg']!;
 
-  /// `display-lg-mobile`.
+  /// `display-lg-mobile`, with tabular figures.
   static TextStyle get displayLgMobile => byToken['display-lg-mobile']!;
 
   /// `headline-lg`.
@@ -75,6 +77,9 @@ abstract final class AppTypography {
 
   /// `label-sm`: pills and row tags only.
   static TextStyle get labelSm => byToken['label-sm']!;
+
+  /// `group-title`: title of a grouped list outside the card.
+  static TextStyle get groupTitle => byToken['group-title']!;
 
   /// `currency-display`, with tabular figures.
   static TextStyle get currencyDisplay => byToken['currency-display']!;

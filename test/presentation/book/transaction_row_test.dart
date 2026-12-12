@@ -445,7 +445,7 @@ void main() {
         expect(decoration.color, isNull);
       }
     }
-    // The block: a surface-container-lowest, rounded.md box with the shadow.
+    // The block: a surface-container-lowest, rounded.lg box with the shadow.
     final block = tester.widget<DecoratedBox>(
       find
           .descendant(
@@ -456,7 +456,7 @@ void main() {
     );
     final decoration = block.decoration as BoxDecoration;
     expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
-    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.md));
+    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.lg));
     expect(decoration.boxShadow, isNotEmpty);
   });
 
