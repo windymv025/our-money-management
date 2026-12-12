@@ -2096,4 +2096,74 @@ void main() {
       }
     }
   });
+
+  group('Reports and money accounts at 200% text (Story 19.5)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 840.0]) {
+        testWidgets(
+          '$locale, ${width.toInt()} wide: S16 with its cards and grouped '
+          'lists holds',
+          (tester) async {
+            await pumpBook(
+              tester,
+              location: '/reports',
+              size: Size(width, 900),
+              locale: locale,
+              textScale: 2,
+            );
+            expect(tester.takeException(), isNull);
+            final body = find.byKey(const ValueKey('reports-body'));
+            for (var i = 0; i < 8; i++) {
+              await tester.drag(body, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+          },
+        );
+
+        testWidgets(
+          '$locale, ${width.toInt()} wide: S24 with the net worth hero and '
+          'its groups holds',
+          (tester) async {
+            final server = MemoryLedgerServer();
+            seedGroup(server, accountGroup('G', name: 'Ngân hàng Việt Nam'));
+            seedAccount(
+              server,
+              account(
+                'T',
+                name: 'Techcombank chi nhánh Hà Nội',
+                groupId: 'G',
+                initialBalance: vnd(-1234567890),
+              ),
+            );
+            seedTransaction(
+              server,
+              income(
+                'old',
+                amount: vnd(1000),
+                account: owned('T'),
+                occurredOn: CalendarDay(2026, 9, 10),
+              ),
+            );
+            await pumpShell(
+              tester,
+              location: '/accounts',
+              size: Size(width, 900),
+              locale: locale,
+              textScale: 2,
+              ledger: MemoryLedgerBackend(server),
+            );
+            expect(tester.takeException(), isNull);
+            await tester.tap(find.byKey(const ValueKey('net-worth-row')));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(
+              find.byKey(const ValueKey('net-worth-lines')),
+              findsOneWidget,
+            );
+          },
+        );
+      }
+    }
+  });
 }

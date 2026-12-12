@@ -194,14 +194,25 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
           ),
         ),
         const SizedBox(height: AppSpacing.spaceSm),
-        if (progress.lines.isNotEmpty)
-          BudgetTotalBar(
-            key: const ValueKey('budget-total'),
-            keyPrefix: 'budget-total',
-            progress: progress,
-            currency: view.currency,
-            language: language,
+        if (progress.lines.isNotEmpty) ...[
+          GroupedListSection(
+            rows: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceMd,
+                ),
+                child: BudgetTotalBar(
+                  key: const ValueKey('budget-total'),
+                  keyPrefix: 'budget-total',
+                  progress: progress,
+                  currency: view.currency,
+                  language: language,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: AppSpacing.spaceSm),
+        ],
         ScopeNote(
           privateFundsOnly: true,
           adjustmentsExcluded: view.excludeAdjustments,

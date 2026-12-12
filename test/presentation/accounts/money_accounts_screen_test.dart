@@ -23,6 +23,7 @@ import 'package:our_money/presentation/accounts/account_group_header.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -143,9 +144,11 @@ Future<GoRouter> _pump(
   double textScale = 1,
   Locale locale = fallbackLocale,
   MemoryCollapsedGroupsRepository? collapsed,
+  Brightness brightness = Brightness.light,
 }) => pumpShell(
   tester,
   location: _path,
+  brightness: brightness,
   size: size,
   textScale: textScale,
   locale: locale,
@@ -824,25 +827,29 @@ void main() {
     expect(_card('T'), findsOneWidget);
   });
 
-  group('columns by window class', () {
-    for (final (size, columns) in [
-      (compactSize, 1),
-      (const Size(700, 900), 2),
-      (const Size(1280, 900), 3),
+  group('one grouped list column on every window class', () {
+    for (final size in [
+      compactSize,
+      const Size(700, 900),
+      const Size(1280, 900),
     ]) {
-      testWidgets('${size.width}: $columns per row', (tester) async {
+      testWidgets('${size.width}: one account per row, in a 680 column', (
+        tester,
+      ) async {
         final server = MemoryLedgerServer();
         seedGroup(server, accountGroup('G'));
         for (final id in ['a', 'b', 'c', 'd']) {
           seedAccount(server, account(id, name: id, groupId: 'G'));
         }
         await _pump(tester, server, size: size);
-        final top = tester.getTopLeft(_card('a')).dy;
-        final sameRow = [
+        final lefts = {
           for (final id in ['a', 'b', 'c', 'd'])
-            if (tester.getTopLeft(_card(id)).dy == top) id,
-        ];
-        expect(sameRow, hasLength(columns));
+            tester.getTopLeft(_card(id)).dx,
+        };
+        expect(lefts, hasLength(1));
+        for (final id in ['a', 'b', 'c', 'd']) {
+          expect(tester.getSize(_card(id)).width, lessThanOrEqualTo(680));
+        }
       });
     }
   });
@@ -925,7 +932,12 @@ void main() {
       expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
       expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
       expect(
-        find.textContaining('${vi.netWorthTitle} ${_money(-39999000)}'),
+        find.descendant(
+          of: row,
+          matching: find.text(
+            heroFigureText(const Money(-39999000, 'VND'), AppLanguage.vi),
+          ),
+        ),
         findsOneWidget,
       );
       // Above the group headings, and the buttons are not in the content.
@@ -989,7 +1001,7 @@ void main() {
     });
   });
 
-  testWidgets('at 360 x 800 the first group heading is not below y = 290 (the '
+  testWidgets('at 360 x 800 the first group heading is not below y = 330 (the '
       'Tài khoản · Quỹ segments of Story 4.19 sit above it), '
       'and the hidden group and the deleted entry stay at the end', (
     tester,
@@ -997,7 +1009,8 @@ void main() {
     final server = _seeded();
     seedAccount(server, account('X', deletedAt: DateTime.utc(2026, 11, 2)));
     await _pump(tester, server);
-    expect(tester.getTopLeft(_header('bank')).dy, lessThanOrEqualTo(290));
+    // The net worth hero is taller than the one-line row it replaced.
+    expect(tester.getTopLeft(_header('bank')).dy, lessThanOrEqualTo(330));
     final deleted = find.byKey(const ValueKey('deleted-accounts-entry'));
     await tester.scrollUntilVisible(
       deleted,
@@ -1039,6 +1052,32 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         'goldens/${Platform.operatingSystem}/money_accounts_compact.png',
+      ),
+    );
+  }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+
+  for (final (name, brightness, scale) in [
+    ('accounts_net_worth_hero_compact', Brightness.light, 1.0),
+    ('accounts_net_worth_hero_compact_dark', Brightness.dark, 1.0),
+    ('accounts_net_worth_hero_compact_200', Brightness.light, 2.0),
+  ]) {
+    testWidgets('S24 net worth hero golden $name (Story 19.5)', (tester) async {
+      await _pump(tester, _seeded(), brightness: brightness, textScale: scale);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${Platform.operatingSystem}/$name.png'),
+      );
+    }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+  }
+
+  testWidgets('S24 groups compact dark golden (Story 19.5)', (tester) async {
+    await _pump(tester, _seeded(), brightness: Brightness.dark);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/accounts_groups_compact_dark.png',
       ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));

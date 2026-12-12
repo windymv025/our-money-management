@@ -82,6 +82,24 @@ void main() {
     }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
   }
 
+  testWidgets('S23 expanded golden', (tester) async {
+    final households = FakeHouseholdRepository.owner(testHousehold());
+    await pumpShell(
+      tester,
+      location: _path,
+      size: expandedSize,
+      households: households,
+      householdSettings: FakeHouseholdSettingsRepository(households),
+    );
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/household_settings_expanded.png',
+      ),
+    );
+  }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
+
   late AppLocalizations vi;
   late AppLocalizations en;
 

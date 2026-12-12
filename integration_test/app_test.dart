@@ -1339,6 +1339,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
+    // Story 19.5: the expanded Calm Layers frame on Sổ, Báo cáo and the
+    // household settings (sidebar card, Book table card, 680 column).
+    await takeScreenshot(binding, tester, 'calm_book_expanded');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(AppDestination.reports.label(l10n)),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_expanded');
+    _routerOf(tester).go(AppRoutes.settings);
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    await takeScreenshot(binding, tester, 'calm_settings_expanded');
     await tester.tap(
       find.descendant(
         of: find.byType(AppSidebarNav),
@@ -1449,6 +1463,13 @@ void main() {
     _routerOf(tester).go(AppRoutes.book);
     await _pumpUntilFound(tester, find.byType(BookBody));
     await takeScreenshot(binding, tester, '12-book-day-dark');
+    // Story 19.5: Báo cáo and Tài khoản in dark mode.
+    _routerOf(tester).go(AppRoutes.reports);
+    await _pumpUntilFound(tester, find.byType(ReportsBody));
+    await takeScreenshot(binding, tester, 'calm_reports_dark');
+    _routerOf(tester).go(AppRoutes.accounts);
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await takeScreenshot(binding, tester, 'calm_accounts_dark');
     _routerOf(tester).go(AppRoutes.settings);
     await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
@@ -3786,8 +3807,8 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  // The net worth chart (Stories 7.6 and 4.18) is one summary row; with
-  // less than three Periods of data it has no chevron and cannot open.
+  // The net worth chart (Stories 7.6, 4.18 and 19.5) is a hero card; with
+  // less than three Periods of data it cannot open.
   expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
   expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
   expect(find.text(money(1250000)), findsOneWidget);
@@ -3795,6 +3816,7 @@ Future<void> _moneyAccounts(
   await _tap(tester, find.byKey(const ValueKey('net-worth-row')));
   expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
   await takeScreenshot(binding, tester, '17b-money-accounts');
+  await takeScreenshot(binding, tester, 'calm_accounts');
 
   // 3. A debit card on Techcombank.
   await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
@@ -7545,6 +7567,7 @@ Future<void> _reports(
   expect(expense.rows, isNotEmpty);
   expect(expense.total, totals.expense);
   await takeScreenshot(binding, tester, '31a-reports-category');
+  await takeScreenshot(binding, tester, 'calm_reports');
   await expectRows(expense);
   final parent = expense.rows
       .where((share) => share.children.isNotEmpty)
