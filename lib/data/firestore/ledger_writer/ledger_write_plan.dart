@@ -558,6 +558,7 @@ final class LedgerWritePlanner {
   ) {
     final after = change.after;
     final before = change.before;
+    if (!_isEventOp(change.op)) return const Err(InvalidDataFailure());
     if ((change.op == WriteOp.update) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
@@ -677,6 +678,7 @@ final class LedgerWritePlanner {
   Result<_ResolvedChange, Failure> _resolveEventChange(EventChange change) {
     final after = change.after;
     final before = change.before;
+    if (!_isEventOp(change.op)) return const Err(InvalidDataFailure());
     if ((change.op == WriteOp.update) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
@@ -695,6 +697,13 @@ final class LedgerWritePlanner {
       ),
     );
   }
+
+  /// Whether [op] is one an event or a guest takes: it is not a move.
+  static bool _isEventOp(WriteOp op) =>
+      op == WriteOp.create ||
+      op == WriteOp.update ||
+      op == WriteOp.delete ||
+      op == WriteOp.restore;
 
   /// An event guest lives in the shared book only (Story 15.1), checked like
   /// an event. The rules do not look the event up.

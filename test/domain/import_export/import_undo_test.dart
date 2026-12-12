@@ -181,11 +181,7 @@ void main() {
     });
 
     test('one record linked to an event later keeps a ledger import', () {
-      final snapshot = _book([
-        _row('t1'),
-        _row('t2'),
-        _eventRow('t3'),
-      ]);
+      final snapshot = _book([_row('t1'), _row('t2'), _eventRow('t3')]);
       expect(importBatchesOf(snapshot).map((b) => b.batchId), ['b1']);
       expect(importBatchesOf(snapshot, eventId: 'E'), isEmpty);
     });

@@ -405,8 +405,14 @@ Map<String, Money> eventNetTotals(Ref ref) {
   );
   if (currency == null || events.events.isEmpty) return const {};
   final snapshot = ref.watch(bookSnapshotProvider);
+  // One pass finds the events that have a linked Thu or Chi; only they pay
+  // for the per-event totals.
+  final linked = {
+    for (final transaction in snapshot.transactions) ?eventIdOf(transaction),
+  };
   final nets = <String, Money>{};
   for (final event in events.events) {
+    if (!linked.contains(event.id)) continue;
     final totals = eventTotals(event, snapshot, mainCurrency: currency);
     if (summaryNetState(totals) != SummaryNetState.none) {
       nets[event.id] = totals.net;

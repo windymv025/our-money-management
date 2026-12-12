@@ -1215,6 +1215,19 @@ void main() {
       expect((restored.changes.single as EventChange).after.deletedAt, isNull);
     });
 
+    test('an event or a guest refuses a move', () {
+      for (final op in [WriteOp.repin, WriteOp.moveOut, WriteOp.moveIn]) {
+        expect(
+          _failureOf([LedgerOperation(EventChange(op, after: saved))]),
+          isA<InvalidDataFailure>(),
+        );
+        expect(
+          _failureOf([LedgerOperation(EventGuestChange(op, after: guest))]),
+          isA<InvalidDataFailure>(),
+        );
+      }
+    });
+
     test('a guest goes to the shared book as one document, like an event', () {
       final created = _plan([LedgerOperation(EventGuestChange.create(guest))])
           .single;
