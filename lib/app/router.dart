@@ -344,6 +344,10 @@ abstract final class AppRoutes {
     String? accountId,
     String? copyOfId,
     bool keepDate = false,
+    String? eventId,
+    String? eventCategoryId,
+    String? eventNote,
+    int? eventAmountMinor,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -354,12 +358,33 @@ abstract final class AppRoutes {
       transactionAccountParameter: ?accountId,
       transactionCopyParameter: ?copyOfId,
       if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
+      transactionEventParameter: ?eventId,
+      if (eventId != null) ...{
+        transactionEventCategoryParameter: ?eventCategoryId,
+        transactionEventNoteParameter: ?eventNote,
+        if (eventAmountMinor != null)
+          transactionEventAmountParameter: '$eventAmountMinor',
+      },
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the event a new transaction starts linked to (Story
+  /// 15.3, opened from S49).
+  static const String transactionEventParameter = 'event';
+
+  /// Query parameter of the category of the planned cost S49 "Ghi vào sổ"
+  /// opens S11 with.
+  static const String transactionEventCategoryParameter = 'eventCategory';
+
+  /// Query parameter of the note (the planned cost's name) S11 starts with.
+  static const String transactionEventNoteParameter = 'eventNote';
+
+  /// Query parameter of the amount in minor units S11 starts with.
+  static const String transactionEventAmountParameter = 'eventAmount';
 
   /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
   static const String transactionCopyParameter = 'copy';
@@ -734,6 +759,8 @@ List<RouteBase> appRoutes() => [
       copyKeepDate:
           state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
           '1',
+      eventId: state.uri.queryParameters[AppRoutes.transactionEventParameter],
+      eventPrefill: _eventPrefillOf(state.uri.queryParameters),
     ),
   ),
   GoRoute(
@@ -1328,6 +1355,23 @@ GoRouter router(Ref ref) {
 /// day, otherwise `null` (the form then opens as usual).
 CalendarDay? calendarDayOfQuery(String? value) =>
     value == null ? null : CalendarDay.tryParse(value);
+
+/// The planned-cost prefill of the query of S11 (Story 15.3), or `null` when
+/// the query carries no event or no prefill value.
+EventCostPrefill? _eventPrefillOf(Map<String, String> query) {
+  if (query[AppRoutes.transactionEventParameter] == null) return null;
+  final category = query[AppRoutes.transactionEventCategoryParameter];
+  final note = query[AppRoutes.transactionEventNoteParameter];
+  final amount = int.tryParse(
+    query[AppRoutes.transactionEventAmountParameter] ?? '',
+  );
+  if (category == null && note == null && amount == null) return null;
+  return EventCostPrefill(
+    note: note ?? '',
+    categoryId: category,
+    amountMinor: amount,
+  );
+}
 
 /// The transfer prefill of the query of S11 (Story 7.2), or `null` when it
 /// names no account and no amount.

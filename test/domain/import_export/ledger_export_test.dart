@@ -32,6 +32,7 @@ final ExportLabels _labels = ExportLabels(
   accountType: (type) => 'type:${type.name}',
   privateFund: 'Quỹ riêng',
   yes: 'Có',
+  deletedEventSuffix: ' (đã xoá)',
   memberName: (uid) => uid == 'u1' ? 'Lan' : 'Thành viên cũ',
 );
 
@@ -85,6 +86,81 @@ DateTime _at(int hour, [int minute = 0]) =>
     DateTime.utc(_day.year, _day.month, _day.day, hour, minute);
 
 void main() {
+  group('the event column (Story 15.3)', () {
+    test('is the last column and names the event, a deleted one with its '
+        'suffix', () {
+      expect(transactionColumns.last, ExportColumn.event);
+      final table = _transactions(
+        LedgerSnapshot(
+          accounts: _accounts,
+          categories: _categories,
+          events: [
+            event('ev-1', name: 'Cưới Hà'),
+            event('ev-2', name: 'Cũ', deletedAt: _deleted),
+          ],
+          transactions: [
+            income(
+              'in',
+              amount: vnd(100),
+              eventId: 'ev-1',
+              occurredAt: _at(8),
+              occurredOn: _day,
+            ),
+            expense(
+              'out',
+              amount: vnd(200),
+              eventId: 'ev-2',
+              occurredAt: _at(9),
+              occurredOn: _day,
+            ),
+            expense(
+              'gone',
+              amount: vnd(300),
+              eventId: 'nope',
+              occurredAt: _at(10),
+              occurredOn: _day,
+            ),
+            expense(
+              'plain',
+              amount: vnd(400),
+              occurredAt: _at(11),
+              occurredOn: _day,
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        [
+          for (final row in table.rows)
+            _text(
+              ExportTable(key: 'k', title: 't', headers: const [], rows: [row]),
+            ).single.last,
+        ],
+        ['Cưới Hà', 'Cũ (đã xoá)', 'nope', ''],
+      );
+    });
+
+    test('the first 14 columns are the import template as before', () {
+      expect(transactionColumns.take(14).toList(), [
+        ExportColumn.date,
+        ExportColumn.time,
+        ExportColumn.kind,
+        ExportColumn.amount,
+        ExportColumn.currency,
+        ExportColumn.account,
+        ExportColumn.toAccount,
+        ExportColumn.fxRate,
+        ExportColumn.toAmount,
+        ExportColumn.fee,
+        ExportColumn.category,
+        ExportColumn.subcategory,
+        ExportColumn.note,
+        ExportColumn.tags,
+      ]);
+    });
+  });
+
   group('ledgerExportTables', () {
     test('has the transactions, accounts and categories tables in order', () {
       final tables = _export(_ledger(const []), range: _period);
@@ -115,6 +191,7 @@ void main() {
         'adjustment',
         'createdBy',
         'id',
+        'event',
       ]);
       expect(tables[1].headers, [
         'name',
@@ -196,6 +273,7 @@ void main() {
           'Có',
           'Thành viên cũ',
           'adjust',
+          '',
         ],
         [
           'd:2026-11-25',
@@ -215,6 +293,7 @@ void main() {
           '',
           'Lan',
           'salary-in',
+          '',
         ],
         [
           'd:2026-11-25',
@@ -234,6 +313,7 @@ void main() {
           '',
           'Lan',
           'move',
+          '',
         ],
         [
           'd:2026-11-25',
@@ -253,6 +333,7 @@ void main() {
           '',
           'Lan',
           'refund',
+          '',
         ],
       ]);
     });

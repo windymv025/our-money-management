@@ -77,6 +77,49 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.segmentedControlItemSpoken(name, index, count));
 
   @override
+  String recordEventNamed(String name) =>
+      lengthened(_base.recordEventNamed(name));
+
+  @override
+  String recordEventDeletedName(String name) =>
+      lengthened(_base.recordEventDeletedName(name));
+
+  @override
+  String eventChipSpoken(String name) =>
+      lengthened(_base.eventChipSpoken(name));
+
+  @override
+  String eventChipSpokenDeleted(String name) =>
+      lengthened(_base.eventChipSpokenDeleted(name));
+
+  @override
+  String eventChipOpen(String name) => lengthened(_base.eventChipOpen(name));
+
+  @override
+  String reportsEventScopeMenu(String value) =>
+      lengthened(_base.reportsEventScopeMenu(value));
+
+  @override
+  String reportsEventsLeftOutNote(int count) =>
+      lengthened(_base.reportsEventsLeftOutNote(count));
+
+  @override
+  String reportsEventOnlyNote(String name) =>
+      lengthened(_base.reportsEventOnlyNote(name));
+
+  @override
+  String eventsCostsPlannedRow(String amount) =>
+      lengthened(_base.eventsCostsPlannedRow(amount));
+
+  @override
+  String eventsCostsPlannedSpoken(String name, String amount) =>
+      lengthened(_base.eventsCostsPlannedSpoken(name, amount));
+
+  @override
+  String eventsCostsRecordPlannedLabel(String name) =>
+      lengthened(_base.eventsCostsRecordPlannedLabel(name));
+
+  @override
   String pendingSyncCount(int count) =>
       lengthened(_base.pendingSyncCount(count));
 

@@ -31,6 +31,13 @@ final RecordDraft _transfer = RecordDraft(
   note: 'MoMo',
 );
 
+RecordDraft _draftWithoutEvent(RecordDraft draft) => RecordDraft(
+  kind: draft.kind,
+  expression: draft.expression,
+  occurredOn: draft.occurredOn,
+  minuteOfDay: draft.minuteOfDay,
+);
+
 void main() {
   test('the key names the user and the household', () {
     expect(recordDraftKey('u1', 'h1'), 'ourmoney.record_draft.u1.h1');
@@ -70,6 +77,24 @@ void main() {
     ]) {
       expect(recordDraftFromJson(broken), isNull, reason: '$broken');
     }
+  });
+
+  test('a draft keeps its event (Story 15.3); one kept before it has none', () {
+    final linked = RecordDraft(
+      kind: TransactionKind.expense,
+      expression: '500000',
+      occurredOn: CalendarDay(2026, 12, 20),
+      minuteOfDay: 600,
+      eventId: 'ev-1',
+    );
+    final json = recordDraftToJson(linked);
+    expect(json['event_id'], 'ev-1');
+    expect(recordDraftFromJson(json), linked);
+    expect(recordDraftFromJson(json), isNot(_draft));
+    expect(linked, isNot(equals(_draftWithoutEvent(linked))));
+    final old = Map<String, Object?>.of(json)..remove('event_id');
+    expect(recordDraftFromJson(old)!.eventId, isNull);
+    expect(recordDraftFromJson({...json, 'event_id': 5}), isNull);
   });
 
   test('a transfer draft keeps its destination, fee and fee category', () {

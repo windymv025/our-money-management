@@ -48,7 +48,12 @@ final class TransactionDraft {
     this.origin = TransactionOrigin.normal,
     this.proposalId,
     this.attachments = AttachmentEdit.none,
+    this.eventId,
   });
+
+  /// The Đám tiệc this income or expense belongs to (Story 15.3), or `null`.
+  /// An edit takes it as given, so `null` takes the link off.
+  final String? eventId;
 
   /// The AI proposal this transaction is made from (Story 14.4); set exactly
   /// with `origin` [TransactionOrigin.ai].
@@ -272,6 +277,7 @@ final class RecordTransaction {
         fxToMain: fxToMain,
         origin: draft.origin,
         proposalId: draft.proposalId,
+        eventId: draft.eventId,
       ),
       _ => Transaction.expense(
         id: id,
@@ -289,6 +295,7 @@ final class RecordTransaction {
         fxToMain: fxToMain,
         origin: draft.origin,
         proposalId: draft.proposalId,
+        eventId: draft.eventId,
       ),
     };
     if (validateTransaction(transaction).isErr) {
@@ -463,6 +470,7 @@ final class UpdateTransaction {
         categoryId: draft.categoryId,
         note: note,
         tags: tags,
+        eventId: draft.eventId,
       ),
       Expense() => before.copyWith(
         amount: draft.amount,
@@ -473,6 +481,7 @@ final class UpdateTransaction {
         categoryId: draft.categoryId,
         note: note,
         tags: tags,
+        eventId: draft.eventId,
       ),
       Transfer() => before,
     };

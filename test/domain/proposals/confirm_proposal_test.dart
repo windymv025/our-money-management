@@ -510,6 +510,31 @@ void main() {
       expect(env.snapshot.transaction('t1')!.note, 'mới');
     });
 
+    test('an edit of a transaction keeps the event it is linked to '
+        '(Story 15.3)', () async {
+      await env.seeded(
+        expense(
+          't1',
+          account: owned('vi'),
+          amount: vnd(50000),
+          eventId: 'ev-1',
+        ),
+      );
+      final result = await env.run(
+        _proposal(
+          'p1',
+          ProposalAction.edit,
+          targetId: 't1',
+          baseEditedAt: seededAt,
+          payload: {'note': 'mới'},
+        ),
+      );
+      expect(result.isOk, isTrue, reason: '$result');
+      final edited = env.snapshot.transaction('t1')! as Expense;
+      expect(edited.note, 'mới');
+      expect(edited.eventId, 'ev-1');
+    });
+
     test('an edit of a transfer keeps its fee', () async {
       await env.seeded(
         transfer('t1', amount: vnd(1000), from: owned('vi'), to: owned('vi2')),

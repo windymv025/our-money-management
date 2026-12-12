@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/presentation/events/events_providers.dart' hide event;
 
 import '../../support/fake_auth_service.dart';
@@ -183,6 +186,127 @@ void main() {
     expect(
       container.read(eventDetailTabSelectionProvider('old')),
       EventDetailTab.overview,
+    );
+  });
+
+  group('eventCosts (Story 15.3)', () {
+    MemoryLedgerServer costsServer() {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A'));
+      seedCategory(server, category('hall'));
+      seedCategory(server, category('food'));
+      seedCategory(server, category('gift', kind: CategoryKind.income));
+      seedEvent(
+        server,
+        event(
+          'E',
+          budgetItems: const [
+            EventBudgetItem(
+              id: 'b1',
+              label: 'Tiệc',
+              amount: Money(30000000, 'VND'),
+              categoryId: 'hall',
+            ),
+            EventBudgetItem(
+              id: 'b2',
+              label: 'Lì xì',
+              amount: Money(1000, 'VND'),
+            ),
+          ],
+        ),
+      );
+      seedEvent(server, event('other'));
+      seedTransaction(
+        server,
+        expense(
+          'hall-paid',
+          amount: const Money(28000000, 'VND'),
+          categoryId: 'hall',
+          eventId: 'E',
+        ),
+      );
+      seedTransaction(
+        server,
+        income(
+          'gift-in',
+          amount: const Money(5000000, 'VND'),
+          categoryId: 'gift',
+          eventId: 'E',
+        ),
+      );
+      seedTransaction(
+        server,
+        expense('elsewhere', amount: const Money(100, 'VND'), eventId: 'other'),
+      );
+      seedTransaction(
+        server,
+        expense('plain', amount: const Money(200, 'VND')),
+      );
+      return server;
+    }
+
+    test('the linked transactions as days, Thu, Chi and the planned costs '
+        'left', () async {
+      final container = await _container(costsServer());
+      container.listen(eventCostsProvider('E'), (_, _) {});
+
+      final view = container.read(eventCostsProvider('E'))!;
+
+      expect(view.income, const Money(5000000, 'VND'));
+      expect(view.spent, const Money(28000000, 'VND'));
+      expect(
+        <dynamic>{
+          for (final day in view.days)
+            ...day.entries.map((e) => e.transaction.id),
+        },
+        {'hall-paid', 'gift-in'},
+      );
+      expect([for (final cost in view.planned) cost.itemId], ['b2']);
+      expect(view.isEmpty, isFalse);
+      expect(view.toString(), isNot(contains('Tiệc')));
+    });
+
+    test(
+      'an event with nothing is empty; a missing or deleted one is null',
+      () async {
+        final container = await _container(costsServer());
+        container
+          ..listen(eventCostsProvider('other'), (_, _) {})
+          ..listen(eventCostsProvider('nope'), (_, _) {});
+
+        expect(container.read(eventCostsProvider('other'))!.days, hasLength(1));
+        expect(container.read(eventCostsProvider('nope')), isNull);
+      },
+    );
+
+    test(
+      'a change to a transaction of another event does not notify',
+      () async {
+        final container = await _container(costsServer());
+        var calls = 0;
+        container.listen(eventCostsProvider('E'), (_, _) => calls++);
+        final useCases = container.read(transactionUseCasesProvider)!;
+        final snapshot = container.read(ledgerStateProvider).value!.snapshot;
+        final before = snapshot.transaction('elsewhere')!;
+
+        final result = await useCases.update(
+          snapshot: snapshot,
+          before: before,
+          draft: TransactionDraft(
+            kind: TransactionKind.expense,
+            amount: const Money(150, 'VND'),
+            categoryId: 'food',
+            accountId: 'A',
+            occurredOn: before.occurredOn,
+            occurredAt: before.occurredAt,
+            eventId: 'other',
+          ),
+        );
+        expect(result.isOk, isTrue, reason: '$result');
+        await Future<void>.delayed(Duration.zero);
+
+        expect(calls, 0);
+      },
     );
   });
 }

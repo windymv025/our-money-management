@@ -158,6 +158,72 @@ List<Transaction> _transactions(ImportPlan plan) => [
 ];
 
 void main() {
+  group('an export with the event column (Story 15.3)', () {
+    test('reads back through parseTemplate: the same rows as without the '
+        'column, no errors', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [account('wallet', name: 'Ví', type: AccountType.cash)],
+        categories: [category('food', name: 'Ăn uống')],
+        events: [event('ev-1', name: 'Cưới Hà')],
+        transactions: [
+          expense(
+            'a',
+            amount: vnd(45000),
+            account: owned('wallet'),
+            note: 'sáng',
+            eventId: 'ev-1',
+            occurredOn: CalendarDay(2026, 12, 1),
+          ),
+          expense(
+            'b',
+            amount: vnd(12000),
+            account: owned('wallet'),
+            occurredOn: CalendarDay(2026, 12, 2),
+          ),
+        ],
+      );
+      final table = ledgerExportTables(
+        snapshot,
+        labels: _vi,
+        toLocal: (moment) => moment.toUtc(),
+      ).first;
+      expect(table.headers.last, _vi.column(ExportColumn.event));
+      expect(table.rows.any((row) => row.last == _t('Cưới Hà')), isTrue);
+      final without = ExportTable(
+        key: table.key,
+        title: table.title,
+        headers: table.headers.sublist(0, table.headers.length - 1),
+        rows: [for (final row in table.rows) row.sublist(0, row.length - 1)],
+      );
+      ExportFile fileOf(ExportTable t) => ExportFile(
+        name: 'x.xlsx',
+        mimeType: xlsxMimeType,
+        bytes: encodeXlsx([t]),
+      );
+
+      final withColumn = _parse(fileOf(table));
+      final plain = _parse(fileOf(without));
+
+      expect(withColumn.errors, isEmpty);
+      expect(withColumn.rows, hasLength(2));
+      expect(withColumn.rows.length, plain.rows.length);
+      for (final (index, row) in withColumn.rows.indexed) {
+        final other = plain.rows[index];
+        expect(
+          [row.day, row.kind, row.amount, row.account, row.category, row.note],
+          [
+            other.day,
+            other.kind,
+            other.amount,
+            other.account,
+            other.category,
+            other.note,
+          ],
+        );
+      }
+    });
+  });
+
   group('template file', () {
     test('has the export columns and a version', () {
       final file = importTemplateFile(

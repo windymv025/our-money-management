@@ -8,6 +8,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 
 /// How many periods the trend shows.
@@ -95,6 +96,7 @@ List<TrendPoint> periodTrend(
   required int startDay,
   required String mainCurrency,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
   String? categoryId,
   int count = trendPeriodCount,
 }) {
@@ -112,6 +114,7 @@ List<TrendPoint> periodTrend(
       kind: kind,
       subcategories: false,
       excludeAdjustments: excludeAdjustments,
+      eventScope: eventScope,
     );
     for (final row in breakdown.rows) {
       if (row.categoryId == id && !row.isAccount) return row.amount;
@@ -143,6 +146,7 @@ List<TrendPoint> periodTrend(
                 to: to,
                 mainCurrency: mainCurrency,
                 excludeAdjustments: excludeAdjustments,
+                eventScope: eventScope,
               )
             : (
                 income: rowAmount(CategoryKind.income, from, to, categoryId),

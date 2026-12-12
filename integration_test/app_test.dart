@@ -54,8 +54,11 @@ import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
+import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
@@ -83,6 +86,7 @@ import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -1148,6 +1152,12 @@ void main() {
     // Story 15.2: Hộ và Cài đặt › Đám tiệc: the owner creates an event on
     // S50, opens S49, edits, deletes and restores it; it ends on the hub.
     await _events(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.3: an expense is linked to an event on S11, the book row shows
+    // the event chip, S49 "Chi phí" lists it and the reports can leave it out;
+    // the expense and the event are deleted again; it ends on the hub.
+    await _eventLinks(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -11978,6 +11988,150 @@ Future<void> _events(
   await _pumpUntil(tester, () => row.evaluate().isEmpty);
 
   // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.3: an expense linked to an event. The event is made (as the form
+/// S50 would), S11 picks it in the "Đám tiệc" chip and saves 50.000 ₫ (the
+/// document has `event_id`), the book row shows the `event-chip`, S49 "Chi
+/// phí" lists the row, and the reports leave it out with "Không tính Đám
+/// tiệc" and say how many. The expense and the event are deleted at the end,
+/// so later steps see the book as it was. Ends on the hub.
+Future<void> _eventLinks(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // The event "Cưới E2E" in ten days, as S50 would write it.
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới E2E',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S11: 50.000 ₫, a category, the "Đám tiệc" chip, then Lưu.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-event')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(ValueKey('record-event-${event.id}')),
+  );
+  await takeScreenshot(binding, tester, '49a-event-picker');
+  await _tap(tester, find.byKey(ValueKey('record-event-${event.id}')));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới E2E')),
+    ),
+    findsOneWidget,
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(50000))),
+  );
+
+  // The server: the transaction carries the event.
+  final linked = (await _readLedgerDocs(
+    householdId,
+    'transactions',
+    1,
+  )).where((doc) => doc['event_id']?['stringValue'] == event.id).single;
+  expect(linked['kind']!['stringValue'], 'expense');
+  expect(linked['amount']!['integerValue'], '50000');
+  final transactionId = linked['id']!['stringValue']! as String;
+
+  // 2. The book: the row has the event chip.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  final chip = find.byKey(ValueKey('event-chip-${event.id}'));
+  await _pumpUntilFound(tester, chip);
+  expect(
+    find.descendant(of: chip, matching: find.text('Cưới E2E')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '49b-book-event-chip');
+
+  // 3. S49 › Chi phí: the row, Thu and Chi.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-costs')));
+  final costRow = find.byKey(ValueKey('event-costs-row-$transactionId'));
+  await _pumpUntilFound(tester, costRow);
+  expect(find.byKey(const ValueKey('event-costs-add')), findsOneWidget);
+  await takeScreenshot(binding, tester, '49c-event-costs');
+
+  // 4. Báo cáo › Đám tiệc › "Không tính Đám tiệc": the note says 1.
+  router.go(AppRoutes.reports);
+  await _pumpUntilFound(tester, find.byType(ReportsBody));
+  await _tap(tester, find.byKey(const ValueKey('reports-more')));
+  await _tap(tester, find.byKey(const ValueKey('reports-events')));
+  await _tap(tester, find.byKey(const ValueKey('reports-event-excluded')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('reports-event-note')),
+  );
+  expect(find.text(l10n.reportsEventsLeftOutNote(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '49d-reports-without-events');
+  container
+      .read(reportsSelectionProvider.notifier)
+      .setEventScope(EventScope.all);
+  await tester.pumpAndSettle();
+
+  // Clean up: the expense and the event go, so the book is as it was.
+  final snapshot = store.current.snapshot;
+  final deletedTransaction = await container
+      .read(transactionUseCasesProvider)!
+      .delete(
+        snapshot: snapshot,
+        transaction: snapshot.transaction(transactionId)!,
+      );
+  expect(deletedTransaction.isOk, isTrue);
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(EventChange.delete(snapshot.event(event.id)!)),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);

@@ -40,6 +40,7 @@ import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/events/event_chip.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
@@ -419,6 +420,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
     final tags = [
       if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
       for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
+      if (labels.eventOf(transaction) case final event?) EventChip(event),
       if (pending) PendingSyncPill(l10n.bookPendingSync),
     ];
     String moment(DateTime at) {

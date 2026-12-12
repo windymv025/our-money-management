@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
@@ -121,6 +122,7 @@ BookFilterRow _rowOf(BookFilterField field) => switch (field) {
   BookFilterField.accounts => BookFilterRow.accounts,
   BookFilterField.creators => BookFilterRow.creators,
   BookFilterField.tags => BookFilterRow.tags,
+  BookFilterField.events => BookFilterRow.events,
   BookFilterField.days => BookFilterRow.days,
 };
 
@@ -376,6 +378,7 @@ void main() {
         (BookFilterRow.funds, 'Quỹ'),
         (BookFilterRow.creators, 'Người tạo'),
         (BookFilterRow.tags, 'Tag'),
+        (BookFilterRow.events, 'Đám tiệc'),
         (BookFilterRow.days, 'Khoảng thời gian'),
       ];
       var top = double.negativeInfinity;
@@ -434,6 +437,100 @@ void main() {
       expect(hasFocusIn(_filterButton), isTrue);
     },
   );
+
+  group('the event filter (Story 15.3)', () {
+    final linked = (bookExpense as Expense).copyWith(eventId: 'ev-wedding');
+    TestLedger ledgerWithEvents() => TestLedger(
+      LedgerSnapshot(
+        accounts: bookAccounts,
+        categories: bookCategories,
+        events: [
+          event('ev-wedding', name: 'Cưới Hà'),
+          event('ev-house', name: 'Tân gia'),
+          event('ev-dead', name: 'Đã xoá', deletedAt: DateTime.utc(2026, 11)),
+        ],
+        transactions: [linked, bookIncome, bookTransfer, bookFee],
+      ),
+    );
+
+    testWidgets('the sheet lists the live events; the choice keeps only the '
+        'transactions of that event, with a chip', (tester) async {
+      await pumpBook(tester, size: tallCompactSize, ledger: ledgerWithEvents());
+      expect(_anyRow(bookIncome.id), findsOneWidget);
+
+      await _openRow(tester, BookFilterRow.events);
+      expect(
+        find.byKey(const ValueKey('book-filter-option-event-ev-wedding')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('book-filter-option-event-ev-house')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('book-filter-option-event-ev-dead')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('book-filter-option-event-ev-wedding')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('book-filter-done')));
+      await tester.pumpAndSettle();
+      await _closeSheet(tester);
+
+      expect(_filterState(tester).eventIds, {'ev-wedding'});
+      expect(find.text('Đám tiệc: Cưới Hà'), findsOneWidget);
+      expect(_anyRow(linked.id), findsOneWidget);
+      expect(_anyRow(bookIncome.id), findsNothing);
+
+      // The ✕ of the chip drops the condition.
+      await tester.tap(_clear(BookFilterField.events));
+      await tester.pumpAndSettle();
+      expect(_chip(BookFilterField.events), findsNothing);
+      expect(_anyRow(bookIncome.id), findsOneWidget);
+    });
+
+    testWidgets('"and" with another chip; "Tổng của kết quả" follows both', (
+      tester,
+    ) async {
+      await pumpBook(tester, size: tallCompactSize, ledger: ledgerWithEvents());
+      _filter(tester)
+        ..setEventIds({'ev-wedding'})
+        ..setKinds({TransactionKind.income});
+      await tester.pumpAndSettle();
+
+      expect(_anyRow(linked.id), findsNothing);
+      expect(_anyRow(bookIncome.id), findsNothing);
+      expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
+
+      _filter(tester).setKinds({TransactionKind.expense});
+      await tester.pumpAndSettle();
+      expect(_anyRow(linked.id), findsOneWidget);
+      final card = tester.widget<SummaryStrip>(_results);
+      expect(card.matchCount, 1);
+    });
+
+    testWidgets('a deleted event that is chosen still reads "(đã xoá)"', (
+      tester,
+    ) async {
+      await pumpBook(tester, size: tallCompactSize, ledger: ledgerWithEvents());
+      _filter(tester).setEventIds({'ev-dead'});
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đám tiệc: Đã xoá (đã xoá)'), findsOneWidget);
+    });
+
+    testWidgets('a household without events says so in the sheet', (
+      tester,
+    ) async {
+      await pumpBook(tester, size: tallCompactSize);
+      await _openRow(tester, BookFilterRow.events);
+
+      expect(find.byKey(const ValueKey('book-filter-empty')), findsOneWidget);
+      expect(find.text('Chưa có Đám tiệc nào.'), findsOneWidget);
+    });
+  });
 
   testWidgets('"Quỹ" and "Tài khoản tiền" are two views of one condition: a '
       'choice in one keeps what the other holds, one chip says all of it', (
@@ -936,7 +1033,9 @@ void main() {
     final row = find.byKey(const ValueKey('book-filter-chips'));
     expect(row, findsOneWidget);
     for (final field in BookFilterField.values) {
-      if (field == BookFilterField.tags) continue;
+      if (field == BookFilterField.tags || field == BookFilterField.events) {
+        continue;
+      }
       await _reveal(tester, field);
       expect(tester.takeException(), isNull, reason: field.name);
     }
@@ -964,6 +1063,7 @@ void main() {
       'Fund',
       'Created by',
       'Tag',
+      'Event',
       'Date range',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);

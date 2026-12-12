@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
@@ -24,6 +25,7 @@ import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/fund_flow_list.dart';
+import 'package:our_money/presentation/reports/reports_event_scope.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/share_list.dart';
 import 'package:our_money/presentation/reports/trend_providers.dart';
@@ -69,6 +71,9 @@ class ReportsMoreMenu extends ConsumerWidget {
           ref
               .read(reportsSelectionProvider.notifier)
               .setExcludeAdjustments(!excluded),
+        _ReportsMenuAction.events => unawaited(
+          showReportsEventScopeSheet(context, ref),
+        ),
       },
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -85,12 +90,37 @@ class ReportsMoreMenu extends ConsumerWidget {
             child: Text(l10n.reportsExcludeAdjustments),
           ),
         ),
+        PopupMenuItem(
+          key: const ValueKey('reports-events'),
+          value: _ReportsMenuAction.events,
+          child: Text(
+            l10n.reportsEventScopeMenu(
+              reportsEventScopeText(
+                l10n,
+                view.eventScope,
+                _eventName(ref, l10n, view.eventScope),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
-enum _ReportsMenuAction { export, adjustments }
+enum _ReportsMenuAction { export, adjustments, events }
+
+/// The name of the event [scope] holds ("… (đã xoá)" when deleted), or
+/// `null` for a scope without one.
+String? _eventName(WidgetRef ref, AppLocalizations l10n, EventScope scope) {
+  final id = scope.eventId;
+  if (id == null) return null;
+  final event = ref.read(bookSnapshotProvider).event(id);
+  if (event == null) return null;
+  return event.deletedAt == null
+      ? event.name
+      : l10n.recordEventDeletedName(event.name);
+}
 
 /// The top tabs of the reports, in order.
 List<PrimaryTabItem<ReportsPrimaryTab>> _primaryTabItems(
@@ -393,6 +423,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         onSelectKind: selection.selectCategoryKind,
         kindKeyPrefix: 'reports-kind',
       ),
+      const EventScopeNote(),
       if (!view.hasData)
         EmptyState(
           key: const ValueKey('reports-empty'),

@@ -23,6 +23,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/reports/reports_event_scope.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -217,6 +218,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
           privateFundsOnly: true,
           adjustmentsExcluded: view.excludeAdjustments,
         ),
+        const EventScopeNote(),
         const SizedBox(height: AppSpacing.spaceSm),
         Semantics(
           container: true,

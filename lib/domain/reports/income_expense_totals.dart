@@ -3,6 +3,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -20,6 +21,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
   required CalendarDay to,
   required String mainCurrency,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   var income = 0;
   var expense = 0;
@@ -31,6 +33,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
       snapshot,
       mainCurrency,
       excludeAdjustments: excludeAdjustments,
+      eventScope: eventScope,
     );
     if (share == null) continue;
     income += share.income;
@@ -54,17 +57,21 @@ import 'package:our_money/domain/transactions/transaction.dart';
 /// - an amount in another currency is converted at its `fxToMain`
 ///   ([convertMoney]); without a valid rate it is left out;
 /// - with [excludeAdjustments] (only the reports pass it, Story 4.7), a
-///   balance adjustment ([TransactionOrigin.adjustment]) adds nothing.
+///   balance adjustment ([TransactionOrigin.adjustment]) adds nothing;
+/// - with an [eventScope] (only the reports pass it, Story 15.3), a
+///   transaction the scope does not keep adds nothing.
 ({int income, int expense})? incomeExpenseShare(
   Transaction transaction,
   LedgerSnapshot snapshot,
   String mainCurrency, {
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   if (excludeAdjustments &&
       transaction.origin == TransactionOrigin.adjustment) {
     return null;
   }
+  if (!eventScope.keeps(transaction)) return null;
   if (!ledgerVisibility(transaction, snapshot).isShown) return null;
   if (transaction is Transfer &&
       !transferCountsAsExpense(transaction, snapshot)) {

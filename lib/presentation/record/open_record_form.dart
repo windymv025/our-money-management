@@ -33,7 +33,9 @@ const double recordFormPanelMaxHeight = 760;
 ///
 /// With [date] (a day heading) the form starts on that day; with
 /// [accountId] (money account details) it starts with that account, while a
-/// new transaction may use it (Story 4.12).
+/// new transaction may use it (Story 4.12). With [eventId] (S49, Story 15.3)
+/// it starts linked to that event, filled from [eventPrefill] (a planned
+/// cost) when given.
 Future<void> openRecordForm(
   BuildContext context, {
   required TransactionKind kind,
@@ -42,6 +44,8 @@ Future<void> openRecordForm(
   TransferPrefill? transferPrefill,
   CalendarDay? date,
   String? accountId,
+  String? eventId,
+  EventCostPrefill? eventPrefill,
 }) async {
   final expanded = windowClassOf(context) == WindowClass.expanded;
   final hub = _hubOf(context, expanded);
@@ -54,6 +58,8 @@ Future<void> openRecordForm(
         transferPrefill: transferPrefill,
         date: date,
         accountId: accountId,
+        eventId: eventId,
+        eventPrefill: eventPrefill,
       ),
     );
   } else {
@@ -66,6 +72,10 @@ Future<void> openRecordForm(
         amountMinor: transferPrefill?.amountMinor,
         date: date,
         accountId: accountId,
+        eventId: eventId,
+        eventCategoryId: eventPrefill?.categoryId,
+        eventNote: eventPrefill?.note,
+        eventAmountMinor: eventPrefill?.amountMinor,
       ),
     );
   }
@@ -171,7 +181,15 @@ class RecordFormPanel extends StatelessWidget {
     this.accountId,
     this.copyOfId,
     this.copyKeepDate = false,
+    this.eventId,
+    this.eventPrefill,
   });
+
+  /// The event a new transaction starts linked to, or `null`.
+  final String? eventId;
+
+  /// What a planned cost fills in, or `null`.
+  final EventCostPrefill? eventPrefill;
 
   /// The saved transaction a new one is copied from, or `null`.
   final String? copyOfId;
@@ -243,6 +261,8 @@ class RecordFormPanel extends StatelessWidget {
                     accountId: accountId,
                     copyOfId: copyOfId,
                     copyKeepDate: copyKeepDate,
+                    eventId: eventId,
+                    eventPrefill: eventPrefill,
                   ),
                 ),
               ),

@@ -105,13 +105,15 @@ void main() {
     expect(find.text('5.000.000 ₫'), findsOneWidget);
   });
 
-  testWidgets('Chi phí and Khách mời show an empty state; Tổng quan comes '
-      'back', (tester) async {
+  testWidgets('Chi phí shows the planned costs, Khách mời an empty state; '
+      'Tổng quan comes back', (tester) async {
     await _pump(tester, _seeded());
     await tester.tap(_tab('costs'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('event-costs-empty')), findsOneWidget);
-    expect(find.text('Tiệc'), findsNothing);
+    // Nothing is linked yet: Thu and Chi at 0, the planned costs waiting.
+    expect(find.byKey(const ValueKey('event-costs-empty')), findsNothing);
+    expect(find.text(_vi.eventsCostsPlannedHeading), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-planned-b1')), findsOneWidget);
 
     await tester.tap(_tab('guests'));
     await tester.pumpAndSettle();

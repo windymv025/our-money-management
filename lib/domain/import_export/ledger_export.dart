@@ -89,10 +89,15 @@ enum ExportColumn {
 
   /// Danh mục cha.
   parent,
+
+  /// Đám tiệc: the event a transaction is linked to (Story 15.3).
+  event,
 }
 
 /// The columns of the transactions table, in order: the 13 of FR-57 (date
-/// to note), then tags, balance adjustment, creator and ID.
+/// to note), then tags, balance adjustment, creator and ID, and last the
+/// event (Story 15.3). The import template reads the first 14 and ignores
+/// the rest.
 const List<ExportColumn> transactionColumns = [
   ExportColumn.date,
   ExportColumn.time,
@@ -111,6 +116,7 @@ const List<ExportColumn> transactionColumns = [
   ExportColumn.adjustment,
   ExportColumn.createdBy,
   ExportColumn.id,
+  ExportColumn.event,
 ];
 
 /// The columns of the accounts table, in order.
@@ -165,6 +171,7 @@ final class ExportLabels {
     required this.yes,
     required this.memberName,
     this.deletedCategorySuffix = '',
+    this.deletedEventSuffix = '',
   });
 
   /// The name of each column.
@@ -204,6 +211,10 @@ final class ExportLabels {
   /// " (đã xoá)": after the name of a deleted category that no other
   /// category took over (Story 3.18).
   final String deletedCategorySuffix;
+
+  /// " (đã xoá)": after the name of a deleted event in the column "Đám
+  /// tiệc" (Story 15.3).
+  final String deletedEventSuffix;
 
   /// "Có": a yes in a column such as "Ẩn".
   final String yes;
@@ -359,7 +370,25 @@ final class _TransactionCells {
       _yesOrEmpty(transaction.origin == TransactionOrigin.adjustment, labels),
       _text(labels.memberName(transaction.createdBy)),
       _text(transaction.id),
+      _eventCell(transaction),
     ];
+  }
+
+  /// The name of the event of [transaction], "… (đã xoá)" when it is
+  /// deleted; the ID of one the snapshot does not have; empty without one.
+  ExportCell _eventCell(Transaction transaction) {
+    final id = switch (transaction) {
+      Income(:final eventId) || Expense(:final eventId) => eventId,
+      Transfer() => null,
+    };
+    if (id == null) return _empty;
+    final event = snapshot.event(id);
+    if (event == null) return _text(id);
+    return _text(
+      event.deletedAt == null
+          ? event.name
+          : '${event.name}${labels.deletedEventSuffix}',
+    );
   }
 
   /// The name of [side]; "Quỹ riêng" for the private fund of another

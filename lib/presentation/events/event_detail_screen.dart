@@ -14,6 +14,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/transaction_row.dart' show RowTag;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/primary_tabs.dart';
+import 'package:our_money/presentation/events/event_costs_tab.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
@@ -88,9 +89,10 @@ class _EventDetailMenu extends StatelessWidget {
 
 /// The content of S49 for event [eventId]: the header (kind, days, status,
 /// venue), the `primary-tabs` Tổng quan · Chi phí · Khách mời and the tab
-/// chosen. Overview shows the budget and the planned costs; the other two
-/// tabs hold an empty state until Stories 15.3 and 15.4. On an expanded
-/// window the header sits in a column of its own beside the tabs.
+/// chosen. Overview shows the budget and the planned costs; Chi phí shows the
+/// costs (Story 15.3, [EventCostsSlivers]); Khách mời holds an empty state
+/// until Story 15.4. On an expanded window the header sits in a column of its
+/// own beside the tabs.
 ///
 /// An event that does not exist or is deleted (also by another device)
 /// shows "Đám tiệc này không còn" with a button back.
@@ -221,28 +223,24 @@ class EventDetailBody extends ConsumerWidget {
 
   List<Widget> _tabSlivers(Event event, EventDetailTab tab) => switch (tab) {
     EventDetailTab.overview => [EventOverviewSlivers(event: event)],
-    EventDetailTab.costs => [
-      const SliverToBoxAdapter(child: _TabPlaceholder(costs: true)),
-    ],
+    EventDetailTab.costs => [EventCostsSlivers(event: event)],
     EventDetailTab.guests => [
-      const SliverToBoxAdapter(child: _TabPlaceholder(costs: false)),
+      const SliverToBoxAdapter(child: _GuestsPlaceholder()),
     ],
   };
 }
 
-class _TabPlaceholder extends StatelessWidget {
-  const new({required this.costs});
-
-  final bool costs;
+class _GuestsPlaceholder extends StatelessWidget {
+  const new();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return EmptyState(
-      key: ValueKey(costs ? 'event-costs-empty' : 'event-guests-empty'),
-      icon: costs ? Symbols.receipt_long_rounded : Symbols.group_rounded,
-      title: costs ? l10n.eventsCostsEmptyTitle : l10n.eventsGuestsEmptyTitle,
-      body: costs ? l10n.eventsCostsEmptyBody : l10n.eventsGuestsEmptyBody,
+      key: const ValueKey('event-guests-empty'),
+      icon: Symbols.group_rounded,
+      title: l10n.eventsGuestsEmptyTitle,
+      body: l10n.eventsGuestsEmptyBody,
     );
   }
 }

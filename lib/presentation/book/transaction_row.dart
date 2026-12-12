@@ -20,6 +20,7 @@ import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/events/event_chip.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -72,7 +73,8 @@ class RowTag extends StatelessWidget {
 }
 
 /// The tags of the row of [transaction]: the `transfer-tag` of a transfer,
-/// the `row-tag`s of [BookLabels.rowTagsOf], then the `pending-pill` "Chờ
+/// the `row-tag`s of [BookLabels.rowTagsOf], the `event-chip` of the event it
+/// is linked to (Story 15.3), then the `pending-pill` "Chờ
 /// đồng bộ" when [pending] (a static icon, gone without animation once
 /// synced).
 List<Widget> transactionTags(
@@ -84,6 +86,7 @@ List<Widget> transactionTags(
   if (transaction is Transfer) RowTag(l10n.bookTransferTag),
   if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
   for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
+  if (labels.eventOf(transaction) case final event?) EventChip(event),
   if (pending) PendingSyncPill(l10n.bookPendingSync),
 ];
 
@@ -469,6 +472,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         );
       },
     );
+    final event = labels.eventOf(transaction);
     final spoken = labels.spokenSentence(
       entry,
       moment: dayAndTime,
@@ -488,6 +492,9 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         customSemanticsActions: {
           CustomSemanticsAction(label: l10n.bookSelectMultiple):
               ?startSelecting,
+          if (event != null && !event.deleted && !selecting)
+            CustomSemanticsAction(label: l10n.eventChipOpen(event.name)): () =>
+                openEventDetail(context, event.id),
         },
         excludeSemantics: true,
         child: _RejectedEdge(
