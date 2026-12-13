@@ -1493,6 +1493,137 @@ components:
     changeColor: '{colors.on-surface-muted}'
     action: '{components.button-primary}'       # "Áp dụng N giá"
     autoApply: '{components.toggle-switch}'
+  # Ăn uống (Epics 21–23, S61–S70): added 13/12/2026, Calm Layers. Existing tokens only: no new colour or
+  # typography token. Status is always icon + text (row-tag), never colour alone. No hero-card in the module.
+  meals-today-card:
+    # Home card "Hôm nay ăn gì" (UX-DR530); white card like announcement-banner.
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'
+    icon: restaurant
+    iconColor: '{colors.primary}'
+    titleTypography: '{typography.label-lg}'
+    mealTypography: '{typography.body-md}'      # next meal and its dishes, two lines max
+    mealColor: '{colors.on-surface-variant}'
+    personTypography: '{typography.body-sm}'    # "Minh 1.250 / 1.600 kcal" + intake-status-tag
+    statusTag: '{components.intake-status-tag}'
+    maxPeople: 4                                # more: "+N người"
+  intake-card:
+    # Per-person kcal and protein against the day target (S61, S66 preview, S68 days).
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'
+    nameTypography: '{typography.label-lg}'
+    figureTypography: '{typography.headline-sm}'   # "1.250 / 1.600 kcal"
+    figureColor: '{colors.on-surface}'
+    secondaryTypography: '{typography.body-sm}'    # protein, week line
+    secondaryColor: '{colors.on-surface-muted}'
+    bar: '{components.budget-bar}'              # over the target uses budget-bar overFill + text
+    statusTag: '{components.intake-status-tag}'
+    compactWidth: 240px                         # horizontal scroll on compact
+  intake-status-tag:
+    base: '{components.row-tag}'
+    iconSize: 14px
+    onTargetIcon: check_circle                  # Đạt mục tiêu
+    overTargetIcon: arrow_upward                # Vượt mục tiêu
+    overTdeeIcon: block                         # Vượt TDEE
+    tooLowIcon: arrow_downward                  # Quá ít
+    noDataIcon: remove                          # Chưa có dữ liệu
+    overForeground: '{colors.expense-text}'     # Vượt mục tiêu, Vượt TDEE: text colour only, label always shown
+    otherForeground: '{colors.on-surface-variant}'
+  meal-item-row:
+    # One dish in a meal group of S61 (inside grouped-list, hairline between rows).
+    background: transparent
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    minHeight: 56px
+    statusIconSize: 24px
+    statusTouchTarget: '{spacing.min-touch-target}'
+    openIcon: radio_button_unchecked
+    eatenIcon: check_circle
+    eatenIconColor: '{colors.primary}'
+    skippedIcon: cancel
+    skippedIconColor: '{colors.on-surface-muted}'
+    nameTypography: '{typography.body-lg}'
+    nameColor: '{colors.on-surface}'
+    cookingColor: '{colors.on-surface-variant}' # "(áp chảo)" after the short name
+    amountTypography: '{typography.body-sm}'
+    amountColor: '{colors.on-surface-muted}'
+    kcalTypography: '{typography.label-lg}'
+    kcalColor: '{colors.on-surface}'
+    skippedTextDecoration: line-through
+    unplannedTag: '{components.row-tag}'        # "Phát sinh"
+    pending: '{components.pending-pill}'
+    container: '{components.grouped-list}'
+  food-row:
+    background: transparent
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    minHeight: 56px
+    nameTypography: '{typography.body-lg}'
+    metaTypography: '{typography.body-sm}'      # "1 bát = 150 g · 174 kcal/100 g · P 3 g"
+    metaColor: '{colors.on-surface-muted}'
+    favoriteIcon: star
+    favoriteIconColor: '{colors.primary}'
+    container: '{components.grouped-list}'
+  shopping-row:
+    background: transparent
+    padding: '{spacing.space-sm} {spacing.space-md}'
+    minHeight: 56px
+    check: '{components.checkbox}'
+    nameTypography: '{typography.body-lg}'
+    quantityTypography: '{typography.label-lg}' # "3 phần · 450 g"
+    perPersonTypography: '{typography.body-sm}' # "Minh 2 · Lan 1"
+    perPersonColor: '{colors.on-surface-muted}'
+    boughtColor: '{colors.on-surface-muted}'
+    boughtTextDecoration: line-through
+    pending: '{components.pending-pill}'
+    container: '{components.grouped-list}'
+  nutrition-week-table:
+    # S65 7-week table: cards on compact, a table with a pinned first column on medium and expanded.
+    frame: '{components.chart-frame}'
+    headerTypography: '{typography.label-md}'
+    headerColor: '{colors.on-surface-variant}'
+    cellTypography: '{typography.body-sm}'
+    cellColor: '{colors.on-surface}'
+    rowDivider: '{colors.outline-variant}'
+    totalRowTypography: '{typography.label-lg}' # "Cả kế hoạch"
+    overColor: '{colors.expense-text}'          # "Vượt X kcal – cần bù" (text, not fill)
+    compactLayout: collapsible week cards
+    minColumnWidth: 88px
+  weight-chart:
+    frame: '{components.chart-frame}'
+    height: 200px
+    actualPoint: '{colors.primary}'
+    actualPointSize: 6px
+    planLine: '{colors.chart-line}'             # solid
+    planLineWidth: 2px
+    goalLine: '{colors.chart-line}'             # dashed; stroke style, not colour, tells them apart
+    gridColor: '{colors.outline-variant}'
+    axisLabelTypography: '{typography.label-md}'
+    axisLabelColor: '{colors.on-surface-variant}'
+    tableToggle: Xem dạng bảng
+  meal-plan-preview:
+    # S68 day card of an AI meal plan.
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'
+    dayTypography: '{typography.label-lg}'
+    totalsTypography: '{typography.body-md}'
+    statusTag: '{components.intake-status-tag}'
+    row: '{components.meal-item-row}'
+    replacedTag: '{components.row-tag}'         # "Sẽ thay", row text line-through
+    noteBackground: '{colors.surface-container-low}'
+    noteTypography: '{typography.body-sm}'
+    action: '{components.button-primary}'       # "Áp dụng"
+    dismiss: '{components.button-text}'         # "Bỏ"
 ---
 
 > Tài liệu này ghi quyết định thị giác; hành vi nằm ở EXPERIENCE.md, nội dung sản phẩm ở PRD trong `sources`. Tham chiếu thị giác đã duyệt nằm ở `mockups/` (9 màn chính, bảng chủ đề màu, bảng màu biểu đồ) và được link tại đúng mục bên dưới. **Từ 11/12/2026, [mockups/calm-layers.html](mockups/calm-layers.html) là tham chiếu thị giác chính** (rà soát, 6 nguyên tắc, trước/sau 8 màn, tối, web; [sprint-change-proposal-2026-12-11-calm-layers.md](../../sprint-change-proposal-2026-12-11-calm-layers.md)); các mock `key-*` cũ vẫn đúng về bố cục và nội dung nhưng không còn đúng về bề mặt, nút, ô nhập và font. Mục 2 và 3 của calm-layers.html còn ghi bảng màu nháp (`#EDF0F5`, `#3F4856`, `#566070`, `#384150`, `#0D1117`, `#171C24`); frontmatter thắng. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng không bao giờ được dịch (FR-44). Điều giữ và điều từ chối nằm ở EXPERIENCE.md › Inspiration & Anti-patterns.
@@ -1931,6 +2062,17 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **price-update-banner** — thẻ trắng như `announcement-banner` Calm Layers (`{colors.surface-container-lowest}`, viền 1px `{colors.outline-variant}`, `{rounded.lg}`, `{elevation.level-1}`): icon `update` `{colors.primary}`, "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" (hoặc "Có giá mới cho 3 mục"), `button-tonal` "Áp dụng" / "Xem" và `button-text` "Để sau"; không chấm đỏ, không màu Thu/Chi.
 - **price-update-sheet** — `bottom-sheet` (expanded: hộp thoại 560) của S53: mỗi hàng `checkbox` + tên + "hiện hành → mới" + mức đổi bằng chữ ("+0,9%", `{colors.on-surface-muted}`, không xanh/đỏ) + nguồn, giờ; `button-primary` "Áp dụng N giá"; cuối sheet `toggle-switch` "Tự áp dụng giá thị trường" và dòng ghi công nguồn `{typography.body-sm}`.
 - **guest-row (bổ sung)** — Khách mời có quà hiện vật: icon `redeem` 16px + chữ quà ở dòng 2 (cắt một dòng); có vàng mừng (Epic 16): dòng 2 thêm "2 chỉ SJC miếng"; Tiền mừng bên phải giữ nguyên chỉ là tiền.
+
+**Ăn uống (S61–S70)** — thêm 13/12/2026 (FR-72…FR-79, EXPERIENCE §Ăn uống); theo Quy tắc Calm Layers (ba tầng, `grouped-list`, `button-tonal`, ô lõm, không `hero-card`). Chỉ dùng token, bậc bề mặt và typography đã có; không thêm token màu hay chữ mới. Trạng thái luôn là icon + chữ, không chỉ màu. Chưa có mock `[ASSUMPTION]`.
+- **meals-today-card** — thẻ trắng trên Home (như `announcement-banner`): icon `restaurant` `{colors.primary}`, "Hôm nay ăn gì · Bữa trưa", tên các món (tối đa hai dòng), rồi mỗi người một dòng "Minh 1.250 / 1.600 kcal" + `intake-status-tag`; chạm mở S61.
+- **intake-card** — thẻ trắng một người: tên, "1.250 / 1.600 kcal" `{typography.headline-sm}`, `budget-bar` (vượt mục tiêu dùng `overFill` kèm chữ "Vượt 120 kcal"), "Protein 72 / 96 g", dòng tuần; `intake-status-tag` góc trên cuối. Compact rộng 240 và cuộn ngang khi Cả nhà.
+- **intake-status-tag** — `row-tag` có icon 14px: Đạt mục tiêu (`check_circle`), Vượt mục tiêu (`arrow_upward`), Vượt TDEE (`block`), Quá ít (`arrow_downward`), Chưa có dữ liệu (`remove`). Hai trạng thái vượt dùng chữ `{colors.expense-text}`; nền luôn `row-tag`.
+- **meal-item-row** — hàng món trong `grouped-list`: icon trạng thái chạm được (vùng chạm 48: vòng trống → `check_circle` `{colors.primary}` → `cancel` mờ), tên ngắn + cách nấu trong ngoặc, lượng `{typography.body-sm}` mờ, kcal bên phải; Không ăn: chữ gạch; Phát sinh: `row-tag`; đang chờ đồng bộ: `pending-pill`.
+- **food-row** — hàng Thực phẩm: tên, dòng "1 bát = 150 g · 174 kcal/100 g · P 3 g" mờ, ⭐ `star` `{colors.primary}` khi hay ăn.
+- **shopping-row** — `checkbox` + tên + tổng lượng `{typography.label-lg}` + phần từng người mờ; đã mua: chữ mờ gạch. Mục Mua sẵn / ăn ngoài: cùng hàng, không ô.
+- **nutrition-week-table** — trong `chart-frame`: compact là thẻ tuần gập được; medium+ là bảng cột đầu ghim, cuộn ngang, hàng cuối "Cả kế hoạch" `{typography.label-lg}`; "Vượt … – cần bù" chữ `{colors.expense-text}`, không tô nền.
+- **weight-chart** — trong `chart-frame`, cao 200: điểm cân thực tế `{colors.primary}`, đường kế hoạch liền và đường mục tiêu đứt cùng `{colors.chart-line}` (khác nhau bằng nét, không bằng màu), chú giải đủ chữ, "Xem dạng bảng"; vẽ bằng `CustomPainter` trong `RepaintBoundary`.
+- **meal-plan-preview** — thẻ trắng một ngày của S68: "T2 15/12" + "1.390 / 1.400 kcal · Protein 92 / 90 g" + `intake-status-tag`; các bữa dùng `meal-item-row` không có icon trạng thái; món sẽ thay: chữ gạch + `row-tag` "Sẽ thay"; ghi chú của AI trong khung `{colors.surface-container-low}`.
 
 ## Do's and Don'ts
 
