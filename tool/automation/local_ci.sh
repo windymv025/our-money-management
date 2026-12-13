@@ -108,7 +108,7 @@ osv() {
 }
 
 # xargs keeps each command line under the Windows length limit.
-format_check() { git ls-files -z '*.dart' | xargs -0 -n 150 dart format --output=none --set-exit-if-changed; }
+format_check() { git ls-files -z '*.dart' | xargs -0 -n 50 dart format --output=none --set-exit-if-changed; }
 
 build_aab() {
   flutter build appbundle --flavor "$1" --release --obfuscate --split-debug-info="build/symbols/$1"
