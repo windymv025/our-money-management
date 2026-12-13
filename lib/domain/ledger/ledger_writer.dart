@@ -11,6 +11,7 @@ import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -812,6 +813,49 @@ final class PrivateZoneChange extends LedgerChange {
 
   @override
   String toString() => 'PrivateZoneChange(${op.wireName})';
+}
+
+/// A change to a private gold type of the writer
+/// (`private/{membership_id}/currencies/{code}`, Story 16.1, AD-31): create
+/// or update only, never a delete. The type must be private to the writer
+/// ([GoldTypeVisibility.private] with their membership); the code, the unit
+/// and the kind never change. The document carries no write protocol fields,
+/// only `server_updated_at`, and has no edit history.
+final class PrivateGoldTypeChange extends LedgerChange {
+  /// Creates the private gold type [type], which does not exist yet.
+  const new create(GoldType type)
+    : op = WriteOp.create,
+      after = type,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same code.
+  const new update({required GoldType this.before, required this.after})
+    : op = WriteOp.update;
+
+  @override
+  final WriteOp op;
+
+  /// The stored type an update starts from; `null` for a create.
+  final GoldType? before;
+
+  /// The type to write.
+  final GoldType after;
+
+  @override
+  String get id => after.code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrivateGoldTypeChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'PrivateGoldTypeChange(${op.wireName})';
 }
 
 /// Which side of a transfer a private fund is on (`side` of a

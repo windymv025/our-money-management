@@ -533,6 +533,9 @@ final class LedgerStore {
               editedAt: batch.editedAt,
               value: after,
             );
+          case PrivateGoldTypeChange():
+            // Read through the gold type repository, not the store.
+            break;
           case TransferSideChange(:final after):
             _sideOverlays[after.transactionId] = _Overlay(
               op: change.op,
@@ -639,6 +642,7 @@ final class LedgerStore {
         AttachmentChange() => _attachmentOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
+        PrivateGoldTypeChange() => <String, _Overlay<Object>>{},
       };
       final overlay = overlays[change.id];
       if (overlay == null || overlay.writeId != batch.writeId) continue;

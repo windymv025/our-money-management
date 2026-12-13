@@ -44,6 +44,9 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/gold_type_repository.dart';
+import 'package:our_money/domain/money/gold_type_use_cases.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/domain/proposals/confirm_proposal.dart';
@@ -206,6 +209,54 @@ Stream<Map<String, String>> currencyRates(Ref ref) {
   );
   if (householdId == null) return Stream.value(const {});
   return ref.watch(currencyRatesRepositoryProvider).watchRates(householdId);
+}
+
+/// The app's single [GoldTypeRepository] (Story 16.1). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it has no
+/// gold types and saves nothing.
+@Riverpod(keepAlive: true)
+GoldTypeRepository goldTypeRepository(Ref ref) => const UnavailableGoldTypes();
+
+/// The Household gold types of the open household (empty when it has none
+/// or none is open), on every change.
+@Riverpod(keepAlive: true)
+Stream<List<GoldType>> householdGoldTypes(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return Stream.value(const []);
+  return ref.watch(goldTypeRepositoryProvider).watchHouseholdTypes(householdId);
+}
+
+/// The private gold types of the signed-in member in the open household
+/// (empty when none), on every change. Only the member reads them.
+@Riverpod(keepAlive: true)
+Stream<List<GoldType>> privateGoldTypes(Ref ref) {
+  final householdId = ref.watch(
+    ledgerScopeProvider.select((scope) => scope?.householdId),
+  );
+  final membershipId = ref.watch(
+    ledgerScopeProvider.select((scope) => scope?.membershipId),
+  );
+  if (householdId == null || membershipId == null) {
+    return Stream.value(const []);
+  }
+  return ref
+      .watch(goldTypeRepositoryProvider)
+      .watchPrivateTypes(householdId, membershipId);
+}
+
+/// Every gold type the signed-in member can use, by code: the Household
+/// ones first, then their private ones (a Household type wins on a clash,
+/// [lookupGoldType]). Empty while either list is loading.
+@Riverpod(keepAlive: true)
+Map<String, GoldType> goldTypesByCode(Ref ref) {
+  final shared = ref.watch(householdGoldTypesProvider).value ?? const [];
+  final private = ref.watch(privateGoldTypesProvider).value ?? const [];
+  return {
+    for (final type in private) type.code: type,
+    for (final type in shared) type.code: type,
+  };
 }
 
 /// Every household membership of the signed-in user, whatever its status:
@@ -1111,6 +1162,21 @@ AccountUseCases? accountUseCases(Ref ref) {
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
     receiving: ref.watch(privateReceivingPublisherProvider),
+  );
+}
+
+/// The gold type use cases (Story 16.1) on the [goldTypeRepositoryProvider]
+/// and the [ledgerWriterProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+GoldTypeUseCases? goldTypeUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (writer == null || scope == null) return null;
+  return GoldTypeUseCases(
+    repository: ref.watch(goldTypeRepositoryProvider),
+    writer: writer,
+    householdId: scope.householdId,
+    membershipId: scope.membershipId,
   );
 }
 

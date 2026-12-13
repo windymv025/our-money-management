@@ -12,6 +12,7 @@ import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/redo_checklist.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart' show LedgerSnapshot;
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
@@ -199,6 +200,9 @@ class ImportController extends _$ImportController {
     }
     final file = await ref.read(importFilePickerProvider).pickSpreadsheet();
     if (file == null || !ref.mounted) return;
+    await ref.read(householdGoldTypesProvider.future);
+    await ref.read(privateGoldTypesProvider.future);
+    if (!ref.mounted) return;
     final source = state.source;
     state = ImportState(source: source, phase: ImportPhase.reading);
     // Reading runs a frame later, so "Đang đọc file…" shows first.
@@ -420,6 +424,16 @@ class ImportController extends _$ImportController {
         snapshot: snapshot,
         mainCurrency: household.mainCurrency,
         rates: rates,
+        goldTypes: ref
+            .read(goldTypesByCodeProvider)
+            .values
+            .where((type) => type.visibility is SharedGoldType)
+            .toList(),
+        privateGoldTypes: ref
+            .read(goldTypesByCodeProvider)
+            .values
+            .where((type) => type.visibility is PrivateGoldType)
+            .toList(),
         subcategoriesEnabled: household.subcategoriesEnabled,
         batchId: batchId,
         feeCategoryName: l10n.importFeeCategoryName,

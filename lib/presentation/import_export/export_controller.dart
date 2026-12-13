@@ -88,6 +88,11 @@ class ExportController extends _$ExportController {
       return false;
     }
     if (request.format == ExportFormat.json) return await _runJson();
+    // The gold types arrive on streams: wait for the first answer so a gold
+    // currency is not read as an unknown one.
+    await ref.read(householdGoldTypesProvider.future);
+    await ref.read(privateGoldTypesProvider.future);
+    if (!ref.mounted) return false;
     state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final labels = exportLabelsOf(l10n, ref.read(memberNamesProvider).value);
@@ -101,7 +106,12 @@ class ExportController extends _$ExportController {
       final range = request.range;
       final files = buildExportFiles(
         request.format,
-        ledgerExportTables(snapshot, labels: labels, range: range),
+        ledgerExportTables(
+          snapshot,
+          labels: labels,
+          range: range,
+          goldTypes: ref.read(goldTypesByCodeProvider),
+        ),
         range: range,
         today: today,
         info: ExportInfo(
@@ -146,6 +156,11 @@ class ExportController extends _$ExportController {
       state = ExportStatus.failed;
       return false;
     }
+    // The gold types arrive on streams: wait for the first answer so a gold
+    // currency is not read as an unknown one.
+    await ref.read(householdGoldTypesProvider.future);
+    await ref.read(privateGoldTypesProvider.future);
+    if (!ref.mounted) return false;
     state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final today = ref.read(appTodayProvider);
@@ -159,6 +174,7 @@ class ExportController extends _$ExportController {
         household: LedgerJsonHousehold.of(household),
         memberNames: memberNames,
         exportedAt: now,
+        goldTypes: ref.read(goldTypesByCodeProvider).values.toList(),
       );
       shared = await sharer.share([ledgerJsonFile(json, today: today)]);
     } on Object {

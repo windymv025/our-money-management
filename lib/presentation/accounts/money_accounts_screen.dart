@@ -248,7 +248,11 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
     final layout = current == null || state == null
         ? null
-        : accountLayout(state.snapshot, current.mainCurrency);
+        : accountLayout(
+            state.snapshot,
+            current.mainCurrency,
+            goldTypes: ref.watch(goldTypesByCodeProvider),
+          );
     final deletedCount = canManage && state != null
         ? deletedAccounts(state.snapshot).length
         : 0;
@@ -315,6 +319,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                   current!.mainCurrency,
                   startDay: current.periodStartDay,
                   today: todayOf(ref),
+                  goldTypes: ref.watch(goldTypesByCodeProvider),
                 ),
                 currency: current.mainCurrency,
                 language: language,

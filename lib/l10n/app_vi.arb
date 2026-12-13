@@ -5484,6 +5484,14 @@
   "@accountGroupDefaultBorrowed": {
     "description": "Name of the default group of borrowed accounts, created with the first one."
   },
+  "accountTypeGold": "Vàng",
+  "@accountTypeGold": {
+    "description": "Money account type: gold account."
+  },
+  "accountGroupDefaultGold": "Vàng",
+  "@accountGroupDefaultGold": {
+    "description": "Name of the default group of gold accounts, created with the first one."
+  },
   "accountFormPayingLabel": "Tài khoản thanh toán",
   "@accountFormPayingLabel": {
     "description": "Label of the paying account choice of a credit card."
@@ -6518,6 +6526,10 @@
   },
   "importProblemCurrencyMismatch": "Tiền tệ khác với tiền tệ của Tài khoản tiền",
   "@importProblemCurrencyMismatch": {
+    "description": "S35 row error."
+  },
+  "importProblemUnknownGoldType": "Không có Loại vàng này trong Hộ",
+  "@importProblemUnknownGoldType": {
     "description": "S35 row error."
   },
   "importProblemMissingRate": "Thiếu tỷ giá cho tiền tệ này",

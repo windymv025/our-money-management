@@ -1076,6 +1076,8 @@
   "accountGroupDefaultLent": "Lent",
   "accountTypeBorrowed": "Borrowed",
   "accountGroupDefaultBorrowed": "Borrowed",
+  "accountTypeGold": "Gold",
+  "accountGroupDefaultGold": "Gold",
   "accountFormPayingLabel": "Paying account",
   "accountFormPayingHelper": "The card is paid from this account.",
   "accountFormPayingEmpty": "Choose the paying account.",
@@ -1645,6 +1647,10 @@
   },
   "importProblemCurrencyMismatch": "The currency differs from the currency of the account",
   "@importProblemCurrencyMismatch": {
+    "description": "S35 row error."
+  },
+  "importProblemUnknownGoldType": "This gold type is not in the household",
+  "@importProblemUnknownGoldType": {
     "description": "S35 row error."
   },
   "importProblemMissingRate": "The exchange rate for this currency is missing",

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/gold_type_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
@@ -9,6 +10,9 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -1622,6 +1626,116 @@ void ledgerWriterContract(
         const Err<void, Failure>(SyncRejectedFailure()),
       );
       expect((await _doc(h, zonePath))['moved'], isTrue);
+    });
+
+    define('records a gold income at the stored price (Story 16.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      // A Household gold type, as the owner saved it.
+      await h.patchServerDoc(
+        'currencies/$code',
+        goldTypeCreateMap(
+          const GoldType(
+            code: code,
+            label: 'SJC',
+            unit: GoldUnit.chi,
+            fxToMain: '7000000',
+            visibility: GoldTypeVisibility.shared(),
+          ),
+          serverUpdatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final batches = await _write(h, clock, [
+        _create(
+          income(id, amount: const Money(1250, code), fxToMain: '7000000'),
+        ),
+      ]);
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['amount'], 1250);
+      expect(doc['currency'], code);
+      expect(doc['fx_to_main'], '7000000');
+      _expectStamped(doc, h, batches.single, WriteOp.create);
+    });
+
+    define('writes a private gold type in the private zone only '
+        '(Story 16.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      final type = GoldType(
+        code: code,
+        label: 'Vàng riêng',
+        unit: GoldUnit.gram,
+        fxToMain: '2000000',
+        visibility: GoldTypeVisibility.private(h.membershipId),
+      );
+      final created = await _write(h, clock, [
+        LedgerOperation(PrivateGoldTypeChange.create(type)),
+      ]);
+      expect(await created.single.confirmed, const Ok<void, Failure>(null));
+      final path = 'private/${h.membershipId}/currencies/$code';
+      final doc = await _doc(h, path);
+      expect(doc['kind'], 'gold');
+      expect(doc['unit'], 'gram');
+      expect(doc['label'], 'Vàng riêng');
+      expect(doc['fx_to_main'], '2000000');
+      expect(doc['rate_source'], 'manual');
+      expect(await h.serverDoc('currencies/$code'), isNull);
+
+      final edited = type.copyWith(label: 'Đổi tên', fxToMain: '2100000');
+      final updated = await _write(h, clock, [
+        LedgerOperation(
+          PrivateGoldTypeChange.update(before: type, after: edited),
+        ),
+      ]);
+      expect(await updated.single.confirmed, const Ok<void, Failure>(null));
+      final after = await _doc(h, path);
+      expect(after['label'], 'Đổi tên');
+      expect(after['fx_to_main'], '2100000');
+      expect(after['unit'], 'gram');
+    });
+
+    define('refuses a private gold type of another member or a bad one '
+        '(Story 16.1)', () async {
+      final h = await create();
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ad';
+      GoldType make({
+        String? membership,
+        String label = 'Riêng',
+        String price = '2000000',
+        GoldUnit unit = GoldUnit.gram,
+      }) => GoldType(
+        code: code,
+        label: label,
+        unit: unit,
+        fxToMain: price,
+        visibility: GoldTypeVisibility.private(membership ?? h.membershipId),
+      );
+      Future<Result<List<LedgerBatch>, Failure>> create0(GoldType type) =>
+          h.writer.write([LedgerOperation(PrivateGoldTypeChange.create(type))]);
+      expect(
+        await create0(make(membership: h.otherMembershipId)),
+        const Err<List<LedgerBatch>, Failure>(PermissionDeniedFailure()),
+      );
+      for (final bad in [
+        make(label: ''),
+        make(label: 'x' * 41),
+        make(price: '0'),
+        make(price: '1,5'),
+        make(unit: GoldUnit.chi),
+      ]) {
+        expect(
+          await create0(bad),
+          const Err<List<LedgerBatch>, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(
+        await h.serverDoc('private/${h.membershipId}/currencies/$code'),
+        isNull,
+      );
     });
   });
 }
