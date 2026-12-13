@@ -249,8 +249,12 @@ void main() {
       householdHubItems.indexOf(AppDestination.householdSettings) + 1,
     );
     expect(
-      householdHubItems.indexOf(AppDestination.categories),
+      householdHubItems.indexOf(AppDestination.meals),
       householdHubItems.indexOf(AppDestination.events) + 1,
+    );
+    expect(
+      householdHubItems.indexOf(AppDestination.categories),
+      householdHubItems.indexOf(AppDestination.meals) + 1,
     );
     final router = await _pump(
       tester,
