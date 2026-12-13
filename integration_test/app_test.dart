@@ -35,6 +35,7 @@ import 'package:our_money/data/firestore/firestore_gold_type_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
@@ -450,6 +451,9 @@ void main() {
           ),
           goldTypeRepositoryProvider.overrideWithValue(
             FirestoreGoldTypeRepository(reporter: reporter),
+          ),
+          marketPricesRepositoryProvider.overrideWithValue(
+            FirestoreMarketPricesRepository(),
           ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
@@ -7013,7 +7017,12 @@ Future<void> _marketPricesFlow(
     tester,
     () => container.read(autoApplyMarketPricesProvider).value ?? false,
   );
-  await tester.tapAt(const Offset(5, 5));
+  // Close S53 and wait until it is gone before the next route change.
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _pumpUntil(
+    tester,
+    () => find.byKey(priceUpdateSheetKey).evaluate().isEmpty,
+  );
   await tester.pumpAndSettle();
   await Future<void>.delayed(const Duration(seconds: 1));
   await writeSnapshot('8700000', '25500');
@@ -7025,13 +7034,17 @@ Future<void> _marketPricesFlow(
   await takeScreenshot(binding, tester, '16h-gold-detail-auto-apply');
   final kept = await rest.get(goldPath);
   expect(kept?['fx_to_main'], '8600000');
+  await tester.pumpAndSettle();
 
-  // Auto-apply off again, back to the hub.
+  // Back to the hub, then auto-apply off again: the rate change does not
+  // rebuild a detail page that is leaving.
+  router.go(AppRoutes.household);
+  await tester.pump();
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
   await container
       .read(currencyRatesRepositoryProvider)
       .setAutoApply(householdId, false);
-  router.go(AppRoutes.household);
-  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+  await tester.pumpAndSettle();
 }
 
 /// Story 4.12: the day heading records on its day, and S26 fills the
