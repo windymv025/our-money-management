@@ -262,6 +262,16 @@ check() {
   return "$FAILED"
 }
 
+# True unless QUICK_BASE (set by run_epic.sh after each batch story) names a
+# commit and nothing the Functions and Rules steps test changed since then,
+# committed or not. Without QUICK_BASE the steps always run.
+backend_changed() {
+  [ -n "${QUICK_BASE:-}" ] && git rev-parse -q --verify "$QUICK_BASE^{commit}" >/dev/null || return 0
+  local files
+  files=$( { git diff --name-only "$QUICK_BASE" HEAD; git status --porcelain | cut -c4-; } 2>/dev/null)
+  printf '%s\n' "$files" | grep -q -E '^(functions/|test/rules/|firestore\.rules$|storage\.rules$|firestore\.indexes\.json$|firebase\.json$)'
+}
+
 quick() {
   log "quick checks on $(git branch --show-current) at $(git rev-parse --short HEAD)"
   flutter pub get >"$OUT/pub-get.log" 2>&1 && dart run build_runner build >"$OUT/build-runner.log" 2>&1 ||
@@ -271,8 +281,14 @@ quick() {
   step "SDK imports (AD-1)" dart run tool/check_imports.dart
   step "Unit, widget and golden tests" flutter test
   browser_tests
-  step "Functions lint and build" functions_checks
-  step "Functions and Rules tests (Emulator)" emulator_tests
+  if backend_changed; then
+    step "Functions lint and build" functions_checks
+    step "Functions and Rules tests (Emulator)" emulator_tests
+  else
+    log "Functions lint and build: skipped (no change under functions/, test/rules/ or the Rules since ${QUICK_BASE:0:8})"
+    log "Functions and Rules tests (Emulator): skipped (same reason)"
+    RESULTS+=("| Functions lint and build | ⏭️ skipped, no backend change | 0s |" "| Functions and Rules tests (Emulator) | ⏭️ skipped, no backend change | 0s |")
+  fi
   printf '%s
 ' "${RESULTS[@]}" >"$OUT/summary.md"
   [ "$FAILED" -eq 0 ] && log "quick checks passed" || log "quick checks FAILED"
