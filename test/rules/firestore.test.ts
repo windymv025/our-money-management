@@ -1777,6 +1777,73 @@ describe('households/{hid}/currencies/{code} (Story 7.8)', () => {
   it('nobody deletes a currency', async () => {
     await assertFails(currency(OWNER, 'USD').delete());
   });
+
+  describe('rate_source and rate_source_at (Story 16.4)', () => {
+    const sourced = (value: string, extra: Record<string, unknown>) => ({ ...rate(value), ...extra });
+
+    it('the owner applies a market rate and then a manual one', async () => {
+      await assertSucceeds(
+        currency(OWNER, 'USD').set(
+          sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+        ),
+      );
+      await assertSucceeds(
+        currency(OWNER, 'USD').update(
+          sourced('25500', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(2_000_000) }),
+        ),
+      );
+      await assertSucceeds(currency(OWNER, 'USD').set(sourced('25000', { rate_source: 'manual' })));
+    });
+
+    it('refuses a bad rate_source and a rate_source_at that is not a timestamp', async () => {
+      for (const value of ['auto', 'MARKET', '', 1, null, true]) {
+        await assertFails(currency(OWNER, 'EUR').set(sourced('27000', { rate_source: value })));
+      }
+      for (const value of ['2026-12-08', 5, true, null]) {
+        await assertFails(
+          currency(OWNER, 'EUR').set(sourced('27000', { rate_source: 'market', rate_source_at: value })),
+        );
+      }
+    });
+
+    it('a non-owner cannot apply a market rate', async () => {
+      for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+        await assertFails(
+          currency(uid, 'USD').set(
+            sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+          ),
+        );
+      }
+    });
+  });
+});
+
+describe('households/{hid}/settings/currency auto_apply_market_prices (Story 16.4)', () => {
+  before(seedHouseholds);
+
+  const currencySettings = (uid: string) => as(uid).doc(`households/${LIVE}/settings/currency`);
+  const flag = (value: unknown) => ({ auto_apply_market_prices: value, server_updated_at: serverTimestamp() });
+
+  it('the owner switches it on and off', async () => {
+    await assertSucceeds(currencySettings(OWNER).update(flag(true)));
+    await assertSucceeds(currencySettings(OWNER).update(flag(false)));
+  });
+
+  it('refuses a value that is not a bool', async () => {
+    for (const value of ['true', 1, null]) {
+      await assertFails(currencySettings(OWNER).update(flag(value)));
+    }
+  });
+
+  it('an editor, a viewer, a member who left or an outsider cannot change it', async () => {
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(currencySettings(uid).update(flag(true)));
+    }
+  });
+
+  it('refuses other keys next to it', async () => {
+    await assertFails(currencySettings(OWNER).update({ ...flag(true), extra: 1 }));
+  });
 });
 
 describe('households/{hid}/settings/display (Story 3.6)', () => {

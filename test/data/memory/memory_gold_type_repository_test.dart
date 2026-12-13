@@ -53,7 +53,7 @@ void main() {
       final seen = await MemoryGoldTypeRepository(server)
           .watchHouseholdTypes(_household)
           .first;
-      expect(seen, [type]);
+      expect([for (final t in seen) t.copyWith(changedAt: null)], [type]);
       final stored = server.document(
         'households/$_household/currencies/${type.code}',
       );
@@ -162,9 +162,14 @@ void main() {
         isNotNull,
       );
       final repository = MemoryGoldTypeRepository(server);
-      expect(await repository.watchPrivateTypes(_household, 'm1').first, [
-        created,
-      ]);
+      expect(
+        [
+          for (final t
+              in await repository.watchPrivateTypes(_household, 'm1').first)
+            t.copyWith(changedAt: null),
+        ],
+        [created],
+      );
       // Another member sees none of it, and the Household list stays empty.
       expect(
         await repository.watchPrivateTypes(_household, 'm2').first,
@@ -196,5 +201,95 @@ void main() {
       isEmpty,
     );
     expect(isGoldCode('USD'), isFalse);
+  });
+
+  group('market prices (Story 16.4)', () {
+    final at = DateTime.utc(2026, 12, 13, 3);
+
+    test('the owner applies a price: rate, source and time change', () async {
+      final server = MemoryLedgerServer();
+      final cases = _useCases(server);
+      final created = ((await cases.createHouseholdType(
+        label: 'SJC',
+        unit: GoldUnit.chi,
+        priceText: '8000000',
+        priceKey: 'sjc',
+      )) as Ok<GoldType, Failure>).value;
+      final result = await MemoryGoldTypeRepository(server).applyMarketPrices(
+        _household,
+        {created.code: (rate: '8600000', at: at)},
+      );
+      expect(result, isA<Ok<void, Failure>>());
+      final seen = (await MemoryGoldTypeRepository(
+        server,
+      ).watchHouseholdTypes(_household).first).single;
+      expect(seen.fxToMain, '8600000');
+      expect(seen.rateSource, RateSource.market);
+      expect(seen.rateSourceAt, at);
+      expect(seen.priceKey, 'sjc');
+      expect(seen.changedAt, isNotNull);
+    });
+
+    test('a non-owner or a bad rate writes nothing', () async {
+      final server = MemoryLedgerServer();
+      final created = ((await _useCases(server).createHouseholdType(
+        label: 'SJC',
+        unit: GoldUnit.chi,
+        priceText: '8000000',
+      )) as Ok<GoldType, Failure>).value;
+      final reader = MemoryGoldTypeRepository(server, isOwner: false);
+      expect(
+        await reader.applyMarketPrices(_household, {
+          created.code: (rate: '8600000', at: at),
+        }),
+        isA<Err<void, Failure>>(),
+      );
+      expect(
+        await MemoryGoldTypeRepository(server).applyMarketPrices(_household, {
+          created.code: (rate: '8.600.000', at: at),
+        }),
+        isA<Err<void, Failure>>(),
+      );
+      final seen = (await MemoryGoldTypeRepository(
+        server,
+      ).watchHouseholdTypes(_household).first).single;
+      expect(seen.fxToMain, '8000000');
+      expect(seen.rateSource, RateSource.manual);
+    });
+
+    test(
+      'the owner of a private type applies a price through the writer',
+      () async {
+        final server = MemoryLedgerServer();
+        final cases = _useCases(server);
+        final created = ((await cases.createPrivateType(
+          label: 'Riêng',
+          unit: GoldUnit.gram,
+          priceText: '2000000',
+          priceKey: 'sjc',
+        )) as Ok<GoldType, Failure>).value;
+        final applied = await cases.applyMarketPriceToPrivateType(created, (
+          rate: '2293333.3333333333',
+          at: at,
+        ));
+        expect(applied, isA<Ok<GoldType, Failure>>());
+        final seen = (await MemoryGoldTypeRepository(
+          server,
+        ).watchPrivateTypes(_household, 'm1').first).single;
+        expect(seen.fxToMain, '2293333.3333333333');
+        expect(seen.rateSource, RateSource.market);
+        // A Household type is refused here.
+        final shared = created.copyWith(
+          visibility: const GoldTypeVisibility.shared(),
+        );
+        expect(
+          await cases.applyMarketPriceToPrivateType(shared, (
+            rate: '1',
+            at: at,
+          )),
+          isA<Err<GoldType, Failure>>(),
+        );
+      },
+    );
   });
 }

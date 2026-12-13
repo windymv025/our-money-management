@@ -84,6 +84,7 @@ Result<GoldType, Failure> goldTypeFromMap(
   final priceKey = map[GoldTypeFields.priceKey];
   final at = map[GoldTypeFields.rateSourceAt];
   final source = RateSource.fromWire(map[GoldTypeFields.rateSource]);
+  final changed = map[GoldTypeFields.serverUpdatedAt];
   if (map[GoldTypeFields.kind] != goldKind ||
       map[GoldTypeFields.unit] != unit.name ||
       label is! String ||
@@ -103,6 +104,7 @@ Result<GoldType, Failure> goldTypeFromMap(
       priceKey: priceKey as String?,
       rateSource: source,
       rateSourceAt: at as DateTime?,
+      changedAt: changed is DateTime ? changed : null,
     ),
   );
 }

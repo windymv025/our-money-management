@@ -38,6 +38,7 @@ class SettingsRow extends StatefulWidget {
     this.value,
     this.valueKey,
     this.helper,
+    this.footer,
     this.icon,
     this.iconColor,
     this.labelColor,
@@ -59,6 +60,9 @@ class SettingsRow extends StatefulWidget {
 
   /// A line under the value, or `null`.
   final String? helper;
+
+  /// A widget under [helper], or `null`: the price line of a currency.
+  final Widget? footer;
 
   /// The leading icon, or `null`.
   final IconData? icon;
@@ -149,6 +153,7 @@ class _SettingsRowState extends State<SettingsRow> {
                         color: colors.onSurfaceMuted,
                       ),
                     ),
+                  if (widget.footer != null) widget.footer!,
                 ],
               ),
             ),

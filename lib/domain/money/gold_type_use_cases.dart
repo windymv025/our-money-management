@@ -3,8 +3,10 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
+import 'package:our_money/domain/money/market_rates.dart';
 
 // The use cases that create and edit gold types (Story 16.1, AD-31).
 
@@ -120,6 +122,59 @@ class GoldTypeUseCases {
       ),
     ]);
     return written.map((_) => changed);
+  }
+
+  /// Applies the market price [price] to the private gold type [type] of the
+  /// caller, through the writer: the price, `rate_source: market` and
+  /// `rate_source_at` change, nothing else. Only the owner of the type does
+  /// this, by hand; household auto-apply never touches a private type
+  /// (Story 16.4). A rate that is not valid gives [InvalidDataFailure].
+  Future<Result<GoldType, Failure>> applyMarketPriceToPrivateType(
+    GoldType type,
+    AppliedRate price,
+  ) async {
+    if (type.visibility is! PrivateGoldType ||
+        normalizeRateInput(price.rate) != price.rate) {
+      return const Err(InvalidDataFailure());
+    }
+    final changed = type.copyWith(
+      fxToMain: price.rate,
+      rateSource: RateSource.market,
+      rateSourceAt: price.at.toUtc(),
+    );
+    final written = await writer.write([
+      LedgerOperation(
+        PrivateGoldTypeChange.update(before: type, after: changed),
+      ),
+    ]);
+    return written.map((_) => changed);
+  }
+
+  /// Applies market prices to Household currencies and gold types in one
+  /// action of the owner: only rows the owner can select ([PriceSuggestion
+  /// .selectable]), each with its market rate and `fetchedAt`. Stored
+  /// transactions are never touched. Returns how many rows were applied.
+  Future<Result<int, Failure>> applyMarketPrices(
+    List<PriceSuggestion> rows,
+    CurrencyRatesRepository currencies,
+  ) async {
+    final fx = <String, AppliedRate>{};
+    final gold = <String, AppliedRate>{};
+    for (final row in rows) {
+      final rate = row.marketRate;
+      final at = row.fetchedAt;
+      if (!row.selectable || rate == null || at == null) continue;
+      (row.isGold ? gold : fx)[row.code] = (rate: rate, at: at);
+    }
+    if (fx.isNotEmpty) {
+      final saved = await currencies.applyMarketRates(householdId, fx);
+      if (saved case Err(:final error)) return Err(error);
+    }
+    if (gold.isNotEmpty) {
+      final saved = await repository.applyMarketPrices(householdId, gold);
+      if (saved case Err(:final error)) return Err(error);
+    }
+    return Ok(fx.length + gold.length);
   }
 
   Result<GoldType, Failure> _newType({

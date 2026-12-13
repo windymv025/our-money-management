@@ -64,6 +64,10 @@ abstract class GoldType with _$GoldType {
     String? priceKey,
     @Default(RateSource.manual) RateSource rateSource,
     DateTime? rateSourceAt,
+
+    /// `server_updated_at`: when the document last changed; `null` for a
+    /// type not stored yet or while its write is pending.
+    DateTime? changedAt,
   }) = _GoldType;
 }
 
@@ -150,8 +154,9 @@ GoldType? goldTypeFromText(
   return null;
 }
 
-/// The conversion price of [type] to the main currency: the rate of its
-/// document. (A market price only ever suggests a new one, Story 16.4.)
+/// The conversion price of [type] to the main currency: the price it carries.
+/// Providers hand out Household types whose price is already the rate in
+/// force (`effectiveRate`, Story 16.4).
 String goldRateOf(GoldType type) => type.fxToMain;
 
 /// What [quantity] of [type] is worth in [mainCurrency] at today's price:

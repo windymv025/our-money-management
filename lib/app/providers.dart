@@ -43,11 +43,13 @@ import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/domain/money/gold_type_use_cases.dart';
 import 'package:our_money/domain/money/market_prices_repository.dart';
+import 'package:our_money/domain/money/market_rates.dart' as market;
 import 'package:our_money/domain/money/market_snapshot.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
@@ -202,15 +204,58 @@ ProposalRepository proposalRepository(Ref ref) => const NoProposalRepository();
 CurrencyRatesRepository currencyRatesRepository(Ref ref) =>
     const UnavailableCurrencyRates();
 
-/// The current rates of the secondary currencies of the open household, by
-/// currency code (empty when it has none or none is open), on every change.
+/// The stored documents of the secondary currencies of the open household
+/// (the owner's rates, untouched by auto-apply), by currency code; empty when
+/// it has none or none is open. The editors read these (Story 16.4).
 @riverpod
-Stream<Map<String, String>> currencyRates(Ref ref) {
+Stream<Map<String, CurrencyRateDoc>> currencyRateDocs(Ref ref) {
   final householdId = ref.watch(
     currentHouseholdProvider.select((household) => household.value?.id),
   );
   if (householdId == null) return Stream.value(const {});
-  return ref.watch(currencyRatesRepositoryProvider).watchRates(householdId);
+  return ref.watch(currencyRatesRepositoryProvider).watchRateDocs(householdId);
+}
+
+/// Whether the owner switched on auto-apply of market prices
+/// (`settings/currency.auto_apply_market_prices`); off by default and while
+/// loading.
+@riverpod
+Stream<bool> autoApplyMarketPrices(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return Stream.value(false);
+  return ref.watch(currencyRatesRepositoryProvider).watchAutoApply(householdId);
+}
+
+/// The current rates of the secondary currencies of the open household, by
+/// currency code (empty when it has none or none is open), on every change.
+/// Each is the rate in force ([market.effectiveRate]): the stored rate, or
+/// the market price when auto-apply is on and the snapshot is newer
+/// (Story 16.4). Valuations and pre-fills read this one.
+@riverpod
+Future<Map<String, String>> currencyRates(Ref ref) async {
+  final docs = await ref.watch(currencyRateDocsProvider.future);
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  if (main == null) {
+    return {for (final MapEntry(:key, :value) in docs.entries) key: value.rate};
+  }
+  final snapshot = ref.watch(
+    marketSnapshotProvider.select((snapshot) => snapshot.value),
+  );
+  final autoApply = ref.watch(autoApplyMarketPricesProvider).value ?? false;
+  final now = ref.watch(appClockProvider)();
+  return market.effectiveRates(
+    docs,
+    snapshot: snapshot ?? const MarketSnapshot(),
+    mainCurrency: main,
+    now: now,
+    autoApply: autoApply,
+  );
 }
 
 /// The app's single [GoldTypeRepository] (Story 16.1). Overridden in
@@ -270,12 +315,119 @@ Stream<MarketSnapshot> marketSnapshot(Ref ref) {
 /// [lookupGoldType]). Empty while either list is loading.
 @Riverpod(keepAlive: true)
 Map<String, GoldType> goldTypesByCode(Ref ref) {
-  final shared = ref.watch(householdGoldTypesProvider).value ?? const [];
+  var shared = ref.watch(householdGoldTypesProvider).value ?? const [];
   final private = ref.watch(privateGoldTypesProvider).value ?? const [];
+  // The price of a Household type is the rate in force (Story 16.4); a
+  // private type keeps the price of its document.
+  final autoApply = ref.watch(autoApplyMarketPricesProvider).value ?? false;
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  if (autoApply && main != null && shared.isNotEmpty) {
+    shared = market.effectiveGoldTypes(
+      shared,
+      snapshot:
+          ref.watch(marketSnapshotProvider).value ?? const MarketSnapshot(),
+      mainCurrency: main,
+      vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+      now: ref.watch(appClockProvider)(),
+      autoApply: true,
+    );
+  }
   return {
     for (final type in private) type.code: type,
     for (final type in shared) type.code: type,
   };
+}
+
+/// The market quote for [code] (an ISO currency or a gold type of the
+/// signed-in member): the rate the snapshot suggests and when it was
+/// fetched; `null` when the item follows no price, the snapshot has none for
+/// it, or none is open (Story 16.4).
+@riverpod
+market.MarketQuote? marketQuote(Ref ref, String code) {
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  final snapshot = ref.watch(marketSnapshotProvider).value;
+  if (main == null || snapshot == null) return null;
+  if (!isGoldCode(code)) {
+    return market.marketRateToMain(snapshot, mainCurrency: main, code: code);
+  }
+  final type = ref.watch(goldTypesByCodeProvider.select((t) => t[code]));
+  if (type == null) return null;
+  return market.goldMarketQuote(
+    type,
+    snapshot,
+    mainCurrency: main,
+    vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+  );
+}
+
+/// Whether the signed-in user is the owner of the open household.
+@riverpod
+bool currentUserIsOwner(Ref ref) => ref.watch(
+  currentHouseholdProvider.select(
+    (household) => household.value?.role == HouseholdRole.owner,
+  ),
+);
+
+/// The rows of the price update sheet (S53), and the count of the S24 strip:
+/// what the owner could apply now (Story 16.4). Empty for everyone else, for
+/// a snapshot that never had a price, and never lists a private gold type.
+@riverpod
+List<market.PriceSuggestion> priceSuggestions(Ref ref) {
+  if (!ref.watch(currentUserIsOwnerProvider)) return const [];
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  final snapshot = ref.watch(marketSnapshotProvider).value;
+  if (main == null || snapshot == null) return const [];
+  return market.priceSuggestions(
+    docs: ref.watch(currencyRateDocsProvider).value ?? const {},
+    goldTypes: ref.watch(householdGoldTypesProvider).value ?? const [],
+    snapshot: snapshot,
+    mainCurrency: main,
+    now: ref.watch(appClockProvider)(),
+    vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+  );
+}
+
+/// The snapshot time the owner dismissed the S24 strip for ("Để sau"); the
+/// strip comes back with a newer snapshot. Kept in memory only.
+@Riverpod(keepAlive: true)
+class PriceStripDismissed extends _$PriceStripDismissed {
+  @override
+  DateTime? build() => null;
+
+  /// Hides the strip until a snapshot newer than [updatedAt] arrives.
+  // ignore: use_setters_to_change_properties
+  void dismiss(DateTime? updatedAt) => state = updatedAt;
+}
+
+/// How many items the S24 strip announces: the rows the owner can apply
+/// now. Zero (no strip) while auto-apply is on, when nothing can be applied
+/// or when the owner dismissed it for this snapshot.
+@riverpod
+int priceStripCount(Ref ref) {
+  if (ref.watch(autoApplyMarketPricesProvider).value ?? false) return 0;
+  final updatedAt = ref.watch(
+    marketSnapshotProvider.select((snapshot) => snapshot.value?.updatedAt),
+  );
+  if (updatedAt != null &&
+      ref.watch(priceStripDismissedProvider) == updatedAt) {
+    return 0;
+  }
+  return ref
+      .watch(priceSuggestionsProvider)
+      .where((row) => row.selectable)
+      .length;
 }
 
 /// Every household membership of the signed-in user, whatever its status:

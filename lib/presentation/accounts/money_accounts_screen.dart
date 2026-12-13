@@ -20,6 +20,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/net_worth_chart.dart';
+import 'package:our_money/presentation/accounts/price_strip.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/book/transaction_row.dart' show todayOf;
@@ -326,6 +327,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                 open: ref.watch(netWorthChartOpenProvider),
                 onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
               ),
+              const PriceStrip(),
               const SizedBox(height: AppSpacing.spaceSm),
               AccountSections(
                 layout: layout,

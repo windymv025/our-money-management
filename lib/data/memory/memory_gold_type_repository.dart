@@ -6,6 +6,7 @@ import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
 
@@ -103,6 +104,32 @@ final class MemoryGoldTypeRepository implements GoldTypeRepository {
       path,
       goldTypeUpdateMap(type, serverUpdatedAt: DateTime.now().toUtc()),
     );
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void, Failure>> applyMarketPrices(
+    String householdId,
+    Map<String, AppliedRate> prices,
+  ) async {
+    for (final MapEntry(:key, :value) in prices.entries) {
+      if (!isGoldCode(key) || normalizeRateInput(value.rate) != value.rate) {
+        return const Err(InvalidDataFailure());
+      }
+    }
+    if (!isOwner) return const Err(SyncRejectedFailure());
+    final updates = <String, Map<String, Object?>>{};
+    for (final MapEntry(:key, :value) in prices.entries) {
+      final path = '${_prefix(householdId, null)}$key';
+      final current = _server.document(path);
+      if (current == null) return const Err(SyncRejectedFailure());
+      updates[path] = {
+        GoldTypeFields.fxToMain: value.rate,
+        GoldTypeFields.rateSource: RateSource.market.wireName,
+        GoldTypeFields.rateSourceAt: value.at.toUtc(),
+      };
+    }
+    updates.forEach(_server.serverWrite);
     return const Ok(null);
   }
 

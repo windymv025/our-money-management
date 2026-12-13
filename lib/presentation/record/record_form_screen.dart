@@ -63,6 +63,7 @@ import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_event_picker.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
+import 'package:our_money/presentation/record/record_market_price_chip.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
@@ -2707,6 +2708,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                       ? l10n.recordRateInvalid
                       : null,
                   enabled: enabled,
+                ),
+                RecordMarketPriceChip(
+                  currency: fromAccount.currency,
+                  currentRate: entryRate,
+                  onUse: enabled
+                      ? (rate) {
+                          _fxRate.text = rate;
+                          _rateTyped();
+                        }
+                      : null,
                 ),
               ],
               if (_installmentCard(snapshot) != null) ...[

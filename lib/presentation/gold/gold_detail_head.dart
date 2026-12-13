@@ -1,27 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
-import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/gold_quantity.dart';
 import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/market_rates.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
-import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/gold/gold_labels.dart';
+import 'package:our_money/presentation/gold/price_freshness.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The head of S52, the detail of a gold account or a private gold fund
-/// (Story 16.2): the quantity large, "≈ value", the line with the other
-/// units ("= 1,25 lượng = 46,88 g") and the read-only `price-freshness`: the
-/// conversion price, where it came from and when it was set. There is no
-/// "Áp dụng" here (market prices come with Stories 16.3 and 16.4), and a
-/// private fund never has one.
+/// (Stories 16.2 and 16.4): the quantity large, "≈ value", the line with the
+/// other units ("= 1,25 lượng = 46,88 g"), the `price-freshness` line (the
+/// conversion price, where it came from, when, and "Có thể đã cũ" when the
+/// market snapshot is stale) and, when a newer market price differs, the
+/// `price-update-banner`.
+///
+/// "Áp dụng" is offered to the owner of a Household gold type and to the
+/// owner of a private gold fund's type, never when the price is more than 72
+/// hours old; everyone else sees the info only.
 ///
 /// While the gold type has no usable price the quantity shows with a note
 /// instead of a value. Only the gold type and the main currency are watched.
@@ -89,7 +96,7 @@ class GoldDetailHead extends ConsumerWidget {
           ],
           if (type != null && main != null) ...[
             const SizedBox(height: AppSpacing.spaceXs),
-            _PriceFreshness(
+            _GoldPrice(
               type: type,
               mainCurrency: main,
               language: language,
@@ -102,9 +109,9 @@ class GoldDetailHead extends ConsumerWidget {
   }
 }
 
-/// The conversion price of [type], where it came from and when it was set
-/// (read only).
-class _PriceFreshness extends StatelessWidget {
+/// The price line of [type] and, under it, the banner of a newer market
+/// price.
+class _GoldPrice extends ConsumerWidget {
   const new({
     required this.type,
     required this.mainCurrency,
@@ -117,42 +124,102 @@ class _PriceFreshness extends StatelessWidget {
   final AppLanguage language;
   final TextStyle style;
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _apply(
+    BuildContext context,
+    WidgetRef ref,
+    MarketQuote quote,
+  ) async {
     final l10n = AppLocalizations.of(context);
-    // One whole unit of the gold type, in money at the price.
-    final one = Money(_tenPow(minorDigitsOf(type.code)), type.code);
-    final price = switch (convertMoney(
-      one,
-      rate: goldRateOf(type),
-      toCurrency: mainCurrency,
-    )) {
-      Ok(:final value) => formatMoney(value, language),
-      _ => goldRateOf(type),
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final useCases = ref.read(goldTypeUseCasesProvider);
+    if (useCases == null) return;
+    final price = (rate: quote.rate, at: quote.fetchedAt);
+    final Result<Object?, Failure> result;
+    if (type.visibility is PrivateGoldType) {
+      result = await useCases.applyMarketPriceToPrivateType(type, price);
+    } else {
+      result = await useCases.applyMarketPrices([
+        PriceSuggestion(
+          code: type.code,
+          isGold: true,
+          currentRate: type.fxToMain,
+          marketRate: quote.rate,
+          fetchedAt: quote.fetchedAt,
+        ),
+      ], ref.read(currencyRatesRepositoryProvider));
+    }
+    final text = switch (result) {
+      Ok() => l10n.priceBannerApplied,
+      Err(:final error) => failureMessage(l10n, error),
     };
-    final source = switch (type.rateSource) {
-      RateSource.manual => l10n.goldDetailPriceManual,
-      RateSource.market => l10n.goldDetailPriceMarket,
-    };
-    final at = type.rateSourceAt?.toLocal();
-    final parts = [
-      l10n.goldDetailPrice(price, goldUnitSymbol(type.unit, language)),
-      source,
-      if (at != null)
-        l10n.goldDetailPriceAt(formatDay(at.year, at.month, at.day, language)),
-    ];
-    return Text(
-      parts.join(' · '),
-      key: const ValueKey('gold-price-freshness'),
-      style: style,
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quote = ref.watch(marketQuoteProvider(type.code));
+    final now = ref.watch(appClockProvider)();
+    final isOwner = ref.watch(currentUserIsOwnerProvider);
+    final autoApply = ref.watch(autoApplyMarketPricesProvider).value ?? false;
+    final shared = type.visibility is SharedGoldType;
+    // The rate of the document, when auto-apply puts another one in force.
+    final stored = shared
+        ? ref.watch(
+            householdGoldTypesProvider.select(
+              (types) => types.value
+                  ?.where((t) => t.code == type.code)
+                  .firstOrNull
+                  ?.fxToMain,
+            ),
+          )
+        : null;
+    final autoApplied =
+        shared &&
+        autoApply &&
+        quote != null &&
+        stored != null &&
+        stored != type.fxToMain;
+    final followsMarket = autoApplied || type.rateSource == RateSource.market;
+    final freshness = priceFreshness(quote?.fetchedAt, now);
+    final unit = goldUnitSymbol(type.unit, language);
+    final showBanner =
+        quote != null &&
+        quote.rate != type.fxToMain &&
+        freshness != PriceFreshness.expired;
+    final canApply = showBanner && (isOwner || !shared);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PriceFreshnessLine(
+          priceText: AppLocalizations.of(context).goldDetailPrice(
+            unitPriceText(type.code, type.fxToMain, mainCurrency, language),
+            unit,
+          ),
+          source: type.rateSource,
+          at: autoApplied ? quote.fetchedAt : type.rateSourceAt,
+          autoApplied: autoApplied,
+          freshness: followsMarket ? freshness : null,
+          textKey: const ValueKey('gold-price-freshness'),
+          style: style,
+        ),
+        if (showBanner) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          PriceUpdateBanner(
+            priceText: unitPriceText(
+              type.code,
+              quote.rate,
+              mainCurrency,
+              language,
+            ),
+            unitText: unit,
+            onApply: canApply
+                ? () => unawaited(_apply(context, ref, quote))
+                : null,
+          ),
+        ],
+      ],
     );
   }
-}
-
-int _tenPow(int digits) {
-  var result = 1;
-  for (var i = 0; i < digits; i++) {
-    result *= 10;
-  }
-  return result;
 }

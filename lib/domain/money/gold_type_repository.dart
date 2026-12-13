@@ -1,5 +1,6 @@
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 
 // Reading and saving gold types (Story 16.1, AD-31).
@@ -37,6 +38,17 @@ abstract interface class GoldTypeRepository {
     String householdId,
     GoldType type,
   );
+
+  /// Applies market prices ([AppliedRate] by gold code) to the Household
+  /// gold types of [householdId], all or none: each gets the new
+  /// `fx_to_main`, `rate_source: market` and `rate_source_at` (Story 16.4).
+  /// Only the owner may. A code that is not a gold code or a rate that
+  /// [normalizeRateInput] does not give back unchanged gives
+  /// [InvalidDataFailure] and writes nothing. Works offline. Never throws.
+  Future<Result<void, Failure>> applyMarketPrices(
+    String householdId,
+    Map<String, AppliedRate> prices,
+  );
 }
 
 /// A [GoldTypeRepository] with no gold types that saves nothing: what the
@@ -65,5 +77,11 @@ final class UnavailableGoldTypes implements GoldTypeRepository {
   Future<Result<void, Failure>> updateHouseholdType(
     String householdId,
     GoldType type,
+  ) async => const Err(SyncRejectedFailure());
+
+  @override
+  Future<Result<void, Failure>> applyMarketPrices(
+    String householdId,
+    Map<String, AppliedRate> prices,
   ) async => const Err(SyncRejectedFailure());
 }

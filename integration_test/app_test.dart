@@ -107,6 +107,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/price_strip.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
@@ -165,6 +166,7 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_providers.dart'
     show deleteHouseholdProvider;
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
@@ -1306,6 +1308,12 @@ void main() {
     // value on S24, and the head of S52 with the buy and sell gold menu. It
     // ends on the hub.
     await _goldAccountFlow(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.4: a market price from the server is applied from the S24
+    // strip and S53; auto-apply follows a newer snapshot without writing
+    // `currencies`. It ends on the hub.
+    await _marketPricesFlow(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
@@ -6878,6 +6886,138 @@ Future<void> _goldAccountFlow(
   await tester.pumpAndSettle();
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 16.4: a market price from the server is a suggestion; the owner
+/// applies it from the S24 strip and S53, and auto-apply follows a newer
+/// snapshot without writing `currencies`.
+///
+/// 1. The gold type follows the price key `sjc` (set over REST, as the
+///    editor of a later story will) and the server writes
+///    `market_prices/latest` with the Emulator REST API.
+/// 2. S24 shows the strip; "Xem" opens S53 with both rows; "Áp dụng 2 giá"
+///    writes `rate_source: market` on the gold type and USD.
+/// 3. S52 values 10 chỉ at the new price.
+/// 4. Auto-apply on (S23 › "Cập nhật giá"), a newer snapshot written over
+///    REST: S52 follows it while the gold type document keeps the applied
+///    price.
+///
+/// It ends on the hub. The Writer chip "Dùng giá thị trường" is covered by
+/// the widget tests.
+Future<void> _marketPricesFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final householdId = container.read(currentHouseholdIdProvider).value!;
+  final gold = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.type == AccountType.gold);
+  final goldPath =
+      '$householdsCollection/$householdId/$currenciesCollection/'
+      '${gold.currency}';
+
+  Future<void> writeSnapshot(String buy, String usd) async {
+    final now = DateTime.now().toUtc();
+    await rest.set('market_prices/latest', {
+      'schema_version': 1,
+      'updated_at': now,
+      'gold': {
+        'sjc': {
+          'label_vi': 'SJC',
+          'label_en': 'SJC',
+          'buy': buy,
+          'sell': buy,
+          'source': 'sjc',
+          'fetched_at': now,
+        },
+      },
+      'fx': {
+        'USD': {
+          'vnd_per_unit': usd,
+          'source': 'vietcombank',
+          'fetched_at': now,
+        },
+      },
+    });
+  }
+
+  // 1. The gold type follows a price, and the server has prices.
+  await rest.merge(goldPath, {'price_key': 'sjc'});
+  await writeSnapshot('8600000', '25400');
+
+  // 2. S24 strip, S53, Apply.
+  router.go(AppRoutes.accounts);
+  await _pumpUntilFound(tester, find.byKey(priceStripKey));
+  await takeScreenshot(binding, tester, '16e-price-strip');
+  await _tap(tester, find.byKey(priceStripViewKey));
+  await _pumpUntilFound(tester, find.byKey(priceUpdateSheetKey));
+  expect(find.byKey(priceUpdateRowKey('USD')), findsOneWidget);
+  expect(find.byKey(priceUpdateRowKey(gold.currency)), findsOneWidget);
+  await takeScreenshot(binding, tester, '16f-price-update-sheet');
+  await _tap(tester, find.byKey(priceUpdateApplyKey));
+  await _pumpUntilFound(tester, find.text(l10n.priceApplied(2)));
+  final applied = await _readFieldsWhere(
+    goldPath,
+    (fields) => fields['rate_source']?['stringValue'] == 'market',
+  );
+  expect(applied?['fx_to_main']?['stringValue'], '8600000');
+  expect(applied?['rate_source_at'], isNotNull);
+  final usd = await _readFieldsWhere(
+    '$householdsCollection/$householdId/$currenciesCollection/USD',
+    (fields) => fields['rate_source']?['stringValue'] == 'market',
+  );
+  expect(usd?['fx_to_main']?['stringValue'], '25400');
+
+  // 3. S52 values 10 chỉ at 8.600.000.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  expect(find.textContaining('86.000.000'), findsWidgets);
+  await takeScreenshot(binding, tester, '16g-gold-detail-market');
+
+  // 4. Auto-apply on; a newer snapshot moves the value, not the document.
+  router.go(AppRoutes.householdSettings);
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('household-settings-prices-update')),
+  );
+  await _pumpUntilFound(tester, find.byKey(priceUpdateAutoApplyKey));
+  await _tap(tester, find.byKey(priceUpdateAutoApplyKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(autoApplyMarketPricesProvider).value ?? false,
+  );
+  await tester.tapAt(const Offset(5, 5));
+  await tester.pumpAndSettle();
+  await Future<void>.delayed(const Duration(seconds: 1));
+  await writeSnapshot('8700000', '25500');
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntil(
+    tester,
+    () => find.textContaining('87.000.000').evaluate().isNotEmpty,
+  );
+  await takeScreenshot(binding, tester, '16h-gold-detail-auto-apply');
+  final kept = await rest.get(goldPath);
+  expect(kept?['fx_to_main'], '8600000');
+
+  // Auto-apply off again, back to the hub.
+  await container
+      .read(currencyRatesRepositoryProvider)
+      .setAutoApply(householdId, false);
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }

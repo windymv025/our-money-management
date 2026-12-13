@@ -11,6 +11,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart'
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/services/error_reporter.dart';
@@ -142,6 +143,32 @@ class FirestoreGoldTypeRepository implements GoldTypeRepository {
             ),
           ),
     );
+  }
+
+  @override
+  Future<Result<void, Failure>> applyMarketPrices(
+    String householdId,
+    Map<String, AppliedRate> prices,
+  ) async {
+    if (prices.isEmpty) return const Ok(null);
+    for (final MapEntry(:key, :value) in prices.entries) {
+      if (!isGoldCode(key) || normalizeRateInput(value.rate) != value.rate) {
+        return const Err(InvalidDataFailure());
+      }
+    }
+    return _write(() {
+      final batch = _firestore.batch();
+      final collection = _householdTypes(householdId);
+      for (final MapEntry(:key, :value) in prices.entries) {
+        batch.update(collection.doc(key), {
+          GoldTypeFields.fxToMain: value.rate,
+          GoldTypeFields.rateSource: RateSource.market.wireName,
+          GoldTypeFields.rateSourceAt: Timestamp.fromDate(value.at.toUtc()),
+          GoldTypeFields.serverUpdatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return batch.commit();
+    });
   }
 
   bool _valid(GoldType type) => isWellFormedGoldType(type);

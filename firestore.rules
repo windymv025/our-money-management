@@ -547,9 +547,12 @@ service cloud.firestore {
                   && request.resource.data.week_start_day >= 1
                   && request.resource.data.week_start_day <= 7)))
             || (settingId == 'currency'
-              && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
+              && changedKeys().hasOnly(['main_currency',
+                'auto_apply_market_prices', 'server_updated_at'])
               && request.resource.data.main_currency is string
-              && request.resource.data.main_currency in ['VND', 'USD', 'EUR'])
+              && request.resource.data.main_currency in ['VND', 'USD', 'EUR']
+              && (!('auto_apply_market_prices' in request.resource.data)
+                || request.resource.data.auto_apply_market_prices is bool))
             || (settingId == 'display'
               && changedKeys()
                 .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
@@ -567,8 +570,10 @@ service cloud.firestore {
       // currency), holding `fx_to_main`, the current rate as a decimal
       // string (major units of the main currency for one major unit of the
       // code; digits with at most one `.`, more than zero) and
-      // `server_updated_at`. Members read; only the owner writes, and only
-      // on an explicit action in the app. Nobody deletes one: accounts and
+      // `server_updated_at`, and optionally `rate_source` (`manual` or
+      // `market`) and `rate_source_at` (a timestamp, Story 16.4). Members
+      // read; only the owner writes, and only on an explicit action in the
+      // app (or an auto-apply switch the owner set). Nobody deletes one: accounts and
       // transactions may still use the currency.
       match /currencies/{code} {
         function validCurrencyRate() {
@@ -576,7 +581,12 @@ service cloud.firestore {
             && code != get(/databases/$(database)/documents/households/$(hid)/settings/currency)
               .data.main_currency
             && request.resource.data.keys()
-              .hasOnly(['fx_to_main', 'server_updated_at'])
+              .hasOnly(['fx_to_main', 'server_updated_at', 'rate_source',
+                'rate_source_at'])
+            && (!('rate_source' in request.resource.data)
+              || request.resource.data.rate_source in ['manual', 'market'])
+            && (!('rate_source_at' in request.resource.data)
+              || request.resource.data.rate_source_at is timestamp)
             && request.resource.data.fx_to_main is string
             && request.resource.data.fx_to_main.size() <= 24
             && request.resource.data.fx_to_main.matches('^[0-9]+([.][0-9]{1,10})?$')
@@ -598,7 +608,8 @@ service cloud.firestore {
           && (isGoldCode(code)
             ? (changedKeys().hasOnly(goldEditableKeys())
               && isGoldType(request.resource.data, code))
-            : (changedKeys().hasOnly(['fx_to_main', 'server_updated_at'])
+            : (changedKeys().hasOnly(['fx_to_main', 'server_updated_at',
+                'rate_source', 'rate_source_at'])
               && validCurrencyRate()));
         allow delete: if false;
       }
