@@ -136,6 +136,7 @@ import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
@@ -144,6 +145,8 @@ import 'package:our_money/presentation/events/deleted_events_screen.dart';
 import 'package:our_money/presentation/events/event_detail_screen.dart';
 import 'package:our_money/presentation/events/event_excel_labels.dart';
 import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/events_providers.dart'
+    show EventDetailTab;
 import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -2843,8 +2846,8 @@ Future<void> _openTab(
 }
 
 /// Expects the household and settings hub (S20): "Thành viên & Lời mời",
-/// "Cài đặt Hộ", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng
-/// rác", then "Cài đặt".
+/// "Cài đặt Hộ", "Đám tiệc", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ",
+/// "Thùng rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.householdHub);
@@ -2857,6 +2860,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
     [
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
+      l10n.navEvents,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
@@ -7915,6 +7919,7 @@ Future<void> _importFromTemplate(
     ]),
   );
   final before = imported().length;
+  final earlier = {for (final transaction in imported()) transaction.id};
   await _tap(tester, key('import-pick'));
   await _pumpUntilFound(tester, key('import-run'));
   expect(find.text(l10n.importPreviewRows('2')), findsOneWidget);
@@ -7928,8 +7933,10 @@ Future<void> _importFromTemplate(
   await _pumpUntilFound(tester, key('import-done'));
   expect(find.text(l10n.importDone('2')), findsOneWidget);
   expect(imported().length, before + 2);
+  // Only this file's rows: the event import (Story 15.6) has its own batch.
   expect({
-    for (final transaction in imported()) transaction.importBatchId,
+    for (final transaction in imported())
+      if (!earlier.contains(transaction.id)) transaction.importBatchId,
   }, hasLength(1));
   await takeScreenshot(binding, tester, '42-import-done');
 
@@ -8162,6 +8169,7 @@ Future<void> _export(
       '${l10n.exportColumnKind},${l10n.exportColumnAmount}',
     ),
   );
+  // The ID is the second to last column: the event (Story 15.3) follows it.
   // One row per transaction the book shows in the range, but for the fee
   // of a transfer that is a row too (it is on that row).
   final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
@@ -8186,7 +8194,7 @@ Future<void> _export(
   expect(rows, isNotEmpty);
   expect(lines, hasLength(rows.length + 1));
   for (final id in rows) {
-    expect(lines.where((line) => line.endsWith(',$id')), hasLength(1));
+    expect(lines.where((line) => line.contains(',$id,')), hasLength(1));
   }
   // Story 6.4: the transfer to Lan's private funds (Story 6.3) is "Quỹ
   // riêng" in the file, never with a name or her membership ID.
@@ -8199,7 +8207,7 @@ Future<void> _export(
   expect(toMemberFunds, isNotEmpty);
   final csvText = [for (final file in csv) utf8.decode(file.bytes)].join('\n');
   for (final transfer in toMemberFunds) {
-    final line = lines.singleWhere((line) => line.endsWith(',${transfer.id}'));
+    final line = lines.singleWhere((line) => line.contains(',${transfer.id},'));
     expect(line, contains(',${l10n.exportPrivateFund},'));
     final membershipId = (transfer.to as PrivateFundOf).membershipId;
     expect(csvText, isNot(contains(membershipId)));
@@ -11938,9 +11946,17 @@ Future<void> _events(
   await _tap(tester, row);
   await _pumpUntilFound(tester, find.byType(EventDetailBody));
   expect(router.state.uri.path, AppRoutes.eventDetail(created.id));
-  expect(find.text(l10n.eventsTabOverview), findsOneWidget);
-  expect(find.text(l10n.eventsTabCosts), findsOneWidget);
-  expect(find.text(l10n.eventsTabGuests), findsOneWidget);
+  final eventTabs = find.byType(PrimaryTabs<EventDetailTab>);
+  for (final label in [
+    l10n.eventsTabOverview,
+    l10n.eventsTabCosts,
+    l10n.eventsTabGuests,
+  ]) {
+    expect(
+      find.descendant(of: eventTabs, matching: find.text(label)),
+      findsOneWidget,
+    );
+  }
   await takeScreenshot(binding, tester, '48c-event-detail');
 
   // 4. ⋮ › Sửa: the name changes; the server has the new name.
@@ -12403,7 +12419,10 @@ Future<void> _eventExcel(
   await _tap(tester, key('event-import-pick'));
   await _pumpUntilFound(tester, key('event-import-run'));
   expect(find.text(l10n.eventsExcelRun('3')), findsOneWidget);
-  expect(store.current.snapshot.eventGuests, isEmpty);
+  expect(
+    store.current.snapshot.eventGuests.where((g) => g.eventId == event.id),
+    isEmpty,
+  );
   await takeScreenshot(binding, tester, '52a-event-import-preview');
 
   // 4. Nhập: the guests and the cost are in the ledger with one batch.
@@ -12442,7 +12461,9 @@ Future<void> _eventExcel(
   await _pumpUntilFound(tester, key('event-import-pick'));
   await tester.pumpAndSettle();
   expect(
-    store.current.snapshot.eventGuests.where((g) => g.deletedAt == null),
+    store.current.snapshot.eventGuests.where(
+      (g) => g.eventId == event.id && g.deletedAt == null,
+    ),
     isEmpty,
   );
   await takeScreenshot(binding, tester, '52c-event-import-undone');
