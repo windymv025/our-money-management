@@ -1717,6 +1717,12 @@ UX-DR499: **S50 Form Đám tiệc** — loại (chip + "Loại khác…"), tên,
 UX-DR500: **S51 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-64. (EXPERIENCE §Đám tiệc)
 UX-DR501: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-65. (EXPERIENCE §Đám tiệc)
 UX-DR502: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); trường lọc Đám tiệc sau Tag trong sheet / popover Bộ lọc (UX-DR432, UX-DR433; chip chỉ hiện khi đang lọc); bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-63. (EXPERIENCE §Đám tiệc, §Component Patterns)
+*UX-DR466–UX-DR480 giữ cho PR đang mở; Epic 20 (13/12/2026) bắt đầu ở UX-DR503.*
+UX-DR503: **Nút "Sửa Danh mục" trong bảng chọn Danh mục** (Story 20.1; Vuong chốt 13/12/2026) — `picker-sheet` biến thể Danh mục ở S11 (Danh mục, Danh mục phí), S31 Form Mẫu, S32 Form Định kỳ: nút icon `edit` ngay trước "Đóng" trên hàng tiêu đề, vùng chạm 48, tooltip và nhãn đọc "Sửa Danh mục"; chỉ Chủ hộ (quyền quản lý Danh mục, như `canManage` của S30), Vai trò khác không có nút (ẩn, không mờ); có ở mọi trạng thái của sheet (lưới, danh sách cỡ chữ lớn, tìm, Danh mục con, trống); không có ở Bộ lọc Sổ; không có ở bảng chọn Danh mục của sửa hàng loạt, Ngân sách, S50, sửa đề xuất AI `[ASSUMPTION]`; theo Money Manager Android 4.13.3 (biểu tượng bút chì mở cài đặt Danh mục). FR-12, FR-5. (EXPERIENCE §S11 Form Giao dịch)
+UX-DR504: **Từ bảng chọn sang S30 rồi quay lại** (Story 20.1) — chạm "Sửa Danh mục": sheet đóng, S30 được đẩy lên trên form (compact/medium: màn con của hub; expanded: đẩy route như "Mở Danh mục", `record-form-panel` còn bên dưới `[ASSUMPTION]`), mở sẵn đoạn Chi/Thu theo loại của bảng chọn (Danh mục phí → Chi); form giữ mọi trường; quay lại → bảng chọn cùng loại tự mở lại với danh sách mới; đúng một Danh mục mới của loại đó được tạo trong lúc ở S30 → form chọn sẵn nó `[ASSUMPTION — Claude đề xuất]`, không thì không tự chọn. FR-12. (EXPERIENCE §S11 Form Giao dịch)
+UX-DR505: **URL máy chủ MCP và nhóm "Kết nối từ claude.ai" ở S41** (Story 20.2; Vuong chốt URL 12/12/2026) — mọi chỗ S41 hiện địa chỉ máy chủ dùng `https://mcp-<số dự án>.asia-southeast1.run.app` của môi trường đang chạy (không dùng `cloudfunctions.net`: OAuth của claude.ai trả 404 ở đó); nhóm `grouped-list` "Kết nối từ claude.ai" khi Hộ đã bật kết nối AI: hàng địa chỉ (chữ chọn được) + nút tonal "Sao chép", ghi chú các bước trên claude.ai web (Customize › Connectors › Add custom connector), app Claude trên điện thoại dùng connector đã thêm trên web, tài khoản tổ chức có thể bị tắt connector tự thêm `[ASSUMPTION: vị trí, câu chữ, điều kiện hiện của nhóm]`. FR-58. (EXPERIENCE §Kết nối AI)
+UX-DR506: **Danh sách dài dựng lười, cập nhật đúng chỗ** (Story 20.3, 20.4; Vuong yêu cầu 12/12/2026) — Sổ, kết quả tìm/lọc, Home, S24, S26, S33, S30, bảng chọn Danh mục / Tài khoản tiền / icon, Báo cáo, S31, S32, Ngân sách, S14: chỉ dựng phần trong tầm nhìn; một thay đổi chỉ dựng lại phần hiển thị nó; ô tìm của bộ chọn icon lọc sau khi ngừng gõ 200 ms `[ASSUMPTION]`; người dùng không thấy gì khác (thứ tự, nội dung, tiêu điểm, nhãn đọc, chạm, phím tắt giữ nguyên). NFR-5, NFR-11. (EXPERIENCE §Responsive & Platform › Hiệu năng)
+UX-DR507: **Giữ hiệu ứng mờ và giữ nguyên giao diện khi tối ưu** (Epic 20; Vuong chốt 12/12/2026) — thanh trên, thanh dưới và `bottom-action-bar` giữ nền mờ (`BackdropFilter`) đúng như hiện nay; tối ưu hiệu năng không thiết kế lại, không đổi token DESIGN.md, bố cục hay golden. (EXPERIENCE §Responsive & Platform › Hiệu năng)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1844,6 +1850,7 @@ Nguồn: gap-money-manager.md (25/11/2026, đối chiếu MM Android 4.13.3 vớ
 | Giao diện sáng/tối | ✅ | FR-25 | P1 |
 | Ngôn ngữ | ✅ | FR-43 | P1 |
 | Bật/tắt Danh mục con | ❌ | FR-12 (cài đặt Hộ — khác MM có chủ đích) | P1 |
+| Biểu tượng bút chì ở bảng chọn Danh mục khi ghi, mở cài đặt Danh mục | (không có trong gap) | FR-12 | P1 (Story 20.1, thêm 13/12/2026) |
 | Chữ số thập phân cho tiền tệ | ➖ | FR-11 (theo chuẩn tiền tệ, Người dùng không tự chọn — khác MM) | P1 |
 | Sao lưu Google Drive/trên máy/email, khôi phục | ➖/🕒 | NFR-9 (sao lưu máy chủ), FR-31 (xuất JSON), FR-49 (khôi phục) | NFR-9, FR-31: P1; FR-49: **P2** |
 | Xuất/xem file Excel | 🕒 | FR-31 | P1 |
@@ -1934,7 +1941,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
 | FR-11 | Epic 7 | Đa tiền tệ |
-| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; xoá Danh mục (Story 3.18, thêm 07/12/2026); màu icon theo họ màu (Story 4.21) |
+| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; xoá Danh mục (Story 3.18, thêm 07/12/2026); màu icon theo họ màu (Story 4.21); sửa Danh mục từ bảng chọn khi ghi (Story 20.1, Epic 20) |
 | FR-13 | Epic 3 (1/2), Epic 6 (2/2) | Quỹ chung + lớp dữ liệu sẵn cho Quỹ riêng (tầng 2) / Quỹ riêng (tầng 3) |
 | FR-14 | Epic 3 | Ghi Giao dịch, phí, số âm, xoá mềm |
 | FR-15 | Epic 3 | Lịch sử sửa |
@@ -1980,7 +1987,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-55 | Epic 11 | Ghi chú theo ngày |
 | FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày, nút "Ghi ngay" trên Android |
 | FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
-| FR-58 | Epic 14 | Kết nối AI qua MCP |
+| FR-58 | Epic 14 | Kết nối AI qua MCP; URL máy chủ dạng `run.app` cho claude.ai (Story 20.2, Epic 20) |
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
 | FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
 | FR-61 | Epic 12 | Thông báo chung từ OurMoney: đẩy qua topic FCM, banner Home qua Remote Config, route ưu đãi cho flash sale (Story 12.9, thêm 08/12/2026) |
@@ -1997,6 +2004,8 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 **UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8; UJ-7 → Epic 15.
 
 Kiểm tra: 50 FR P1 đều có epic (39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026, FR-62…FR-65 → Epic 15 và FR-66…FR-68 → Epic 16 thêm 08/12/2026; phần vàng của FR-64 ở Story 16.5); 18 FR P2/P3 ghi rõ ngoài phạm vi.
+
+Epic 20 (thêm 13/12/2026) không thêm FR: Story 20.1 mở rộng FR-12, Story 20.2 sửa URL của FR-58, Story 20.3 và 20.4 là hiệu năng (NFR-5) trên các màn của FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26, không đổi hành vi.
 
 ## Epic List
 
@@ -2089,6 +2098,10 @@ Gia đình lập Tài khoản vàng theo chỉ, lượng hay gram, thấy số v
 ### Epic 19: Giao diện Calm Layers
 Làm mới thị giác cả app theo "Calm Layers" (Vuong chốt 11/12/2026): ba tầng nền → thẻ → ô nhập, mọi nhóm nội dung trong thẻ, nút tách khỏi ô nhập, chữ tương phản cao, một con số chính mỗi màn với thẻ hero, một kiểu bộ chọn, chủ đề màu chỉ đổi màu nhấn, font Inter. Chỉ thị giác: không đổi hành vi, dữ liệu hay tính năng PRD. *(Epic 15–18 do các PR đang mở dùng; số 19 để tránh trùng.)*
 **FRs covered:** FR-25 (phần hiển thị), NFR-11; không có FR mới
+
+### Epic 20: Hoàn thiện: sửa nhanh Danh mục, kết nối claude.ai và hiệu năng
+Chủ hộ sửa Danh mục ngay từ bảng chọn Danh mục khi đang ghi rồi quay lại form như cũ (theo Money Manager); S41 đưa URL máy chủ MCP dạng `run.app` để claude.ai kết nối qua OAuth; danh sách dài dựng lười và màn chỉ dựng lại phần đổi, để app nhanh và mượt mà không đổi giao diện, giữ hiệu ứng mờ của thanh trên và thanh dưới. Thêm 13/12/2026, chạy sau Story 9.5 bằng `run_epic.sh 20 --batch`.
+**FRs covered:** FR-12 (sửa Danh mục từ bảng chọn), FR-58 (URL máy chủ); NFR-5, NFR-11; không có FR mới
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -6053,3 +6066,174 @@ So that cả app nhìn như một, sạch và cao cấp, ở mọi kích thướ
 **Then** golden Windows chụp lại và thêm: `reports_category_compact` (+ `_dark`, `_200`), `reports_trend_compact`, `budget_compact`, `accounts_net_worth_hero_compact` (+ `_dark`, `_200`), `accounts_groups_compact_dark`, `shell_expanded`, `book_table_expanded` (+ `_dark`), `household_settings_expanded`; `layout_stress_test` có S16, S24 ở 320 × 200% và 840 × 200%; golden Linux của **cả epic** chụp ở bước QA của epic
 **And** `integration_test/app_test.dart` (Emulator, web headless như CI): Báo cáo → `takeScreenshot` ("calm_reports"); Tài khoản → chạm hero → biểu đồ mở → `takeScreenshot` ("calm_accounts"); bản web 1280 × 800: Cài đặt Hộ, Sổ, Báo cáo → `takeScreenshot`; chế độ tối Báo cáo và Tài khoản → `takeScreenshot`; GIF của PR epic cho thấy trước/sau
 **And** story này **không đổi logic hay dữ liệu**
+
+## Epic 20: Hoàn thiện: sửa nhanh Danh mục, kết nối claude.ai và hiệu năng
+
+Bốn việc hoàn thiện sau Đám tiệc (Epic 15) và Vàng (Epic 16), Vuong yêu cầu 12–13/12/2026 (sprint-change-proposal-2026-12-13-epic-20.md): Chủ hộ sửa Danh mục ngay từ bảng chọn Danh mục khi đang ghi (như Money Manager), S41 đưa đúng URL máy chủ MCP để claude.ai kết nối qua OAuth, và app nhanh, mượt hơn ở mọi danh sách dài. Chạy không người trông bằng `run_epic.sh 20 --batch`, sau Story 9.5; mỗi story tự đứng được, không story nào cần việc "Ask Vuong" (không deploy `prod`, không đổi Rules, Functions hay dữ liệu).
+
+**Quyết định của Vuong (12–13/12/2026):** (1) Bảng chọn Danh mục ở S11, Mẫu, Định kỳ có nút Sửa (bút chì) cho Chủ hộ, mở S30 trên form, quay lại form giữ nguyên và bảng chọn mở lại với danh sách mới; không có ở Bộ lọc Sổ. (2) URL máy chủ MCP hiện trong app là dạng `https://mcp-<số dự án>.asia-southeast1.run.app` (đã kiểm trên `dev` 12/12/2026: OAuth của claude.ai chỉ chạy ở host riêng của function; qua `https://asia-southeast1-<project>.cloudfunctions.net/mcp` metadata OAuth mất đường dẫn `/mcp` nên `/authorize` trả 404; token cá nhân `om_pat_…` chạy ở cả hai). (3) App phải nhanh và mượt: tối ưu danh sách và việc dựng lại màn theo `docs/riverpod-guide.md`. (4) **Giữ nguyên hiệu ứng làm mờ (`BackdropFilter`) của thanh trên và thanh dưới** — đây là ràng buộc, không phải chỗ để tối ưu.
+
+**Quy tắc chung của epic:**
+- **Thứ tự và phụ thuộc:** 20.1 → 20.2 → 20.3 → 20.4. 20.2 độc lập với ba story kia. 20.4 dựa vào 20.3 (provider `accountLayout`, `accountBalances` dùng chung và bộ đệm formatter do 20.3 tạo). 20.1 và 20.4 cùng chạm bảng chọn Danh mục (`record/record_pickers.dart`), `PickerSheetFrame` và S30 (`categories/categories_screen.dart`): 20.1 làm trước; 20.4 viết lại phần dựng danh sách nhưng **phải giữ nút "Sửa Danh mục", tham số `kind` của route S30 và luồng quay lại của 20.1**, cùng các test của 20.1.
+- **20.3 và 20.4 không đổi thị giác hay hành vi:** không thiết kế lại; không đổi token hay frontmatter DESIGN.md, ARB, key, semantics, thứ tự tiêu điểm, luồng, thứ tự hay nội dung danh sách. **Hiệu ứng mờ của `app_top_bar.dart`, `app_bottom_nav.dart` và `bottom_action_bar.dart` giữ đúng như hiện nay** (cùng `BackdropFilter`, độ mờ, màu phủ, vùng áp dụng). Golden hiện có **không được chụp lại** trong 20.3, 20.4 (không chạy `--update-goldens` cho golden cũ): thay đổi nào làm một golden cũ lệch thì bỏ thay đổi đó, giữ cách cũ, và ghi lại trong spec `[ASSUMPTION — Claude đề xuất: không nhận "lệch nhưng trông như nhau", vì pipeline không người không tự đánh giá được]`. Test hành vi hiện có giữ xanh; khi một danh sách thành lười, test cũ tìm hàng ngoài màn hình chỉ được đổi cách tìm (`tester.scrollUntilVisible` / `dragUntilVisible`), không đổi điều được kiểm. Key dùng trong test và `integration_test` (`ValueKey('category-row-<id>')`, `category-picker-<id>`, `category-icon-tile-<key>`, `reorder-category-<id>`, `reports-category-<id>`, `recurring-row-<id>`, `template-row-<id>`, `account-group-header-…`, …) giữ nguyên.
+- **Theo `docs/riverpod-guide.md`:** số liệu đi qua sổ tính trong provider (§3), watch hẹp bằng `.select` (§4), hàng không watch provider đổi theo cả sổ (§4), danh sách lười, không `IntrinsicHeight`/`LayoutBuilder`/`TextPainter` thừa trong hàng, formatter tạo một lần mỗi ngôn ngữ (§7); mỗi provider dẫn xuất mới có unit test với `ProviderContainer` và backend sổ trong bộ nhớ, gồm cả test "thay đổi không liên quan không báo listener" (`container.listen`, đếm lần gọi) (§8). Giá trị trả về của provider dẫn xuất có `==` theo giá trị (freezed, record, hoặc lớp tự viết `==`/`hashCode`) để Riverpod không báo khi kết quả không đổi.
+- **Đếm lần dựng trong widget test:** dùng hook debug của Flutter `debugOnRebuildDirtyWidget` (đếm element theo `widget.runtimeType` / key) hoặc một bộ đếm `@visibleForTesting` trong `build`, đặt lại trước mỗi bước; không dùng `debugPrintRebuildDirtyWidgets` (chỉ in ra). Kiểm "dựng lười" bằng số widget tìm thấy: với danh sách 200 mục, `find.byKey`/`find.byType` đếm được ít hơn hẳn 200 (ví dụ < 60 ở 390 × 844) và mục cuối chỉ xuất hiện sau khi cuộn.
+- **Không thêm package mới** `[ASSUMPTION]`; không đổi `LedgerStore`, `LedgerWriter`, Firestore, Rules, Functions, mô hình dữ liệu; `domain/` chỉ đổi ở bộ đệm formatter (20.3) và `==` của kiểu trả về.
+- **Đo tay, không bắt buộc (không là AC, pipeline không chạy):** Vuong hoặc Claude chạy bản `flutter run --profile --flavor dev` trên máy ảo Android, xem DevTools › Performance (thời gian build và raster mỗi frame, số frame > 16 ms) khi cuộn Sổ › Ngày ba tháng, mở Home, cuộn Danh mục S30 và bộ chọn icon, cuộn Báo cáo › Danh mục — trước 20.3 và sau 20.4; ghi kết quả vào retrospective của epic.
+
+**FRs:** FR-12 (sửa Danh mục từ bảng chọn), FR-58 (URL máy chủ cho claude.ai); FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26 chỉ về hiệu năng, không đổi hành vi · **NFR:** NFR-5 (Hộ 5.000 Giao dịch/năm vẫn mượt), NFR-11 · **Kiến trúc:** AD-26 (origin `*.run.app`, không đổi); không AD mới · **UX-DR:** UX-DR503–UX-DR507; component `picker-sheet` (thêm nút Sửa ở biến thể Danh mục), `grouped-list`, `button-tonal`; không component mới · **Money Manager parity:** 20.1 theo Money Manager Android 4.13.3 (bảng chọn Danh mục khi ghi có biểu tượng bút chì mở cài đặt Danh mục); 20.2–20.4 không áp dụng (MCP chỉ có ở OurMoney; hiệu năng không đổi hành vi)
+
+### Story 20.1: Nút Sửa Danh mục trong bảng chọn Danh mục
+
+As a Chủ hộ đang ghi một khoản Chi hay Thu,
+I want mở màn Danh mục ngay từ bảng chọn Danh mục rồi quay lại form như cũ,
+So that thiếu hay sai Danh mục nào thì sửa luôn, không phải bỏ dở Giao dịch đang ghi.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 1. UX-DR503, UX-DR504. Money Manager Android 4.13.3: bảng chọn Danh mục khi ghi có biểu tượng bút chì mở cài đặt Danh mục.*
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ (Vai trò có quyền `HouseholdPermission.manageAccountsAndCategories`, đúng điều kiện `canManage` của S30) mở bảng chọn Danh mục (`showCategoryPicker`, `CategoryPickerSheet`) từ S11 (ô Danh mục của Chi/Thu và ô "Danh mục phí" của Chuyển khoản; cả màn toàn phần lẫn `record-form-panel`; cả khi sheet tự mở sau khi gõ xong số tiền), từ S31 Form Mẫu hoặc S32 Form Giao dịch định kỳ
+**When** sheet hiện
+**Then** hàng tiêu đề của sheet có nút icon `Symbols.edit_rounded` ngay trước nút "Đóng" (cùng hàng, cùng cỡ chữ của theme, vùng chạm ≥ 48 × 48), tooltip và nhãn đọc "Sửa Danh mục" (en "Edit categories"; ARB mới ở `app_vi.arb`, `app_en.arb`), key `ValueKey('category-picker-edit')`; nút có ở mọi trạng thái của sheet: lưới, danh sách (cỡ chữ từ `categoryGridMaxTextScale`), đang tìm, đang mở Danh mục con, trống (cạnh nút "Mở Danh mục" sẵn có) (UX-DR503, FR-12)
+**And** `PickerSheetFrame` nhận thêm hành động phụ trước "Đóng" (ví dụ tham số `extraActions`) mà mọi bảng chọn khác giữ nguyên như cũ; `showCategoryPicker` nhận một tham số tuỳ chọn mới (ví dụ `onEditCategories`) — không truyền thì không có nút
+**And** Người ghi, Người xem và Người ghi tạm khoá không thấy nút (ẩn, không mờ) (FR-5)
+**And** bảng chọn Danh mục mở từ chỗ khác — sửa hàng loạt ở Sổ (`book/book_selection.dart`), Ngân sách (`budgets/budget_tab.dart`), S50 Form Đám tiệc (`events/event_form_screen.dart`), sửa đề xuất AI (`proposals/proposal_edit_sheet.dart`) — và trường Danh mục trong Bộ lọc Sổ **không** có nút `[ASSUMPTION — Vuong chỉ nêu S11, Mẫu, Định kỳ và loại trừ Bộ lọc Sổ; các chỗ còn lại giữ như cũ]`
+
+**Given** Chủ hộ chạm "Sửa Danh mục" trong bảng chọn Danh mục loại Chi (hay Thu)
+**When** nút được chạm
+**Then** sheet đóng và S30 (`AppRoutes.categories`, `/household/categories`, `AppDestination.categories`) được **đẩy** lên trên form bằng `push` (không `go`), mở sẵn đoạn Chi (hay Thu) của `segmented-control` theo loại của bảng chọn (Danh mục phí → Chi): route nhận tham số truy vấn mới `kind` (giá trị wire của `CategoryKind`, `expense` | `income`; thiếu hoặc lạ → Chi như nay, nên ⚙ › Danh mục không đổi), `CategoriesBody` nhận `initialKind`; trong S30 mọi việc chạy như khi mở từ ⚙ (tạo, sửa, đổi icon, ẩn, bỏ ẩn, xoá, sắp xếp, tạo Danh mục con), kể cả khi mất mạng (ghi qua `LedgerWriter` như nay) (UX-DR504)
+**And** form bên dưới giữ nguyên mọi trạng thái: loại, số tiền và biểu thức đang gõ, Danh mục đang chọn, Tài khoản tiền, Ghi chú, Tag, Ảnh đã chọn, Đám tiệc, Ngày giờ, trường điều kiện đang mở (Trả góp, Tỷ giá, Phí, Số tiền đích), Mẫu đang dùng, chế độ sửa Giao dịch; S11 không đóng, không lưu nháp mới, không hỏi "Bỏ thay đổi?" (UX-DR504)
+**And** compact/medium: S30 là màn con của hub như hiện nay (toàn màn, nút quay lại, không bottom-nav); expanded: form là `record-form-panel` (hộp thoại), S30 mở bằng đúng đường đã chạy của nút "Mở Danh mục" (đẩy route lên trên, hộp thoại form vẫn còn bên dưới) `[ASSUMPTION — app chưa có S30 dạng hộp thoại; dùng đường đẩy route sẵn có thay vì vẽ một S30 mới trong hộp thoại]`; Back hệ thống, nút quay lại và Esc trên web đều quay về form
+
+**Given** Chủ hộ ở S30 mở từ bảng chọn
+**When** quay lại form
+**Then** bảng chọn Danh mục cùng loại **tự mở lại**, dựng từ ảnh chụp sổ hiện tại (đọc lại `ledgerStoreProvider` sau khi quay về, không dùng `snapshot` cũ đã truyền vào lần mở trước): Danh mục mới tạo, đổi tên, đổi icon, ẩn, bỏ ẩn, sắp xếp lại hiện đúng; nếu Danh mục đang chọn của form vừa bị ẩn hoặc xoá thì form xử lý như khi việc đó đến từ máy khác (hành vi hiện có, không thêm luật mới) (UX-DR504)
+**And** nếu trong lúc ở S30 có **đúng một** Danh mục mới của loại đó được tạo (so tập id Danh mục của loại đó trong sổ trước khi đẩy S30 và sau khi quay về, chỉ tính id chưa từng có, và Danh mục đó chọn được theo `pickableCategories`) thì form lấy luôn Danh mục đó và bảng chọn mở lại với nó đã được chọn (dấu chọn); đóng bảng chọn vẫn giữ lựa chọn đó; không có hoặc có từ hai Danh mục mới trở lên thì không tự chọn gì, Danh mục đang chọn trước đó giữ nguyên `[ASSUMPTION — Claude đề xuất, Vuong chưa chốt]` (UX-DR504)
+**And** sau khi chọn ở bảng chọn mở lại, tiêu điểm theo quy tắc sẵn có của lần mở đó (lần tự mở sau khi gõ số tiền: tới trường bắt buộc còn trống kế tiếp hoặc Lưu; lần mở tay: về ô Danh mục); bảng chọn tự mở lại không tính là lần "tự mở" thứ hai của Story 4.17
+**And** S30 mở bằng ⚙ › Danh mục (không qua bảng chọn) không đổi gì: không tự quay về form nào, đoạn mặc định vẫn là Chi
+
+**Given** test
+**When** chạy
+**Then** widget test: (a) Chủ hộ thấy nút ở cả năm trạng thái của sheet, Người ghi và Người xem không thấy; bốn chỗ gọi khác không có nút; (b) chạm nút → route `/household/categories?kind=income` được đẩy (GoRouter của test), S30 mở đúng đoạn Thu; (c) quay lại → bảng chọn mở lại, có Danh mục vừa tạo trong bộ nhớ (`MemoryLedgerWriter`), và số tiền, Ghi chú, Tài khoản tiền, Ngày giờ, Tag của form còn nguyên; (d) đúng một Danh mục mới → form chọn sẵn nó; hai Danh mục mới hoặc không có → không tự chọn; (e) expanded: `record-form-panel` còn và giữ trạng thái sau khi quay lại; (f) S31 và S32 có cùng hành vi; (g) Danh mục phí mở S30 đoạn Chi; test route: `kind` thiếu, sai, `expense`, `income`
+**And** golden Windows mới: `category_picker_owner_edit_compact` (+ `_dark`, `_200`), `category_picker_editor_compact` (không có nút); golden hiện có của bảng chọn Danh mục ở góc nhìn Chủ hộ chụp lại có chủ đích (thêm nút), liệt kê trong spec; Linux ở bước QA của epic
+**And** `integration_test` (Emulator, web như CI; Android theo AGENTS.md): Chủ hộ mở S11 Chi, gõ số tiền → bảng chọn tự mở → `takeScreenshot` ("category_picker_edit_button") → chạm "Sửa Danh mục" → S30 đoạn Chi → "Tạo Danh mục" tên "Cà phê sáng" → Lưu → quay lại → bảng chọn mở lại, "Cà phê sáng" đã chọn → `takeScreenshot` ("category_picker_after_edit") → đóng bảng chọn → Lưu → Sổ có Giao dịch Danh mục "Cà phê sáng"; tìm hàng S30 bằng `ValueKey('category-row-<id>')` như các bước cũ
+
+### Story 20.2: URL máy chủ MCP dạng run.app cho claude.ai ở S41
+
+As a Thành viên dùng Claude trên web hoặc điện thoại,
+I want app đưa đúng địa chỉ máy chủ để dán vào connector của claude.ai,
+So that tôi kết nối được qua đăng nhập và Cho phép, không gặp lỗi 404.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 2. UX-DR505. Vuong kiểm trên `dev` ngày 12/12/2026.*
+
+**Acceptance Criteria:**
+
+**Given** `mcpServerUrlFor` trong `lib/domain/integrations/ai_connections.dart`
+**When** tính địa chỉ máy chủ MCP
+**Then** hàm nhận số dự án Firebase (project number) và trả `https://mcp-<số dự án>.asia-southeast1.run.app` (không đường dẫn, không `/` cuối); hằng số mới `devFirebaseProjectNumber = '1082539481188'` và `prodFirebaseProjectNumber = '1029321711137'` thay cho `devFirebaseProjectId` / `prodFirebaseProjectId` (bỏ hai hằng số cũ nếu không còn chỗ dùng); provider `mcpServerUrl` (`lib/presentation/settings/ai_connections_providers.dart`) chọn theo flavor như nay; chú thích `[ASSUMPTION: the cloudfunctions.net form …]` bị bỏ, thay bằng một câu nêu lý do bằng tiếng Anh thường: OAuth của claude.ai chỉ chạy ở host riêng của function (đã kiểm 12/12/2026), qua `cloudfunctions.net` metadata mất đường dẫn `/mcp` nên `/authorize` trả 404, token cá nhân chạy ở cả hai (FR-58, AD-26)
+**And** `test/domain/integrations/ai_connections_test.dart`: URL `dev` đúng `https://mcp-1082539481188.asia-southeast1.run.app`, `prod` đúng `https://mcp-1029321711137.asia-southeast1.run.app`; test canh lệch: hai hằng số bằng `messagingSenderId` của mọi `FirebaseOptions` trong `lib/services/impl/firebase/firebase_options_dev.dart` và `firebase_options_prod.dart` (số dự án và sender id là một), để đổi dự án mà quên hằng số thì test đỏ; `claudeCodeCommand` và `claudeDesktopConfig` có URL mới
+
+**Given** S41 Kết nối AI, Hộ đã bật kết nối AI
+**When** Thành viên (mọi Vai trò được kết nối như nay) mở S41
+**Then** `token-reveal` sau khi tạo mã hiện lệnh Claude Code và cấu hình Claude Desktop với URL dạng `run.app` của môi trường đang chạy (UX-DR505)
+**And** S41 có thêm nhóm `grouped-list` **"Kết nối từ claude.ai"** (en "Connect from claude.ai"), sau nhóm danh sách kết nối: một hàng "Địa chỉ máy chủ" hiện URL (chữ chọn được, không cắt, xuống dòng ở 200%) và nút tonal "Sao chép" (sao chép vào clipboard, snackbar "Đã sao chép địa chỉ"); ghi chú dưới thẻ: "Trên claude.ai (bản web): Customize › Connectors › Add custom connector, dán địa chỉ này, đăng nhập OurMoney rồi chọn Cho phép. App Claude trên điện thoại dùng connector đã thêm trên web. Tài khoản Claude của tổ chức (Team, Enterprise) có thể bị quản trị viên tắt connector tự thêm; khi đó dùng tài khoản Claude cá nhân."; mọi chuỗi qua ARB `vi`, `en`; Hộ chưa bật kết nối AI → nhóm không hiện `[ASSUMPTION — vị trí, câu chữ và điều kiện hiện của nhóm do Claude đề xuất]` (UX-DR505)
+**And** không đổi Functions, Rules, OAuth, `config/app.web_origin` hay luồng S43; story không cần deploy nào ngoài CD web `dev` thường lệ sau merge
+
+**Given** `docs/mcp.md`
+**When** cập nhật
+**Then** mục "Server URL" ghi dạng `https://mcp-<project number>.asia-southeast1.run.app` với số `dev` 1082539481188 và `prod` 1029321711137 (bằng `messagingSenderId` trong `firebase_options_<flavor>.dart`), kèm một câu: dạng `https://asia-southeast1-<project>.cloudfunctions.net/mcp` chỉ dùng được với token cá nhân, không dùng được cho OAuth của claude.ai (metadata mất `/mcp`, `/authorize` 404); ví dụ Claude Code và Claude Desktop dùng URL `prod` dạng `run.app`; mục "Connect from claude.ai (OAuth)" bước 1 ghi đường đi claude.ai web → Customize → Connectors → Add custom connector, dán URL dạng `run.app` (bỏ chữ "or `cloudfunctions.net`"), nói tài khoản tổ chức (Team/Enterprise) có thể bị quản trị viên tắt custom connector nên dùng tài khoản cá nhân, và app Claude trên điện thoại dùng connector đã thêm trên web
+
+**Given** test
+**When** chạy
+**Then** widget test S41: nhóm "Kết nối từ claude.ai" hiện khi bật, ẩn khi tắt; "Sao chép" đưa đúng URL vào clipboard (mock `SystemChannels.platform`); `token-reveal` chứa URL `run.app`; nhãn đọc của hàng URL đọc đủ địa chỉ; golden Windows mới `ai_connections_claude_ai_compact` (+ `_dark`, `_200`); golden S41 hiện có chụp lại có chủ đích (thêm nhóm), liệt kê trong spec
+**And** `integration_test` (Emulator, `FLAVOR=dev`): Chủ hộ ⚙ › Cài đặt › Kết nối AI → bật kết nối AI → nhóm "Kết nối từ claude.ai" hiện `https://mcp-1082539481188.asia-southeast1.run.app` → `takeScreenshot` ("ai_connections_claude_ai")
+**And** kiểm tay, không bắt buộc, không chặn story: sau CD `dev`, Vuong thêm connector trên claude.ai bằng URL `dev` hiện trong app, cho phép ở S43, hỏi đọc sổ; ghi kết quả vào retrospective
+
+### Story 20.3: Sổ, Trang chủ, Tài khoản: dòng nhẹ, số liệu tính sẵn
+
+As a Thành viên có sổ nhiều năm,
+I want Sổ, Trang chủ và Tài khoản cuộn và cập nhật mượt,
+So that ghi xong một khoản là thấy ngay, không giật hay chờ.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 3, 4. UX-DR506, UX-DR507. Phát hiện số 1–4, 7–9, 11 của bản rà soát hiệu năng (đọc mã ngày 12/12/2026; số dòng có thể lệch, kiểm lại trước khi sửa). Áp quy tắc chung của epic: không đổi thị giác, golden cũ không chụp lại, giữ hiệu ứng mờ.*
+
+**Acceptance Criteria:**
+
+**Given** `formatMoney` / `formatSignedMoney` (`lib/domain/money/money_format.dart`, nay tạo `NumberFormat.decimalPattern` mỗi lần gọi) và các hàm ngày `lib/domain/period/day_format.dart` (nay tạo `DateFormat` mỗi lần gọi)
+**When** định dạng số tiền và ngày
+**Then** mỗi formatter tạo một lần cho mỗi `AppLanguage` (và mỗi mẫu) rồi dùng lại (bảng `static final` hoặc tương đương, vẫn là Dart thuần trong `domain/`); chuỗi kết quả giống hệt trước (test hiện có của `money_format`, `day_format` giữ xanh, thêm vài ca vi/en, số âm, tiền tệ có thập phân, vàng nếu Story 16.x đã thêm); test mới: hai lần gọi cùng ngôn ngữ dùng cùng một đối tượng formatter (hàm `@visibleForTesting`); chỗ khác trong `lib/presentation/` tạo `NumberFormat`/`DateFormat` trong `build` của hàng (tìm bằng `rg "NumberFormat\(|DateFormat\("`) cũng dùng bản đã lưu (UX-DR506)
+
+**Given** `TransactionRow` (`lib/presentation/book/transaction_row.dart`, nay mỗi hàng watch 8–10 provider gồm cả `bookSnapshotProvider`, `pendingIdsProvider`, `memberNamesProvider`, `fundOwnerNamesProvider`, `ledgerScopeProvider`, và tự dựng `BookLabels`) ở mọi nơi dùng nó: Sổ › Ngày, kết quả tìm và lọc, "Giao dịch gần đây" ở Home, S26, S27, tab Chi phí của S49
+**When** dựng hàng
+**Then** hàng không watch `bookSnapshotProvider`, `ledgerStateProvider`, `memberNamesProvider`, `fundOwnerNamesProvider` hay cả `pendingIdsProvider`; `BookLabels` (hoặc phần tra tên của nó) dựng **một lần** cho cả danh sách — qua một provider dẫn xuất (tra tên Danh mục, Tài khoản tiền, Quỹ, Thành viên; có `==` theo giá trị để một lần sửa không đổi tên nào thì không báo) hoặc do danh sách dựng rồi truyền xuống qua constructor — rồi truyền vào hàng; trạng thái riêng của hàng watch bằng `.select` theo id: chờ đồng bộ `pendingIdsProvider.select((ids) => ids.contains(id))` (giữ đúng `isEntryPending`), `uid` của `ledgerScopeProvider` bằng `.select`, chọn nhiều và `syncReviewProvider` như nay (UX-DR506, riverpod-guide §4)
+**And** hàng ở S33 Thùng rác (`trash/trash_screen.dart`, nay mỗi hàng watch `bookSnapshotProvider`, `memberNamesProvider`, `fundOwnerNamesProvider`) theo cùng cách
+
+**Given** danh sách Sổ › Ngày (và kết quả tìm/lọc) gom theo `day-group`
+**When** một Giao dịch đổi (sửa ghi chú, số tiền), một id đổi trạng thái chờ đồng bộ, hoặc dữ liệu không liên quan tới hàng đổi (luồng tên Thành viên phát lại cùng giá trị, đổi cài đặt Hộ không ảnh hưởng nhãn)
+**Then** chỉ phần hiển thị thay đổi được dựng lại: danh sách ngoài cùng chỉ dựng lại khi danh sách ngày đổi (thêm/bớt ngày, đổi khoảng, đổi bộ lọc); mỗi khối ngày lấy Giao dịch của ngày mình qua provider (ví dụ family theo ngày, kết quả so sánh được bằng `==`), nên sửa một Giao dịch không dựng lại hàng của ngày khác; `findChildIndexCallback` dùng bảng key → index như `book_screen.dart` (UX-DR506)
+**And** đo chữ trong hàng (`_textWidth`, `_amountWidth`, nay 3–4 lần `TextPainter.layout()` mỗi lần dựng, bên trong một `LayoutBuilder`) dùng bộ đệm có giới hạn (ví dụ LRU 512 mục, khoá theo chuỗi, kiểu chữ, `TextScaler`, hướng chữ; xoá khi font hay cỡ chữ đổi), nên cùng một chuỗi không đo lại; kết quả bố cục **giống hệt** (golden Sổ, Home, S26, S27, S49 không đổi)
+
+**Given** khối `day-group` (`book/day_group.dart`: `ClipRRect` khử răng cưa bao cả khối, bóng `level-1` hai lớp)
+**When** tối ưu
+**Then** bỏ được lớp clip cả khối nếu giữ đúng hình (ví dụ nền hover/chọn của hàng đầu và cuối tự bo góc, hoặc `Clip.hardEdge` khi golden không đổi); bóng giữ đúng token `level-1` của DESIGN.md (không đổi token); nếu không cách nào giữ nguyên golden `day_group*`, `book_day_compact*` thì giữ mã cũ và ghi vào spec
+
+**Given** Home (`home/home_body.dart`, nay watch cả `ledgerStateProvider` rồi chạy `accountLayout` và `incomeExpenseTotals` trong `build`), S24 (`accounts/money_accounts_screen.dart`, nay chạy `accountLayout`, `netWorthTrend` và `snapshot.accounts.any(...)` trong `build`) và S26 (`accounts/account_detail_screen.dart`, nay chạy `accountDays` / `accountMonths` / `accountYears` trong `build`)
+**When** dựng màn
+**Then** số liệu đến từ provider dẫn xuất, mỗi provider một giá trị (riverpod-guide §3): `accountLayout` (theo ảnh chụp sổ và Tiền chính; dùng chung cho Home, S24 và — ở Story 20.4 — bảng chọn Tài khoản tiền), `accountBalances`, tổng Thu/Chi của Kỳ ở Home, `netWorthTrend` (biểu đồ tài sản ròng là một `ConsumerWidget` riêng watch provider của nó, `CustomPaint` bọc `RepaintBoundary`), bảng "xoá được không" của nhóm Tài khoản tiền, và family cho S26 khoá theo `(accountId, chế độ Ngày/Tháng/Năm, khoảng)` (record hoặc freezed có `==`); màn chỉ watch provider đó (và `.select` cờ đang tải), không watch cả `ledgerStateProvider`; giá trị y như hàm thuần trả về trước đây (UX-DR506)
+
+**Given** test
+**When** chạy
+**Then** unit test mỗi provider mới (`ProviderContainer`, backend sổ trong bộ nhớ): giá trị bằng hàm thuần; **sửa ghi chú** một Giao dịch không báo listener của `accountLayout`, `accountBalances`, tổng Kỳ Home, `netWorthTrend`; sửa số tiền thì báo đúng một lần; Giao dịch ngoài Kỳ không báo tổng Kỳ (đếm bằng `container.listen`)
+**And** widget test đếm lần dựng (quy tắc chung của epic): Sổ › Ngày ba khối ngày × 10 hàng — sửa ghi chú một Giao dịch ở ngày A: hàng của ngày B, C dựng lại 0 lần, tổng số `TransactionRow` dựng lại ≤ số hàng của ngày A; một id đổi trạng thái chờ đồng bộ: đúng 1 hàng dựng lại; luồng tên Thành viên phát lại cùng giá trị: 0 hàng; Home: sửa ghi chú không dựng lại thẻ Số dư và Period card; S33: sửa một Giao dịch trong thùng rác không dựng lại hàng khác
+**And** golden hiện có không đổi; `flutter test`, `flutter analyze`, `dart run tool/check_imports.dart` xanh; `integration_test` hiện có (Sổ, Home, S26, S12 sửa và xoá) vẫn chạy; thêm một bước: Sổ › Ngày → sửa ghi chú một Giao dịch → quay lại → hàng hiện ghi chú mới, hàng ngày khác còn nguyên → `takeScreenshot` ("book_after_edit_perf")
+**And** hiệu ứng mờ của thanh trên, thanh dưới và `bottom-action-bar` không đổi (UX-DR507)
+
+### Story 20.4: Danh sách dài dựng lười: Danh mục, bảng chọn, Báo cáo, bảng Sổ
+
+As a Thành viên có nhiều Danh mục, Mẫu và Giao dịch,
+I want mọi danh sách dài mở và cuộn ngay,
+So that chọn Danh mục, xem Báo cáo hay quản lý Mẫu không bao giờ khựng.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 3, 4. UX-DR506, UX-DR507. Phát hiện số 5, 6, 10, 12–17 của bản rà soát hiệu năng (đọc mã ngày 12/12/2026; số dòng có thể lệch, kiểm lại trước khi sửa). Cần Story 20.3 (provider `accountLayout`, `accountBalances`, bộ đệm formatter) và giữ nguyên phần của Story 20.1. Áp quy tắc chung của epic.*
+
+**Acceptance Criteria:**
+
+**Given** `PickerSheetFrame` (`record/record_pickers.dart`, nay luôn bọc nội dung trong `SingleChildScrollView`)
+**When** một bảng chọn có danh sách dài
+**Then** khung cho phép nội dung tự cuộn lười (ví dụ tham số nhận sliver hoặc builder, vẫn dùng `scrollController` của `DraggableScrollableSheet` để kéo sheet lên); bảng chọn ngắn giữ cách cũ; hàng tiêu đề giữ nút "Sửa Danh mục" của Story 20.1 và "Đóng" (UX-DR503, UX-DR506)
+**And** bảng chọn Danh mục: lưới cha, danh sách ở cỡ chữ lớn, kết quả tìm và danh sách Danh mục con dựng lười (ví dụ `SliverGrid.builder` / `SliverList.builder`); key `category-picker-<id>`, `category-picker-back`, `category-picker-only`, `category-picker-search`, `category-picker-edit` giữ nguyên
+**And** bảng chọn Tài khoản tiền (`AccountPickerSheet`): dùng provider `accountLayout`, `accountBalances` của Story 20.3 thay vì tính hai lần trong `build`; danh sách dựng lười
+
+**Given** bộ chọn icon Danh mục (`categories/category_icon_picker.dart`, mở từ S30 › form Danh mục: nay mỗi nhóm một `GridView.count(shrinkWrap: true)` trong `SingleChildScrollView`, khoảng 160 ô mỗi ô có `FocusRing`, `Opacity`, `Material`, `InkWell`; gõ tìm thì `setState` dựng lại cả sheet)
+**When** mở và gõ tìm
+**Then** nội dung là một `CustomScrollView`: mỗi nhóm một tiêu đề (sliver) và một `SliverGrid.builder`; chỉ ô trong tầm nhìn được dựng; ô tìm lọc sau khi ngừng gõ 200 ms `[ASSUMPTION]` và chỉ dựng lại phần lưới (ví dụ `ValueListenableBuilder`), không dựng lại cả sheet; key `category-icon-tile-<key>`, `category-icon-none`, `category-icon-search`, thứ tự nhóm và ô, nhãn đọc giữ nguyên (UX-DR506)
+**And** `DuotoneIcon` (`common/category_icon.dart`): lớp phụ không bọc `Opacity` mà đưa độ trong (`CategoryIconTokens.duotoneLayerOpacity`) vào màu vẽ, nếu golden icon Danh mục không đổi; không thì giữ cách cũ
+**And** `FocusRing` (`theme/focus_ring.dart`): lúc nghỉ nhẹ hơn — một bộ nghe chế độ tô sáng dùng chung thay vì mỗi ô một listener, `OverlayPortal` chỉ hiện vòng khi có tiêu điểm; hành vi tiêu điểm, vòng tiêu điểm và golden không đổi
+
+**Given** S30 Danh mục (`categories/categories_screen.dart`, nay `SingleChildScrollView` + `Column` trên mọi Danh mục; chế độ Sắp xếp có `ReorderableListView(shrinkWrap: true)` lồng trong danh sách)
+**When** hiển thị và sắp xếp
+**Then** danh sách là một danh sách lười (ví dụ `CustomScrollView` + `SliverList.builder` trên các hàng đã trải phẳng: tiêu đề đoạn, Danh mục cha, Danh mục con thụt, nhóm "Đã ẩn (N)"), `segmented-control` Chi/Thu, nút "Tạo Danh mục", "Sắp xếp" và trạng thái trống ở vị trí cũ; `initialKind` và luồng quay lại của Story 20.1 giữ nguyên; chế độ Sắp xếp: danh sách cha là `ReorderableListView.builder` (hoặc `SliverReorderableList`), không danh sách `shrinkWrap` nào lồng trong danh sách cuộn khác; danh sách con của một cha (thường ít) được để không lười `[ASSUMPTION]`; luật chỉ sắp Danh mục con trong cha của nó, nút Lên/Xuống, key `reorder-category-<id>`, `categories-reorder-done` giữ nguyên (UX-DR506)
+
+**Given** Báo cáo (`reports/reports_screen.dart`, `category_breakdown_list.dart`, `share_list.dart`, `fund_flow_list.dart`: nay dựng mọi hàng ngay, mỗi hàng một `GlobalKey` để cuộn tới khi chạm biểu đồ, có `FocusRing`, `LayoutBuilder` + `FittedBox`)
+**When** xem breakdown
+**Then** danh sách "Chi tiết theo <tab>" dựng lười trong cuộn của màn (sliver); bỏ `GlobalKey` mỗi hàng: chạm một phần biểu đồ vẫn cuộn hàng đó vào tầm nhìn và tô/tiêu điểm như cũ, bằng cách tính theo chỉ số (ví dụ cuộn tới vị trí ước theo chỉ số rồi `Scrollable.ensureVisible` khi hàng đã dựng); `LayoutBuilder` + `FittedBox` mỗi hàng chỉ bỏ nếu golden không đổi; `CustomPaint` của `category_chart.dart` và `trend_tab.dart` bọc `RepaintBoundary`; mở/gập Danh mục con, key `reports-category-<id>`, `reports-trend-…` giữ nguyên (UX-DR506)
+
+**Given** S32 Định kỳ (`recurring/recurring_screen.dart`: `upcomingOccurrences` chạy trong `build`, danh sách dựng ngay), S31 Mẫu (`templates/templates_screen.dart`) và Ngân sách (`budgets/budget_tab.dart`)
+**When** hiển thị
+**Then** `upcomingOccurrences` và số liệu Ngân sách (dòng tiến độ, Danh mục chưa đặt) đến từ provider dẫn xuất có unit test; ba danh sách dựng lười; key `recurring-row-<id>`, `recurring-skip-…`, `recurring-edit-occurrence-…`, `template-row-<id>`, `templates-create`, nút và thứ tự giữ nguyên
+
+**Given** S14 bảng Sổ trên expanded (`book/book_table.dart`: mỗi hàng hai `IntrinsicHeight` lồng nhau và một `SingleChildScrollView` ngang riêng đồng bộ qua `LinkedScrollGroup`; `findChildIndexCallback` quét cả bảng key mỗi lần)
+**When** cuộn dọc và ngang
+**Then** `findChildIndexCallback` tra bảng key → index O(1) như `book_screen.dart`; mỗi hàng còn nhiều nhất một phép đo chiều cao nội tại (bỏ `IntrinsicHeight` thừa); ưu tiên một thanh cuộn ngang chung cho cả bảng nếu giữ được cột chọn và cột số tiền ghim mà không thêm package, nếu không thì giữ `LinkedScrollGroup` `[ASSUMPTION]`; hàng nhiều dòng (tag, `event-chip`) vẫn cao theo nội dung; thanh cuộn, đầu bảng ghim, chọn nhiều, phím tắt (Story 11.5) và golden `book_table_expanded*` không đổi
+
+**Given** các chỗ nhỏ: `IntrinsicHeight`/`IntrinsicWidth` ở `book/book_calendar.dart`, `book/book_filter_bar.dart`, `home/template_row.dart`, `home/quick_record.dart`, `common/primary_tabs.dart`, `amount/amount_keypad.dart`
+**When** rà
+**Then** bỏ chỗ nào bỏ được mà golden và test không đổi (ví dụ chiều cao tính từ token); chỗ nào cần giữ thì để chú thích một dòng vì sao
+
+**Given** test
+**When** chạy
+**Then** widget test dựng lười (quy tắc chung của epic), mỗi cái với 200 mục ở 390 × 844: bảng chọn Danh mục (200 Danh mục cha), bảng chọn Tài khoản tiền, bộ chọn icon (đếm `category-icon-tile-*` đã dựng < tổng), S30 (200 Danh mục, cả chế độ Sắp xếp), Báo cáo › Danh mục (200 hàng; chạm phần cuối của biểu đồ → hàng cuối vào tầm nhìn), S32, S31, Ngân sách — số mục dựng ít hơn hẳn 200, mục cuối tới được bằng cuộn và chạm được; bộ chọn icon: gõ 5 ký tự trong 200 ms → lưới lọc đúng 1 lần, tiêu đề sheet không dựng lại; S14: test đơn vị bảng key → index sau khi thêm, xoá, sắp lại hàng
+**And** unit test provider mới (Định kỳ, Ngân sách) gồm test thay đổi không liên quan không báo listener; test của Story 20.1 (nút Sửa, `kind`, quay lại, chọn sẵn) giữ xanh
+**And** golden hiện có không đổi; `flutter test`, `flutter analyze`, `dart run tool/check_imports.dart` xanh; `integration_test` hiện có (S30, bảng chọn S11, Báo cáo, S14 trên web 1280 × 800) vẫn chạy; thêm một bước: S30 cuộn tới Danh mục cuối → `takeScreenshot` ("categories_scrolled_end") → mở hàng đó bằng `ValueKey('category-row-<id>')` → quay lại
+**And** hiệu ứng mờ của thanh trên, thanh dưới và `bottom-action-bar` không đổi (UX-DR507)
