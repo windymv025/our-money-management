@@ -215,6 +215,17 @@ export async function runRefresh(args: {
         delete pending[quote.key];
         changedPending = true;
       }
+      // The source repeats a price it has not updated since: keep the old stamp so the snapshot can go stale.
+      const knownTime = known?.['source_time'];
+      if (
+        known !== undefined &&
+        quote.sourceTime !== null &&
+        knownTime instanceof Timestamp &&
+        sameStored(known, value) &&
+        quote.sourceTime.getTime() <= knownTime.toMillis()
+      ) {
+        continue;
+      }
       const sourceTime = Timestamp.fromDate(quote.sourceTime ?? now);
       table[quote.key] =
         quote.kind === 'fx'

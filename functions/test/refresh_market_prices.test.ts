@@ -198,8 +198,8 @@ describe('refreshMarketPrices', () => {
     assert.equal(data['sources']['sjc']?.status, 'error');
     assert.equal(data['sources']['sjc']?.consecutive_failures, 1);
     assert.deepEqual(succeededAt(data['sources']['sjc']), T0);
-    // The other sources are not affected.
-    assert.deepEqual(fetchedAt(data['fx']['USD']), T1);
+    // The other sources are not affected (the rate repeats its source time, so its stamp stays).
+    assert.deepEqual(fetchedAt(data['fx']['USD']), T0);
     assert.equal(data['sources']['vietcombank']?.consecutive_failures, 0);
 
     await run({ ...goodAnswers(), 'sjc.com.vn': 503 }, T2);
@@ -294,6 +294,13 @@ describe('refreshMarketPrices', () => {
     const data = await latest();
     assert.equal(data['gold']['sjc_bar']?.buy, '13200000');
     assert.equal((await pending())['gold']['sjc_bar']?.buy, '17160000');
+  });
+
+  it('keeps the old stamp of a rate its source has not updated since', async () => {
+    await run(goodAnswers(), T0);
+    await run(goodAnswers(), T1);
+    const entry = (await latest())['fx']['USD'];
+    assert.equal(entry?.fetched_at.toMillis(), T0.getTime());
   });
 
   it('takes a gold move under 15% at once', async () => {
