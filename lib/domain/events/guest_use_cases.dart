@@ -24,6 +24,7 @@ final class GuestDraft {
     this.companions = 0,
     this.attendance = GuestAttendance.unknown,
     this.giftVia,
+    this.giftGold,
     this.giftInKind,
     this.note = '',
   });
@@ -36,6 +37,7 @@ final class GuestDraft {
       companions = guest.companions,
       attendance = guest.attendance,
       giftVia = guest.giftVia,
+      giftGold = guest.giftGold,
       giftInKind = guest.giftInKind,
       note = guest.note;
 
@@ -56,6 +58,9 @@ final class GuestDraft {
 
   /// How the gift came, or `null` when not said.
   final GiftVia? giftVia;
+
+  /// The gold given, a quantity of a household gold type, or `null`.
+  final Money? giftGold;
 
   /// The in-kind gift as a note; counts in no total.
   final String? giftInKind;
@@ -86,6 +91,7 @@ EventGuest _guestOf(
   companions: draft.companions,
   attendance: draft.attendance,
   giftVia: draft.giftVia,
+  giftGold: draft.giftGold,
   giftInKind: _trimmedOrNull(draft.giftInKind),
   note: draft.note.trim(),
   importBatchId: importBatchId,

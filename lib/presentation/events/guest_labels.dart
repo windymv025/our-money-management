@@ -1,6 +1,10 @@
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/guest_list.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart';
 
 /// The text of the fixed relation [relation] in the language of [l10n]; this
 /// text is what a guest stores.
@@ -46,4 +50,39 @@ String guestSortLabel(AppLocalizations l10n, GuestSort sort) => switch (sort) {
   GuestSort.gift => l10n.eventsGuestsSortGift,
   GuestSort.relation => l10n.eventsGuestsSortRelation,
   GuestSort.newest => l10n.eventsGuestsSortNewest,
+};
+
+/// The gold of a guest as a row reads it: "2 chỉ SJC miếng" (the quantity
+/// with its unit, then the name of the gold type, left out when it is not
+/// known).
+String guestGoldText(
+  AppLocalizations l10n,
+  AppLanguage language,
+  Money gold,
+  String? typeName,
+) {
+  final quantity = goldQuantityLine(gold, language);
+  return typeName == null
+      ? quantity
+      : l10n.eventsGuestGoldLine(quantity, typeName);
+}
+
+/// The same gold for a screen reader: the quantity with the unit spoken in
+/// full, then the type name.
+String guestGoldSpoken(
+  AppLocalizations l10n,
+  AppLanguage language,
+  Money gold,
+  String? typeName,
+) {
+  final quantity = spokenGoldQuantity(l10n, language, gold);
+  return typeName == null
+      ? quantity
+      : l10n.eventsGuestGoldLine(quantity, typeName);
+}
+
+/// The names of the gold types by code, for the rows of a list: built once
+/// by the list from the Household gold types.
+Map<String, String> goldTypeNamesOf(Iterable<GoldType> types) => {
+  for (final type in types) type.code: type.label,
 };

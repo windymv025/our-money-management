@@ -1,4 +1,6 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart'
+    show currenciesCollection;
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
@@ -7,6 +9,7 @@ import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/event_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/event_guest_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/gold_type_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -26,7 +29,11 @@ import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -383,6 +390,7 @@ final class LedgerWritePlanner {
       EventGuestChange() => _resolveEventGuestChange(change),
       AttachmentChange() => _resolveAttachmentChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
+      PrivateGoldTypeChange() => _resolveGoldTypeChange(change),
       TransferSideChange() => _resolveSideChange(change),
     };
   }
@@ -1039,6 +1047,53 @@ final class LedgerWritePlanner {
     return null;
   }
 
+  /// A private gold type of the writer (Story 16.1, AD-31): create or
+  /// update, valid label and price, the code and unit unchanged, private to
+  /// the writer ([PermissionDeniedFailure] for another member's). The rules
+  /// read no other document.
+  Result<_ResolvedChange, Failure> _resolveGoldTypeChange(
+    PrivateGoldTypeChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null) ||
+        (change.op != WriteOp.create && change.op != WriteOp.update)) {
+      return const Err(InvalidDataFailure());
+    }
+    final visibility = after.visibility;
+    if (visibility is! PrivateGoldType ||
+        visibility.membershipId != membershipId) {
+      return const Err(PermissionDeniedFailure());
+    }
+    final parsed = parseCurrencyCode(after.code);
+    if (parsed is! Ok<CurrencyCode, Failure> ||
+        parsed.value is! GoldCurrencyCode ||
+        (parsed.value as GoldCurrencyCode).unit != after.unit) {
+      return const Err(InvalidDataFailure());
+    }
+    final label = after.label;
+    if (label.trim() != label ||
+        label.isEmpty ||
+        label.runes.length > maxGoldLabelLength ||
+        normalizeRateInput(after.fxToMain) != after.fxToMain) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null &&
+        (before.code != after.code ||
+            before.unit != after.unit ||
+            before.visibility != after.visibility)) {
+      return const Err(InvalidDataFailure());
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$currenciesCollection/${after.code}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: membershipId, accountId: after.code),
+      ),
+    );
+  }
+
   /// The zone document of the writer only; it names a fund the rules check
   /// with `existsAfter`.
   Result<_ResolvedChange, Failure> _resolveZoneChange(
@@ -1180,6 +1235,31 @@ final class LedgerWritePlanner {
     }
   }
 
+  /// The gold a transfer puts into the writer's private fund and its price,
+  /// when [placement] has a private fund on the destination side and the
+  /// transfer's `toAmount` is in a gold code; `null` otherwise.
+  (Money, String)? _goldReceivedInFund(
+    Transaction transaction,
+    _Placement placement,
+  ) {
+    if (placement.privateSide?.$1 != TransferSide.dest) return null;
+    return switch (transaction) {
+      Transfer(:final toAmount?, :final toFxToMain?)
+          when isGoldCode(toAmount.currency) =>
+        (toAmount, toFxToMain),
+      _ => null,
+    };
+  }
+
+  /// [transaction] as the shared book stores it: without what a private
+  /// gold fund receives ([_goldReceivedInFund]).
+  Transaction _withoutGoldInFund(
+    Transaction transaction,
+    _Placement placement,
+  ) => _goldReceivedInFund(transaction, placement) == null
+      ? transaction
+      : (transaction as Transfer).copyWith(toAmount: null, toFxToMain: null);
+
   String _storedInSharedBook(_Side side) => switch (side) {
     _SharedSide(:final accountId) => accountId,
     _MySide() => privateFundAlias(membershipId),
@@ -1263,6 +1343,8 @@ final class LedgerWritePlanner {
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
             changes.add(_writeZone(change, stamp, writes, householdId, uid));
+          case final PrivateGoldTypeChange change:
+            changes.add(_writeGoldType(change, writes, householdId));
           case final TransferSideChange change:
             changes.add(_writeSide(change, stamp, writes));
         }
@@ -1317,9 +1399,18 @@ final class LedgerWritePlanner {
       createdAt: creates ? editedAt : kept.createdAt,
     );
     final path = _path(placement.zone, transactionsCollection, stamped.id);
+    // What a private gold fund receives is not for the shared book (Story
+    // 16.2, AD-31): the gold code, the quantity and the price live in the
+    // transfer side only, so the shared document and its history name
+    // nothing of the fund's gold type.
+    final goldInFund = _goldReceivedInFund(stamped, placement);
+    // An edit that drops the gold must clear it from the side too.
+    final hadGoldInFund =
+        change.before != null &&
+        _goldReceivedInFund(change.before!, placement) != null;
     TransactionDto dtoOf(Transaction transaction, _Placement placement) =>
         TransactionDto.fromTransaction(
-          transaction,
+          _withoutGoldInFund(transaction, placement),
           accountId: placement.accountId,
           toAccountId: placement.toAccountId,
           stamp: stamp,
@@ -1338,6 +1429,9 @@ final class LedgerWritePlanner {
                 id: stamped.id,
                 side: side,
                 fundId: fundId,
+                toAmount: goldInFund?.$1.minor,
+                toCurrency: goldInFund?.$1.currency,
+                toFxToMain: goldInFund?.$2,
                 createdBy: uid,
                 createdAt: editedAt,
                 stamp: stamp,
@@ -1356,6 +1450,37 @@ final class LedgerWritePlanner {
             merge: true,
           ),
         );
+        if ((goldInFund != null || hadGoldInFund) &&
+            placement.privateSide != null) {
+          // The quantity and the price of the gold the fund receives follow
+          // the edit, as a repin of the transfer side.
+          final (side, fundId) = placement.privateSide!;
+          writes.add(
+            PlannedWrite(
+              path: _path(membershipId, transferSidesCollection, stamped.id),
+              data:
+                  TransferSideDto(
+                      id: stamped.id,
+                      side: side,
+                      fundId: fundId,
+                      toAmount: goldInFund?.$1.minor,
+                      toCurrency: goldInFund?.$1.currency,
+                      toFxToMain: goldInFund?.$2,
+                      createdBy: uid,
+                      createdAt: editedAt,
+                      stamp: WriteStamp(
+                        writeOp: WriteOp.repin,
+                        writeId: stamp.writeId,
+                        editedAt: stamp.editedAt,
+                        updatedBy: stamp.updatedBy,
+                      ),
+                    ).repinMap()
+                    ..remove(LedgerFields.createdBy)
+                    ..remove(LedgerFields.createdAt),
+              merge: true,
+            ),
+          );
+        }
       case _:
         writes.add(
           PlannedWrite(
@@ -1977,6 +2102,31 @@ PrivateZoneChange _writeZone(
     PlannedWrite(
       path: ledgerZonePath(householdId, zone.membershipId),
       data: creates ? dto.createMap() : dto.updateMap(),
+      merge: !creates,
+    ),
+  );
+  return change;
+}
+
+/// The write of a private gold type: `private/{membershipId}/currencies/
+/// {code}`, a create sets the whole document and an update merges what may
+/// change. No protocol fields, no edit history.
+PrivateGoldTypeChange _writeGoldType(
+  PrivateGoldTypeChange change,
+  List<PlannedWrite> writes,
+  String householdId,
+) {
+  final type = change.after;
+  final visibility = type.visibility as PrivateGoldType;
+  final creates = change.op == WriteOp.create;
+  writes.add(
+    PlannedWrite(
+      path:
+          '${ledgerZonePath(householdId, visibility.membershipId)}'
+          '/$currenciesCollection/${type.code}',
+      data: creates
+          ? goldTypeCreateMap(type, serverUpdatedAt: serverTime)
+          : goldTypeUpdateMap(type, serverUpdatedAt: serverTime),
       merge: !creates,
     ),
   );

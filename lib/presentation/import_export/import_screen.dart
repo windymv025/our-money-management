@@ -62,6 +62,7 @@ String importRowProblemText(AppLocalizations l10n, ImportRowProblem problem) =>
       ImportRowProblem.badKind => l10n.importProblemBadKind,
       ImportRowProblem.badAmount => l10n.importProblemBadAmount,
       ImportRowProblem.badCurrency => l10n.importProblemBadCurrency,
+      ImportRowProblem.unknownGoldType => l10n.importProblemUnknownGoldType,
       ImportRowProblem.missingAccount => l10n.importProblemMissingAccount,
       ImportRowProblem.missingToAccount => l10n.importProblemMissingToAccount,
       ImportRowProblem.sameAccount => l10n.importProblemSameAccount,

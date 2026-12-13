@@ -26,6 +26,8 @@ const LedgerScope _scope = LedgerScope(
   membershipId: 'm1',
 );
 
+const String _goldCode = 'XAU-CHI-0190a7b2-3c4d-7e5f-8a6b-7c8d9e0f1a2b';
+
 final CalendarDay _today = CalendarDay(2026, 11, 25);
 final DateTime _now = DateTime.utc(2026, 11, 25, 3, 15);
 
@@ -90,6 +92,11 @@ final class _Env {
     account('usd', initialBalance: usd(0)),
     account('card', type: AccountType.debitCard, linkedAccountId: 'vi'),
     account('gone', deletedAt: DateTime.utc(2026)),
+    account(
+      'gold',
+      type: AccountType.gold,
+      initialBalance: const Money(1000, _goldCode),
+    ),
   ];
 
   /// The private fund "Quỹ" of the scope's member, 400.000 ₫ at the
@@ -113,6 +120,8 @@ final class _Env {
     String accountId,
     Money actual, {
     bool canManageCategories = true,
+    String? fxToMain,
+    String? mainCurrency,
   }) async => await adjust(
     snapshot: await loaded(),
     householdId: _scope.householdId,
@@ -122,6 +131,8 @@ final class _Env {
     now: _now,
     categoryName: 'Điều chỉnh số dư',
     canManageCategories: canManageCategories,
+    fxToMain: fxToMain,
+    mainCurrency: mainCurrency,
   );
 
   Map<String, Object?>? categoryDoc(String id) =>
@@ -356,5 +367,42 @@ void main() {
       );
     }
     expect(env.writer.writes, 0);
+  });
+
+  test('a gold account: the adjustment carries the price; no price is '
+      'refused and writes nothing; the main currency needs none', () async {
+    final env = _Env();
+    final refused = await env(
+      'gold',
+      const Money(1250, _goldCode),
+      mainCurrency: 'VND',
+    );
+    expect(refused, const Err<Transaction, Failure>(InvalidDataFailure()));
+    expect(
+      await env(
+        'gold',
+        const Money(1250, _goldCode),
+        mainCurrency: 'VND',
+        fxToMain: 'abc',
+      ),
+      const Err<Transaction, Failure>(InvalidDataFailure()),
+    );
+    expect(env.writer.writes, 0);
+
+    final result = await env(
+      'gold',
+      const Money(1250, _goldCode),
+      mainCurrency: 'VND',
+      fxToMain: '8520000',
+    );
+    final written = (result as Ok<Transaction, Failure>).value as Income;
+    expect(written.amount, const Money(250, _goldCode));
+    expect(written.fxToMain, '8520000');
+
+    final main = await env('vi', vnd(1100000), mainCurrency: 'VND');
+    expect(
+      ((main as Ok<Transaction, Failure>).value as Income).fxToMain,
+      isNull,
+    );
   });
 }

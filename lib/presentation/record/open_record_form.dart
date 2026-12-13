@@ -76,6 +76,7 @@ Future<void> openRecordForm(
         eventCategoryId: eventPrefill?.categoryId,
         eventNote: eventPrefill?.note,
         eventAmountMinor: eventPrefill?.amountMinor,
+        eventAccountId: eventPrefill?.accountId,
       ),
     );
   }

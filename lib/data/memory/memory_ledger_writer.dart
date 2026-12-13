@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart'
+    show currenciesCollection;
+import 'package:our_money/data/firestore/ledger_writer/gold_type_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
@@ -8,6 +11,8 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 
 /// A ledger server held in memory, for tests (AD-14): documents by path,
 /// each batch applied whole or not at all, with the checks of the write
@@ -251,6 +256,42 @@ final class MemoryLedgerServer {
     return true;
   }
 
+  /// The rules of `private/{membershipId}/currencies/{code}`: a well-formed
+  /// gold type, `kind` and `unit` unchanged, and only the editable fields
+  /// changed.
+  bool _allowsGoldType(
+    String code,
+    Map<String, Object?> sent,
+    Map<String, Object?>? stored,
+    Map<String, Object?> next,
+  ) {
+    if (sent[GoldTypeFields.serverUpdatedAt] is! ServerTime) return false;
+    const editable = {
+      GoldTypeFields.label,
+      GoldTypeFields.priceKey,
+      GoldTypeFields.fxToMain,
+      GoldTypeFields.rateSource,
+      GoldTypeFields.rateSourceAt,
+      GoldTypeFields.serverUpdatedAt,
+    };
+    const known = {...editable, GoldTypeFields.kind, GoldTypeFields.unit};
+    if (!next.keys.every(known.contains)) return false;
+    if (stored != null &&
+        !_changedKeys(stored, next).every(editable.contains)) {
+      return false;
+    }
+    final parsed = goldTypeFromMap(
+      code,
+      next,
+      const GoldTypeVisibility.private(''),
+    );
+    if (parsed is! Ok<GoldType, Failure>) return false;
+    final type = parsed.value;
+    return type.label.trim().isNotEmpty &&
+        type.label.runes.length <= maxGoldLabelLength &&
+        normalizeRateInput(type.fxToMain) == type.fxToMain;
+  }
+
   bool _allows(
     String path,
     Map<String, Object?> sent,
@@ -282,6 +323,13 @@ final class MemoryLedgerServer {
               LedgerFields.protocol.contains(key),
         )) {
       return false;
+    }
+    // A private gold type has no protocol fields (Story 16.1); the rules
+    // check it on its own.
+    if (collection == currenciesCollection) {
+      return private &&
+          !zoneDocument &&
+          _allowsGoldType(id, sent, stored, next);
     }
     if (collection == transferSidesCollection && !private) return false;
     if (collection == accountGroupsCollection && private) return false;

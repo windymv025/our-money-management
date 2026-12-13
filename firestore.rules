@@ -96,6 +96,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Shared price snapshot (Story 16.3, AD-31): gold prices and exchange
+    // rates fetched by `refreshMarketPrices`, the same for every household
+    // and holding nothing about a user. Signed-in clients read it; only the
+    // server writes it (`market_prices/pending` holds a price waiting for its second
+    // confirmation, server only: clients read `latest` and nothing else).
+    match /market_prices/latest {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // Consent evidence (AD-24), written only by the `recordConsent` Command
     // (server only, so the evidence keeps its value). A signed-in user may
     // read their own records (`uid` equal to their uid), so the app can tell
@@ -537,9 +547,12 @@ service cloud.firestore {
                   && request.resource.data.week_start_day >= 1
                   && request.resource.data.week_start_day <= 7)))
             || (settingId == 'currency'
-              && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
+              && changedKeys().hasOnly(['main_currency',
+                'auto_apply_market_prices', 'server_updated_at'])
               && request.resource.data.main_currency is string
-              && request.resource.data.main_currency in ['VND', 'USD', 'EUR'])
+              && request.resource.data.main_currency in ['VND', 'USD', 'EUR']
+              && (!('auto_apply_market_prices' in request.resource.data)
+                || request.resource.data.auto_apply_market_prices is bool))
             || (settingId == 'display'
               && changedKeys()
                 .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
@@ -557,8 +570,10 @@ service cloud.firestore {
       // currency), holding `fx_to_main`, the current rate as a decimal
       // string (major units of the main currency for one major unit of the
       // code; digits with at most one `.`, more than zero) and
-      // `server_updated_at`. Members read; only the owner writes, and only
-      // on an explicit action in the app. Nobody deletes one: accounts and
+      // `server_updated_at`, and optionally `rate_source` (`manual` or
+      // `market`) and `rate_source_at` (a timestamp, Story 16.4). Members
+      // read; only the owner writes, and only on an explicit action in the
+      // app (or an auto-apply switch the owner set). Nobody deletes one: accounts and
       // transactions may still use the currency.
       match /currencies/{code} {
         function validCurrencyRate() {
@@ -566,19 +581,36 @@ service cloud.firestore {
             && code != get(/databases/$(database)/documents/households/$(hid)/settings/currency)
               .data.main_currency
             && request.resource.data.keys()
-              .hasOnly(['fx_to_main', 'server_updated_at'])
+              .hasOnly(['fx_to_main', 'server_updated_at', 'rate_source',
+                'rate_source_at'])
+            && (!('rate_source' in request.resource.data)
+              || request.resource.data.rate_source in ['manual', 'market'])
+            && (!('rate_source_at' in request.resource.data)
+              || request.resource.data.rate_source_at is timestamp)
             && request.resource.data.fx_to_main is string
             && request.resource.data.fx_to_main.size() <= 24
             && request.resource.data.fx_to_main.matches('^[0-9]+([.][0-9]{1,10})?$')
             && !request.resource.data.fx_to_main.matches('^[0.]*$');
         }
 
+        // A Household gold type (Story 16.1, AD-31) has a gold code as its
+        // ID; `kind` is `gold`, `unit` the lower-case unit of the code,
+        // `label` 1 to 40 characters, `fx_to_main` the conversion price
+        // like a rate, `rate_source` `manual` or `market`; `price_key` and
+        // `rate_source_at` are optional (`isGoldType`). `kind` and `unit`
+        // never change.
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedNow()
-          && validCurrencyRate();
+          && (isGoldCode(code)
+            ? isGoldType(request.resource.data, code)
+            : validCurrencyRate());
         allow update: if isHouseholdOwner(hid) && stampedNow()
-          && changedKeys().hasOnly(['fx_to_main', 'server_updated_at'])
-          && validCurrencyRate();
+          && (isGoldCode(code)
+            ? (changedKeys().hasOnly(goldEditableKeys())
+              && isGoldType(request.resource.data, code))
+            : (changedKeys().hasOnly(['fx_to_main', 'server_updated_at',
+                'rate_source', 'rate_source_at'])
+              && validCurrencyRate()));
         allow delete: if false;
       }
 
@@ -957,8 +989,58 @@ service cloud.firestore {
       // not checked.
 
       // An ISO 4217 code.
-      function isCurrency(value) {
-        return value is string && value.matches('^[A-Z]{3}$');
+      function isIsoCurrency(value) {
+        return value is string && value.matches('^[A-Z]{3}$') && value != 'XAU';
+      }
+
+      // A gold code, `XAU-<CHI|LUONG|GRAM>-<uuid v7>` (AD-31). The same
+      // format as `goldCodePattern` in lib/domain/money/currency_code.dart;
+      // change both together.
+      function isGoldCode(value) {
+        return value is string
+          && value.matches('^XAU-(CHI|LUONG|GRAM)-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+      }
+
+      // The fields a gold type may change after it is created.
+      function goldEditableKeys() {
+        return ['label', 'price_key', 'fx_to_main', 'rate_source',
+          'rate_source_at', 'server_updated_at'];
+      }
+
+      // `data` is a well-formed gold type document with the ID `code`.
+      function isGoldType(data, code) {
+        return isGoldCode(code)
+          && data.keys().hasOnly(['kind', 'label', 'unit', 'price_key',
+            'fx_to_main', 'rate_source', 'rate_source_at', 'server_updated_at'])
+          && data.keys().hasAll(['kind', 'label', 'unit', 'fx_to_main',
+            'rate_source', 'server_updated_at'])
+          && data.kind == 'gold'
+          && data.unit == code.split('-')[1].lower()
+          && data.label is string
+          && data.label.size() >= 1 && data.label.size() <= 40
+          && data.label.matches('(?s).*[^ \t\r\n].*')
+          && (data.get('price_key', null) == null
+            || (data.price_key is string && data.price_key.size() <= 40))
+          && data.fx_to_main is string
+          && data.fx_to_main.size() <= 24
+          && data.fx_to_main.matches('^[0-9]+([.][0-9]{1,10})?$')
+          && !data.fx_to_main.matches('^[0.]*$')
+          && data.rate_source in ['manual', 'market']
+          && (data.get('rate_source_at', null) == null
+            || data.rate_source_at is timestamp);
+      }
+
+      // A currency a document of the shared book (`zone` null) or of the
+      // private zone `zone` may use (AD-31): an ISO code, or a gold code
+      // that is a Household gold type as it will be after the batch (in a
+      // private zone, one of the zone's own private gold types counts too).
+      // Only a gold code costs lookups (at most two).
+      function isCurrency(value, zone) {
+        return isIsoCurrency(value)
+          || (isGoldCode(value)
+            && (existsAfter(/databases/$(database)/documents/households/$(hid)/currencies/$(value))
+              || (zone != null
+                && existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(zone)/currencies/$(value)))));
       }
 
       // `note`, when present, is a string of at most 1000 characters;
@@ -980,17 +1062,17 @@ service cloud.firestore {
       // 1 to 36 characters on an income or an expense that is not a fee; no
       // event is looked up, so a write for an event deleted meanwhile still
       // goes through.
-      function validTransactionContent() {
+      function validTransactionContent(zone) {
         let data = request.resource.data;
         return data.amount is int
           && (data.kind != 'transfer' || data.amount > 0)
-          && isCurrency(data.currency)
+          && isCurrency(data.currency, zone)
           && data.occurred_on is string
           && data.occurred_on.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && (data.get('to_amount', null) == null
             || (data.to_amount is int && data.to_amount > 0))
           && (data.get('to_currency', null) == null
-            || isCurrency(data.to_currency))
+            || isCurrency(data.to_currency, zone))
           && (data.get('event_id', null) == null
             || (data.event_id is string
               && data.event_id.size() >= 1 && data.event_id.size() <= 36
@@ -1003,12 +1085,12 @@ service cloud.firestore {
       // A transaction template: `amount` (an int) and `currency` (an ISO
       // 4217 code) are both set, or both null or absent (a template without
       // an amount).
-      function validTemplateContent() {
+      function validTemplateContent(zone) {
         let data = request.resource.data;
         let amount = data.get('amount', null);
         let currency = data.get('currency', null);
         return ((amount == null && currency == null)
-            || (amount is int && isCurrency(currency)))
+            || (amount is int && isCurrency(currency, zone)))
           && validNoteAndTags(data);
       }
 
@@ -1019,7 +1101,7 @@ service cloud.firestore {
       // `YYYY-MM-DD` days; `version` an int of at least 1; income and
       // expense have a category and no destination, a transfer a
       // destination other than its source and no category.
-      function validRecurringContent() {
+      function validRecurringContent(zone) {
         let data = request.resource.data;
         let day = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
         let amount = data.get('amount', null);
@@ -1028,7 +1110,7 @@ service cloud.firestore {
         return amount is int && amount != 0
           && amount <= 9007199254740991 && amount >= -9007199254740991
           && (data.kind != 'transfer' || amount > 0)
-          && isCurrency(data.get('currency', null))
+          && isCurrency(data.get('currency', null), zone)
           && data.get('account_id', null) is string
           && data.account_id.size() > 0
           && data.get('interval', null) is int
@@ -1178,7 +1260,7 @@ service cloud.firestore {
           && data.period_label is string
           && data.period_label.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
           && data.amount is int && data.amount > 0
-          && isCurrency(data.get('currency', null));
+          && isIsoCurrency(data.get('currency', null));
       }
 
       // The content of a day note (Story 11.3): a `YYYY-MM-DD` day, a text of
@@ -1227,12 +1309,29 @@ service cloud.firestore {
           && data.get('notes', '') is string && data.get('notes', '').size() <= 1000
           && (budget == null
             || (budget is int && budget >= 0 && budget <= 9007199254740991
-              && isCurrency(data.get('currency', null))))
+              && isIsoCurrency(data.get('currency', null))))
           && (data.get('currency', null) == null
-            || isCurrency(data.currency))
+            || isIsoCurrency(data.currency))
           && items is list && items.size() <= 50
-          && (items.size() == 0 || isCurrency(data.get('currency', null)))
+          && (items.size() == 0 || isIsoCurrency(data.get('currency', null)))
           && data.get('status', null) in ['planned', 'done'];
+      }
+
+      // The gift gold of an event guest (Story 16.5): both fields or neither;
+      // a whole quantity above 0 of a gold code that is a Household gold
+      // type as it will be after the batch (never a private type).
+      // The type is looked up only when the code is new or changes, so a guest
+      // keeps working after its gold type is gone.
+      function validGuestGiftGold(data, isNew) {
+        return (data.get('gift_gold_amount', null) == null
+            && data.get('gift_gold_currency', null) == null)
+          || (data.get('gift_gold_amount', null) is int
+            && data.gift_gold_amount >= 1
+            && data.gift_gold_amount <= 9007199254740991
+            && isGoldCode(data.get('gift_gold_currency', null))
+            && (!isNew
+                && data.gift_gold_currency == resource.data.get('gift_gold_currency', null)
+              || isCurrency(data.gift_gold_currency, null)));
       }
 
       // The content of an event guest (Khách mời, Story 15.1, AD-30): the
@@ -1240,7 +1339,7 @@ service cloud.firestore {
       // gift money of at least 0 in an ISO currency, 0 to 99 companions, an
       // attendance, how the gift came, a note-only in-kind gift of at most
       // 200 characters and a note.
-      function validEventGuestContent() {
+      function validEventGuestContent(isNew) {
         let data = request.resource.data;
         return data.get('event_id', null) is string
           && data.event_id.size() >= 1 && data.event_id.size() <= 36
@@ -1251,12 +1350,13 @@ service cloud.firestore {
           && data.get('relation', '').size() <= 40
           && data.get('gift_amount', null) is int
           && data.gift_amount >= 0 && data.gift_amount <= 9007199254740991
-          && isCurrency(data.get('currency', null))
+          && isIsoCurrency(data.get('currency', null))
           && data.get('companions', null) is int
           && data.companions >= 0 && data.companions <= 99
           && data.get('attendance', null) in ['yes', 'no', 'unknown']
           && (data.get('gift_via', null) == null
             || data.gift_via in ['cash', 'transfer'])
+          && validGuestGiftGold(data, isNew)
           && (data.get('gift_in_kind', null) == null
             || (data.gift_in_kind is string && data.gift_in_kind.size() <= 200))
           && data.get('note', '') is string && data.get('note', '').size() <= 500
@@ -1268,7 +1368,7 @@ service cloud.firestore {
         let data = request.resource.data;
         return data.n is int && data.n >= 2 && data.n <= 60
           && data.part_amount is int && data.part_amount > 0
-          && isCurrency(data.get('currency', null))
+          && isCurrency(data.get('currency', null), null)
           && data.start_cycle is string
           && data.start_cycle.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && (data.get('settle_cycle', null) == null
@@ -1505,7 +1605,7 @@ service cloud.firestore {
           && validNewTransaction(transactionId,
             myMember().get('membership_id', '-'))
           && validKind()
-          && validTransactionContent()
+          && validTransactionContent(null)
           && validOrigin(true)
           && (request.resource.data.get('origin', 'normal') != 'adjustment'
             || isHouseholdOwner(hid))
@@ -1514,7 +1614,7 @@ service cloud.firestore {
         allow update: if canRecord() && stampedWrite()
           && (((validChange(false) || isFeeRecreate())
               && ruleFieldsKept()
-              && validTransactionContent()
+              && validTransactionContent(null)
               && validOrigin(false)
               && validSharedFee()
               && creatorOrFundHolder()
@@ -1525,7 +1625,7 @@ service cloud.firestore {
             || (isMoveIn(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
               && ruleFieldsFitOrigin()
               && validKind()
-              && validTransactionContent()
+              && validTransactionContent(null)
               && validOrigin(true)
               && (request.resource.data.get('origin', 'normal') != 'adjustment'
                 || isHouseholdOwner(hid))
@@ -1557,15 +1657,32 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // The currency of an account as it will be stored (Story 16.1, AD-31):
+      // a gold code must be a gold type the account's zone may use
+      // (`isCurrency`); a gold account (`type` `gold`) is in the shared book
+      // only and needs a gold code; in a private zone a gold code is only
+      // for a fund.
+      function validAccountCurrency(zone) {
+        let data = request.resource.data;
+        let currency = data.get('currency', null);
+        return (!isGoldCode(currency) || isCurrency(currency, zone))
+          && (data.get('type', null) != 'gold'
+            || (zone == null && isGoldCode(currency)))
+          && (zone == null || !isGoldCode(currency)
+            || data.get('type', null) == 'fund');
+      }
+
       // Money accounts and shared funds (manage_accounts_and_categories,
       // the owner only). A deleted account may be restored at any time
       // (FR-7).
       match /accounts/{accountId} {
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedWrite()
-          && validCreate(accountId, ['create']);
+          && validCreate(accountId, ['create'])
+          && validAccountCurrency(null);
         allow update: if isHouseholdOwner(hid) && stampedWrite()
-          && validChange(true);
+          && validChange(true)
+          && validAccountCurrency(null);
         allow delete: if false;
       }
 
@@ -1654,14 +1771,14 @@ service cloud.firestore {
           allow create: if canWriteZone() && stampedWrite()
             && validNewTransaction(transactionId, membershipId)
             && validKind()
-            && validTransactionContent()
+            && validTransactionContent(membershipId)
             && validOrigin(true)
             && validPrivateFee()
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
             && (((validChange(false) || isFeeRecreate())
                 && ruleFieldsKept()
-                && validTransactionContent()
+                && validTransactionContent(membershipId)
                 && validOrigin(false)
                 && validPrivateFee()
                 && !hasFundAlias(request.resource.data))
@@ -1671,7 +1788,7 @@ service cloud.firestore {
               || (isMoveIn(sharedTransactionAfter(transactionId))
                 && ruleFieldsFitOrigin()
                 && validKind()
-                && validTransactionContent()
+                && validTransactionContent(membershipId)
                 && validOrigin(true)
                 && validPrivateFee()
                 && !hasFundAlias(request.resource.data)));
@@ -1722,9 +1839,24 @@ service cloud.firestore {
         match /accounts/{accountId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
-            && validCreate(accountId, ['create']);
+            && validCreate(accountId, ['create'])
+            && validAccountCurrency(membershipId);
           allow update: if canWriteZone() && stampedWrite()
-            && validChange(true);
+            && validChange(true)
+            && validAccountCurrency(membershipId);
+          allow delete: if false;
+        }
+
+        // Private gold types (Story 16.1, AD-31): only the holder reads
+        // them, and only a holder who may write the zone creates or edits
+        // one, like a Household gold type (`isGoldType`); nobody deletes.
+        match /currencies/{code} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedNow()
+            && isGoldType(request.resource.data, code);
+          allow update: if canWriteZone() && stampedNow()
+            && changedKeys().hasOnly(goldEditableKeys())
+            && isGoldType(request.resource.data, code);
           allow delete: if false;
         }
 
@@ -1761,11 +1893,11 @@ service cloud.firestore {
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(templateId, ['create'])
             && validKind()
-            && validTemplateContent()
+            && validTemplateContent(membershipId)
             && validZoneTemplateRefs(true);
           allow update: if canWriteZone() && stampedWrite()
             && validChange(false)
-            && validTemplateContent()
+            && validTemplateContent(membershipId)
             && validZoneTemplateRefs(false);
           allow delete: if false;
         }
@@ -1794,12 +1926,12 @@ service cloud.firestore {
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(ruleId, ['create'])
             && validKind()
-            && validRecurringContent()
+            && validRecurringContent(membershipId)
             && validZoneRecurringRefs(true);
           allow update: if canWriteZone() && stampedWrite()
             && validChange(false)
             && versionKept()
-            && validRecurringContent()
+            && validRecurringContent(membershipId)
             && validZoneRecurringRefs(false);
           allow delete: if false;
         }
@@ -1846,7 +1978,7 @@ service cloud.firestore {
           let rate = data.get('to_fx_to_main', null);
           return (amount == null && currency == null && rate == null)
             || (data.side == 'dest' && amount is int && amount > 0
-              && isCurrency(currency) && rate is string);
+              && isCurrency(currency, membershipId) && rate is string);
         }
 
         // The fund behind the `pf:` side of a shared-book transfer, with
@@ -1954,10 +2086,10 @@ service cloud.firestore {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
           && validCreate(guestId, ['create'])
-          && validEventGuestContent();
+          && validEventGuestContent(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
-          && validEventGuestContent();
+          && validEventGuestContent(false);
         allow delete: if false;
       }
 
@@ -2028,11 +2160,11 @@ service cloud.firestore {
         allow create: if canRecord() && stampedWrite()
           && validCreate(templateId, ['create'])
           && validKind()
-          && validTemplateContent()
+          && validTemplateContent(null)
           && validTemplateRefs(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
-          && validTemplateContent()
+          && validTemplateContent(null)
           && validTemplateRefs(false);
         allow delete: if false;
       }
@@ -2049,12 +2181,12 @@ service cloud.firestore {
         allow create: if canRecord() && stampedWrite()
           && validCreate(ruleId, ['create'])
           && validKind()
-          && validRecurringContent()
+          && validRecurringContent(null)
           && validRecurringRefs(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
           && versionKept()
-          && validRecurringContent()
+          && validRecurringContent(null)
           && validRecurringRefs(false);
         allow delete: if false;
       }

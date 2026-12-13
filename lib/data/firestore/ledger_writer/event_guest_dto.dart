@@ -31,6 +31,14 @@ abstract final class EventGuestFields {
   /// `gift_via`: see [GiftVia], or `null`.
   static const String giftVia = 'gift_via';
 
+  /// `gift_gold_amount`: whole minor units of the gold type, above zero, or
+  /// `null`; set together with [giftGoldCurrency].
+  static const String giftGoldAmount = 'gift_gold_amount';
+
+  /// `gift_gold_currency`: the household gold code of the gift gold, or
+  /// `null`.
+  static const String giftGoldCurrency = 'gift_gold_currency';
+
   /// `gift_in_kind`: a note, or `null`.
   static const String giftInKind = 'gift_in_kind';
 
@@ -51,6 +59,8 @@ abstract final class EventGuestFields {
     companions,
     attendance,
     giftVia,
+    giftGoldAmount,
+    giftGoldCurrency,
     giftInKind,
     note,
     importBatchId,
@@ -103,6 +113,10 @@ final class EventGuestDto {
     );
     final viaText = reader.optionalString(EventGuestFields.giftVia);
     final via = GiftVia.fromWire(viaText);
+    final goldAmount = reader.optionalInteger(EventGuestFields.giftGoldAmount);
+    final goldCurrency = reader.optionalString(
+      EventGuestFields.giftGoldCurrency,
+    );
     final guest = EventGuest(
       id: reader.string(LedgerFields.id),
       eventId: reader.string(EventGuestFields.eventId),
@@ -115,6 +129,9 @@ final class EventGuestDto {
       companions: reader.integer(EventGuestFields.companions),
       attendance: attendance ?? GuestAttendance.unknown,
       giftVia: via,
+      giftGold: goldAmount == null || goldCurrency == null
+          ? null
+          : Money(goldAmount, goldCurrency),
       giftInKind: reader.optionalString(EventGuestFields.giftInKind),
       note: reader.string(EventGuestFields.note),
       importBatchId: reader.optionalString(EventGuestFields.importBatchId),
@@ -131,6 +148,7 @@ final class EventGuestDto {
         stamp.isOk &&
         attendance != null &&
         (viaText == null || via != null) &&
+        (goldAmount == null) == (goldCurrency == null) &&
         validateEventGuest(guest).isOk;
     if (!valid) return const Err(InvalidDataFailure());
     return Ok(
@@ -173,6 +191,8 @@ final class EventGuestDto {
     EventGuestFields.companions: guest.companions,
     EventGuestFields.attendance: guest.attendance.wireName,
     EventGuestFields.giftVia: guest.giftVia?.wireName,
+    EventGuestFields.giftGoldAmount: guest.giftGold?.minor,
+    EventGuestFields.giftGoldCurrency: guest.giftGold?.currency,
     EventGuestFields.giftInKind: guest.giftInKind,
     EventGuestFields.note: guest.note,
     EventGuestFields.importBatchId: guest.importBatchId,

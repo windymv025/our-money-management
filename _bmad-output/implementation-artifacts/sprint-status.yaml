@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-13-2026 11:24
+last_updated: 12-13-2026 16:23
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -200,12 +200,12 @@ development_status:
   15-6-nhập-và-xuất-excel-cho-đám-tiệc: done
   epic-15-retrospective: optional
 
-  epic-16: backlog
-  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: backlog
-  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: backlog
-  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: backlog
-  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: backlog
-  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: backlog
+  epic-16: in-progress
+  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: done
+  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: done
+  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: done
+  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: done
+  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: done
   epic-16-retrospective: optional
 
   epic-19: in-progress

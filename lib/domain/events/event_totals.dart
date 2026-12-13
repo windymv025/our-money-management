@@ -5,6 +5,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -42,6 +43,46 @@ final class EventBudgetVsActual {
   String toString() => 'EventBudgetVsActual($categoryId)';
 }
 
+/// The gold of one gold type on an event (Story 16.5): what the guests' list
+/// holds, what the book holds, and the gap. All three are in the gold code.
+@immutable
+final class EventGoldRow {
+  /// Creates the row.
+  const new({
+    required this.code,
+    required this.listed,
+    required this.recorded,
+    required this.difference,
+  });
+
+  /// The gold code.
+  final String code;
+
+  /// The gold of the guests on the list.
+  final Money listed;
+
+  /// The gold income linked to the event that is shown (a transfer or an
+  /// expense in gold is not recorded gift gold).
+  final Money recorded;
+
+  /// [listed] − [recorded]: gold not in the book yet when positive, signed.
+  final Money difference;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventGoldRow &&
+      other.code == code &&
+      other.listed == listed &&
+      other.recorded == recorded &&
+      other.difference == difference;
+
+  @override
+  int get hashCode => Object.hash(code, listed, recorded, difference);
+
+  @override
+  String toString() => 'EventGoldRow($code)';
+}
+
 /// Every number of an event (Story 15.1, AD-30), computed and never stored.
 /// All money is in the main currency.
 @immutable
@@ -58,6 +99,8 @@ final class EventTotals {
     required this.spentByCategory,
     required this.giftByRelation,
     required this.budgetVsActual,
+    this.gold = const [],
+    this.goldIncome,
     this.budgetRemaining,
     this.budgetOver,
   });
@@ -75,8 +118,9 @@ final class EventTotals {
   /// nothing).
   final Money guestGiftTotal;
 
-  /// [guestGiftTotal] − [income]: the gift money not in the book yet when
-  /// positive.
+  /// [guestGiftTotal] − the cash part of [income] (the income that is not
+  /// gold): the gift money not in the book yet when positive. A gold income
+  /// never shrinks it.
   final Money giftDifference;
 
   /// What is left of the budget, or `null` without a budget; zero when
@@ -102,6 +146,22 @@ final class EventTotals {
 
   /// The planned and the real cost of each category that has a budget item.
   final List<EventBudgetVsActual> budgetVsActual;
+
+  /// The part of [income] that is gold, at its stored rate (Story 16.5), or
+  /// `null` when none is known; see [cashIncome].
+  final Money? goldIncome;
+
+  /// [income] without the gold income: the cash side the guests' cash gifts
+  /// are reconciled with.
+  Money get cashIncome => switch (goldIncome) {
+    final gold? => Money(income.minor - gold.minor, income.currency),
+    null => income,
+  };
+
+  /// The gold per gold code, in the order the codes first appear (guests
+  /// first, then gold income). Gold income is in [income] at its stored rate;
+  /// the cash totals above leave the gold list out.
+  final List<EventGoldRow> gold;
 }
 
 /// The totals of [event] over [snapshot], in [mainCurrency].
@@ -127,7 +187,9 @@ EventTotals eventTotals(
   };
 
   var income = 0;
+  var goldIncomeMain = 0;
   var spent = 0;
+  final goldRecorded = <String, int>{};
   final spentByCategory = <String, Money>{};
   for (final transaction in snapshot.transactions) {
     final (kind, eventId, categoryId) = switch (transaction) {
@@ -141,6 +203,12 @@ EventTotals eventTotals(
     };
     if (kind == 0 || eventId != event.id) continue;
     if (balanceContribution(transaction, snapshot).isEmpty) continue;
+    final isGoldIncome = kind > 0 && isGoldCode(transaction.amount.currency);
+    if (isGoldIncome) {
+      goldRecorded[transaction.amount.currency] =
+          (goldRecorded[transaction.amount.currency] ?? 0) +
+          transaction.amount.minor;
+    }
     final amount = _inMain(
       transaction.amount,
       transaction.fxToMain,
@@ -149,6 +217,7 @@ EventTotals eventTotals(
     if (amount == null) continue;
     if (kind > 0) {
       income += amount;
+      if (isGoldIncome) goldIncomeMain += amount;
     } else {
       spent += amount;
       final key = effectiveCategoryId(categoryId, categories);
@@ -171,7 +240,12 @@ EventTotals eventTotals(
   var attendees = 0;
   final giftByRelation = <String, Money>{};
   final relationKeys = <String, String>{};
+  final goldListed = <String, int>{};
   for (final guest in guests) {
+    final gold = guest.giftGold;
+    if (gold != null && gold.minor > 0) {
+      goldListed[gold.currency] = (goldListed[gold.currency] ?? 0) + gold.minor;
+    }
     if (guest.attendance == GuestAttendance.yes) {
       attendees += 1 + guest.companions;
     }
@@ -203,7 +277,7 @@ EventTotals eventTotals(
     spent: Money(spent, mainCurrency),
     net: Money(income - spent, mainCurrency),
     guestGiftTotal: Money(giftTotal, mainCurrency),
-    giftDifference: Money(giftTotal - income, mainCurrency),
+    giftDifference: Money(giftTotal - (income - goldIncomeMain), mainCurrency),
     budgetRemaining: hasBudget
         ? Money(_atLeastZero(budget.minor - spent), mainCurrency)
         : null,
@@ -214,6 +288,19 @@ EventTotals eventTotals(
     attendeeCount: attendees,
     spentByCategory: Map.unmodifiable(spentByCategory),
     giftByRelation: Map.unmodifiable(giftByRelation),
+    goldIncome: Money(goldIncomeMain, mainCurrency),
+    gold: List.unmodifiable([
+      for (final code in {...goldListed.keys, ...goldRecorded.keys})
+        EventGoldRow(
+          code: code,
+          listed: Money(goldListed[code] ?? 0, code),
+          recorded: Money(goldRecorded[code] ?? 0, code),
+          difference: Money(
+            (goldListed[code] ?? 0) - (goldRecorded[code] ?? 0),
+            code,
+          ),
+        ),
+    ]),
     budgetVsActual: List.unmodifiable([
       for (final MapEntry(:key, :value) in planned.entries)
         EventBudgetVsActual(

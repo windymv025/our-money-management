@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/gold/gold_account_row.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -41,6 +43,9 @@ Widget boundedAmount(double rowWidth, Widget amount) => ConstrainedBox(
 /// type line, and screen readers hear "`tên Quỹ`, Quỹ riêng, chỉ bạn thấy"
 /// for its name and badge.
 ///
+/// An account that counts gold (Story 16.2) is shown as a [GoldAccountRow]:
+/// the gold type, the quantity with its unit and the value in money.
+///
 /// Tappable only with [onTap]; [action] (such as "Bỏ ẩn") sits under the
 /// content, outside the tap area.
 class AccountCard extends StatelessWidget {
@@ -51,6 +56,9 @@ class AccountCard extends StatelessWidget {
     required this.language,
     this.onTap,
     this.action,
+    this.typeLine,
+    this.semanticsLabel,
+    this.balanceBuilder,
   });
 
   /// The account and its balance.
@@ -65,17 +73,38 @@ class AccountCard extends StatelessWidget {
   /// A button under the content, or `null`.
   final Widget? action;
 
+  /// The line under the name instead of the account type, or `null`.
+  final String? typeLine;
+
+  /// What screen readers read for the whole row, or `null` for the texts
+  /// shown.
+  final String? semanticsLabel;
+
+  /// Builds what shows at the end of the row, given the width of the row,
+  /// instead of the balance; `null` for the balance.
+  final Widget Function(BuildContext context, double rowWidth)? balanceBuilder;
+
   @override
   Widget build(BuildContext context) {
+    if (balanceBuilder == null && isGoldCode(entry.account.currency)) {
+      return GoldAccountRow(
+        entry: entry,
+        language: language,
+        onTap: this.onTap,
+        action: this.action,
+      );
+    }
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final account = entry.account;
     final isCard = account.type == AccountType.debitCard;
     final linkedName = entry.linked?.name;
-    final typeLine = isCard && linkedName != null
-        ? l10n.accountDebitCardLine(linkedName)
-        : accountTypeLabel(l10n, account.type);
+    final typeText =
+        typeLine ??
+        (isCard && linkedName != null
+            ? l10n.accountDebitCardLine(linkedName)
+            : accountTypeLabel(l10n, account.type));
     final balance = entry.balance;
     final private = showsPrivateFundBadge(account);
     final nameAndType = Column(
@@ -91,11 +120,10 @@ class AccountCard extends StatelessWidget {
           runSpacing: AppSpacing.spaceXs,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (private)
-              const PrivateFundBadge()
-            else
+            if (private) const PrivateFundBadge(),
+            if (!private || typeLine != null)
               Text(
-                typeLine,
+                typeText,
                 style: AppTypography.bodySm.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -153,15 +181,18 @@ class AccountCard extends StatelessWidget {
               ),
               if (!isCard) ...[
                 const SizedBox(width: AppSpacing.spaceSm),
-                boundedAmount(
-                  constraints.maxWidth,
-                  MoneyText(
-                    balance,
-                    language: language,
-                    textAlign: TextAlign.end,
-                    style: AppTypography.currencyBody,
+                if (balanceBuilder case final build?)
+                  build(context, constraints.maxWidth)
+                else
+                  boundedAmount(
+                    constraints.maxWidth,
+                    MoneyText(
+                      balance,
+                      language: language,
+                      textAlign: TextAlign.end,
+                      style: AppTypography.currencyBody,
+                    ),
                   ),
-                ),
               ],
             ],
           ),
@@ -181,9 +212,18 @@ class AccountCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MergeSemantics(
-            child: Semantics(button: onTap != null, child: tappable),
-          ),
+          if (semanticsLabel == null)
+            MergeSemantics(
+              child: Semantics(button: onTap != null, child: tappable),
+            )
+          else
+            Semantics(
+              button: onTap != null,
+              label: semanticsLabel,
+              excludeSemantics: true,
+              onTap: onTap,
+              child: tappable,
+            ),
           if (action != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(

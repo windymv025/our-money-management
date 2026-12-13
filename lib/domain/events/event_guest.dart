@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 
@@ -91,6 +92,10 @@ abstract class EventGuest with _$EventGuest {
     @Default(0) int companions,
     @Default(GuestAttendance.unknown) GuestAttendance attendance,
     GiftVia? giftVia,
+
+    /// The gold the guest gave (Story 16.5): a quantity of a household gold
+    /// type, above zero, or `null`. Counts in no cash total.
+    Money? giftGold,
     String? giftInKind,
     @Default('') String note,
     String? importBatchId,
@@ -115,7 +120,12 @@ abstract class EventGuest with _$EventGuest {
 Result<EventGuest, Failure> validateEventGuest(EventGuest guest) {
   final inKind = guest.giftInKind;
   final batch = guest.importBatchId;
+  final gold = guest.giftGold;
   final valid =
+      (gold == null ||
+          (isGoldCode(gold.currency) &&
+              gold.minor > 0 &&
+              gold.minor <= maxMinorAmount)) &&
       guest.eventId.isNotEmpty &&
       guest.eventId.length <= eventGuestEventIdMaxLength &&
       guest.name.trim().isNotEmpty &&

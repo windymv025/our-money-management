@@ -165,13 +165,14 @@ Future<void> openWithFab(WidgetTester tester) async {
 }
 
 /// The key of the numeric keypad that types [character] (`0-9`, `+`, `−`,
-/// `×`, `÷`, and `k` for `000`).
+/// `×`, `÷`, `k` for `000`, and `,` or `.` for the decimal mark).
 AmountKey amountKeyOf(String character) => switch (character) {
   '+' => AmountKey.plus,
   '−' || '-' => AmountKey.minus,
   '×' => AmountKey.times,
   '÷' => AmountKey.divide,
   'k' => AmountKey.tripleZero,
+  ',' || '.' => AmountKey.decimal,
   _ => AmountKey.ofDigit(int.parse(character)),
 };
 

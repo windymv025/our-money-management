@@ -1,8 +1,10 @@
+import 'package:our_money/domain/money/gold_quantity.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart';
 
 /// [money] as a screen reader says it in [language]: the number
 /// ([formatMoneyNumber], without a fraction of only zeros) and the name of
@@ -10,7 +12,12 @@ import 'package:our_money/presentation/common/money_text.dart';
 /// a name keeps its code), with "âm" / "minus" first when it is negative.
 String spokenMoney(AppLocalizations l10n, AppLanguage language, Money money) {
   final number = formatMoneyNumber(money, language, trimZeroFraction: true);
+  final goldUnit = goldUnitOfCode(money.currency);
   final text = switch (money.currency) {
+    _ when goldUnit != null => l10n.moneySpokenOther(
+      number,
+      goldUnitSpoken(l10n, goldUnit),
+    ),
     'VND' => l10n.moneySpokenVnd(number),
     'USD' => l10n.moneySpokenUsd(number),
     'EUR' => l10n.moneySpokenEur(number),

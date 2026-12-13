@@ -12,6 +12,7 @@ import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/import_runner.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/events/event_excel_labels.dart';
@@ -148,10 +149,13 @@ class EventImportController extends _$EventImportController {
   Future<void> downloadTemplate(AppLocalizations l10n) async {
     var shared = false;
     try {
+      final goldTypes =
+          ref.read(householdGoldTypesProvider).value ?? const <GoldType>[];
       final file = eventTemplateFileFor(
         ref.read(bookSnapshotProvider),
         l10n,
         type: ref.read(eventProvider(eventId))?.eventType,
+        goldTypes: goldTypes,
       );
       shared = await ref.read(fileSharerProvider).share([file]);
     } on Object {
@@ -328,6 +332,7 @@ class EventImportController extends _$EventImportController {
         canCreate: household.role == HouseholdRole.owner,
         subcategoriesEnabled: household.subcategoriesEnabled,
         rates: ref.read(currencyRatesProvider).value ?? const {},
+        goldTypes: ref.read(householdGoldTypesProvider).value ?? const [],
         mapping: base.mapping,
         knownRelations: guestRelationSuggestions(
           snapshot,

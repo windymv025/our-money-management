@@ -1,7 +1,10 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/balances.dart';
 
@@ -86,6 +89,7 @@ final class AccountLayout {
     required this.sections,
     required this.hidden,
     required this.total,
+    this.unpricedGold = const [],
   });
 
   /// The live groups in order (empty ones too), then the ungrouped section
@@ -97,6 +101,10 @@ final class AccountLayout {
 
   /// The sum of every section total, [hidden] included.
   final Money total;
+
+  /// The gold codes of counted accounts that [total] leaves out because
+  /// there is no gold type or no usable price for them.
+  final List<String> unpricedGold;
 
   /// Whether some live account is shown outside [hidden].
   bool get hasVisibleAccounts => sections.any((section) => !section.isEmpty);
@@ -175,11 +183,16 @@ List<Account> liveAccountsInOrder(LedgerSnapshot snapshot) {
 /// - [AccountLayout.total] adds every section, the hidden one included.
 ///
 /// Balances are computed here, never stored (AD-11).
-AccountLayout accountLayout(LedgerSnapshot snapshot, String mainCurrency) {
+AccountLayout accountLayout(
+  LedgerSnapshot snapshot,
+  String mainCurrency, {
+  Map<String, GoldType> goldTypes = const {},
+}) {
   final entryOf = _entryMaker(snapshot);
+  final unpriced = <String>[];
 
   int totalOf(List<AccountEntry> entries) =>
-      _totalInMainCurrency(entries, mainCurrency);
+      _totalInMainCurrency(entries, mainCurrency, goldTypes, unpriced);
 
   final ordered = liveAccountsInOrder(snapshot);
   final byKey = <String, List<AccountEntry>>{};
@@ -228,6 +241,7 @@ AccountLayout accountLayout(LedgerSnapshot snapshot, String mainCurrency) {
     sections: List.unmodifiable(sections),
     hidden: hiddenSection,
     total: Money(total, mainCurrency),
+    unpricedGold: List.unmodifiable(unpriced),
   );
 }
 
@@ -249,15 +263,33 @@ AccountEntry Function(Account) _entryMaker(LedgerSnapshot snapshot) {
 /// The sum, in minor units of [mainCurrency], of the balances of [entries]
 /// that count in a total: `includeInTotal` on, not a debit card (its
 /// balance is on its linked account) and in [mainCurrency].
-int _totalInMainCurrency(List<AccountEntry> entries, String mainCurrency) {
+int _totalInMainCurrency(
+  List<AccountEntry> entries,
+  String mainCurrency,
+  Map<String, GoldType> goldTypes,
+  List<String> unpriced,
+) {
   var total = 0;
   for (final entry in entries) {
     final account = entry.account;
-    if (!account.includeInTotal ||
-        account.type == AccountType.debitCard ||
-        entry.balance.currency != mainCurrency) {
+    if (!account.includeInTotal || account.type == AccountType.debitCard) {
       continue;
     }
+    final currency = entry.balance.currency;
+    if (isGoldCode(currency)) {
+      // Gold counts at the price of today (Story 16.1, AD-11).
+      final type = goldTypes[currency];
+      final value = type == null
+          ? null
+          : valueOfGold(entry.balance, type, mainCurrency);
+      if (value case Ok(:final value)) {
+        total += value.minor;
+      } else if (!unpriced.contains(currency)) {
+        unpriced.add(currency);
+      }
+      continue;
+    }
+    if (currency != mainCurrency) continue;
     total += entry.balance.minor;
   }
   return total;
@@ -359,7 +391,11 @@ final class FundLayout {
 /// [liveAccountsInOrder].
 /// Archiving a fund is hiding it (FR-13), so hidden funds are in
 /// [FundLayout.archived]. The total follows the rule of [accountLayout].
-FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
+FundLayout fundLayout(
+  LedgerSnapshot snapshot,
+  String mainCurrency, {
+  Map<String, GoldType> goldTypes = const {},
+}) {
   final entryOf = _entryMaker(snapshot);
   final active = <AccountEntry>[];
   final archived = <AccountEntry>[];
@@ -374,7 +410,7 @@ FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
           key: archivedFundsSectionKey,
           entries: List.unmodifiable(archived),
           total: Money(
-            _totalInMainCurrency(archived, mainCurrency),
+            _totalInMainCurrency(archived, mainCurrency, goldTypes, []),
             mainCurrency,
           ),
         );
@@ -382,7 +418,12 @@ FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
     active: List.unmodifiable(active),
     archived: archivedSection,
     total: Money(
-      _totalInMainCurrency([...active, ...archived], mainCurrency),
+      _totalInMainCurrency(
+        [...active, ...archived],
+        mainCurrency,
+        goldTypes,
+        [],
+      ),
       mainCurrency,
     ),
   );

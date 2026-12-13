@@ -11,6 +11,7 @@ import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/installments/installment_use_cases.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -34,6 +35,7 @@ import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/gold/gold_detail_head.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
@@ -130,18 +132,29 @@ class AccountDetailActions extends ConsumerWidget {
           ? HouseholdPermission.manageOwnPrivateFunds
           : HouseholdPermission.manageAccountsAndCategories,
     );
-    if (!canManage) return const SizedBox.shrink();
+    final isGold = isGoldCode(account.currency);
+    final canRecord = current.can(HouseholdPermission.recordTransactions);
+    final isPrivate = account.visibility is PrivateVisibility;
+    // Gold trades go to whoever may record, even without the right to
+    // manage the account (a Writer on a shared gold account).
+    final goldTrades = isGold && canRecord;
+    if (!canManage && !goldTrades) return const SizedBox.shrink();
+    // A private gold fund is never the source of a shared-ledger transfer
+    // (its gold code would reach the shared document), so only buying is
+    // offered there.
+    final canSell = goldTrades && !isPrivate;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          key: const ValueKey('account-detail-edit'),
-          tooltip: l10n.accountDetailEdit,
-          icon: const Icon(Symbols.edit_rounded),
-          onPressed: () => unawaited(
-            context.push<void>(AppRoutes.editMoneyAccount(accountId)),
+        if (canManage)
+          IconButton(
+            key: const ValueKey('account-detail-edit'),
+            tooltip: l10n.accountDetailEdit,
+            icon: const Icon(Symbols.edit_rounded),
+            onPressed: () => unawaited(
+              context.push<void>(AppRoutes.editMoneyAccount(accountId)),
+            ),
           ),
-        ),
         if (account.type != AccountType.debitCard)
           PopupMenuButton<VoidCallback>(
             key: const ValueKey('account-detail-menu'),
@@ -149,13 +162,40 @@ class AccountDetailActions extends ConsumerWidget {
             icon: const Icon(Symbols.more_vert_rounded),
             onSelected: (action) => action(),
             itemBuilder: (context) => [
-              PopupMenuItem(
-                key: const ValueKey('account-detail-adjust'),
-                value: () => unawaited(
-                  context.push<void>(AppRoutes.balanceAdjustment(accountId)),
+              if (canManage)
+                PopupMenuItem(
+                  key: const ValueKey('account-detail-adjust'),
+                  value: () => unawaited(
+                    context.push<void>(AppRoutes.balanceAdjustment(accountId)),
+                  ),
+                  child: Text(l10n.balanceAdjustmentTitle),
                 ),
-                child: Text(l10n.balanceAdjustmentTitle),
-              ),
+              if (goldTrades)
+                PopupMenuItem(
+                  key: const ValueKey('account-detail-buy-gold'),
+                  value: () => unawaited(
+                    openRecordForm(
+                      context,
+                      kind: TransactionKind.transfer,
+                      transferPrefill: TransferPrefill(toAccountId: accountId),
+                    ),
+                  ),
+                  child: Text(l10n.goldDetailBuy),
+                ),
+              if (canSell)
+                PopupMenuItem(
+                  key: const ValueKey('account-detail-sell-gold'),
+                  value: () => unawaited(
+                    openRecordForm(
+                      context,
+                      kind: TransactionKind.transfer,
+                      transferPrefill: TransferPrefill(
+                        fromAccountId: accountId,
+                      ),
+                    ),
+                  ),
+                  child: Text(l10n.goldDetailSell),
+                ),
             ],
           ),
       ],
@@ -623,6 +663,12 @@ class _AccountHeader extends StatelessWidget {
             language: language,
             today: today,
             canRecord: canPay,
+          ),
+        ] else if (!isCard && isGoldCode(account.currency)) ...[
+          const SizedBox(height: AppSpacing.spaceXs),
+          GoldDetailHead(
+            quantity: accountBalance(account, snapshot),
+            language: language,
           ),
         ] else if (!isCard) ...[
           const SizedBox(height: AppSpacing.spaceXs),

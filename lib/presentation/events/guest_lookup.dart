@@ -13,6 +13,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
+import 'package:our_money/presentation/events/guest_labels.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -90,6 +91,7 @@ class GuestLookupResults extends ConsumerWidget {
     final colors = context.appColors;
     final hits = ref.watch(guestLookupHitsProvider);
     final language = ref.watch(appLanguageProvider);
+    final goldNames = ref.watch(householdGoldNamesProvider);
     if (hits.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -111,6 +113,7 @@ class GuestLookupResults extends ConsumerWidget {
         key: ValueKey('events-lookup-hit-${hits[index].guest.id}'),
         hit: hits[index],
         language: language,
+        goldNames: goldNames,
       ),
     );
   }
@@ -121,7 +124,15 @@ class GuestLookupResults extends ConsumerWidget {
 /// the name.
 class GuestLookupRow extends StatelessWidget {
   /// Creates the row of [hit].
-  const new({super.key, required this.hit, required this.language});
+  const new({
+    super.key,
+    required this.hit,
+    required this.language,
+    this.goldNames = const {},
+  });
+
+  /// The names of the Household gold types by code.
+  final Map<String, String> goldNames;
 
   /// The guest and its event.
   final GuestLookupHit hit;
@@ -137,9 +148,16 @@ class GuestLookupRow extends StatelessWidget {
     final event = hit.event;
     final inKind = guest.giftInKind;
     final money = formatMoney(guest.gift, language);
-    final gift = inKind == null || inKind.isEmpty
+    final gold = guest.giftGold;
+    final withGold = gold == null
         ? money
-        : l10n.eventsLookupInKind(money, inKind);
+        : l10n.eventsLookupInKind(
+            money,
+            guestGoldText(l10n, language, gold, goldNames[gold.currency]),
+          );
+    final gift = inKind == null || inKind.isEmpty
+        ? withGold
+        : l10n.eventsLookupInKind(withGold, inKind);
     final date = formatDay(
       event.startsOn.year,
       event.startsOn.month,
