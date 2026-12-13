@@ -888,12 +888,17 @@ final class _EventPlanner {
     Money? gold;
     if (row.goldType.isNotEmpty) {
       final key = _fold(row.goldType);
-      final type = context.goldTypes
-          .where(
-            (type) =>
-                type.visibility is SharedGoldType && _fold(type.label) == key,
-          )
-          .firstOrNull;
+      final shared = context.goldTypes
+          .where((type) => type.visibility is SharedGoldType)
+          .toList();
+      // Two types may share a label (SJC in chi and in luong): the cell then
+      // has to say the unit, as `label (unit)`, or it is not guessed.
+      final byLabel = shared.where((type) => _fold(type.label) == key).toList();
+      final type = byLabel.length == 1
+          ? byLabel.single
+          : shared
+                .where((type) => _fold(goldCurrencyText(type)) == key)
+                .firstOrNull;
       if (type == null) return const Err(EventImportProblem.unknownGoldType);
       final goldMinor = importMinorOf(row.goldQuantity, type.code);
       if (goldMinor == null || goldMinor <= 0) {

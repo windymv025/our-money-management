@@ -1467,6 +1467,30 @@ void _goldTests() {
       );
     });
 
+    test('two types with one label need the unit in the cell', () {
+      final twin = [
+        ..._goldTypes,
+        const GoldType(
+          code: 'XAU-LUONG-0190b1c2-0000-7000-8000-000000000009',
+          label: 'SJC miếng',
+          unit: GoldUnit.luong,
+          fxToMain: '70000000',
+          visibility: GoldTypeVisibility.shared(),
+        ),
+      ];
+      final parsed = _parse(
+        _workbook(
+          guests: [
+            _goldGuest('Mơ hồ', quantity: _t('1'), type: 'SJC miếng'),
+            _goldGuest('Rõ', quantity: _t('1'), type: 'SJC miếng (luong)'),
+          ],
+        ),
+      );
+      final plan = _planGold(parsed, types: twin);
+      expect(plan.guestCount, 1);
+      expect(plan.errors.single.problem, EventImportProblem.unknownGoldType);
+    });
+
     test('a household with no gold type reads every gold row as unknown', () {
       final parsed = _parse(
         _workbook(
