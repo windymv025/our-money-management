@@ -866,6 +866,11 @@ final class _Reader {
     final goldAmount = _intOrNull(map, 'gift_gold_amount');
     final goldCurrency = _stringOrNull(map, 'gift_gold_currency');
     if ((goldAmount == null) != (goldCurrency == null)) _invalid();
+    if (goldAmount != null &&
+        goldCurrency != null &&
+        (goldAmount <= 0 || !isGoldCode(goldCurrency))) {
+      _invalid();
+    }
     final guest = EventGuest(
       id: _string(map, 'id'),
       eventId: _string(map, 'event_id'),

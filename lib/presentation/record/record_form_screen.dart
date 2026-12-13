@@ -1014,7 +1014,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       initial:
           minor != null &&
               minor > 0 &&
-              (prefillAccount != null || currency == household.mainCurrency)
+              (prefillAccountId != null
+                  ? prefillAccount != null
+                  : currency == household.mainCurrency)
           ? Money(minor, currency)
           : null,
     )..addListener(_amountChanged);
