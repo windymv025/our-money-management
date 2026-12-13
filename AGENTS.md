@@ -22,7 +22,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 - Sources, in precedence order when they disagree (under `_bmad-output/planning-artifacts/`): `prds/prd-our-money-management-2026-11-24/prd.md` → `architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md` → `ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md` and `DESIGN.md` → mockups. The spine overrides the PRD addendum and `docs/tong-quan-ky-thuat.md` on technical points.
 - Stories: `_bmad-output/planning-artifacts/epics.md`; status: `_bmad-output/implementation-artifacts/sprint-status.yaml`.
-- Before editing `lib/domain/ledger/`, `lib/data/firestore/`, `firestore.rules`, `storage.rules` or `functions/`, read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22.
+- Before editing `lib/domain/ledger/`, `lib/data/firestore/`, `firestore.rules`, `storage.rules` or `functions/`, read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22. Before editing `lib/domain/nutrition/` or `lib/data/firestore/nutrition/`, also read AD-35 and AD-36.
 - Also read AD-30 before editing `lib/domain/events/`, and AD-10 and AD-31 before editing `lib/domain/money/` or `functions/src/market-prices/`.
 
 ## Running and verifying
@@ -52,15 +52,16 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - IDs are app-generated UUID v7 strings (UUID v5 only in the AD-7 cases), never Firestore auto-IDs or document references.
 - Ledger documents use `edited_at` and `server_updated_at`, never `updated_at`; delete softly (`deleted_at`), hard-delete only inside a Command.
 - `households/{hid}/private/{membership_id}/…` is readable by that membership only, with no exception for the owner; only `LedgerWriter` picks the zone and sets the `pf:` alias.
-- Analytics, push, logs and error reports never carry amounts, notes, or account, category or fund names.
+- Analytics, push, logs and error reports never carry amounts, notes, or account, category or fund names; nor meal data (food or dish names, quantities, kcal, weights, body measurements, profile names).
 - Use Firestore `limit` only on non-ledger queries; never truncate data that feeds `LedgerStore`.
-- Code, comments, identifiers and tests use plain, common English; UI strings go only through ARB (`vi`, `en`). Terms: Hộ = household, Thành viên = member, Chủ hộ = owner, Tài khoản tiền = account, Quỹ chung/riêng = shared/private fund, Giao dịch = transaction, Thu/Chi/Chuyển khoản = income/expense/transfer, Danh mục = category, Kỳ = period, Ngân sách = budget, Sổ = book, Định kỳ = recurring, Trả góp = installment, Đám tiệc = event, Khách mời = guest, Tiền mừng = gift money, Tài khoản vàng = gold account, Loại vàng = gold type, Giá quy đổi = conversion price, Giá thị trường = market price.
+- Code, comments, identifiers and tests use plain, common English; UI strings go only through ARB (`vi`, `en`). Terms: Hộ = household, Thành viên = member, Chủ hộ = owner, Tài khoản tiền = account, Quỹ chung/riêng = shared/private fund, Giao dịch = transaction, Thu/Chi/Chuyển khoản = income/expense/transfer, Danh mục = category, Kỳ = period, Ngân sách = budget, Sổ = book, Định kỳ = recurring, Trả góp = installment, Đám tiệc = event, Khách mời = guest, Tiền mừng = gift money, Tài khoản vàng = gold account, Loại vàng = gold type, Giá quy đổi = conversion price, Giá thị trường = market price, Ăn uống = meals (code feature `nutrition`), Thực phẩm = food, Thực đơn = meal plan, Hồ sơ ăn uống = nutrition profile.
 - Money Manager parity: for shared features, an explicit PRD statement wins; otherwise match Money Manager Android 4.13.3. Never "fix" the PRD's intentional differences, and never apply parity to OurMoney-only parts (household, roles, private funds, plans, AI).
 - Story keys in `sprint-status.yaml` keep Vietnamese diacritics; after editing `epics.md`, rerun `bmad-sprint-planning` instead of hand-editing keys.
 
 ## Known pitfalls
 
 - Never `git add -f` / `--force`: generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, `lib/l10n/gen/`) and `build/` are ignored on purpose. On 12/12/2026 an Epic 19 review session force-added 46 of them to `main`, so every later `build_runner` run left the tree dirty and stopped the pipeline.
+- The family's real meal-planning workbook (`local/fitness/`, gitignored) is never committed, copied into fixtures, read by tests or logged; nutrition tests use the synthetic workbook from `test/fixtures/nutrition/generate_sample.py`.
 - `dev` holds test data only; `prod` holds the family's real data from the first P1 release. Never write test data to `prod` or point tests or scripts at it; a deploy to `prod` is an "Ask Vuong" action. See `docs/firebase-environments.md`, "What each project holds".
 - Use only this project's `bmad-*` skills; the user-wide `elcai-method:*` skills show up too but are not used here, and `install-elcai-method` would overwrite `_bmad/`.
 

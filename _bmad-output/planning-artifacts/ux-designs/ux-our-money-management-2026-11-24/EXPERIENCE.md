@@ -2,7 +2,7 @@
 title: OurMoney — EXPERIENCE
 status: final
 created: 2026-11-24
-updated: 2026-12-11
+updated: 2026-12-13
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -69,7 +69,7 @@ Mốc cửa sổ theo lớp kích thước Material 3 (cùng số với DESIGN.m
 - `{components.top-app-bar}`: `{components.household-switcher}` (*Nhà Minh ▾*) + `{components.role-chip}`; căn cuối là hành động của màn (icon) và cuối cùng nút **⚙ "Hộ và Cài đặt"** trên mọi màn gốc của tab (Story 4.19). Một switcher duy nhất.
 - `{components.bottom-nav}`: **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản** (*Home · Book · [+] · Reports · Accounts*; Vuong chốt 08/12/2026, theo Money Manager; đóng phần nhãn thanh dưới của UX-Q5). Nút giữa là `{components.fab-record}`. Người xem: 4 ô, không có [+].
 - Tab **Tài khoản** là S24, trên cùng có `{components.segmented-tabs}` **Tài khoản tiền · Quỹ** (Quỹ = nội dung S29). Mọi Vai trò thấy tab này (Người xem chỉ đọc).
-- Nút **⚙** mở hub **Hộ và Cài đặt** (S20), thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Đám tiệc · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt (Đám tiệc thêm 08/12/2026, Epic 15, §Đám tiệc). Hub và các màn con của nó không thuộc tab nào: màn toàn phần có quay lại + tiêu đề, **không** bottom-nav, không [+] `[ASSUMPTION]`. Trong spine này "⚙ › X" là đường tới X qua nút đó. Chọn ⚙ thay ảnh đại diện vì hub chủ yếu là việc của Hộ, không phải của riêng người dùng, và Money Manager cũng dùng biểu tượng bánh răng; chip Vai trò giữ nguyên cạnh switcher. (Trước Story 4.19: tab thứ năm là **Hộ**, hub gồm cả Tài khoản tiền và Quỹ.)
+- Nút **⚙** mở hub **Hộ và Cài đặt** (S20), thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Đám tiệc · Ăn uống · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt (Đám tiệc thêm 08/12/2026, Epic 15, §Đám tiệc; Ăn uống thêm 13/12/2026, Epic 21, §Ăn uống — chỉ hiện khi Hộ bật module, riêng Chủ hộ luôn thấy để bật). Hub và các màn con của nó không thuộc tab nào: màn toàn phần có quay lại + tiêu đề, **không** bottom-nav, không [+] `[ASSUMPTION]`. Trong spine này "⚙ › X" là đường tới X qua nút đó. Chọn ⚙ thay ảnh đại diện vì hub chủ yếu là việc của Hộ, không phải của riêng người dùng, và Money Manager cũng dùng biểu tượng bánh răng; chip Vai trò giữ nguyên cạnh switcher. (Trước Story 4.19: tab thứ năm là **Hộ**, hub gồm cả Tài khoản tiền và Quỹ.)
 - Modal chồng tối đa một lớp `[ASSUMPTION]`.
 
 **Expanded (web máy tính):**
@@ -79,6 +79,8 @@ Mốc cửa sổ theo lớp kích thước Material 3 (cùng số với DESIGN.m
 - Từ Story 4.19, Mẫu, Định kỳ, Thùng rác và Cài đặt Hộ nằm trong hub "Hộ và Cài đặt" ở mọi cỡ cửa sổ (thay L và phần desktop của A); Cài đặt không còn liệt kê Mẫu, Định kỳ, Thùng rác trên desktop.
 
 **Home** (sắp lại theo việc hay làm từ Story 4.13 và 4.15, Sprint Change Proposal 08/12/2026, bố cục gọn; mockup [key-home-mobile](mockups/key-home-mobile.html) còn thứ tự cũ, spine thắng): dòng "N Giao dịch chờ đồng bộ" ở **đầu nội dung**, ngay dưới dải offline (ẩn khi N = 0, không chạm được) · Period card gọn (`{components.summary-card}` biến thể Home: dòng đầu "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" là heading; Còn lại; ô Thu, Chi không icon; một dòng phạm vi + ⓘ; nhãn Kỳ tĩnh, không có period-selector) · banner đề xuất từ AI khi có (Epic 14) · banner thông báo chung `{components.announcement-banner}` khi có (Story 12.9, §Thông báo chung từ OurMoney) · nút ghi nhanh dưới heading "Ghi nhanh": từ Story 4.20 (Sprint Change Proposal 10/12/2026, phương án A) là **ba ô bằng nhau một hàng** `{components.quick-entry-tile}` Chi | Thu | Chuyển, mỗi ô vòng icon trên nhãn, ô Chi nổi nhất (expanded: icon bên trái nhãn, nhãn đầy đủ "Ghi khoản chi", "Thu", "Chuyển khoản"); thay một nút chính + hai nút phụ của Story 4.11 · hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) · **5 Giao dịch gần đây** (một khối `{components.day-group}` không tiêu đề ngày; *Xem tất cả trong Sổ*) · **Số dư** thu gọn: mỗi nhóm một hàng `{components.account-group-header}` (tên nhóm + tổng nhóm), mặc định thu gọn, chạm mở nhóm ngay tại chỗ `[ASSUMPTION]`, rồi tổng và link "Xem Tài khoản tiền" (→ tab Tài khoản). Tiêu đề phần (heading, `label-lg`): "Ghi nhanh", "Mẫu giao dịch", "Giao dịch gần đây", "Số dư"; "Kỳ này" là dòng đầu của Period card. Khoảng cách giữa phần `space-md`. Expanded: hai cột khi nội dung ≥ 960 (trái: Period card, các banner (đề xuất từ AI, thông báo chung), nút ghi, Mẫu, Giao dịch gần đây; phải: Số dư, các nhóm mặc định mở) `[ASSUMPTION ngưỡng]`.
+
+**Thẻ Ăn uống trên Home** (Sprint Change Proposal 13/12/2026, Epic 21): khi Hộ bật Ăn uống và có ít nhất một hồ sơ, Home có `{components.meals-today-card}` "Hôm nay ăn gì" ngay sau Period card `[ASSUMPTION — UX-Q38]`: bữa kế tiếp (theo giờ: trước 10:00 sáng, trước 14:00 trưa, trước 17:00 phụ, còn lại tối `[ASSUMPTION]`) với tên các món, và mỗi người một dòng "1.250 / 1.600 kcal" kèm `{components.intake-status-tag}`; chạm mở S61. Module tắt hoặc chưa có hồ sơ: không có thẻ.
 
 **Báo cáo** (UX-Q4, Vương chốt 25/11/2026): ba tab trên cùng `{components.primary-tabs}` **Báo cáo · Xu hướng · Ngân sách** (S16 · S17 · S18). Thanh trên có menu ⋮: "Xuất" và "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (mục có dấu check; Story 4.16, trước đó là công tắc dưới thẻ tóm tắt). Tab Báo cáo: period-selector → `{components.summary-strip}` (ô Thu/Chi chọn loại cho tab Danh mục) → `{components.segmented-tabs}` → biểu đồ → danh sách; không còn thẻ Kỳ to. Tab mở lần đầu: Báo cáo; giữ tab đang xem khi rời và quay lại trong phiên `[ASSUMPTION]`.
 
@@ -164,6 +166,16 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S52 | Chi tiết Tài khoản vàng (số lượng, giá trị quy đổi, giá và độ tươi, Mua/Bán vàng) | chạm hàng vàng ở tab Tài khoản (S24) hoặc Home › Số dư | như mobile | FR-66, FR-67, FR-68 | §Vàng |
 | S53 | Sheet Cập nhật giá (hiện hành → mới, Áp dụng, Tự áp dụng) | S23, dải trên S24, S52 (Chủ hộ) | hộp thoại | FR-11, FR-68 | §Vàng |
 | S54 | Form Loại vàng (tên, đơn vị, nguồn giá, giá quy đổi); biến thể "Loại vàng riêng" | S25, S23 (Chủ hộ); S25 Quỹ riêng, chi tiết Quỹ riêng bằng vàng (chủ Quỹ) | hộp thoại | FR-66, FR-67 | §Vàng |
+| S61 | Ăn uống › Hôm nay: chọn ngày (hôm nay, mai, ngày bất kỳ), Cả nhà / từng người, các bữa và món, thẻ kcal và protein từng người so với mục tiêu ngày và tuần, dải đề xuất AI | ⚙ › Ăn uống (tab đầu); thẻ "Hôm nay ăn gì" trên Home | Hộ và Cài đặt › Ăn uống | FR-75, FR-72 | §Ăn uống |
+| S62 | Sheet món: Đã ăn / Không ăn / bỏ dấu, đổi lượng, đổi món, cách nấu, ghi chú, xoá | chạm một món ở S61 | hộp thoại | FR-75 | §Ăn uống |
+| S63 | Thêm món: món phát sinh hôm nay, hoặc lên thực đơn một ngày, bữa cho một hay nhiều người; chép thực đơn một ngày | nút + ở S61 | hộp thoại | FR-75 | §Ăn uống |
+| S64 | Thực phẩm: danh sách, tìm, lọc nhóm, ⭐; form Thực phẩm | ⋮ của module › Thực phẩm; "Thực phẩm mới" trong bộ chọn món | như mobile, bảng ở expanded | FR-74 | §Ăn uống |
+| S65 | Ăn uống › Cá nhân: chọn người, mục tiêu và đánh giá kế hoạch, cân nặng và biểu đồ, thâm hụt, bảng 7 tuần | tab thứ ba của module | hai cột ở expanded | FR-73, FR-77 | §Ăn uống |
+| S66 | Form Hồ sơ ăn uống kèm bước đồng ý; Bắt đầu chặng mới; Xoá hẳn hồ sơ | S65 › Sửa / "Thêm người"; S69 khi tạo hồ sơ mới | hộp thoại 560 | FR-73, FR-72 | §Ăn uống |
+| S67 | Ăn uống › Đi chợ: khoảng bữa (gợi ý + Tuỳ chọn), danh sách gộp theo nhóm hoặc theo bữa, dấu Đã mua dùng chung, mục Mua sẵn / ăn ngoài, Gửi danh sách | tab thứ hai của module | hai cột ở expanded | FR-76 | §Ăn uống |
+| S68 | Thực đơn đề xuất từ AI: xem trước theo ngày, bữa, kcal/protein so với mục tiêu, món sẽ thay; Áp dụng / Bỏ | thẻ ở S42, dải ở S61 | hộp thoại rộng | FR-79 | §Ăn uống |
+| S69 | Nhập file Excel Ăn uống: chọn file, ghép người với hồ sơ, xem trước, nhập, hoàn tác | ⋮ của module › Nhập từ Excel; trạng thái trống của S61 | như mobile | FR-78 | §Ăn uống |
+| S70 | Cài đặt Ăn uống: bật/tắt module (màn đồng ý), cho AI đọc và đề xuất thực đơn, danh sách hồ sơ, lần nhập | ⋮ của module › Cài đặt Ăn uống; hub › Ăn uống khi module tắt (Chủ hộ) | như mobile | FR-72, FR-79 | §Ăn uống |
 
 **Nội dung S34 Cài đặt** (một danh sách `{components.settings-row}` từ Story 4.18; từ Calm Layers mỗi nhóm dưới đây là một `{components.grouped-list}` — tiêu đề nhóm nhỏ đậm ngoài thẻ, các hàng trong một thẻ trắng: mỗi mục một hàng "tên / giá trị hiện tại", chạm mở sheet chọn (expanded: hộp thoại), đổi ngay; công tắc giữ ở cuối hàng; nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, **màu icon Danh mục** (Story 4.21: Theo danh mục · Theo loại giao dịch · Đơn sắc, mặc định Theo danh mục; §Màu icon Danh mục), màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Ghi nhanh (chỉ app Android; Chủ hộ, Người ghi): công tắc "Thông báo ghi nhanh", "Thêm ô vào Cài đặt nhanh" — FR-22, HV-23 · Thông báo (mọi Vai trò; app Android và bản web; Story 12.9): công tắc "Thông báo từ OurMoney" — FR-61, §Thông báo chung từ OurMoney · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · **Kết nối AI** (S41, FR-58) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1) · **Vùng nguy hiểm** (`{components.danger-zone}`, nhóm cuối, Calm Layers `[ASSUMPTION]`): Xoá tài khoản (FR-31), vẫn 3 chạm từ Home. Từ Story 4.19 desktop không thêm Templates, Recurring, Trash ở đây nữa (đã có trong hub, L). Cùng cách nhóm cho mọi màn con của hub (S20–S23, S30–S35): **Cài đặt Hộ (S23)** gồm "Kỳ và tuần" (Ngày bắt đầu Kỳ, Ngày đầu tuần), "Ghi sổ" (Danh mục con, Chuyển số dư sang Kỳ sau — công tắc có mô tả một dòng), "Tiền tệ" (Tiền chính khoá, Tiền tệ phụ + nút tonal "+ Thêm Tiền tệ phụ" trong thẻ; từ Epic 16 thành "Tiền tệ và vàng" với hai nhóm "Tiền tệ phụ" và "Loại vàng", §Vàng và giá thị trường); thứ tự và nội dung hàng giữ như hiện nay.
 
@@ -555,6 +567,20 @@ Minh (Chủ hộ, laptop), Lan (Người ghi, iPhone web). Thêm 08/12/2026.
 
 Ngoại lệ: mất mạng ở bước 3 → nút Nhập tắt "Cần mạng để nhập file"; bước 4 vẫn chạy offline (dòng chờ đồng bộ). Sáu tháng sau bạn của Hà mời cưới → Lan dùng Tra cứu Khách mời ở S48.
 
+### UJ-8. Minh và Lan cùng giảm cân.
+
+Minh (Chủ hộ, Android), Lan (Người ghi, iPhone web). Thêm 13/12/2026 (§Ăn uống).
+
+1. Minh: ⚙ › Ăn uống → S70 "Bật Ăn uống" → màn đồng ý (dữ liệu sức khoẻ, cả Hộ thấy) → "Đồng ý và bật" → trạng thái trống của S61: "Nhập từ Excel" · "Thêm người".
+2. "Nhập từ Excel" (S69) → chọn file → app thấy hai người trong file ("Người A", "Người B" trong ví dụ) → ghép người thứ nhất với "Minh (tôi)", người thứ hai với Thành viên "Lan" → ô đồng ý của từng hồ sơ mới → xem trước: 142 Thực phẩm, 196 món, 9 lần cân, 2 dòng lỗi (món không có trong Thực phẩm) → "Nhập 345 dòng" → xong, có "Hoàn tác lần nhập".
+3. Trưa: Minh mở thẻ "Hôm nay ăn gì" trên Home → S61 Cả nhà, Bữa trưa: chạm "Cơm gạo lứt" → S62 → "Đã ăn"; chạm "Ức gà áp chảo" → lượng 1 → 1,5 phần → Lưu; nút + → S63 "Món phát sinh" → "Trà sữa" 1 ly → thẻ của Minh chuyển `intake-status-tag` "Vượt mục tiêu".
+4. Tối: Lan mở tab Đi chợ (S67) → khoảng "Tối nay + Sáng·Trưa·Phụ mai" → danh sách theo nhóm → "Gửi danh sách" → bảng chia sẻ của iPhone → Zalo → gửi Minh.
+5. Minh ở siêu thị (mất sóng): S67 cùng khoảng → đánh dấu "Đã mua" từng dòng (dòng có `pending-pill`) → có sóng lại → dấu hiện trên máy Lan trong vài giây.
+6. **Cao trào:** sáng thứ Hai Lan (Người ghi) mở S65, chọn "Lan" → "Ghi cân nặng" 61,8 kg → điểm mới nằm dưới đường kế hoạch, dòng "KH 62,1 kg · đúng hoặc đi trước kế hoạch"; bảng 7 tuần: tuần 2 "Còn dư 1.200 kcal", luỹ kế thâm hụt đủ.
+7. Minh hỏi Claude trên claude.ai "lên thực đơn 3 ngày tới cho Lan, đúng mục tiêu, chỉ dùng thực phẩm nhà có" → Claude gọi `list_meal_profiles`, `list_foods`, `propose_meal_plan` → Lan mở app: dải "1 thực đơn đề xuất từ AI" trên S61 → S68 xem từng ngày (1.390 / 1.400 kcal, protein 92 / 90 g) → "Áp dụng".
+
+Ngoại lệ: mất mạng ở bước 1–2 → "Cần mạng để bật Ăn uống / nhập file"; bước 3, 5, 6 chạy offline. Nhập lại file đã sửa → xem trước "196 dòng đã có, bỏ qua; 14 món mới". Đặt mục tiêu quá nhanh ở S66 → đánh giá "Calo theo kế hoạch thấp hơn mức an toàn → đã áp dụng 1.200 kcal; thời gian thực tế ≈ 11 tuần".
+
 ## Quyền riêng tư Quỹ riêng trên mọi bề mặt
 
 Mô hình hiện hành (FR-13) **thay** mọi quyết định cũ về che tên Quỹ trên dòng Thu/Chi. Chủ Quỹ thấy Quỹ riêng như mọi Tài khoản tiền: Số dư của nó vào tổng nhóm, tổng Số dư và tài sản ròng của **chính người đó**, và Thu/Chi bên trong vào Period card, tổng Sổ, Báo cáo, Ngân sách của chính người đó. Chỉ Quỹ riêng của **người khác** bị loại; chú thích "Không gồm Quỹ riêng của người khác" vẫn luôn hiện. "Người khác" gồm **cả Chủ hộ**.
@@ -684,6 +710,80 @@ Thêm 08/12/2026 (PRD §4.18, FR-66…FR-68; spine AD-31). Money Manager không 
 **Quyền.** Chủ hộ: tạo, sửa Tài khoản vàng, Loại vàng của Hộ, áp dụng giá của Hộ, bật Tự áp dụng. Chủ hộ, Người ghi: tạo Quỹ riêng bằng vàng và Loại vàng riêng cho chính mình, áp giá cho Loại vàng riêng của mình. Người ghi: ghi Thu/Chi/Chuyển khoản vàng, dùng giá thị trường cho riêng Giao dịch. Người xem, Người ghi tạm khoá: xem số lượng, giá trị, giá thị trường của Tài khoản vàng ở sổ chung.
 
 **Trình đọc màn hình.** Số lượng đọc kèm đơn vị đủ chữ ("hai phẩy năm chỉ"); `{components.price-freshness}` đọc "Giá quy đổi 8 triệu 520 nghìn đồng một chỉ, áp dụng 9 giờ 15 ngày 8 tháng 12, nguồn SJC"; dải giá mới là một vùng thông báo lịch sự (polite), không cướp tiêu điểm.
+
+## Ăn uống
+
+Thêm 13/12/2026 (FR-72…FR-79, [sprint-change-proposal-2026-12-13-nutrition.md](../../sprint-change-proposal-2026-12-13-nutrition.md)). Không theo Money Manager (MM không có tính năng này). Vẽ theo Calm Layers (DESIGN §Components, Quy tắc Calm Layers), chỉ dùng token và component có sẵn cộng các component mới ở DESIGN › **Ăn uống (S61–S70)**. Dữ liệu Ăn uống không phải Giao dịch: không hiện ở Sổ, Báo cáo, Số dư.
+
+**Lối vào** `[ASSUMPTION — UX-Q36]`. Mục **Ăn uống** trong hub **Hộ và Cài đặt** (S20) ngay sau Đám tiệc (icon `Symbols.restaurant_rounded`); expanded qua mục sidebar "Hộ và Cài đặt". Route `/household/meals` (tab Hôm nay), `/household/meals/shopping`, `/household/meals/me`, `/household/meals/foods`, `/household/meals/import`, `/household/meals/settings`, `/household/meals/proposal/:id`. Module là màn con của hub: toàn màn, quay lại, **không** bottom-nav, không thêm ô thứ sáu. Module tắt: Chủ hộ thấy mục hub mở S70 (để bật); người khác không thấy mục. Thẻ Home: §IA › Thẻ Ăn uống trên Home.
+
+**Khung module.** Thanh trên: quay lại + "Ăn uống" + menu ⋮ (Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống; Người xem chỉ có Thực phẩm và Cài đặt chỉ đọc). Dưới thanh: `{components.primary-tabs}` **Hôm nay · Đi chợ · Cá nhân** (như S49 và Báo cáo) `[ASSUMPTION — UX-Q37]`; tab nhớ trong phiên.
+
+**S61 Hôm nay.**
+- Đầu tab: bộ chọn ngày (nút ‹ › quanh nhãn "Hôm nay, T7 13/12" / "Ngày mai, CN 14/12"; chạm nhãn mở lịch chọn ngày) và `{components.segmented-control}` **Cả nhà · <tên từng người>** (quá 4 người: chip cuộn ngang). Ngày và người chọn được giữ khi đổi tab.
+- Dải `{components.proposal-banner}` "1 thực đơn đề xuất từ AI" khi có đề xuất `meal_plan` đang chờ (chỉ người đã nhờ AI thấy, vì đề xuất ở vùng riêng của họ); chạm mở S68.
+- **Thẻ người** `{components.intake-card}` (Cả nhà: mỗi người một thẻ ngang cuộn được trên compact, lưới ở medium+; một người: một thẻ đầy): tên, "1.250 / 1.600 kcal" và thanh `{components.budget-bar}` (vượt dùng `overFill`), "Protein 72 / 96 g", `{components.intake-status-tag}` (Đạt mục tiêu · Vượt mục tiêu · Vượt TDEE · Quá ít · Chưa có dữ liệu; luôn có icon + chữ, không chỉ màu), dòng tuần "Tuần 3: 7.800 / 11.200 kcal". Ngày tương lai: nhãn "Kế hoạch" thay "Thực tế".
+- **Bữa:** bốn khối `{components.grouped-list}` theo thứ tự Bữa sáng · Bữa trưa · Bữa phụ · Bữa tối, tiêu đề nhóm ngoài thẻ kèm tổng kcal của bữa. Mỗi món một `{components.meal-item-row}`: icon trạng thái bên trái (vòng trống = chưa đánh dấu, `check_circle` = Đã ăn, `cancel` = Không ăn; chạm icon đổi vòng chưa → đã ăn → không ăn → chưa), tên ngắn + cách nấu trong ngoặc, lượng ("1,5 phần", "200 g", "½ quả"), kcal bên phải; Cả nhà: món giống nhau trong cùng bữa gộp một dòng "Ức gà áp chảo · 2 người · 3 phần" và dòng phụ phần từng người; chạm dòng gộp mở danh sách từng người. Món phát sinh có `{components.row-tag}` "Phát sinh"; món Không ăn chữ gạch, kcal mờ.
+- Bữa trống: một dòng mờ "Chưa có món · Thêm". Ngày trống cả nhà: `{components.empty-state}` "Chưa có thực đơn cho ngày này" + "Thêm món" + "Chép từ ngày khác".
+- Nút **+** (FAB nhỏ góc dưới, chỉ Chủ hộ/Người ghi) mở S63.
+- Module bật nhưng chưa có hồ sơ: `{components.empty-state}` "Bắt đầu với Ăn uống" + "Nhập từ Excel" (chính) + "Thêm người" (S66).
+
+**S62 Sheet món** (`{components.bottom-sheet}`; expanded: hộp thoại 480): tên món, người, bữa, ngày; `{components.segmented-control}` **Chưa đánh dấu · Đã ăn · Không ăn** (món phát sinh: chỉ Đã ăn, ẩn control); ô lượng có nút − / + (bước 0,5; đơn vị g bước 10) và nhãn đơn vị, dòng phụ "≈ 150 g · 248 kcal · 46 g protein" cập nhật theo lượng; "Đổi món" (bộ chọn Thực phẩm); Cách nấu; Ghi chú; `{components.button-danger-tonal}` "Xoá món" (Hoàn tác 5 giây). Lưu ngay khi đóng `[ASSUMPTION]`; chạy offline.
+
+**S63 Thêm món** (`{components.bottom-sheet}` cao; expanded: hộp thoại 560): `{components.segmented-control}` **Phát sinh hôm nay · Lên thực đơn**. Phát sinh: chọn người (mặc định người đang xem, Cả nhà thì hỏi), bữa (mặc định theo giờ), Thực phẩm, lượng → "Thêm" (lưu là Đã ăn). Lên thực đơn: ngày, bữa, chọn **nhiều người** (chip), danh sách món (thêm nhiều dòng Thực phẩm + lượng, lượng gợi ý = khẩu phần gợi ý) → "Thêm vào thực đơn". Bộ chọn Thực phẩm: ô tìm, ⭐ hay ăn trước, nhóm; "Thực phẩm mới" mở form S64. Menu phụ "Chép từ ngày khác": chọn ngày nguồn, người, bữa → chép các món (trạng thái về Chưa đánh dấu, bỏ món phát sinh) `[ASSUMPTION]`.
+
+**S64 Thực phẩm.** Danh sách `{components.food-row}` trong `{components.grouped-list}` theo nhóm: tên, "1 bát = 150 g · 174 kcal/100 g · P 3 g", ⭐. Ô tìm, `{components.filter-chip}` nhóm, chỉ ⭐. Chủ hộ/Người ghi: thêm (icon + trên thanh trên), sửa, xoá (Hoàn tác; đã xoá vẫn hiện "(đã xoá)" ở món cũ), mục "Thực phẩm đã xoá" khôi phục trong 30 ngày. Form (màn sửa toàn phần; expanded: hộp thoại 560): Tên, Tên ngắn, Đơn vị (gợi ý + gõ), Gram mỗi đơn vị (ẩn khi đơn vị g), Kcal/Protein/Carb/Chất béo trên 100 g, Nhóm (gợi ý + gõ), Khẩu phần gợi ý, ⭐ Hay ăn, Cách mua (**Tự nấu – cần mua** · **Mua sẵn – ăn ngoài**), Ghi chú; dòng phụ "Khẩu phần: 261 kcal". Expanded: bảng có cột sắp xếp được.
+
+**S65 Cá nhân.** Đầu tab: chọn người (`{components.segmented-control}` hoặc chip). Thứ tự các thẻ:
+1. **Mục tiêu** (thẻ `{components.grouped-list}`): ★ "Mục tiêu mỗi ngày 1.600 kcal" (chữ lớn), mục tiêu tuần, TDEE, BMR, BMI + nhãn, protein / chất béo / carb (g), thâm hụt/ngày và /tuần, tốc độ (kg/tuần), ngày dự kiến đạt, số tuần nếu ăn đúng mục tiêu, số tuần tối thiểu khuyến nghị; dòng **Đánh giá** (icon `check_circle` hoặc `warning` + câu của FR-73); chú thích "Công cụ ước tính, không thay thế tư vấn y tế." Nút "Sửa hồ sơ" (S66).
+2. **Cân nặng:** `{components.weight-chart}` (cân thực tế là điểm, đường cân kế hoạch liền, đường mục tiêu đứt; trục ngày; "Xem dạng bảng"); nút "Ghi cân nặng" (sheet: ngày mặc định hôm nay, kg một số lẻ, ghi chú); danh sách lần cân mới nhất trước: ngày, kg, "KH 62,1 kg · đúng hoặc đi trước kế hoạch" / "chậm hơn kế hoạch 0,6 kg"; chạm để sửa, xoá.
+3. **Thâm hụt:** luỹ kế đạt / cần đến hôm nay, ước đã giảm (kg); `{components.chart-frame}` cột thâm hụt theo tuần (đạt so với cần) có "Xem dạng bảng".
+4. **Bảng 7 tuần** `{components.nutrition-week-table}` (FR-77): compact là danh sách thẻ tuần gập được (mỗi thẻ: "Tuần 2 · 20/12–26/12", kế hoạch / thực tế kcal, "Còn dư 1.200 kcal" hoặc "Vượt 300 kcal – cần bù", ngày vượt mục tiêu, thâm hụt đạt / cần, ước giảm, cân KH cuối tuần, cân TB thực tế, protein TB/ngày); medium+ là bảng cuộn ngang với cột đầu ghim; hàng cuối "Cả kế hoạch". Nút ‹ › xem 7 tuần trước / sau.
+- Người chưa có hồ sơ: `{components.empty-state}` "Chưa có hồ sơ" + "Thêm người".
+
+**S66 Form Hồ sơ** (màn sửa toàn phần; expanded: hộp thoại 560). Nhóm **Người:** Tên hiển thị; Gắn với (Thành viên chưa có hồ sơ · "Không dùng app"). Nhóm **Cơ thể:** Giới tính (segmented Nam · Nữ), Tuổi, Chiều cao (cm), Cân nặng bắt đầu (kg), Mức vận động (5 lựa chọn kèm hệ số và một câu mô tả). Nhóm **Kế hoạch:** Ngày bắt đầu, Cân nặng mục tiêu, Thời gian (tuần), Mức calo tối thiểu (để trống = mặc định theo giới tính, hiện mặc định làm gợi ý), Dung sai (%), Protein (g/kg), Chất béo (%). Dưới form, `{components.intake-card}` xem trước ★ mục tiêu và Đánh giá cập nhật khi gõ. Tạo mới: ô `{components.checkbox}` đồng ý (bắt buộc; FR-73; chữ đổi theo "chính mình" / "người khác" / trẻ em "Tôi là cha mẹ hoặc người giám hộ và đồng ý") → "Lưu" cần mạng ("Cần mạng để lập hồ sơ"). Sửa: offline được. Menu ⋮: "Bắt đầu chặng mới từ lần cân gần nhất" (hộp xác nhận); `{components.danger-zone}` "Xoá hồ sơ" (xoá mềm, Hoàn tác) và "Xoá hẳn hồ sơ và dữ liệu" (hộp xác nhận gõ tên; cần mạng; Chủ hộ hoặc chính người đó).
+
+**Thông báo hồ sơ cho người được gắn:** lần đầu một Thành viên mở module khi có hồ sơ gắn với mình do người khác lập: `{components.bottom-sheet}` "Hồ sơ ăn uống của bạn do Minh lập. Cả Hộ thấy cân nặng và thực đơn của bạn." + "Đã hiểu" + "Xem hồ sơ" + (nếu muốn) "Xoá hẳn hồ sơ" `[ASSUMPTION]`; nhớ theo máy.
+
+**S67 Đi chợ.**
+- Đầu tab: `{components.filter-chip}` khoảng (một dòng cuộn ngang): **Tối nay + Sáng·Trưa·Phụ mai** (mặc định) · Tối nay + Sáng mai · Cả ngày hôm nay · Cả ngày mai · Cuối tuần (T7 + CN) · Tuỳ chọn…; dòng phụ ghi khoảng cụ thể "Tối T7 13/12 → Phụ CN 14/12". Tuỳ chọn mở sheet: Từ (ngày + bữa) → Đến (ngày + bữa); khoảng ngược báo lỗi tại chỗ. Ngày gốc: chạm dòng phụ đổi ngày gốc (mặc định hôm nay).
+- `{components.segmented-control}` **Theo nhóm · Theo bữa**.
+- **Theo nhóm:** mục "Cần mua" — mỗi nhóm Thực phẩm một `{components.grouped-list}`; mỗi dòng `{components.shopping-row}`: `{components.checkbox}` Đã mua, tên, tổng lượng ("3 phần · 450 g", "600 g"), dòng phụ phần từng người ("Minh 2 · Lan 1"); dòng đã mua chữ mờ gạch, xuống cuối nhóm `[ASSUMPTION]`. Đầu danh sách: "Đã mua 5/12". Mục **Mua sẵn / ăn ngoài** cuối danh sách, cùng dòng nhưng không có ô Đã mua `[ASSUMPTION — UX-Q39]`.
+- **Theo bữa:** mỗi bữa trong khoảng một thẻ: món, lượng nấu cho cả nhà và phần từng người (như phần nấu theo bữa của file Excel).
+- Thanh dưới cố định: "Gửi danh sách" (`{components.button-tonal}`) và menu ⋮ "Bỏ hết dấu đã mua" (hộp xác nhận).
+- Người xem: thấy dấu, ô Đã mua tắt (không ẩn, có chú thích "Chỉ xem").
+- Khoảng trống: `{components.empty-state}` "Không có món nào cần mua trong khoảng này".
+- **Gửi danh sách** `[ASSUMPTION: định dạng]`: chữ thuần, ví dụ:
+  ```
+  🛒 Đi chợ: Tối T7 13/12 → Phụ CN 14/12
+  Thịt - Cá - Trứng
+  ☐ Ức gà: 3 phần (450 g)
+  ☑ Trứng gà: 4 quả
+  Rau củ
+  ☐ Bông cải xanh: 300 g
+  Mua sẵn / ăn ngoài
+  • Bánh mì: 2 ổ
+  — Gửi từ OurMoney
+  ```
+  Android: bảng chia sẻ của hệ thống (chọn Zalo). Web: Web Share API khi có; không có thì chép vào bộ nhớ tạm + snackbar "Đã chép danh sách — dán vào Zalo". Chạy offline.
+
+**S68 Thực đơn đề xuất từ AI** (màn toàn phần; expanded: hộp thoại rộng 720). Đầu: người, khoảng ngày, ứng dụng AI, giờ đề xuất, chế độ ("Thêm vào thực đơn" / "Thay các món chưa đánh dấu"). `{components.meal-plan-preview}`: mỗi ngày một thẻ: tổng kcal / ★ mục tiêu và protein / mục tiêu kèm `{components.intake-status-tag}` (tính như FR-75 trên thực đơn sau khi áp dụng), các bữa và món; món sẽ bị thay hiện gạch với nhãn "Sẽ thay". Ghi chú của AI (nếu có) trong khung trích. Thanh dưới: "Áp dụng" (chính) · "Bỏ". Thực phẩm/hồ sơ không còn → dòng cảnh báo, chỉ có Bỏ. Người xem không có Áp dụng. Áp dụng chạy offline; sau đó snackbar "Đã thêm 21 món" + "Xem" (mở S61 ngày đầu).
+
+**S42 Đề xuất từ AI** thêm loại thẻ "Thực đơn 3 ngày cho Lan · 21 món" (`{components.proposal-card}`), chạm mở S68; Xác nhận tất cả bỏ qua thẻ thực đơn.
+
+**S69 Nhập Excel Ăn uống** (cùng bố cục, trạng thái và lỗi của S35, §State › Nhập). Bước: (1) "Chọn file .xlsx" (chú thích "File không rời máy bạn"; định dạng: `docs/nutrition-excel-format.md`); (2) **Ghép người:** mỗi người tìm thấy trong file (theo tên sheet) một hàng: tên trong file → bộ chọn "Hồ sơ có sẵn · Hồ sơ mới gắn với <Thành viên> · Hồ sơ mới không gắn ai · Bỏ qua người này"; hồ sơ mới có ô đồng ý như S66; (3) **Xem trước:** Thực phẩm mới / đã có / khác số liệu (lựa chọn "Giữ bản trong app" mặc định · "Cập nhật theo file"), số món mới và đã có theo người, số lần cân, trường hồ sơ đọc được, danh sách dòng lỗi (sheet, hàng, lý do); (4) "Nhập N dòng" → tiến độ → kết quả + "Hoàn tác lần nhập" (cũng ở S70 › Lần nhập). Cần mạng; mất mạng giữa chừng → chạy tiếp được, không trùng.
+
+**S70 Cài đặt Ăn uống** (màn con, `{components.grouped-list}` + `{components.settings-row}`): **Module** — `{components.toggle-switch}` "Bật Ăn uống cho Hộ" (Chủ hộ; bật lần đầu mở **màn đồng ý**: tiêu đề "Dữ liệu sức khoẻ của gia đình", các ý của FR-72, liên kết chính sách bảo mật, "Đồng ý và bật" · "Để sau"; cần mạng); **AI** — "Cho AI đọc và đề xuất thực đơn" (Chủ hộ; tắt khi kết nối AI của Hộ tắt, kèm lối sang S41); **Người** — danh sách hồ sơ (mở S66), "Thêm người"; **Lần nhập** — các lần nhập với "Hoàn tác"; **Hồ sơ đã xoá** — khôi phục trong 30 ngày. Người khác Chủ hộ thấy công tắc chỉ đọc.
+
+**Quyền.** Chủ hộ, Người ghi: mọi thao tác ghi. Người ghi tạm khoá, Người xem: chỉ xem; nút ghi ẩn (như §State), riêng ô Đã mua và icon trạng thái món tắt kèm chú thích để người xem hiểu vì sao `[ASSUMPTION — PRD Q-NUT-2]`.
+
+**Offline.** Đánh dấu, sửa, thêm món, ghi cân, Đã mua, sửa hồ sơ, Thực phẩm: chạy offline, dòng có `{components.pending-pill}`. Bật module, lập hồ sơ (đồng ý), nhập file, xoá hẳn, nhận đề xuất AI: cần mạng ("Cần mạng").
+
+**Định dạng số** (vi; en dùng dấu ngược lại): kcal số nguyên có dấu chấm nghìn "1.250 kcal"; gram số nguyên "96 g"; kg một số lẻ "68,4 kg" (bảng tuần hai số lẻ "≈ 0,35 kg"); lượng món tối đa một số lẻ, 0,5 hiện "½" khi đơn vị không phải g; ngày "T7 13/12". Formatter tạo một lần (docs/riverpod-guide.md).
+
+**Riêng tư và an toàn.** Mọi màn có mục tiêu hoặc đánh giá ghi "Công cụ ước tính, không thay thế tư vấn y tế." Không gửi tên món, lượng, kcal, cân nặng vào Analytics, log, báo lỗi (AD-35). Không có thông báo đẩy ở P1.
+
+**Cỡ màn.** Compact: một cột, thẻ người cuộn ngang. Medium (Galaxy Fold mở, iPad dọc): nội dung tối đa 680 ở giữa như các màn khác; thẻ người thành lưới 2 cột; S64 và bảng tuần dạng bảng. Expanded (iPad ngang, máy tính): S61 hai cột (thẻ người và tuần bên trái 360, bữa bên phải); S65 hai cột (Mục tiêu + Cân nặng | Thâm hụt + Bảng 7 tuần); S67 hai cột (danh sách | Theo bữa); sheet thành hộp thoại. Galaxy Fold gập (≈ 280–320dp) và 320 px chữ 200%: không tràn (`layout_stress_test`), dòng món xuống hai dòng, số kcal không bị cắt.
 
 ## Đăng nhập và tài khoản
 
@@ -904,6 +1004,7 @@ Cả dọc và ngang; lớp đổi theo bề rộng hiện tại, trạng thái 
 | Web điện thoại (Android Chrome, Safari iPhone) | Ngang bằng §9.1 **trừ widget**; ghi từ Mẫu ≤ 3 thao tác (FR-16, FR-21); cài PWA; khoá PIN, sinh trắc qua WebAuthn khi có; nhắc ở mức cố gắng. |
 | **Khả năng tiếp cận trên bản web** | `[ASSUMPTION — UX-Q19, ghi chú cho kiến trúc]` (1) Cây semantics của Flutter web **bật ngay khi khởi động**, không cần người dùng VoiceOver/TalkBack tìm nút "Enable accessibility". (2) Safari iPhone không chuyển cỡ chữ hệ thống (Dynamic Type) cho trang web: phóng to chữ trên web dựa vào zoom trình duyệt (Safari "aA", Ctrl/Cmd +) tới 200%, bố cục reflow tới 320 CSS px. (3) Cài đặt "Cỡ chữ" trong app (Cài đặt › Hiển thị, 100–200%, mọi nền tảng; trên app native mặc định theo cỡ chữ hệ thống) để đạt NFR-11 trên iPhone web — Vương chốt 25/11/2026, đã thêm vào PRD NFR-11 (đóng phần (b) của UX-Q19). (4) Chế độ màu cưỡng bức / tương phản cao của hệ điều hành trên desktop không áp được cho nội dung vẽ bằng canvas: giới hạn đã biết. |
 | Giới hạn Safari iPhone | Dữ liệu có thể bị xoá sau 7 ngày không mở nếu chưa thêm vào màn hình chính; thông báo/nhắc chỉ khi đã thêm và iOS ≥ 16.4; không có widget (addendum §10). UX bù bằng S5, cảnh báo chưa đồng bộ lâu (§Đồng bộ) và HV-13. |
+| Ăn uống | Cùng ba lớp cửa sổ; bố cục từng lớp ở §Ăn uống › Cỡ màn. Galaxy Fold mở = medium, gập = compact; iPad dọc = medium, ngang = expanded. Gửi danh sách: bảng chia sẻ Android, Web Share API hoặc chép vào bộ nhớ tạm trên web. |
 | Web máy tính | Phục vụ đối chiếu (UJ-3): bảng, nhiều bộ lọc, thẻ tóm tắt theo Tài khoản tiền; chạy độc lập, không cần điện thoại (FR-21). |
 | iOS app | P3 — ngoài spine này. |
 
@@ -943,6 +1044,10 @@ Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến 
 30. **UX-Q30 — Đám tiệc trên Home:** có thẻ "Đám tiệc sắp tới" khi còn ≤ 30 ngày không (tạm: không, giữ Home gọn).
 31. **UX-Q31 — Dải giá mới trên S24:** chỉ Chủ hộ thấy và bỏ qua được (tạm), hay không có dải, chỉ có ở S23/S52?
 32. **UX-Q32 — Icon Tài khoản vàng:** Material Symbols Rounded `toll` (tạm) hay icon khác; Material Symbols không có thỏi vàng.
+33. **UX-Q36 — Lối vào Ăn uống:** mục trong hub "Hộ và Cài đặt" + thẻ Home (tạm), hay một ô riêng ở thanh dưới khi module bật (đổi khung 5 ô đã chốt). (UX-Q33…UX-Q35 do các nhánh tài liệu khác dùng.)
+34. **UX-Q37 — Tab trong module Ăn uống:** `primary-tabs` Hôm nay · Đi chợ · Cá nhân (tạm, như S49 và Báo cáo) hay `segmented-control`.
+35. **UX-Q38 — Vị trí thẻ "Hôm nay ăn gì" trên Home:** ngay sau Period card (tạm) hay cuối Home; giờ đổi bữa kế tiếp (10:00 / 14:00 / 17:00, tạm).
+36. **UX-Q39 — Mục "Mua sẵn / ăn ngoài" ở Đi chợ:** hiện riêng cuối danh sách, không có ô Đã mua (tạm, như file Excel) hay bỏ hẳn (= PRD Q-NUT-3).
 
 ## Sổ giả định
 
@@ -992,3 +1097,4 @@ Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến 
 | Ghi nhanh ba ô và Sổ tối (Story 4.20, Sprint Change Proposal 10/12/2026): nhãn tiếng Anh ô "Expense", "Income", "Transfer"; glyph Symbols weight 400 trên vòng màu; chỉ khối `day-group` đổi nền ở chế độ tối, các thẻ khác chưa (DESIGN O-12); không thêm đường kẻ dưới tiêu đề ngày | §IA › Home, Component Patterns | Vương | sau Story 4.20 trên bản dev | Không |
 | Màu icon Danh mục (Story 4.21): biểu đồ không đổi theo màu icon (UX-Q28); Rules chỉ nhận ba giá trị `by_category`, `by_kind`, `mono`; họ màu của vài icon khác nhóm picker (baby → indigo, receipt → teal, sparkle và scissors → pink); Danh mục Chi có icon họ green vẽ slate | DESIGN Colors › Màu icon Danh mục | Vương | review Story 4.21 | Không |
 | Calm Layers (Epic 19, Sprint Change Proposal 11/12/2026): Xoá tài khoản vào nhóm "Vùng nguy hiểm" cuối S34; Rời Hộ, Xoá Hộ giữ ở S21 (không dời sang Cài đặt Hộ như bản web của mockup); S12 thứ tự tiêu điểm Sao chép → nội dung → Xoá → Sửa; `segmented-control` đổi đoạn bằng ←/→; hero S24 chạm mở biểu đồ như hàng tóm tắt cũ; giới hạn tương phản núm / rãnh và ô nhập / thẻ (DESIGN O-14) | §Component Patterns, §IA, DESIGN Colors | Vương | khi duyệt Story 19.2–19.5 | Không |
+| Ăn uống (Epic 21–23, Sprint Change Proposal 13/12/2026): lối vào hub + thẻ Home (UX-Q36, UX-Q38), `primary-tabs` (UX-Q37), mục Mua sẵn / ăn ngoài (UX-Q39); vòng chạm icon trạng thái món; S62 lưu khi đóng; chép thực đơn một ngày; dòng đã mua xuống cuối nhóm; định dạng chữ Gửi danh sách; thông báo một lần cho người được gắn hồ sơ; Người xem thấy ô tắt kèm chú thích | §Ăn uống | Vương | khi làm màn đó (Epic 21–23) | Không |
