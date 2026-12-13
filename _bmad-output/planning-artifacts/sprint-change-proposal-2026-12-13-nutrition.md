@@ -3,7 +3,7 @@
 - **Ngày:** 13/12/2026
 - **Người yêu cầu:** Vuong (chủ sản phẩm)
 - **Chế độ duyệt:** Batch, không tương tác (bmad-correct-course, headless)
-- **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml, AGENTS.md và `docs/nutrition-excel-format.md` trên nhánh `docs/nutrition-plan`. Ba quyết định Vuong đưa ngày 13/12/2026 (§1) coi là đã duyệt; mọi điều khác mang `[ASSUMPTION]` và nằm ở §6, chờ Vuong (không chặn pipeline).
+- **Trạng thái:** Vuong chốt thêm Q-NUT-2 và Q-NUT-6 ngày 13/12/2026 (§7, đã áp dụng). Đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml, AGENTS.md và `docs/nutrition-excel-format.md` trên nhánh `docs/nutrition-plan`. Ba quyết định Vuong đưa ngày 13/12/2026 (§1) coi là đã duyệt; mọi điều khác mang `[ASSUMPTION]` và nằm ở §6, chờ Vuong (không chặn pipeline).
 - **Phân loại:** Moderate–Major — module mới thêm FR-72…FR-79, UJ-8, CR-12, AD-35, AD-36, S61–S70, UX-DR510–UX-DR530 và ba epic (21, 22, 23; 17 story). Không đổi phạm vi epic nào khác; đổi thứ tự: Story 9.5 và Epic 20 lùi sau Epic 23.
 
 ### Đánh số
@@ -187,11 +187,11 @@ Mọi mục dưới đây là `[ASSUMPTION]`, đã ghi tại chỗ trong tài li
 2. **Tab trong module (UX-Q37):** `primary-tabs` Hôm nay · Đi chợ · Cá nhân.
 3. **Thẻ Home (UX-Q38):** ngay sau Period card; bữa kế tiếp đổi lúc 10:00 / 14:00 / 17:00.
 4. **Mục tiêu tuần (Q-NUT-1):** ★ × 7 (đã áp mức tối thiểu), khác cột "Tối đa / tuần" của file Excel = (TDEE − thâm hụt/ngày) × 7; chỉ khác khi chạm mức tối thiểu.
-5. **Người xem (Q-NUT-2):** không tự đánh dấu món hay ghi cân của chính mình; ô và icon tắt kèm chú thích "Chỉ xem".
+5. ~~**Người xem (Q-NUT-2)**~~ — **Đã quyết (Vuong chốt 13/12/2026, ngược với đề xuất, §7).** Còn `[ASSUMPTION]`: Người ghi tạm khoá như Người xem; Người xem không sửa mục tiêu của mình, không đánh dấu "Đã mua"; xoá, khôi phục được món phát sinh của mình.
 6. **Đi chợ, cột "🛒 Đi chợ?" (Q-NUT-3, UX-Q39):** Không → Thực phẩm "Mua sẵn – ăn ngoài", hiện ở mục riêng cuối danh sách (như file Excel), không ô Đã mua; Có/trống → "Tự nấu – cần mua". Cột P–T (SL theo người, Loại, Hạng mua, Hạng ngoài) là công thức, không nhập; thứ tự trong nhóm theo `sort_order` rồi tên.
 7. **Nhập lại (Q-NUT-4):** dòng thực đơn và lần cân đã có giữ bản trong app; Thực phẩm khác số liệu mặc định "Giữ bản trong app"; hoàn tác không gỡ cập nhật Thực phẩm; Người ghi được nhập; không xuất Excel Ăn uống ở P1.
 8. **Công tắc AI riêng (Q-NUT-5):** "Cho AI đọc và đề xuất thực đơn" của Chủ hộ, mặc định tắt, cần cả kết nối AI của Hộ; phạm vi OAuth dùng lại `ledger:read`, `ledger:propose`; đề xuất 1–7 ngày, từ hôm nay tới +30 ngày, tối đa 60 món; `list_meal_plan` ≤ 31 ngày, ≤ 2.000 món.
-9. **Rời Hộ, xoá tài khoản (Q-NUT-6):** xoá hẳn hồ sơ gắn người đó cùng thực đơn và nhật ký cân; hồ sơ không gắn ai giữ nguyên.
+9. ~~**Rời Hộ, xoá tài khoản (Q-NUT-6)**~~ — **Đã quyết (Vuong chốt 13/12/2026, như đề xuất, §7):** xoá hẳn hồ sơ gắn người đó cùng thực đơn và nhật ký cân; hồ sơ không gắn ai giữ nguyên.
 10. **Pháp lý (Q-NUT-7):** câu chữ màn đồng ý, đoạn chính sách bảo mật; người lập hồ sơ xác nhận thay người được lập (không đòi từng người lớn tự đồng ý trong app); cha mẹ xác nhận cho trẻ em. Cần xem pháp lý trước beta công khai.
 11. **Giới hạn và khoảng hợp lệ:** tối đa 10 hồ sơ mỗi Hộ, một hồ sơ mỗi Thành viên; tuổi 10–100, chiều cao 100–250 cm, cân 20–300 kg, số tuần 1–104, dung sai 0–50%, protein 0,5–3 g/kg, chất béo 10–50%, mức tối thiểu 800–3.000, lượng > 0 và ≤ 10.000, kcal/100 g 0–900, P/C/F 0–100.
 12. **Nhãn BMI** theo ngưỡng của file Excel (18,5 / 23 / 25 / 30). Hồ sơ không giảm cân: ★ = max(TDEE, mức tối thiểu), không đường cân kế hoạch.
@@ -203,4 +203,11 @@ Mọi mục dưới đây là `[ASSUMPTION]`, đã ghi tại chỗ trong tài li
 18. **Vector test** viết tay từ công thức PRD (pipeline không mở file thật); Vuong tự so với file thật sau Epic 21.
 19. **Thứ tự** 16 → 21 → 22 → 23 → 9.5 → 20 (Vuong quyết); ước khoảng 2 ngày pipeline.
 
-**Chưa quyết được trong bản này (cần Vuong):** Q-NUT-2 (Người xem tự đánh dấu cho mình), Q-NUT-6 (giữ hay xoá hồ sơ người rời Hộ) và Q-NUT-7 (câu chữ pháp lý) ảnh hưởng quyền và dữ liệu thật, nên nên chốt trước khi Epic 21 chạy tới Story 21.2–21.4 nếu muốn khác mặc định.
+**Chưa quyết được trong bản này (cần Vuong):** Q-NUT-7 (câu chữ pháp lý), trước beta công khai; không chặn Epic 21.
+
+## 7. Quyết định của Vuong 13/12/2026 (bổ sung)
+
+1. **Q-NUT-2 — Người xem tự ghi cho mình (ngược với đề xuất tạm "chỉ xem").** Người xem được đánh dấu Đã ăn / Không ăn, đổi lượng các món của mình, thêm món phát sinh cho mình và ghi cân nặng của mình, **chỉ trên hồ sơ gắn với membership của chính họ**. Họ vẫn không sửa thực đơn của người khác, hồ sơ và mục tiêu (kể cả của mình `[ASSUMPTION]`), Thực phẩm, dấu "Đã mua" `[ASSUMPTION]`, và không áp dụng đề xuất AI. Người ghi tạm khoá như Người xem `[ASSUMPTION]`. Xoá, khôi phục món phát sinh của mình `[ASSUMPTION]`.
+   - **Đã sửa:** PRD FR-72 (Quyền, đoạn "Tự ghi cho mình"), FR-73, FR-76 (Đã mua), FR-77 (Nhật ký cân), §12, §13; spine AD-35 (Rules: ngoại lệ tự ghi kiểm `nutrition_profiles/{profile_id}.membership_id == members/{uid}.membership_id`, chỉ đổi `status`, `quantity`; tạo chỉ món phát sinh; lần cân của mình), AD-36 (Prevents); EXPERIENCE §Ăn uống (nút +, S62, S63, Cân nặng, Đi chợ, Quyền, S68, Sổ giả định); epics FR-72, UX-DR522, UX-DR527, quyết định Epic 21, Story 21.2 (Rules và test cho mọi ca được / bị từ chối), 21.4, 21.8, 22.2, 22.3, 23.3.
+2. **Q-NUT-6 — như đề xuất.** Thành viên được gắn rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản thì hồ sơ của họ cùng thực đơn và nhật ký cân bị xoá hẳn. **Đã sửa:** PRD FR-72, §12, §13; spine AD-35; epics FR-72, Story 23.4 (bỏ `[ASSUMPTION]`, ghi "Vuong chốt 13/12/2026").
+3. **Q-NUT-7** (câu chữ pháp lý) giữ `[ASSUMPTION]`.

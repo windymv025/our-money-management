@@ -479,8 +479,8 @@ FR-66 [P1] Tài khoản vàng: Chủ hộ tạo, sửa, ẩn, xoá, khôi phục
 FR-67 [P1] Giá quy đổi và giá trị của vàng: mỗi Loại vàng có giá quy đổi hiện hành (Tiền chính cho 1 đơn vị) cạnh tỷ giá Tiền tệ phụ; giá trị Tài khoản vàng và Quỹ riêng bằng vàng = số lượng × giá hiện hành lúc xem (khác có chủ đích với FR-11), dùng ở Tài khoản tiền, tổng tài sản, tài sản ròng; giá thị trường của vàng là giá mua vào, biểu đồ tài sản ròng theo giá hôm nay cho mọi điểm (Vuong xác nhận 08/12, Q-GOLD-2, Q-GOLD-3); Giao dịch vàng lưu giá quy đổi riêng, báo cáo Thu/Chi, Ngân sách, Đám tiệc quy đổi theo giá đã lưu; đổi giá không đổi Giao dịch cũ.
 FR-68 [P1] Cập nhật giá vàng và tỷ giá tự động: hàm máy chủ lấy giá vàng (SJC + một nơi bán dự phòng) và tỷ giá (Vietcombank + ExchangeRate-API dự phòng) từ nguồn công khai mỗi giờ 07:00–22:00, mỗi nguồn chỉ bật sau khi kiểm điều khoản hoặc xin được phép, nhập tay luôn dùng được (Vuong xác nhận 08/12, Q-GOLD-1); giá là gợi ý kèm giờ và nguồn; Chủ hộ "Áp dụng" từng giá hoặc nhiều giá (sheet Cập nhật giá), hoặc bật "Tự áp dụng giá thị trường" (mặc định tắt); Thành viên khác dùng giá thị trường cho riêng một Giao dịch; giá > 24 giờ ghi "có thể đã cũ", > 72 giờ không tự áp dụng; offline dùng giá cuối; Giao dịch cũ không đổi.
   - NFR riêng: giá mới tới app ≤ 2 giờ trong khung giờ cập nhật [ASSUMPTION]; không dữ liệu người dùng tới nguồn giá; test không gọi nguồn thật.
-FR-72 [P1] Bật Ăn uống cho Hộ và đồng ý: Chủ hộ bật/tắt module Ăn uống (mặc định tắt); bật lần đầu qua màn đồng ý dữ liệu sức khoẻ (cả Hộ thấy; chỉ lập hồ sơ cho người đã đồng ý), lưu bằng chứng, cần mạng; tắt chỉ ẩn lối vào. Lối vào: mục "Ăn uống" trong hub Hộ và Cài đặt + thẻ "Hôm nay ăn gì" ở Home [ASSUMPTION]; ba tab Hôm nay · Đi chợ · Cá nhân. Chủ hộ, Người ghi sửa mọi dữ liệu Ăn uống; Người xem, Người ghi tạm khoá chỉ xem [ASSUMPTION — Q-NUT-2]. Mọi dữ liệu Ăn uống thuộc phần chung của Hộ (Vuong 13/12). Offline như ghi sổ, trừ bật module, lập hồ sơ, nhập file, xoá hẳn, AI.
-  - Xoá hẳn một hồ sơ (Chủ hộ hoặc chính người đó) xoá cả thực đơn và nhật ký cân; người được gắn rời Hộ hoặc xoá tài khoản → hồ sơ của họ bị xoá hẳn [ASSUMPTION — Q-NUT-6].
+FR-72 [P1] Bật Ăn uống cho Hộ và đồng ý: Chủ hộ bật/tắt module Ăn uống (mặc định tắt); bật lần đầu qua màn đồng ý dữ liệu sức khoẻ (cả Hộ thấy; chỉ lập hồ sơ cho người đã đồng ý), lưu bằng chứng, cần mạng; tắt chỉ ẩn lối vào. Lối vào: mục "Ăn uống" trong hub Hộ và Cài đặt + thẻ "Hôm nay ăn gì" ở Home [ASSUMPTION]; ba tab Hôm nay · Đi chợ · Cá nhân. Chủ hộ, Người ghi sửa mọi dữ liệu Ăn uống; Người xem, Người ghi tạm khoá [ASSUMPTION: như Người xem] chỉ tự ghi trên hồ sơ gắn với chính mình — trạng thái và lượng món của mình, món phát sinh cho mình, lần cân của mình (Vuong chốt 13/12/2026, Q-NUT-2); không sửa thực đơn người khác, hồ sơ và mục tiêu (kể cả của mình [ASSUMPTION]), Thực phẩm, dấu Đã mua [ASSUMPTION], không áp dụng đề xuất AI. Mọi dữ liệu Ăn uống thuộc phần chung của Hộ (Vuong 13/12). Offline như ghi sổ, trừ bật module, lập hồ sơ, nhập file, xoá hẳn, AI.
+  - Xoá hẳn một hồ sơ (Chủ hộ hoặc chính người đó) xoá cả thực đơn và nhật ký cân; người được gắn rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản → hồ sơ của họ cùng thực đơn và nhật ký cân bị xoá hẳn (Vuong chốt 13/12/2026, Q-NUT-6).
 FR-73 [P1] Hồ sơ ăn uống và mục tiêu: hồ sơ cho một Thành viên hoặc một người không dùng app (tối đa 10 mỗi Hộ, một mỗi Thành viên [ASSUMPTION]); xác nhận đồng ý khi lập (cần mạng); các trường giới tính, tuổi, chiều cao, cân bắt đầu, mức vận động (1,2 / 1,375 / 1,55 / 1,725 / 1,9), ngày bắt đầu, cân mục tiêu, số tuần, mức tối thiểu (mặc định Nữ 1.200 / Nam 1.500), dung sai %, protein g/kg, chất béo %.
   - App tính, không lưu, khớp file Excel: BMR Mifflin-St Jeor, TDEE, BMI, tổng thâm hụt (kg × 7.700), thâm hụt/ngày và /tuần, ★ mục tiêu ngày = max(TDEE − thâm hụt/ngày, mức tối thiểu), mục tiêu tuần, thâm hụt áp dụng, số tuần nếu ăn đúng, số tuần tối thiểu, protein/chất béo/carb, đánh giá kế hoạch (năm câu theo thứ tự). "Công cụ ước tính, không thay thế tư vấn y tế."
 FR-74 [P1] Thực phẩm: danh sách chung của Hộ (tên, tên ngắn, đơn vị, gram mỗi đơn vị, kcal/P/C/F trên 100 g, nhóm, khẩu phần gợi ý, ⭐, thứ tự, cách mua Tự nấu / Mua sẵn, ghi chú); tìm, lọc nhóm; xoá mềm, món cũ vẫn tính; không có bộ mặc định [ASSUMPTION].
@@ -1755,12 +1755,12 @@ UX-DR518: **S66 Form Hồ sơ** — nhóm Người · Cơ thể · Kế hoạch;
 UX-DR519: **S65 Cá nhân › Mục tiêu** — ★ mục tiêu ngày lớn, tuần, TDEE, BMR, BMI + nhãn, macro, thâm hụt, tốc độ, ngày dự kiến, số tuần, số tuần tối thiểu, Đánh giá (icon + câu), chú thích y tế. FR-73. (EXPERIENCE §Ăn uống › S65)
 UX-DR520: **`weight-chart` và nhật ký cân** — điểm thực tế `primary`, đường kế hoạch liền và mục tiêu đứt cùng `chart-line`, "Xem dạng bảng"; "Ghi cân nặng" (sheet), danh sách lần cân với "KH x kg · đúng hoặc đi trước / chậm hơn" `[ASSUMPTION]`; `CustomPainter` trong `RepaintBoundary`. FR-77. (DESIGN weight-chart)
 UX-DR521: **Thâm hụt và `nutrition-week-table`** — luỹ kế đạt / cần, ước giảm, cột thâm hụt theo tuần trong `chart-frame`; bảng 7 tuần: thẻ gập trên compact, bảng cột đầu ghim từ medium, hàng "Cả kế hoạch", ‹ › đổi 7 tuần. FR-77. (DESIGN nutrition-week-table)
-UX-DR522: **S67 Đi chợ** — `filter-chip` khoảng (sáu lựa chọn) + dòng khoảng cụ thể, đổi ngày gốc; Theo nhóm · Theo bữa; `shopping-row` có `checkbox` Đã mua, tổng lượng, phần từng người; "Đã mua 5/12"; mục Mua sẵn / ăn ngoài không ô `[ASSUMPTION — UX-Q39]`; ⋮ "Bỏ hết dấu đã mua"; Người xem ô tắt kèm "Chỉ xem". FR-76. (EXPERIENCE §Ăn uống › S67)
+UX-DR522: **S67 Đi chợ** — `filter-chip` khoảng (sáu lựa chọn) + dòng khoảng cụ thể, đổi ngày gốc; Theo nhóm · Theo bữa; `shopping-row` có `checkbox` Đã mua, tổng lượng, phần từng người; "Đã mua 5/12"; mục Mua sẵn / ăn ngoài không ô `[ASSUMPTION — UX-Q39]`; ⋮ "Bỏ hết dấu đã mua"; Người xem, Người ghi tạm khoá ô tắt kèm "Chỉ xem" `[ASSUMPTION]`. FR-76. (EXPERIENCE §Ăn uống › S67)
 UX-DR523: **Gửi danh sách** — chữ thuần (tiêu đề khoảng, nhóm, ☐/☑, mục Mua sẵn, "— Gửi từ OurMoney") `[ASSUMPTION]`; Android bảng chia sẻ hệ thống; web Web Share API, không có thì chép + snackbar "Đã chép danh sách — dán vào Zalo"; offline. FR-76. (EXPERIENCE §Ăn uống › S67)
 UX-DR524: **S69 Nhập Excel Ăn uống** — bố cục, trạng thái, lỗi của S35; chọn file → ghép người (hồ sơ có sẵn · mới gắn Thành viên · mới không gắn ai · bỏ qua) + đồng ý → xem trước (Thực phẩm mới/đã có/khác số liệu với lựa chọn Giữ / Cập nhật, món mới/đã có theo người, lần cân, lỗi theo sheet/hàng) → nhập → Hoàn tác; cần mạng. FR-78. (EXPERIENCE §Ăn uống › S69)
 UX-DR525: **S70 Cài đặt Ăn uống và màn đồng ý** — công tắc "Bật Ăn uống cho Hộ" (Chủ hộ) mở màn "Dữ liệu sức khoẻ của gia đình" (Đồng ý và bật · Để sau; cần mạng); "Cho AI đọc và đề xuất thực đơn"; danh sách hồ sơ; Lần nhập; Hồ sơ đã xoá; người khác chỉ đọc. FR-72, FR-79, CR-12. (EXPERIENCE §Ăn uống › S70)
 UX-DR526: **S68 Thực đơn đề xuất từ AI** — `meal-plan-preview` mỗi ngày (tổng / ★, protein / mục tiêu, `intake-status-tag`, món "Sẽ thay"), ghi chú AI, Áp dụng · Bỏ; Thực phẩm/hồ sơ không còn → chỉ Bỏ; thẻ ở S42 và dải ở S61. FR-79. (EXPERIENCE §Ăn uống › S68)
-UX-DR527: **Trạng thái Ăn uống** — trống (module, ngày, bữa, khoảng đi chợ, hồ sơ), "Cần mạng" (bật, lập hồ sơ, nhập, xoá hẳn), chờ đồng bộ (`pending-pill`), quyền (nút ghi ẩn; ô Đã mua và icon trạng thái tắt kèm chú thích với Người xem `[ASSUMPTION]`), Thực phẩm "(đã xoá)". FR-72, FR-75. (EXPERIENCE §Ăn uống › Quyền, Offline)
+UX-DR527: **Trạng thái Ăn uống** — trống (module, ngày, bữa, khoảng đi chợ, hồ sơ), "Cần mạng" (bật, lập hồ sơ, nhập, xoá hẳn), chờ đồng bộ (`pending-pill`), quyền (nút ghi ẩn; Người xem, Người ghi tạm khoá tự ghi trạng thái, lượng, món phát sinh và cân của hồ sơ gắn với mình — Q-NUT-2, Vuong chốt 13/12/2026; icon món người khác tắt kèm "Chỉ sửa được món của bạn"; ô Đã mua tắt kèm "Chỉ xem" `[ASSUMPTION]`), Thực phẩm "(đã xoá)". FR-72, FR-75. (EXPERIENCE §Ăn uống › Quyền, Offline)
 UX-DR528: **Định dạng số và tiếp cận** — "1.250 kcal", "96 g", "68,4 kg" (vi; en ngược dấu), lượng "½" khi không phải g, ngày "T7 13/12"; formatter tạo một lần; mọi icon trạng thái có nhãn semantics ("Đã ăn", "Không ăn"); biểu đồ có "Xem dạng bảng"; 320 px chữ 200% không tràn. NFR-11. (EXPERIENCE §Ăn uống › Định dạng số, Cỡ màn)
 UX-DR529: **An toàn và riêng tư** — "Công cụ ước tính, không thay thế tư vấn y tế." ở mọi màn có mục tiêu hoặc đánh giá; không dữ liệu Ăn uống trong Analytics, log, báo lỗi; không thông báo đẩy ở P1. FR-72, FR-73, CR-12. (EXPERIENCE §Ăn uống › Riêng tư và an toàn)
 UX-DR530: **`meals-today-card` trên Home** — khi module bật và có hồ sơ: ngay sau Period card `[ASSUMPTION — UX-Q38]`, bữa kế tiếp theo giờ (10:00 / 14:00 / 17:00) và món, mỗi người "1.250 / 1.600 kcal" + `intake-status-tag`; chạm mở S61; responsive: compact và medium (Galaxy Fold) một cột, expanded ở cột của Home hai cột. FR-72, FR-75. (DESIGN meals-today-card)
@@ -6128,7 +6128,7 @@ So that cả app nhìn như một, sạch và cao cấp, ở mọi kích thướ
 
 Module **Ăn uống** thay file Excel kế hoạch ăn uống của gia đình chủ sản phẩm: hồ sơ và mục tiêu kcal từng người (đúng công thức file Excel), danh sách Thực phẩm, thực đơn theo người, ngày và bữa, đánh dấu đã ăn, và nhập chính file đó để dùng ngay. Yêu cầu của chủ sản phẩm, 13/12/2026 (sprint-change-proposal-2026-12-13-nutrition.md). Chỉ có ở OurMoney, không theo Money Manager. Chạy ngay sau Epic 16, trước Story 9.5 và Epic 20.
 
-**Quyết định của Vuong (13/12/2026):** (1) ba epic Ăn uống chạy ngay sau Epic 16, trước Story 9.5 và Epic 20; (2) thực đơn AI đi qua MCP + claude.ai (Epic 23), app không gọi mô hình AI, không API key; (3) cả Hộ thấy thực đơn, kcal, mục tiêu và cân nặng của mọi người; quyền sửa theo Vai trò; dữ liệu sức khoẻ có bước đồng ý riêng khi bật module và khi lập hồ sơ; Analytics, log, báo lỗi không mang tên món, cân nặng, kcal hay ghi chú. "Gia đình" là Hộ sẵn có (Lời mời link/mã, Vai trò, đăng nhập nhiều máy): "sửa" = Chủ hộ, Người ghi; "chỉ xem" = Người xem, Người ghi tạm khoá. Không có hệ thống mời thứ hai.
+**Quyết định của Vuong (13/12/2026):** (1) ba epic Ăn uống chạy ngay sau Epic 16, trước Story 9.5 và Epic 20; (2) thực đơn AI đi qua MCP + claude.ai (Epic 23), app không gọi mô hình AI, không API key; (3) cả Hộ thấy thực đơn, kcal, mục tiêu và cân nặng của mọi người; quyền sửa theo Vai trò; dữ liệu sức khoẻ có bước đồng ý riêng khi bật module và khi lập hồ sơ; Analytics, log, báo lỗi không mang tên món, cân nặng, kcal hay ghi chú. "Gia đình" là Hộ sẵn có (Lời mời link/mã, Vai trò, đăng nhập nhiều máy): "sửa" = Chủ hộ, Người ghi; "chỉ xem" = Người xem, Người ghi tạm khoá. Không có hệ thống mời thứ hai. (4) **Bổ sung 13/12/2026:** Người xem (và Người ghi tạm khoá [ASSUMPTION]) tự ghi được trên hồ sơ gắn với chính mình: trạng thái và lượng món, món phát sinh, lần cân (Q-NUT-2); người rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản thì hồ sơ gắn với họ bị xoá hẳn (Q-NUT-6).
 
 **FRs:** FR-72, FR-73, FR-74, FR-75, FR-78 · **UJ:** UJ-8 (bước 1–3) · **CR:** CR-12 · **NFR:** NFR riêng của Ăn uống (PRD §4.19), NFR-1, NFR-2, NFR-11 · **Kiến trúc:** AD-1, AD-5, AD-6, AD-7, AD-11, AD-12, AD-15, AD-21, AD-24, AD-25, AD-35 · **UX-DR:** UX-DR510–UX-DR519, UX-DR524, UX-DR525, UX-DR527–UX-DR530; component `meals-today-card`, `intake-card`, `intake-status-tag`, `meal-item-row`, `food-row`, `primary-tabs`, `grouped-list`, `segmented-control`, `budget-bar`, `empty-state`, `pending-pill`, `danger-zone`
 
@@ -6190,7 +6190,7 @@ So that cả nhà cùng dùng một thực đơn mà không ai vượt quyền.
 
 **Given** `firestore.rules`
 **When** chạy `test/rules/` trên Emulator
-**Then** có test cho từng điều kiện: Thành viên còn hiệu lực đọc năm collection và `settings/nutrition`; Chủ hộ, Người ghi tạo, sửa, xoá, khôi phục được năm collection; Người xem, Người ghi tạm khoá, người ngoài Hộ, Thành viên đã rời bị từ chối; sai kiểu, quá độ dài, enum lạ, số ngoài khoảng của AD-35, `unplanned == true` mà `status != 'eaten'`, `profile_id`/`food_id` không phải chuỗi ≤ 36, thiếu hoặc đổi trường bất biến, `server_updated_at != request.time` bị từ chối; tạo `nutrition_profiles` thiếu `consent_id` hoặc trỏ tới `consents` không tồn tại bị từ chối; `settings/nutrition` chỉ Chủ hộ ghi, `enabled: true` cần `consent_id` tồn tại (AD-6, AD-12, AD-35)
+**Then** có test cho từng điều kiện: Thành viên còn hiệu lực đọc năm collection và `settings/nutrition`; Chủ hộ, Người ghi tạo, sửa, xoá, khôi phục được năm collection; người ngoài Hộ, Thành viên đã rời bị từ chối; **tự ghi của Người xem và Người ghi tạm khoá** (Q-NUT-2, AD-35) — được: `update` `status` và `quantity` của món thuộc hồ sơ có `membership_id` là của mình, `create` món phát sinh (`unplanned: true`, `status: eaten`, `origin: manual`) cho hồ sơ đó, `delete`/`restore` món phát sinh của mình, `create`/`update`/`delete`/`restore` lần cân của hồ sơ đó; bị từ chối: món hay lần cân của hồ sơ người khác, món của hồ sơ không gắn ai, hồ sơ gắn membership cũ của chính họ (đã rời rồi vào lại), đổi `food_id`, `occurred_on`, `meal`, `cooking`, `note`, `profile_id` trên món của mình, tạo món kế hoạch (`unplanned: false`), xoá món kế hoạch, mọi ghi vào `nutrition_profiles` (kể cả hồ sơ của mình), `nutrition_foods`, `nutrition_shopping_ticks`, `settings/nutrition`; Người xem không gắn hồ sơ nào bị từ chối mọi ghi; sai kiểu, quá độ dài, enum lạ, số ngoài khoảng của AD-35, `unplanned == true` mà `status != 'eaten'`, `profile_id`/`food_id` không phải chuỗi ≤ 36, thiếu hoặc đổi trường bất biến, `server_updated_at != request.time` bị từ chối; tạo `nutrition_profiles` thiếu `consent_id` hoặc trỏ tới `consents` không tồn tại bị từ chối; `settings/nutrition` chỉ Chủ hộ ghi, `enabled: true` cần `consent_id` tồn tại (AD-6, AD-12, AD-35)
 
 **Given** `deleteHousehold`
 **When** chạy test Command sẵn có trên Emulator
@@ -6238,7 +6238,7 @@ So that cả nhà có cùng con số với file Excel mà không phải tự tí
 
 **Given** một hồ sơ đã có
 **When** sửa ở S66 (kể cả offline), chọn "Bắt đầu chặng mới từ lần cân gần nhất" (hộp xác nhận; chỉ khi đã có lần cân — Story 22.3), hoặc xoá mềm hồ sơ (`DangerZone`, Hoàn tác, khôi phục ở S70 trong 30 ngày)
-**Then** sửa ghi qua `NutritionWriter` và mọi máy thấy mục tiêu mới; chặng mới đặt ngày bắt đầu và cân bắt đầu theo lần cân mới nhất; hồ sơ đã xoá ẩn khỏi mọi tab cùng món của nó (FR-73) [ASSUMPTION]
+**Then** sửa ghi qua `NutritionWriter` và mọi máy thấy mục tiêu mới; Người xem, Người ghi tạm khoá không có nút sửa hồ sơ, kể cả hồ sơ của mình [ASSUMPTION — Q-NUT-2 chỉ mở trạng thái món, lượng, món phát sinh và cân]; chặng mới đặt ngày bắt đầu và cân bắt đầu theo lần cân mới nhất; hồ sơ đã xoá ẩn khỏi mọi tab cùng món của nó (FR-73) [ASSUMPTION]
 
 **Given** tab Cá nhân (S65)
 **When** chọn một người
@@ -6347,15 +6347,15 @@ So that số kcal thực tế luôn đúng với những gì cả nhà đã ăn.
 
 **Acceptance Criteria:**
 
-**Given** S61, Chủ hộ hoặc Người ghi
+**Given** S61, Chủ hộ hoặc Người ghi (với mọi món), hoặc Người xem / Người ghi tạm khoá (chỉ với món của hồ sơ gắn với mình)
 **When** chạm icon trạng thái của một món
-**Then** vòng đổi Chưa đánh dấu → Đã ăn → Không ăn → Chưa đánh dấu, ghi ngay qua `NutritionWriter` (offline được, `pending-pill`), thẻ người cập nhật; dòng gộp Cả nhà chạm icon mở danh sách từng người thay vì đổi hết [ASSUMPTION]; Người xem, Người ghi tạm khoá: icon tắt kèm chú thích "Chỉ xem" (FR-75, UX-DR527) [ASSUMPTION — Q-NUT-2]
+**Then** vòng đổi Chưa đánh dấu → Đã ăn → Không ăn → Chưa đánh dấu, ghi ngay qua `NutritionWriter` (offline được, `pending-pill`), thẻ người cập nhật; dòng gộp Cả nhà chạm icon mở danh sách từng người thay vì đổi hết [ASSUMPTION]; với Người xem, Người ghi tạm khoá, icon món của người khác tắt kèm chú thích "Chỉ sửa được món của bạn", và tắt kèm "Chỉ xem" khi họ không gắn hồ sơ nào (FR-75, UX-DR527; Vuong chốt 13/12/2026, Q-NUT-2)
 
 **Given** chạm thân một món
 **When** S62 mở (`bottom-sheet`; expanded: hộp thoại 480)
 **Then** có `SegmentedControl` Chưa đánh dấu · Đã ăn · Không ăn (món phát sinh: ẩn), ô lượng − / + (bước 0,5; đơn vị g bước 10; > 0, ≤ 10000) kèm "≈ 150 g · 248 kcal · 46 g protein", "Đổi món" (bộ chọn Thực phẩm), Cách nấu, Ghi chú, `DangerTonalButton` "Xoá món" (Hoàn tác 5 giây); thay đổi lưu khi đóng sheet [ASSUMPTION] (FR-75, UX-DR515)
 
-**Given** nút + (chỉ Chủ hộ, Người ghi)
+**Given** nút + (Chủ hộ, Người ghi; Người xem và Người ghi tạm khoá có hồ sơ gắn với mình chỉ thấy chế độ Phát sinh, người cố định là mình)
 **When** S63 mở
 **Then** `SegmentedControl` **Phát sinh hôm nay · Lên thực đơn**: Phát sinh → người (mặc định người đang xem; Cả nhà thì chọn), bữa (mặc định theo giờ), Thực phẩm, lượng → "Thêm" ghi `unplanned: true, status: eaten`; Lên thực đơn → ngày, bữa, nhiều người (chip), nhiều dòng Thực phẩm + lượng (mặc định khẩu phần gợi ý quy về đơn vị) → "Thêm vào thực đơn" ghi một batch; bộ chọn Thực phẩm có tìm không dấu, ⭐ trước, nhóm, "Thực phẩm mới" mở form của Story 21.5 (FR-75, UX-DR516)
 **And** "Chép từ ngày khác": chọn ngày nguồn, người (hoặc Cả nhà), bữa (hoặc cả ngày) → chép sang ngày đang xem với trạng thái Chưa đánh dấu, bỏ món phát sinh và món đã xoá; một batch [ASSUMPTION]
@@ -6366,8 +6366,8 @@ So that số kcal thực tế luôn đúng với những gì cả nhà đã ăn.
 
 **Given** test
 **When** chạy
-**Then** unit test use case (đánh dấu, đổi lượng, phát sinh, chép ngày) trên `memory/`; widget test S62, S63; golden Windows `meals_item_sheet_compact` (+ `_200`), `meals_add_sheet_compact`, `meals_add_dialog_expanded`
-**And** `integration_test` (Emulator, UJ-8 bước 1–3): bật Ăn uống → nhập file mẫu giả → Home thẻ → S61 đánh dấu một món Đã ăn, đổi lượng một món, thêm một món phát sinh → thẻ người đổi trạng thái → máy thứ hai (Người xem) thấy thay đổi và không đổi được; `takeScreenshot` ("meals_mark_eaten", "meals_item_sheet", "meals_unplanned")
+**Then** unit test use case (đánh dấu, đổi lượng, phát sinh, chép ngày) trên `memory/`; widget test S62, S63 (cả Người xem trên món của mình: chỉ trạng thái, lượng, phát sinh; trên món người khác: icon tắt); golden Windows `meals_item_sheet_compact` (+ `_200`), `meals_add_sheet_compact`, `meals_add_dialog_expanded`
+**And** `integration_test` (Emulator, UJ-8 bước 1–3): bật Ăn uống → nhập file mẫu giả → Home thẻ → S61 đánh dấu một món Đã ăn, đổi lượng một món, thêm một món phát sinh → thẻ người đổi trạng thái → máy thứ hai (Người xem có hồ sơ gắn với mình) thấy thay đổi, đánh dấu Đã ăn và thêm món phát sinh cho mình được, món của người khác thì icon tắt; `takeScreenshot` ("meals_mark_eaten", "meals_item_sheet", "meals_unplanned")
 
 ## Epic 22: Ăn uống — đi chợ và theo dõi cân nặng
 
@@ -6420,7 +6420,7 @@ So that hai người không mua trùng hay quên món.
 **Given** ⋮ › "Bỏ hết dấu đã mua" (hộp xác nhận)
 **When** xác nhận
 **Then** mọi dấu của khoảng đang xem chuyển `bought: false` trong một batch (không xoá document)
-**And** Người xem, Người ghi tạm khoá: ô tắt kèm "Chỉ xem", không có mục bỏ dấu (UX-DR527)
+**And** Người xem, Người ghi tạm khoá: ô tắt kèm "Chỉ xem", không có mục bỏ dấu (UX-DR527) [ASSUMPTION: Q-NUT-2 không mở dấu Đã mua cho Người xem]
 
 **Given** "Gửi danh sách"
 **When** chạm
@@ -6441,9 +6441,9 @@ So that biết mình đang đúng, nhanh hay chậm hơn kế hoạch.
 **Acceptance Criteria:**
 
 **Given** tab Cá nhân (S65), một hồ sơ
-**When** Chủ hộ hoặc Người ghi chạm "Ghi cân nặng"
+**When** Chủ hộ hoặc Người ghi (mọi hồ sơ), hoặc Người xem / Người ghi tạm khoá (chỉ hồ sơ gắn với mình; Vuong chốt 13/12/2026, Q-NUT-2), chạm "Ghi cân nặng"
 **Then** sheet: ngày (mặc định hôm nay), cân nặng (kg, một số lẻ, 20–300), ghi chú (≤ 200) → lưu qua `NutritionWriter`, offline được; danh sách lần cân mới nhất trước: ngày, kg, "KH x kg · đúng hoặc đi trước kế hoạch" khi chênh (thực tế − kế hoạch) ≤ 0,2 kg, ngược lại "chậm hơn kế hoạch y kg" [ASSUMPTION]; chạm để sửa, xoá (Hoàn tác) (FR-77, UX-DR520)
-**And** Người xem chỉ xem; "Bắt đầu chặng mới từ lần cân gần nhất" của Story 21.4 nay dùng được
+**And** Người xem, Người ghi tạm khoá xem lần cân của người khác nhưng không có "Ghi cân nặng", sửa hay xoá ở hồ sơ không phải của mình; "Bắt đầu chặng mới từ lần cân gần nhất" của Story 21.4 nay dùng được
 
 **Given** `weight-chart`
 **When** hồ sơ có lần cân
@@ -6550,7 +6550,7 @@ So that không có món nào vào thực đơn khi mình chưa đồng ý.
 **Given** S68 (route `/household/meals/proposal/:id`; màn toàn phần, expanded hộp thoại 720)
 **When** mở
 **Then** đầu: người, khoảng ngày, ứng dụng AI, giờ, chế độ ("Thêm vào thực đơn" / "Thay các món chưa đánh dấu"); mỗi ngày một `meal-plan-preview`: tổng kcal / ★ và protein / mục tiêu của thực đơn **sau khi áp dụng** (hàm thuần trên món hiện có + món đề xuất − món sẽ thay), `intake-status-tag`, các bữa và món, món sẽ thay gạch với `row-tag` "Sẽ thay"; ghi chú AI trong khung; "Áp dụng" · "Bỏ" (FR-79, UX-DR526)
-**And** Thực phẩm hay hồ sơ đã xoá sau khi đề xuất → dòng cảnh báo, chỉ có Bỏ; Người xem không có Áp dụng
+**And** Thực phẩm hay hồ sơ đã xoá sau khi đề xuất → dòng cảnh báo, chỉ có Bỏ; Người xem, Người ghi tạm khoá không có Áp dụng, kể cả cho hồ sơ gắn với chính mình (Q-NUT-2)
 
 **Given** chạm "Áp dụng"
 **When** use case chạy (offline được)
@@ -6577,7 +6577,7 @@ So that dữ liệu sức khoẻ của tôi nằm trong tay tôi.
 
 **Given** `removeMember`, `leaveHousehold`, `deleteAccount`
 **When** chạy cho một người có hồ sơ gắn `membership_id`
-**Then** cùng job xoá hẳn hồ sơ đó và dữ liệu của nó bằng phần lõi của `purgeNutritionProfile`; hồ sơ không gắn ai và hồ sơ của người khác giữ nguyên [ASSUMPTION — Q-NUT-6]
+**Then** cùng job xoá hẳn hồ sơ đó và dữ liệu của nó bằng phần lõi của `purgeNutritionProfile`; hồ sơ không gắn ai và hồ sơ của người khác giữ nguyên (Vuong chốt 13/12/2026, Q-NUT-6)
 **And** test Functions trên Emulator cho ba Command và cho `purgeNutritionProfile` (quyền, job chạy tiếp, xác ghi)
 
 **Given** xuất JSON đầy đủ (Story 5.2)
