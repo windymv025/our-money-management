@@ -14,6 +14,7 @@ import 'package:our_money/data/device/shared_preferences_announcement_stores.dar
 import 'package:our_money/data/device/shared_preferences_app_lock_repository.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
+import 'package:our_money/data/device/shared_preferences_nutrition_seen_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
@@ -48,6 +49,8 @@ import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
+    show nutritionSeenStoreProvider;
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/announcement_messaging.dart';
 import 'package:our_money/services/app_shortcuts.dart';
@@ -357,6 +360,9 @@ void bootstrap(
                 reporter: errorReporter,
                 connectivity: connectivityService,
               ),
+            ),
+            nutritionSeenStoreProvider.overrideWithValue(
+              SharedPreferencesNutritionSeenStore(),
             ),
             privateReceivingPublisherProvider.overrideWith((ref) {
               final scope = ref.watch(ledgerScopeProvider);

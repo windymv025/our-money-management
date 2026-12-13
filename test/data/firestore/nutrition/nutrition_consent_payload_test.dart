@@ -31,6 +31,28 @@ void main() {
     );
   });
 
+  test('a profile consent has the purpose and the subject keys', () {
+    final payload = nutritionConsentPayload(
+      householdId: '019a0000-0000-7000-8000-000000000001',
+      policyVersion: 2,
+      locale: 'vi',
+      isWeb: true,
+      appVersion: '1.0.0+1',
+      subjectProfileId: 'p1',
+      subjectIsSelf: true,
+    );
+    expect(payload, {
+      'policy_version': 2,
+      'locale': 'vi',
+      'platform': 'web',
+      'app_version': '1.0.0+1',
+      'purpose': 'nutrition_profile',
+      'household_id': '019a0000-0000-7000-8000-000000000001',
+      'subject_profile_id': 'p1',
+      'subject_is_self': true,
+    });
+  });
+
   test('the consent ID is read from the answer, or missing', () {
     expect(
       nutritionConsentIdFrom({'consent_id': 'c1', 'consent_ids': <String>[]}),

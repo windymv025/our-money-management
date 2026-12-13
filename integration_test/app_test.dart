@@ -179,8 +179,18 @@ import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey;
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
     show mealsConsentAcceptKey;
+import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
+    show
+        mealsProfileConsentKey,
+        mealsProfileFieldKey,
+        mealsProfileSaveKey,
+        mealsProfileSexKey;
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
+    show liveProfilesProvider, nutritionEnabledProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
+import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
+    show mealsTargetsDailyKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -1227,6 +1237,12 @@ void main() {
     // switch and the consent ID that every member's device reads; it ends
     // on the hub.
     await _mealsEnable(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.4: the owner adds a person on S66 with the consent box; the
+    // `nutrition_profile` consent is recorded and the profile saved with its
+    // ID; Cá nhân shows the ★ target; it ends on the hub.
+    await _mealsProfile(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -11737,6 +11753,83 @@ Future<void> _mealsEnable(
   expect(stillOn, isFalse);
   // Turning off keeps the consent.
   expect((await rest.get(settingsPath))?['consent_id'], isA<String>());
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.4: S66. The module is turned on again (the consent is kept, so
+/// no consent screen); "Thêm người" opens the form, which fills in a made-up
+/// person, ticks the consent and saves. The `recordConsent` Command records
+/// the `nutrition_profile` consent first; the profile on the server carries
+/// its `consent_id`, and Cá nhân shows the ★ target.
+Future<void> _mealsProfile(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
+  // 1. Turn the module on again; the kept consent is reused.
+  router.go(AppRoutes.mealsSettings);
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionEnabledProvider),
+    timeout: const Duration(seconds: 30),
+  );
+
+  // 2. The form, filled with made-up numbers.
+  router.go(AppRoutes.mealsNewPerson);
+  await _pumpUntilFound(tester, find.byKey(mealsProfileFieldKey('name')));
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('name')), 'Người A');
+  await _tap(tester, find.byKey(mealsProfileSexKey('female')));
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('age')), '30');
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('height')), '160');
+  await _enterText(
+    tester,
+    find.byKey(mealsProfileFieldKey('start-weight')),
+    '65',
+  );
+  await _enterText(
+    tester,
+    find.byKey(mealsProfileFieldKey('goal-weight')),
+    '60',
+  );
+  await _tap(tester, find.byKey(mealsProfileConsentKey));
+  await takeScreenshot(binding, tester, 'meals_profile_form');
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsProfileSaveKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsProfileSaveKey));
+
+  // 3. Cá nhân shows the ★ target.
+  await _pumpUntilFound(tester, find.byKey(mealsTargetsDailyKey));
+  await takeScreenshot(binding, tester, 'meals_targets');
+
+  // 4. The server holds the profile with the consent that proves it.
+  final profiles = container.read(liveProfilesProvider);
+  expect(profiles, hasLength(1));
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final path =
+      '$householdsCollection/$householdId/nutrition_profiles/${profiles.single.id}';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['consent_id'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(path);
+  }
+  expect(doc?['consent_id'], isA<String>());
+  expect(doc?['membership_id'], isNull);
+
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

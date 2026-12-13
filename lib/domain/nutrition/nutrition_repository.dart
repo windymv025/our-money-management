@@ -175,12 +175,18 @@ abstract interface class NutritionBackend {
   /// Records the owner's consent to the `nutrition` purpose (the health-data
   /// screen of Story 21.3) and gives the ID of the consent record.
   ///
+  /// With [subjectProfileId] it records the `nutrition_profile` consent of
+  /// that profile instead (Story 21.4): [subjectIsSelf] tells whether the
+  /// person is the caller.
+  ///
   /// Needs a connection. Never throws: fails with `NetworkRequiredFailure`
   /// when offline.
   Future<Result<String, Failure>> recordConsent(
     NutritionScope scope, {
     required int policyVersion,
     required String locale,
+    String? subjectProfileId,
+    bool subjectIsSelf = false,
   });
 
   /// Turns the module on or off for the household by merging `enabled` (and

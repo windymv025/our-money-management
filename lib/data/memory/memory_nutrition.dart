@@ -219,6 +219,17 @@ final class MemoryNutritionBackend implements NutritionBackend {
   /// The `nutrition` consents recorded so far, newest last (tests).
   final List<({int policyVersion, String locale})> consents = [];
 
+  /// The `nutrition_profile` consents recorded so far, newest last (tests).
+  final List<
+    ({
+      int policyVersion,
+      String locale,
+      String subjectProfileId,
+      bool subjectIsSelf,
+    })
+  >
+  profileConsents = [];
+
   /// What the next [recordConsent] or [setEnabled] answers instead of
   /// success; `null` for success (tests).
   Failure? failure;
@@ -230,10 +241,21 @@ final class MemoryNutritionBackend implements NutritionBackend {
     NutritionScope scope, {
     required int policyVersion,
     required String locale,
+    String? subjectProfileId,
+    bool subjectIsSelf = false,
   }) async {
     if (!_online) return const Err(NetworkRequiredFailure());
     final error = failure;
     if (error != null) return Err(error);
+    if (subjectProfileId != null) {
+      profileConsents.add((
+        policyVersion: policyVersion,
+        locale: locale,
+        subjectProfileId: subjectProfileId,
+        subjectIsSelf: subjectIsSelf,
+      ));
+      return Ok('profile-consent-${profileConsents.length}');
+    }
     consents.add((policyVersion: policyVersion, locale: locale));
     return Ok('consent-${consents.length}');
   }

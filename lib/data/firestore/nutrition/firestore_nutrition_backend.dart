@@ -123,6 +123,8 @@ final class FirestoreNutritionBackend implements NutritionBackend {
     NutritionScope scope, {
     required int policyVersion,
     required String locale,
+    String? subjectProfileId,
+    bool subjectIsSelf = false,
   }) async {
     if (!await mayReachCommands(connectivity)) {
       return const Err(NetworkRequiredFailure());
@@ -140,6 +142,8 @@ final class FirestoreNutritionBackend implements NutritionBackend {
               locale: locale,
               isWeb: isWeb,
               appVersion: await _appVersion(),
+              subjectProfileId: subjectProfileId,
+              subjectIsSelf: subjectIsSelf,
             ),
           );
       final id = nutritionConsentIdFrom(result.data);
@@ -199,20 +203,26 @@ final class FirestoreNutritionBackend implements NutritionBackend {
   );
 }
 
-/// The request data of `recordConsent` for the `nutrition` purpose.
+/// The request data of `recordConsent` for the `nutrition` purpose, or, with
+/// [subjectProfileId], for the `nutrition_profile` purpose of that profile
+/// (the extra keys `subject_profile_id` and `subject_is_self`).
 Map<String, Object> nutritionConsentPayload({
   required String householdId,
   required int policyVersion,
   required String locale,
   required bool isWeb,
   required String appVersion,
+  String? subjectProfileId,
+  bool subjectIsSelf = false,
 }) => {
   'policy_version': policyVersion,
   'locale': locale,
   'platform': isWeb ? 'web' : 'android',
   'app_version': appVersion,
-  'purpose': 'nutrition',
+  'purpose': subjectProfileId == null ? 'nutrition' : 'nutrition_profile',
   'household_id': householdId,
+  'subject_profile_id': ?subjectProfileId,
+  if (subjectProfileId != null) 'subject_is_self': subjectIsSelf,
 };
 
 /// The `consent_id` of the `recordConsent` answer, or `null` when it is

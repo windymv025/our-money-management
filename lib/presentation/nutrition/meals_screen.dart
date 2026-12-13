@@ -9,6 +9,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -55,7 +56,8 @@ class MealsScreen extends ConsumerWidget {
 }
 
 /// The tabs Hôm nay · Đi chợ · Cá nhân over their content, which is the
-/// empty state until the profile, import and Today stories (21.4 to 21.8).
+/// empty state until the import and Today stories (21.6 to 21.8); Cá nhân
+/// shows the Mục tiêu card once the household has a profile.
 class MealsFrame extends ConsumerWidget {
   /// Creates the frame on [tab], keeping [padding] clear of the bars.
   const new({super.key, required this.tab, this.padding = EdgeInsets.zero});
@@ -70,9 +72,13 @@ class MealsFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final canEdit = ref.watch(canEditMealsProvider);
+    final hasProfiles = ref.watch(
+      liveProfilesProvider.select((profiles) => profiles.isNotEmpty),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ProfileCreatedNotice(),
         Padding(
           padding: EdgeInsets.only(
             top: padding.top,
@@ -98,35 +104,40 @@ class MealsFrame extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: EmptyState(
-            key: mealsEmptyKey,
-            icon: AppDestination.meals.icon,
-            title: l10n.mealsEmptyTitle,
-            body: l10n.mealsEmptyBody,
-            padding: padding.copyWith(top: 0),
-            // Both buttons write; a viewer or a locked recorder sees none.
-            action: canEdit
-                ? Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        key: mealsEmptyImportKey,
-                        onPressed: () =>
-                            unawaited(context.push(AppRoutes.mealsImport)),
-                        child: Text(l10n.mealsEmptyImport),
-                      ),
-                      TonalButton(
-                        key: mealsEmptyAddPersonKey,
-                        onPressed: () =>
-                            unawaited(context.push(AppRoutes.mealsNewPerson)),
-                        child: Text(l10n.mealsEmptyAddPerson),
-                      ),
-                    ],
-                  )
-                : null,
-          ),
+          child: tab == MealsTab.me && hasProfiles
+              ? MealsPersonalTab(padding: padding.copyWith(top: 0))
+              : EmptyState(
+                  key: mealsEmptyKey,
+                  icon: AppDestination.meals.icon,
+                  title: l10n.mealsEmptyTitle,
+                  body: l10n.mealsEmptyBody,
+                  padding: padding.copyWith(top: 0),
+                  // Both buttons write; a viewer or a locked recorder sees
+                  // none.
+                  action: canEdit
+                      ? Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton(
+                              key: mealsEmptyImportKey,
+                              onPressed: () => unawaited(
+                                context.push(AppRoutes.mealsImport),
+                              ),
+                              child: Text(l10n.mealsEmptyImport),
+                            ),
+                            TonalButton(
+                              key: mealsEmptyAddPersonKey,
+                              onPressed: () => unawaited(
+                                context.push(AppRoutes.mealsNewPerson),
+                              ),
+                              child: Text(l10n.mealsEmptyAddPerson),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
         ),
       ],
     );

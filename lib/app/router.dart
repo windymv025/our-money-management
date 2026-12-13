@@ -54,6 +54,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/proposals/proposals_screen.dart';
@@ -604,6 +605,12 @@ abstract final class AppRoutes {
   /// The segment below [meals] of "Thêm người" (Story 21.4).
   static const String mealsNewPersonSegment = 'people/new';
 
+  /// The segment below [meals] before the ID of a profile (S66, Story 21.4).
+  static const String mealsPersonSegment = 'people';
+
+  /// The path parameter that holds the ID of a profile.
+  static const String mealsProfileIdParameter = 'profileId';
+
   /// The Đi chợ tab.
   static final String mealsShopping = '$meals/$mealsShoppingSegment';
 
@@ -1059,8 +1066,15 @@ List<RouteBase> appRoutes() => [
                     ),
                     GoRoute(
                       path: AppRoutes.mealsNewPersonSegment,
-                      builder: (context, _) => MealsComingSoonScreen(
-                        title: AppLocalizations.of(context).mealsEmptyAddPerson,
+                      builder: (_, _) => const NutritionProfileFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsPersonSegment}/'
+                          ':${AppRoutes.mealsProfileIdParameter}',
+                      builder: (_, state) => NutritionProfileFormScreen(
+                        profileId: state
+                            .pathParameters[AppRoutes.mealsProfileIdParameter],
                       ),
                     ),
                   ],

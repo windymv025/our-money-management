@@ -5,8 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart' show AppRoutes;
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/nutrition/enable_nutrition.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/nutrition/nutrition_actions.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
@@ -78,6 +82,10 @@ class NutritionSettingsBody extends ConsumerWidget {
                 ),
               ],
             ),
+            if (enabled) ...[
+              const SizedBox(height: GroupedListTokens.groupGap),
+              const DeletedProfilesSection(),
+            ],
             if (!enabled && !isOwner)
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.spaceMd),
@@ -110,5 +118,131 @@ class NutritionSettingsBody extends ConsumerWidget {
       return;
     }
     await enableMeals(context, ref);
+  }
+}
+
+/// Key of the restore button of the deleted profile [id].
+ValueKey<String> mealsRestoreKey(String id) => ValueKey('meals-restore-$id');
+
+/// Key of the list of deleted profiles.
+const ValueKey<String> mealsDeletedProfilesKey = ValueKey(
+  'meals-deleted-profiles',
+);
+
+/// The deleted profiles that can still be restored (30 days), each with the
+/// days left and "Khôi phục" for a member who may edit. Shown only while at
+/// least one exists.
+class DeletedProfilesSection extends ConsumerWidget {
+  /// Creates the section.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final deleted = ref.watch(restorableProfilesProvider);
+    if (deleted.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final canEdit = ref.watch(canEditMealsProvider);
+    return GroupedListSection(
+      key: mealsDeletedProfilesKey,
+      title: l10n.mealsDeletedProfilesTitle,
+      rows: [
+        for (final entry in deleted)
+          _DeletedProfileRow(
+            key: ValueKey(entry.profile.id),
+            id: entry.profile.id,
+            name: entry.profile.displayName,
+            daysLeft: entry.daysLeft,
+            canRestore: canEdit,
+          ),
+      ],
+    );
+  }
+}
+
+class _DeletedProfileRow extends ConsumerWidget {
+  const new({
+    super.key,
+    required this.id,
+    required this.name,
+    required this.daysLeft,
+    required this.canRestore,
+  });
+
+  final String id;
+  final String name;
+  final int daysLeft;
+  final bool canRestore;
+
+  Future<void> _restore(BuildContext context, WidgetRef ref) async {
+    final profile = ref.read(nutritionProfileProvider(id));
+    final useCases = ref.read(nutritionProfileUseCasesProvider);
+    if (profile == null || useCases == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context);
+    final result = await useCases.restore(
+      profile,
+      existing:
+          readyNutrition(ref.read(nutritionStateProvider))?.profiles.values ??
+          const [],
+    );
+    final message = switch (result) {
+      Ok() => l10n.mealsProfileRestored,
+      Err(:final error) => failureMessage(l10n, error),
+    };
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final stack =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        GroupedListTokens.dangerActionStackAtScale;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          name,
+          style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+        ),
+        Text(
+          l10n.mealsDeletedProfileDaysLeft(daysLeft),
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceMuted),
+        ),
+      ],
+    );
+    final button = canRestore
+        ? TonalButton(
+            key: mealsRestoreKey(id),
+            onPressed: () => unawaited(_restore(context, ref)),
+            child: Text(l10n.mealsProfileRestore),
+          )
+        : null;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.spaceMd),
+      child: stack || button == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                text,
+                if (button != null) ...[
+                  const SizedBox(height: AppSpacing.spaceSmMd),
+                  button,
+                ],
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: AppSpacing.spaceSmMd),
+                button,
+              ],
+            ),
+    );
   }
 }
