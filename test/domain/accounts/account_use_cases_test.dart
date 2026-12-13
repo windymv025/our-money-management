@@ -14,6 +14,8 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -112,11 +114,13 @@ final class _Env {
     AccountDraft draft, {
     String? accountId,
     Map<String, String> rates = const {},
+    Map<String, GoldType> goldTypes = const {},
   }) => useCases.saveAccount(
     snapshot: snapshot,
     draft: draft,
     mainCurrency: 'VND',
     rates: rates,
+    goldTypes: goldTypes,
     accountId: accountId,
   );
 
@@ -1753,5 +1757,137 @@ void main() {
       expect(after.initialFxToMain, '25000');
       expect(after.initialBalance.minor, 20000);
     });
+  });
+
+  group('gold accounts and private gold funds (Story 16.2)', () {
+    const sharedCode = 'XAU-CHI-0190a7b2-3c4d-7e5f-8a6b-7c8d9e0f1a2b';
+    const privateCode = 'XAU-GRAM-0190a7b2-3c4d-7e5f-8a6b-7c8d9e0f1a2c';
+    const othersCode = 'XAU-GRAM-0190a7b2-3c4d-7e5f-8a6b-7c8d9e0f1a2d';
+    const shared = GoldType(
+      code: sharedCode,
+      label: 'SJC miếng',
+      unit: GoldUnit.chi,
+      fxToMain: '8520000',
+      visibility: GoldTypeVisibility.shared(),
+    );
+    const own = GoldType(
+      code: privateCode,
+      label: 'Nhẫn cưới',
+      unit: GoldUnit.gram,
+      fxToMain: '2000000',
+      visibility: GoldTypeVisibility.private('m1'),
+    );
+    const others = GoldType(
+      code: othersCode,
+      label: 'Của người khác',
+      unit: GoldUnit.gram,
+      fxToMain: '2000000',
+      visibility: GoldTypeVisibility.private('m2'),
+    );
+    final types = {
+      for (final t in [shared, own, others]) t.code: t,
+    };
+
+    AccountDraft gold({String? code = sharedCode, int quantity = 1000}) =>
+        AccountDraft(
+          type: AccountType.gold,
+          name: 'Vàng nhà',
+          initialBalance: quantity,
+          group: const NewDefaultGroup('Vàng'),
+          currency: code,
+        );
+
+    test('creates a gold account with the type code and its price', () async {
+      final env = _Env();
+      await env.loaded();
+      final id = (
+        await env.save(gold(), goldTypes: types),
+        env.lastChanges,
+      ).$2.whereType<AccountChange>().last.after.id;
+      final account = env.snapshot.account(id)!;
+      expect(account.type, AccountType.gold);
+      expect(account.currency, sharedCode);
+      expect(account.initialBalance, const Money(1000, sharedCode));
+      expect(account.initialFxToMain, '8520000');
+      expect(account.visibility, const AccountVisibility.shared());
+      expect(creatableAccountTypes, contains(AccountType.gold));
+    });
+
+    test('refuses a missing, unknown or private gold type', () async {
+      final env = _Env();
+      await env.loaded();
+      for (final code in [null, 'XAU-CHI-nope', privateCode, 'USD']) {
+        expect(
+          await env.save(gold(code: code), goldTypes: types),
+          const Err<void, Failure>(InvalidDataFailure()),
+          reason: '$code',
+        );
+      }
+      expect(env.writer.calls, isEmpty);
+    });
+
+    test('a private fund counts gold of a Household or own private type, '
+        'and is never the default receiving fund', () async {
+      final env = _Env();
+      await env.loaded();
+      for (final code in [sharedCode, privateCode]) {
+        final draft = AccountDraft(
+          type: AccountType.fund,
+          name: 'Vàng của Lan',
+          initialBalance: 300,
+          group: const NoGroup(),
+          private: true,
+          makeDefault: true,
+          currency: code,
+        );
+        expect(
+          await env.save(draft, goldTypes: types),
+          const Ok<void, Failure>(null),
+        );
+        final fund = (env.lastChanges.first as AccountChange).after;
+        expect(fund.currency, code);
+        expect(fund.visibility, const AccountVisibility.private('m1'));
+        expect(env.doc('private/m1/accounts/${fund.id}'), isNotNull);
+        expect(env.doc('accounts/${fund.id}'), isNull);
+        expect(isGoldFund(fund), isTrue);
+      }
+      expect(env.snapshot.privateZone, isNull);
+      expect(receivingFundOf(env.snapshot), isNull);
+    });
+
+    test("a private fund refuses another member's private gold type", () async {
+      final env = _Env();
+      await env.loaded();
+      const draft = AccountDraft(
+        type: AccountType.fund,
+        name: 'Vàng',
+        group: NoGroup(),
+        private: true,
+        currency: othersCode,
+      );
+      expect(
+        await env.save(draft, goldTypes: types),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+    });
+
+    test(
+      'a shared fund and a gold account never take a private flag',
+      () async {
+        final env = _Env();
+        await env.loaded();
+        const draft = AccountDraft(
+          type: AccountType.gold,
+          name: 'Vàng',
+          group: NoGroup(),
+          private: true,
+          currency: sharedCode,
+        );
+        expect(
+          await env.save(draft, goldTypes: types),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      },
+    );
   });
 }

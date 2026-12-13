@@ -191,6 +191,7 @@ final class GuestSummary {
     required this.guestCount,
     required this.attendeeCount,
     required this.giftTotal,
+    this.goldTotals = const [],
   });
 
   /// How many guests.
@@ -202,15 +203,33 @@ final class GuestSummary {
   /// The gift money in the main currency.
   final Money giftTotal;
 
+  /// The gift gold per gold code (Story 16.5), in the order the codes first
+  /// appear among the guests; none when no guest gave gold.
+  final List<Money> goldTotals;
+
   @override
   bool operator ==(Object other) =>
       other is GuestSummary &&
       other.guestCount == guestCount &&
       other.attendeeCount == attendeeCount &&
-      other.giftTotal == giftTotal;
+      other.giftTotal == giftTotal &&
+      _sameMoney(other.goldTotals, goldTotals);
 
   @override
-  int get hashCode => Object.hash(guestCount, attendeeCount, giftTotal);
+  int get hashCode => Object.hash(
+    guestCount,
+    attendeeCount,
+    giftTotal,
+    Object.hashAll(goldTotals),
+  );
+
+  static bool _sameMoney(List<Money> a, List<Money> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
   String toString() => 'GuestSummary($guestCount, $attendeeCount)';
@@ -225,8 +244,12 @@ GuestSummary guestSummary(
   var count = 0;
   var attendees = 0;
   var gifts = 0;
+  final gold = <String, int>{};
   for (final guest in guests) {
     count++;
+    if (guest.giftGold case final given? when given.minor > 0) {
+      gold[given.currency] = (gold[given.currency] ?? 0) + given.minor;
+    }
     if (guest.attendance == GuestAttendance.yes) {
       attendees += 1 + guest.companions;
     }
@@ -236,6 +259,9 @@ GuestSummary guestSummary(
     guestCount: count,
     attendeeCount: attendees,
     giftTotal: Money(gifts, mainCurrency),
+    goldTotals: List.unmodifiable([
+      for (final MapEntry(:key, :value) in gold.entries) Money(value, key),
+    ]),
   );
 }
 

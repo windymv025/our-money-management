@@ -29,6 +29,8 @@ import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/cross_currency.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -61,6 +63,7 @@ import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_event_picker.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
+import 'package:our_money/presentation/record/record_market_price_chip.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
@@ -222,7 +225,12 @@ class RecordFormScreen extends ConsumerStatefulWidget {
 @immutable
 final class EventCostPrefill {
   /// Creates the prefill.
-  const new({this.note = '', this.categoryId, this.amountMinor});
+  const new({
+    this.note = '',
+    this.categoryId,
+    this.amountMinor,
+    this.accountId,
+  });
 
   /// The note, the name of the planned cost.
   final String note;
@@ -230,8 +238,15 @@ final class EventCostPrefill {
   /// The category of the planned cost, or `null`.
   final String? categoryId;
 
-  /// The planned amount in minor units, or `null`.
+  /// The planned amount in minor units, or `null`. It is in the currency of
+  /// [accountId] when that is given and usable, otherwise in the main
+  /// currency.
   final int? amountMinor;
+
+  /// The account the form starts with (the gold account of the gold
+  /// difference of S49, Story 16.5), or `null` for the one used last. Left
+  /// out when a new transaction may not use it.
+  final String? accountId;
 }
 
 /// What a new transfer starts with when S11 opens to pay a credit card
@@ -986,13 +1001,22 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _kind = widget.kind == TransactionKind.transfer
         ? TransactionKind.expense
         : widget.kind;
-    final id = lastUsedAccountId(snapshot, scope.uid);
+    final prefillAccountId = prefill?.accountId;
+    final prefillAccount = prefillAccountId == null
+        ? null
+        : pickableAccount(snapshot, prefillAccountId);
+    final id = prefillAccount?.id ?? lastUsedAccountId(snapshot, scope.uid);
     final used = id == null ? null : snapshot.account(id);
     final currency = used?.currency ?? household.mainCurrency;
     final minor = prefill?.amountMinor;
     _amount = AmountInputController(
       currency: currency,
-      initial: minor != null && minor > 0 && currency == household.mainCurrency
+      initial:
+          minor != null &&
+              minor > 0 &&
+              (prefillAccountId != null
+                  ? prefillAccount != null
+                  : currency == household.mainCurrency)
           ? Money(minor, currency)
           : null,
     )..addListener(_amountChanged);
@@ -1157,8 +1181,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// The household's current rates by currency code.
-  Map<String, String> get _rates =>
-      ref.read(currencyRatesProvider).value ?? const {};
+  /// With the conversion price of every gold type the member can use (Story
+  /// 16.2).
+  Map<String, String> get _rates => {
+    ...(ref.read(currencyRatesProvider).value ?? const {}),
+    for (final type in ref.read(goldTypesByCodeProvider).values)
+      type.code: goldRateOf(type),
+  };
 
   /// The two accounts of a transfer across currencies, or `null` when it is
   /// not one: another kind, a side missing or another member's private funds,
@@ -1230,6 +1259,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       return;
     }
     final (source, destination) = sides;
+    final view = goldPriceViewOf(
+      source: source.currency,
+      destination: destination.currency,
+      main: main,
+    );
+    final buying = view == GoldPriceView.buy;
     final pair = '${source.currency}>${destination.currency}';
     if (_fxPair != pair) {
       _fxPair = pair;
@@ -1238,8 +1273,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _setText(
         _fxRate,
         pairRateFromCurrent(
-              from: source.currency,
-              to: destination.currency,
+              from: buying ? destination.currency : source.currency,
+              to: buying ? source.currency : destination.currency,
               main: main,
               rates: _rates,
             ) ??
@@ -1249,25 +1284,91 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final money = _money;
     if (_fxLast == _FxField.rate) {
       final rate = _rateValue;
-      final converted = money == null || rate == null
-          ? null
-          : convertMoney(money, rate: rate, toCurrency: destination.currency);
-      _setText(_toAmountText, switch (converted) {
-        Ok(:final value) when value.minor > 0 => formatMoneyNumber(
-          value,
-          language,
-        ),
-        _ => '',
-      });
+      final Money? converted;
+      if (money == null || rate == null) {
+        converted = null;
+      } else if (buying) {
+        // The rate is the price of a unit of gold: the quantity is the
+        // amount divided by it.
+        converted = goldQuantityFor(money, rate, destination.currency);
+      } else {
+        converted = switch (convertMoney(
+          money,
+          rate: rate,
+          toCurrency: destination.currency,
+        )) {
+          Ok(:final value) => value,
+          _ => null,
+        };
+      }
+      _setText(
+        _toAmountText,
+        converted != null && converted.minor > 0
+            ? formatMoneyNumber(converted, language)
+            : '',
+      );
     } else {
       final received = _toMoney(destination.currency, language);
       _setText(
         _fxRate,
         money == null || received == null
             ? ''
-            : derivedPairRate(money, received) ?? '',
+            : (buying
+                      ? derivedPairRate(received, money)
+                      : derivedPairRate(money, received)) ??
+                  '',
       );
     }
+  }
+
+  /// The name of [currency] in a label: the label of its gold type, or the
+  /// code.
+  String _currencyName(String currency) =>
+      ref.read(goldTypesByCodeProvider)[currency]?.label ?? currency;
+
+  /// "Giá cho 1 chỉ (₫)" for a gold trade against the main currency, else
+  /// `null`.
+  String? _goldPriceLabel(
+    AppLocalizations l10n,
+    AppLanguage language,
+    (Account, Account) sides,
+    String main,
+  ) {
+    final view = goldPriceViewOf(
+      source: sides.$1.currency,
+      destination: sides.$2.currency,
+      main: main,
+    );
+    final gold = view == GoldPriceView.buy
+        ? sides.$2.currency
+        : sides.$1.currency;
+    final unit = goldUnitOfCode(gold);
+    if (view == GoldPriceView.none || unit == null) return null;
+    return l10n.recordGoldPriceLabel(
+      goldUnitSymbol(unit, language),
+      currencySymbolOf(main),
+    );
+  }
+
+  /// "Số lượng nhận (chỉ)" for buying gold with the main currency, else
+  /// `null`.
+  String? _goldQuantityLabel(
+    AppLocalizations l10n,
+    (Account, Account) sides,
+    String main,
+  ) {
+    final buying =
+        goldPriceViewOf(
+          source: sides.$1.currency,
+          destination: sides.$2.currency,
+          main: main,
+        ) ==
+        GoldPriceView.buy;
+    final unit = goldUnitOfCode(sides.$2.currency);
+    if (!buying || unit == null) return null;
+    return l10n.recordGoldQuantityToLabel(
+      goldUnitSymbol(unit, ref.read(appLanguageProvider)),
+    );
   }
 
   void _rateTyped() {
@@ -2129,6 +2230,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _syncFx();
       _rebuild();
     });
+    // A gold price that loads late fills an empty price field only; one the
+    // person typed (or an earlier fill) stays.
+    ref.listen(goldTypesByCodeProvider, (_, _) {
+      if (_fxRate.text.trim().isNotEmpty) return;
+      _fxPair = null;
+      _syncFx();
+      _rebuild();
+    });
     if (scope != null && _scope == null) {
       _scope = scope;
       if (_editing || widget.copyOfId != null) {
@@ -2596,11 +2705,21 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 const SizedBox(height: AppSpacing.spaceSm),
                 RecordRateField(
                   expanded: _rateExpanded,
-                  summary: l10n.recordRateSummary(
-                    fromAccount.currency,
-                    entryRate ?? _fxRate.text.trim(),
-                    currencySymbolOf(mainCurrency),
-                  ),
+                  label: goldUnitOfCode(fromAccount.currency) == null
+                      ? null
+                      : l10n.recordGoldRateLabel,
+                  summary: switch (goldUnitOfCode(fromAccount.currency)) {
+                    final unit? => l10n.recordGoldRateSummary(
+                      goldUnitSymbol(unit, language),
+                      entryRate ?? _fxRate.text.trim(),
+                      currencySymbolOf(mainCurrency),
+                    ),
+                    null => l10n.recordRateSummary(
+                      fromAccount.currency,
+                      entryRate ?? _fxRate.text.trim(),
+                      currencySymbolOf(mainCurrency),
+                    ),
+                  },
                   onToggle: enabled
                       ? () => setState(() => _rateExpanded = !_rateExpanded)
                       : null,
@@ -2610,6 +2729,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                       ? l10n.recordRateInvalid
                       : null,
                   enabled: enabled,
+                ),
+                RecordMarketPriceChip(
+                  currency: fromAccount.currency,
+                  currentRate: entryRate,
+                  onUse: enabled
+                      ? (rate) {
+                          _fxRate.text = rate;
+                          _rateTyped();
+                        }
+                      : null,
                 ),
               ],
               if (_installmentCard(snapshot) != null) ...[
@@ -2656,6 +2785,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 RecordCrossCurrencyFields(
                   fromCurrency: cross.$1.currency,
                   toCurrency: cross.$2.currency,
+                  fromName: _currencyName(cross.$1.currency),
+                  toName: _currencyName(cross.$2.currency),
+                  rateLabel: _goldPriceLabel(
+                    l10n,
+                    language,
+                    cross,
+                    mainCurrency,
+                  ),
+                  toAmountLabel: _goldQuantityLabel(l10n, cross, mainCurrency),
                   rateController: _fxRate,
                   toAmountController: _toAmountText,
                   onRateChanged: (_) => _rateTyped(),

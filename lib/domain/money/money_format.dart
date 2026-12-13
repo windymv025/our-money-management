@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 
@@ -14,12 +15,24 @@ const String _noBreakSpace = ' ';
 
 /// The app's own symbol for [currency]: `₫`, `US$`, `€`, or the code itself
 /// for any other currency. The same in every language, so a dollar amount
-/// never reads as a đồng amount.
+/// never reads as a đồng amount. A gold code (AD-31) gives the short
+/// Vietnamese name of its unit (`chỉ`, `lượng`, `g`); [formatMoney] uses the
+/// language of the reader instead.
 String currencySymbolOf(String currency) => switch (currency) {
   'VND' => '₫',
   'USD' => r'US$',
   'EUR' => '€',
+  _ when currency.startsWith('XAU-') => switch (parseCurrencyCode(currency)) {
+    Ok(value: GoldCurrencyCode(:final unit)) => _goldSymbol(unit, true),
+    _ => currency,
+  },
   _ => currency,
+};
+
+String _goldSymbol(GoldUnit unit, bool vietnamese) => switch (unit) {
+  GoldUnit.chi => vietnamese ? 'chỉ' : 'chi',
+  GoldUnit.luong => vietnamese ? 'lượng' : 'luong',
+  GoldUnit.gram => 'g',
 };
 
 /// The `intl` locale of the digit grouping of [language]. Number symbols
@@ -75,6 +88,16 @@ String formatMoneyNumber(
 /// whole numbers are used, never a `double`.
 String formatMoney(Money money, AppLanguage language) {
   final number = formatMoneyNumber(money, language);
+  if (money.currency.startsWith('XAU-')) {
+    final parsed = parseCurrencyCode(money.currency);
+    if (parsed case Ok(value: GoldCurrencyCode(:final unit))) {
+      // A quantity of gold reads `12,5 chỉ` in both languages.
+      final text =
+          '$number$_noBreakSpace'
+          '${_goldSymbol(unit, language == AppLanguage.vi)}';
+      return money.minor < 0 ? '$minusSign$text' : text;
+    }
+  }
   final symbol = currencySymbolOf(money.currency);
   final body = switch (language) {
     AppLanguage.vi => '$number$_noBreakSpace$symbol',

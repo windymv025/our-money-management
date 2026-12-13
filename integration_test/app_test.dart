@@ -31,9 +31,11 @@ import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
+import 'package:our_money/data/firestore/firestore_gold_type_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
@@ -61,6 +63,7 @@ import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_excel.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_link.dart' show eventIdOf;
+import 'package:our_money/domain/events/event_totals.dart' show eventTotals;
 import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/events/guest_use_cases.dart' show GuestDraft;
 import 'package:our_money/domain/household/household.dart';
@@ -75,6 +78,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -105,6 +109,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/price_strip.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
@@ -148,6 +153,8 @@ import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/events_providers.dart'
     show EventDetailTab;
 import 'package:our_money/presentation/events/events_screen.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart'
+    show goldQuantityLine;
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -163,6 +170,7 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_providers.dart'
     show deleteHouseholdProvider;
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
@@ -440,6 +448,12 @@ void main() {
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
+          ),
+          goldTypeRepositoryProvider.overrideWithValue(
+            FirestoreGoldTypeRepository(reporter: reporter),
+          ),
+          marketPricesRepositoryProvider.overrideWithValue(
+            FirestoreMarketPricesRepository(),
           ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
@@ -1295,6 +1309,27 @@ void main() {
     // "Ví E2E", [+] opens S11 with that account, and the heading with the
     // day and the account. Nothing is saved. It ends on the hub.
     await _dayHeadingRecord(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.2: a gold type from S54, a gold account with its row and
+    // value on S24, and the head of S52 with the buy and sell gold menu. It
+    // ends on the hub.
+    await _goldAccountFlow(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.4: a market price from the server is applied from the S24
+    // strip and S53; auto-apply follows a newer snapshot without writing
+    // `currencies`. It ends on the hub.
+    await _marketPricesFlow(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.5: the gold type and the gold account of the flows above; a
+    // guest of an event gives 2 chỉ on S51, S49 shows the gold difference,
+    // "Ghi phần vàng chênh vào sổ" opens S11 Thu on the gold account, Lưu
+    // brings the difference to zero, Thu and Tổng follow at the stored
+    // price and S52 shows the income with the event chip. It ends on the
+    // hub.
+    await _eventGoldFlow(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
@@ -6770,6 +6805,246 @@ Future<void> _periodSettings(
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 16.2: a gold account from S54 to the detail of S52.
+///
+/// 1. S23 › "Thêm Loại vàng" opens S54; "SJC miếng", chỉ, 8.520.000 ₫ per
+///    chỉ; saving goes back to S23, whose gold group lists it.
+/// 2. S24 › "Tạo Tài khoản" › type Vàng › the gold type › 10 chỉ opening
+///    quantity; S24 shows the gold row with the quantity and its value.
+/// 3. S52 shows the quantity, the value, the other units and the price; the
+///    menu has "Mua vàng" and "Bán vàng".
+///
+/// It ends on the hub.
+Future<void> _goldAccountFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider)
+    ..go(AppRoutes.householdSettings);
+
+  // 1. The gold type, from S23.
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await _tap(tester, find.byKey(const ValueKey('household-settings-gold-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('gold-type-name')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('gold-type-name')),
+    'SJC miếng',
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('gold-type-price')),
+    '8520000',
+  );
+  await takeScreenshot(binding, tester, '16a-gold-type-editor');
+  await _tap(tester, find.byKey(const ValueKey('gold-type-save')));
+  await _pumpUntilFound(tester, find.text('SJC miếng'));
+
+  // 2. The gold account, from S24.
+  router.go(AppRoutes.accounts);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('money-accounts-create')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-form-type')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await _tap(tester, find.text(l10n.accountTypeGold).last);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-name')),
+    'Vàng nhà',
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-gold-type')));
+  await _tap(tester, find.text('SJC miếng').last);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-balance')),
+    '10',
+  );
+  await takeScreenshot(binding, tester, '16b-gold-account-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.text('Vàng nhà'));
+  final gold = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.type == AccountType.gold);
+  expect(isGoldCode(gold.currency), isTrue);
+  expect(gold.initialBalance.minor, 1000);
+  expect(find.byKey(ValueKey('gold-quantity-${gold.id}')), findsOneWidget);
+  expect(find.byKey(ValueKey('gold-value-${gold.id}')), findsOneWidget);
+  await takeScreenshot(binding, tester, '16c-gold-accounts');
+
+  // 3. S52.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  expect(find.byKey(const ValueKey('gold-detail-units')), findsOneWidget);
+  expect(find.byKey(const ValueKey('gold-price-freshness')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('account-detail-menu')));
+  expect(find.text(l10n.goldDetailBuy), findsOneWidget);
+  expect(find.text(l10n.goldDetailSell), findsOneWidget);
+  await takeScreenshot(binding, tester, '16d-gold-detail-menu');
+  await tester.tapAt(const Offset(5, 5));
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 16.4: a market price from the server is a suggestion; the owner
+/// applies it from the S24 strip and S53, and auto-apply follows a newer
+/// snapshot without writing `currencies`.
+///
+/// 1. The gold type follows the price key `sjc` (set over REST, as the
+///    editor of a later story will) and the server writes
+///    `market_prices/latest` with the Emulator REST API.
+/// 2. S24 shows the strip; "Xem" opens S53 with both rows; "Áp dụng 2 giá"
+///    writes `rate_source: market` on the gold type and USD.
+/// 3. S52 values 10 chỉ at the new price.
+/// 4. Auto-apply on (S23 › "Cập nhật giá"), a newer snapshot written over
+///    REST: S52 follows it while the gold type document keeps the applied
+///    price.
+///
+/// It ends on the hub. The Writer chip "Dùng giá thị trường" is covered by
+/// the widget tests.
+Future<void> _marketPricesFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final householdId = container.read(currentHouseholdIdProvider).value!;
+  final gold = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.type == AccountType.gold);
+  final goldPath =
+      '$householdsCollection/$householdId/$currenciesCollection/'
+      '${gold.currency}';
+
+  Future<void> writeSnapshot(String buy, String usd) async {
+    final now = DateTime.now().toUtc();
+    await rest.set('market_prices/latest', {
+      'schema_version': 1,
+      'updated_at': now,
+      'gold': {
+        'sjc': {
+          'label_vi': 'SJC',
+          'label_en': 'SJC',
+          'buy': buy,
+          'sell': buy,
+          'source': 'sjc',
+          'fetched_at': now,
+        },
+      },
+      'fx': {
+        'USD': {
+          'vnd_per_unit': usd,
+          'source': 'vietcombank',
+          'fetched_at': now,
+        },
+      },
+    });
+  }
+
+  // 1. The gold type follows a price, and the server has prices.
+  await rest.merge(goldPath, {'price_key': 'sjc'});
+  await writeSnapshot('8600000', '25400');
+
+  // 2. S24 strip, S53, Apply.
+  router.go(AppRoutes.accounts);
+  await _pumpUntilFound(tester, find.byKey(priceStripKey));
+  await takeScreenshot(binding, tester, '16e-price-strip');
+  await _tap(tester, find.byKey(priceStripViewKey));
+  await _pumpUntilFound(tester, find.byKey(priceUpdateSheetKey));
+  expect(find.byKey(priceUpdateRowKey('USD')), findsOneWidget);
+  expect(find.byKey(priceUpdateRowKey(gold.currency)), findsOneWidget);
+  await takeScreenshot(binding, tester, '16f-price-update-sheet');
+  await _tap(tester, find.byKey(priceUpdateApplyKey));
+  await _pumpUntilFound(tester, find.text(l10n.priceApplied(2)));
+  final applied = await _readFieldsWhere(
+    goldPath,
+    (fields) => fields['rate_source']?['stringValue'] == 'market',
+  );
+  expect(applied?['fx_to_main']?['stringValue'], '8600000');
+  expect(applied?['rate_source_at'], isNotNull);
+  final usd = await _readFieldsWhere(
+    '$householdsCollection/$householdId/$currenciesCollection/USD',
+    (fields) => fields['rate_source']?['stringValue'] == 'market',
+  );
+  expect(usd?['fx_to_main']?['stringValue'], '25400');
+
+  // 3. S52 values 10 chỉ at 8.600.000.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  expect(find.textContaining('86.000.000'), findsWidgets);
+  await takeScreenshot(binding, tester, '16g-gold-detail-market');
+
+  // 4. Auto-apply on; a newer snapshot moves the value, not the document.
+  router.go(AppRoutes.householdSettings);
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('household-settings-prices-update')),
+  );
+  await _pumpUntilFound(tester, find.byKey(priceUpdateAutoApplyKey));
+  await _tap(tester, find.byKey(priceUpdateAutoApplyKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(autoApplyMarketPricesProvider).value ?? false,
+  );
+  // Close S53 and wait until it is gone before the next route change.
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _pumpUntil(
+    tester,
+    () => find.byKey(priceUpdateSheetKey).evaluate().isEmpty,
+  );
+  await tester.pumpAndSettle();
+  await Future<void>.delayed(const Duration(seconds: 1));
+  await writeSnapshot('8700000', '25500');
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntil(
+    tester,
+    () => find.textContaining('87.000.000').evaluate().isNotEmpty,
+  );
+  await takeScreenshot(binding, tester, '16h-gold-detail-auto-apply');
+  final kept = await rest.get(goldPath);
+  expect(kept?['fx_to_main'], '8600000');
+  await tester.pumpAndSettle();
+
+  // Back to the hub, then auto-apply off again: the rate change does not
+  // rebuild a detail page that is leaving.
+  router.go(AppRoutes.household);
+  await tester.pump();
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+  await container
+      .read(currencyRatesRepositoryProvider)
+      .setAutoApply(householdId, false);
+  await tester.pumpAndSettle();
 }
 
 /// Story 4.12: the day heading records on its day, and S26 fills the
@@ -12303,6 +12578,186 @@ Future<void> _eventSummary(
         .isOk,
     isTrue,
   );
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 16.5: the gift gold of an event goes into a gold account. The gold
+/// type "SJC miếng" and the account "Vàng nhà" come from the gold flow.
+///
+/// 1. S49 › Khách mời › S51: a guest with 2 chỉ of SJC miếng; the row and
+///    the strip show it.
+/// 2. S49 › Tổng quan: "Chênh 2 chỉ"; "Ghi phần vàng chênh vào sổ" opens S11
+///    Thu with the gold account, the event and 2 chỉ; a category, Lưu.
+/// 3. S49: the gold matches, Thu and Tổng include the gold at its stored
+///    price; S52 lists the income with the event chip.
+///
+/// The income, the guest and the event are deleted at the end. It ends on
+/// the hub.
+Future<void> _eventGoldFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final goldTypes = await container.read(householdGoldTypesProvider.future);
+  final sjc = goldTypes.singleWhere((type) => type.label == 'SJC miếng');
+  final gold = store.current.snapshot.accounts.singleWhere(
+    (account) =>
+        account.type == AccountType.gold && account.currency == sjc.code,
+  );
+  final twoChi = Money(200, sjc.code);
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Vàng',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S51: the guest with 2 chỉ.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-guests')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-empty')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('event-guests-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('guest-name')),
+    'Khách Vàng',
+  );
+  await _tap(tester, find.byKey(ValueKey('guest-gold-type-${sjc.code}')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('guest-gold-quantity')),
+  );
+  await _enterText(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('guest-gold-quantity')),
+      matching: find.byType(TextFormField),
+    ),
+    '2',
+  );
+  await takeScreenshot(binding, tester, '16e-guest-gold');
+  await _tap(tester, find.byKey(const ValueKey('guest-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(
+      l10n.eventsGuestsSummaryGold(
+        l10n.eventsGuestGoldLine(goldQuantityLine(twoChi, language), sjc.label),
+      ),
+    ),
+  );
+
+  // 2. S49 › Tổng quan: the difference, then S11 Thu.
+  await _tap(tester, find.byKey(const ValueKey('event-tab-overview')));
+  final record = find.byKey(
+    ValueKey('event-reconcile-gold-record-${sjc.code}'),
+  );
+  await _pumpUntilFound(tester, record);
+  expect(
+    find.text(
+      l10n.eventsReconcileGoldDifference(goldQuantityLine(twoChi, language)),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '16f-event-gold-before');
+  await _tap(tester, record);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới Vàng')),
+    ),
+    findsOneWidget,
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viIncomeCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await tester.pumpAndSettle();
+
+  // 3. The gold matches; Thu and Tổng include it at the stored price.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, find.text(l10n.eventsReconcileGoldMatch));
+  final totals = eventTotals(
+    event,
+    store.current.snapshot,
+    mainCurrency: 'VND',
+  );
+  expect(totals.income.minor, greaterThan(0));
+  expect(totals.gold.single.difference.minor, 0);
+  expect(find.text('+${money(totals.income.minor)}'), findsWidgets);
+  await takeScreenshot(binding, tester, '16g-event-gold-after');
+
+  // S52: the income with the event chip.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  await _pumpUntilFound(tester, find.byKey(ValueKey('event-chip-${event.id}')));
+  await takeScreenshot(binding, tester, '16h-gold-detail-event');
+
+  // Clean up: the income, the guest and the event go.
+  final snapshot = store.current.snapshot;
+  for (final transaction in snapshot.transactions.where(
+    (t) => eventIdOf(t) == event.id && t.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(transactionUseCasesProvider)!
+              .delete(snapshot: snapshot, transaction: transaction))
+          .isOk,
+      isTrue,
+    );
+  }
+  for (final guest in store.current.snapshot.eventGuests.where(
+    (g) => g.eventId == event.id && g.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(eventGuestUseCasesProvider)!
+              .delete(snapshot: store.current.snapshot, id: guest.id))
+          .isOk,
+      isTrue,
+    );
+  }
   final writer = container.read(ledgerWriterProvider)!;
   final deletedEvent = await writer.write([
     LedgerOperation(

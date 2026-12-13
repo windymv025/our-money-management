@@ -10,7 +10,7 @@ import { AUDIT_LOG_COLLECTION, auditLogDocument } from '../command/audit_log.ts'
 import { hasPermission } from '../command/household_access.ts';
 import { runeLength } from '../commands/request_checks.ts';
 import type { McpContext } from './auth.ts';
-import { dayNumber, McpToolInputError } from './read_tools.ts';
+import { dayNumber, GOLD_CODE, McpToolInputError } from './read_tools.ts';
 
 /** How long a proposal waits for the member. */
 export const PROPOSAL_LIFETIME_DAYS = 7;
@@ -121,6 +121,15 @@ interface AccountInfo {
   readonly zone: 'shared' | 'private';
 }
 
+/** A proposal never carries gold (Story 16.1): the app records gold itself. */
+function rejectGold(currency: string, label: string): void {
+  if (GOLD_CODE.test(currency)) {
+    throw new McpToolInputError(
+      `${label} is a gold account or in gold: proposals cannot carry gold yet. Record gold transactions in the app.`,
+    );
+  }
+}
+
 /** A shared account, or the caller's own private fund, that can take a new transaction. */
 async function usableAccount(db: Firestore, ctx: McpContext, id: string, label: string): Promise<AccountInfo> {
   if (id === '' || id.includes('/') || id.startsWith(PRIVATE_FUND_PREFIX)) {
@@ -133,7 +142,9 @@ async function usableAccount(db: Firestore, ctx: McpContext, id: string, label: 
     throw new McpToolInputError(`${label} is not one of your accounts (see list_accounts).`);
   }
   if (data.hidden === true) throw new McpToolInputError(`${label} is hidden and takes no new transactions.`);
-  return { currency: String(data.currency ?? ''), zone: shared.exists ? 'shared' : 'private' };
+  const currency = String(data.currency ?? '');
+  rejectGold(currency, label);
+  return { currency, zone: shared.exists ? 'shared' : 'private' };
 }
 
 async function checkCategory(db: Firestore, ctx: McpContext, id: string, kind: Kind): Promise<void> {
@@ -186,6 +197,7 @@ async function checkFields(db: Firestore, ctx: McpContext, fields: Fields, check
   if (check.amount) checkAmount(fields.amount, fields.kind);
   checkDateTimeAndNote(fields);
   let currency = check.storedCurrency ?? '';
+  rejectGold(currency, 'The transaction');
   if (check.from) {
     const from = await usableAccount(db, ctx, fields.account_id, 'account_id');
     if (check.zone !== undefined && from.zone !== check.zone) {

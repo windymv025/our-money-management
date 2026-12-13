@@ -1,6 +1,7 @@
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 
 // The rules of the default receiving fund (Quỹ nhận mặc định, Story 6.1),
 // in one place: after every write of the account use cases, there is
@@ -10,6 +11,11 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 /// Whether [account] is a private fund (a fund with [PrivateVisibility]).
 bool isPrivateFund(Account account) =>
     account.type == AccountType.fund && account.visibility is PrivateVisibility;
+
+/// Whether [account] counts gold: a private fund in a gold code (Story
+/// 16.2). It never takes transfers by default, so it is never the default
+/// receiving fund.
+bool isGoldFund(Account account) => isGoldCode(account.currency);
 
 /// The live private funds of [snapshot], in display order
 /// ([liveAccountsInOrder]), archived ones included. The snapshot holds the
@@ -30,6 +36,7 @@ Account? receivingFundOf(LedgerSnapshot snapshot) {
   if (fund == null ||
       fund.deletedAt != null ||
       fund.hidden ||
+      isGoldFund(fund) ||
       !isPrivateFund(fund)) {
     return null;
   }
@@ -43,5 +50,5 @@ List<Account> receivingCandidates(
   String? excludeId,
 }) => [
   for (final fund in ownPrivateFunds(snapshot))
-    if (!fund.hidden && fund.id != excludeId) fund,
+    if (!fund.hidden && !isGoldFund(fund) && fund.id != excludeId) fund,
 ];
