@@ -17,7 +17,9 @@ import '../support/fake_household_repository.dart';
 
 const String _code = 'XAU-CHI-0190a7b2-3c4d-7e5f-8a6b-7c8d9e0f1a2b';
 
-final DateTime _now = DateTime.utc(2026, 12, 13, 12);
+// Ahead of the real clock: the memory gold repository stamps its documents
+// with it, and the snapshots must be newer than those.
+final DateTime _now = DateTime.now().toUtc().add(const Duration(hours: 2));
 DateTime _ago(int hours) => _now.subtract(Duration(hours: hours));
 
 MarketSnapshot _snapshot(DateTime taken, {String usd = '25400'}) =>
