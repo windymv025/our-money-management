@@ -159,6 +159,48 @@ describe('config/app', () => {
   });
 });
 
+describe('market_prices (Story 16.3, AD-31)', () => {
+  const SNAPSHOT = { schema_version: 1, gold: {}, fx: {}, sources: {} };
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/latest').set(SNAPSHOT);
+    });
+  });
+
+  it('can be read by a signed-in client', async () => {
+    await assertSucceeds(alice().firestore().doc('market_prices/latest').get());
+  });
+
+  it('cannot be read by a signed-out client', async () => {
+    await assertFails(signedOut().firestore().doc('market_prices/latest').get());
+  });
+
+  it('keeps the held prices of the server away from clients', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/pending').set({ gold: {}, fx: {} });
+    });
+    await assertFails(alice().firestore().doc('market_prices/pending').get());
+    await assertFails(alice().firestore().doc('market_prices/pending').set({ gold: {} }));
+  });
+
+  for (const [who, context] of CLIENTS) {
+    it(`cannot be written by a client (${who})`, async () => {
+      const ref = context().firestore().doc('market_prices/latest');
+      await assertFails(ref.set(SNAPSHOT));
+      await assertFails(ref.update({ schema_version: 2 }));
+      await assertFails(ref.delete());
+      await assertFails(context().firestore().doc('market_prices/new').set(SNAPSHOT));
+    });
+  }
+
+  it('can be written by the Admin SDK', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await assertSucceeds(admin.firestore().doc('market_prices/latest').set(SNAPSHOT));
+    });
+  });
+});
+
 describe('consents', () => {
   it('a signed-in client can get its own record', async () => {
     await assertSucceeds(alice().firestore().doc(`consents/${ALICE_CONSENT}`).get());

@@ -23,6 +23,7 @@ import 'package:our_money/data/firestore/firestore_gold_type_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
@@ -322,6 +323,9 @@ void bootstrap(
             ),
             goldTypeRepositoryProvider.overrideWithValue(
               goldTypes ?? FirestoreGoldTypeRepository(reporter: errorReporter),
+            ),
+            marketPricesRepositoryProvider.overrideWithValue(
+              FirestoreMarketPricesRepository(),
             ),
             membersRepositoryProvider.overrideWithValue(
               members ??

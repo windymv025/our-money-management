@@ -96,6 +96,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Shared price snapshot (Story 16.3, AD-31): gold prices and exchange
+    // rates fetched by `refreshMarketPrices`, the same for every household
+    // and holding nothing about a user. Signed-in clients read it; only the
+    // server writes it (`market_prices/pending` holds a price waiting for its second
+    // confirmation, server only: clients read `latest` and nothing else).
+    match /market_prices/latest {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // Consent evidence (AD-24), written only by the `recordConsent` Command
     // (server only, so the evidence keeps its value). A signed-in user may
     // read their own records (`uid` equal to their uid), so the app can tell

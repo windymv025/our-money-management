@@ -16,6 +16,7 @@ export { createMcpToken, listMcpTokens, revokeMcpToken } from './commands/mcp_to
 export { mcp } from './commands/mcp.ts';
 export { recordConsent } from './commands/record_consent.ts';
 export { redeemInvite } from './commands/redeem_invite.ts';
+export { refreshMarketPrices } from './commands/refresh_market_prices.ts';
 export { removeMember } from './commands/remove_member.ts';
 export { sendDueReminders } from './commands/send_due_reminders.ts';
 export { setAnnouncementTopic } from './commands/set_announcement_topic.ts';

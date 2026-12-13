@@ -47,6 +47,8 @@ import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/domain/money/gold_type_use_cases.dart';
+import 'package:our_money/domain/money/market_prices_repository.dart';
+import 'package:our_money/domain/money/market_snapshot.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/domain/proposals/confirm_proposal.dart';
@@ -244,6 +246,23 @@ Stream<List<GoldType>> privateGoldTypes(Ref ref) {
   return ref
       .watch(goldTypeRepositoryProvider)
       .watchPrivateTypes(householdId, membershipId);
+}
+
+/// The app's single [MarketPricesRepository] (Story 16.3). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it never has
+/// a price.
+@Riverpod(keepAlive: true)
+MarketPricesRepository marketPricesRepository(Ref ref) =>
+    const UnavailableMarketPrices();
+
+/// The shared price snapshot, through one listener outside the `LedgerStore`
+/// (AD-31). Only a signed-in user may read it, so a signed-out app shows an
+/// empty one. Offline it is the cached snapshot.
+@Riverpod(keepAlive: true)
+Stream<MarketSnapshot> marketSnapshot(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(const MarketSnapshot());
+  return ref.watch(marketPricesRepositoryProvider).watch();
 }
 
 /// Every gold type the signed-in member can use, by code: the Household
