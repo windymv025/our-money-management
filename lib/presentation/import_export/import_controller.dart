@@ -168,7 +168,14 @@ final class ImportState {
 @riverpod
 class ImportController extends _$ImportController {
   @override
-  ImportState build() => const ImportState();
+  ImportState build() {
+    // Keeps the gold types streaming (a provider nobody listens to pauses),
+    // so a file is read with their first answer.
+    ref
+      ..listen(householdGoldTypesProvider, (_, _) {})
+      ..listen(privateGoldTypesProvider, (_, _) {});
+    return const ImportState();
+  }
 
   /// Shares or downloads the template file, in the language of [l10n].
   Future<void> downloadTemplate(AppLocalizations l10n) async {

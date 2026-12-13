@@ -66,6 +66,11 @@ class ExportController extends _$ExportController {
   ExportStatus build() {
     // Keeps the members' names loaded for the "Người ghi" column.
     ref.listen(memberNamesProvider, (_, _) {});
+    // Keeps the gold types streaming (a provider nobody listens to pauses),
+    // so `run` gets their first answer.
+    ref
+      ..listen(householdGoldTypesProvider, (_, _) {})
+      ..listen(privateGoldTypesProvider, (_, _) {});
     return ExportStatus.idle;
   }
 
@@ -90,10 +95,10 @@ class ExportController extends _$ExportController {
     if (request.format == ExportFormat.json) return await _runJson();
     // The gold types arrive on streams: wait for the first answer so a gold
     // currency is not read as an unknown one.
+    state = ExportStatus.working;
     await ref.read(householdGoldTypesProvider.future);
     await ref.read(privateGoldTypesProvider.future);
     if (!ref.mounted) return false;
-    state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final labels = exportLabelsOf(l10n, ref.read(memberNamesProvider).value);
     final language = ref.read(appLanguageProvider);
@@ -158,10 +163,10 @@ class ExportController extends _$ExportController {
     }
     // The gold types arrive on streams: wait for the first answer so a gold
     // currency is not read as an unknown one.
+    state = ExportStatus.working;
     await ref.read(householdGoldTypesProvider.future);
     await ref.read(privateGoldTypesProvider.future);
     if (!ref.mounted) return false;
-    state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final today = ref.read(appTodayProvider);
     final now = ref.read(appClockProvider)();
