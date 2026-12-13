@@ -10,6 +10,8 @@ import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_guest_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -26,6 +28,8 @@ import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -53,6 +57,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedInstallmentPlans => installmentPlansCollection,
   LedgerChannel.sharedBudgets => budgetsCollection,
   LedgerChannel.sharedDayNotes => dayNotesCollection,
+  LedgerChannel.sharedEvents => eventsCollection,
+  LedgerChannel.sharedEventGuests => eventGuestsCollection,
   LedgerChannel.sharedAttachments ||
   LedgerChannel.privateAttachments => attachmentsCollection,
   LedgerChannel.sharedHistory ||
@@ -209,6 +215,10 @@ final class LedgerFeed {
   final Map<String, EntryStamp> _budgetStamps = {};
   final Map<String, DayNote> _dayNotes = {};
   final Map<String, EntryStamp> _dayNoteStamps = {};
+  final Map<String, Event> _events = {};
+  final Map<String, EntryStamp> _eventStamps = {};
+  final Map<String, EventGuest> _eventGuests = {};
+  final Map<String, EntryStamp> _eventGuestStamps = {};
   final Map<String, Attachment> _attachments = {};
   final Map<String, EntryStamp> _attachmentStamps = {};
   final Map<String, EntryStamp> _privateTemplateStamps = {};
@@ -585,6 +595,30 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedEvents:
+        final dto = sameId ? EventDto.fromMap(data) : null;
+        if (dto case Ok(value: final event)) {
+          _events[id] = event.toEvent();
+          _eventStamps[id] = EntryStamp(
+            event.stamp.writeId,
+            event.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
+      case LedgerChannel.sharedEventGuests:
+        final dto = sameId ? EventGuestDto.fromMap(data) : null;
+        if (dto case Ok(value: final guest)) {
+          _eventGuests[id] = guest.toGuest();
+          _eventGuestStamps[id] = EntryStamp(
+            guest.stamp.writeId,
+            guest.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.sharedAttachments || LedgerChannel.privateAttachments:
         final dto = sameId ? AttachmentDto.fromMap(data) : null;
         if (dto case Ok(value: final photo)) {
@@ -667,6 +701,12 @@ final class LedgerFeed {
       case LedgerChannel.sharedDayNotes:
         _dayNotes.remove(id);
         _dayNoteStamps.remove(id);
+      case LedgerChannel.sharedEvents:
+        _events.remove(id);
+        _eventStamps.remove(id);
+      case LedgerChannel.sharedEventGuests:
+        _eventGuests.remove(id);
+        _eventGuestStamps.remove(id);
       case LedgerChannel.sharedAttachments || LedgerChannel.privateAttachments:
         _attachments.remove(id);
         _attachmentStamps.remove(id);
@@ -808,6 +848,10 @@ final class LedgerFeed {
       budgetStamps: _budgetStamps,
       dayNotes: _dayNotes,
       dayNoteStamps: _dayNoteStamps,
+      events: _events,
+      eventStamps: _eventStamps,
+      eventGuests: _eventGuests,
+      eventGuestStamps: _eventGuestStamps,
       attachments: _attachments,
       attachmentStamps: _attachmentStamps,
       privateZone: _zone,

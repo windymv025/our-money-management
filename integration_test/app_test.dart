@@ -54,8 +54,15 @@ import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
+import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_excel.dart';
+import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/events/event_link.dart' show eventIdOf;
+import 'package:our_money/domain/events/event_use_cases.dart';
+import 'package:our_money/domain/events/guest_use_cases.dart' show GuestDraft;
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
@@ -83,6 +90,7 @@ import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -128,10 +136,18 @@ import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/events/deleted_events_screen.dart';
+import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_excel_labels.dart';
+import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/events_providers.dart'
+    show EventDetailTab;
+import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -1139,6 +1155,38 @@ void main() {
     // colour, a text); the card is in the list and the document
     // `day_notes/{id}` is on the server; it ends on the hub.
     await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.2: Hộ và Cài đặt › Đám tiệc: the owner creates an event on
+    // S50, opens S49, edits, deletes and restores it; it ends on the hub.
+    await _events(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.3: an expense is linked to an event on S11, the book row shows
+    // the event chip, S49 "Chi phí" lists it and the reports can leave it out;
+    // the expense and the event are deleted again; it ends on the hub.
+    await _eventLinks(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 15.4: S49 "Khách mời" starts empty; three guests are added in
+    // quick-add mode on S51, searched, sorted by gift money, one is changed,
+    // one is deleted and brought back, and S48's guest lookup finds one; it
+    // ends on the hub.
+    await _eventGuests(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 15.5: S49 "Tổng quan" shows Thu, Chi and Tổng and the strip
+    // that reconciles the guest list with the book; "Ghi phần chênh vào sổ"
+    // opens S11 Thu filled in, Lưu brings the difference to zero; the charts
+    // show; S48's event card has Tổng; it ends on the hub.
+    await _eventSummary(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 15.6: S49 ⋮ downloads the event template; a filled file (two
+    // guests and a cost) is previewed, imported and shown on the Overview;
+    // the import is undone, then S49 ⋮ exports the event; it ends on the
+    // hub.
+    await _eventExcel(tester, binding, l10n, sharedFiles, importPicker);
     _expectHub(tester, l10n);
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
@@ -2798,8 +2846,8 @@ Future<void> _openTab(
 }
 
 /// Expects the household and settings hub (S20): "Thành viên & Lời mời",
-/// "Cài đặt Hộ", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng
-/// rác", then "Cài đặt".
+/// "Cài đặt Hộ", "Đám tiệc", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ",
+/// "Thùng rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.householdHub);
@@ -2812,6 +2860,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
     [
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
+      l10n.navEvents,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
@@ -7870,6 +7919,7 @@ Future<void> _importFromTemplate(
     ]),
   );
   final before = imported().length;
+  final earlier = {for (final transaction in imported()) transaction.id};
   await _tap(tester, key('import-pick'));
   await _pumpUntilFound(tester, key('import-run'));
   expect(find.text(l10n.importPreviewRows('2')), findsOneWidget);
@@ -7883,8 +7933,10 @@ Future<void> _importFromTemplate(
   await _pumpUntilFound(tester, key('import-done'));
   expect(find.text(l10n.importDone('2')), findsOneWidget);
   expect(imported().length, before + 2);
+  // Only this file's rows: the event import (Story 15.6) has its own batch.
   expect({
-    for (final transaction in imported()) transaction.importBatchId,
+    for (final transaction in imported())
+      if (!earlier.contains(transaction.id)) transaction.importBatchId,
   }, hasLength(1));
   await takeScreenshot(binding, tester, '42-import-done');
 
@@ -8117,6 +8169,7 @@ Future<void> _export(
       '${l10n.exportColumnKind},${l10n.exportColumnAmount}',
     ),
   );
+  // The ID is the second to last column: the event (Story 15.3) follows it.
   // One row per transaction the book shows in the range, but for the fee
   // of a transfer that is a row too (it is on that row).
   final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
@@ -8141,7 +8194,7 @@ Future<void> _export(
   expect(rows, isNotEmpty);
   expect(lines, hasLength(rows.length + 1));
   for (final id in rows) {
-    expect(lines.where((line) => line.endsWith(',$id')), hasLength(1));
+    expect(lines.where((line) => line.contains(',$id,')), hasLength(1));
   }
   // Story 6.4: the transfer to Lan's private funds (Story 6.3) is "Quỹ
   // riêng" in the file, never with a name or her membership ID.
@@ -8154,7 +8207,7 @@ Future<void> _export(
   expect(toMemberFunds, isNotEmpty);
   final csvText = [for (final file in csv) utf8.decode(file.bytes)].join('\n');
   for (final transfer in toMemberFunds) {
-    final line = lines.singleWhere((line) => line.endsWith(',${transfer.id}'));
+    final line = lines.singleWhere((line) => line.contains(',${transfer.id},'));
     expect(line, contains(',${l10n.exportPrivateFund},'));
     final membershipId = (transfer.to as PrivateFundOf).membershipId;
     expect(csvText, isNot(contains(membershipId)));
@@ -11801,6 +11854,780 @@ Future<void> _desktopKeyboard(
   );
 
   tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.2: Hộ và Cài đặt › Đám tiệc: S48 is empty, the owner creates an
+/// event on S50 (the document `events/{id}` is on the server and the row is
+/// in "Sắp tới"), opens S49, edits the name, deletes the event (a soft delete
+/// on the server) and restores it from "Đám tiệc đã xoá". The event is
+/// deleted again at the end, so later steps see the book as it was. Ends on
+/// the hub.
+Future<void> _events(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  Future<Map<String, Map<String, Object?>>> serverEventWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'events', 1);
+      final found = docs.where(test);
+      if (found.isNotEmpty) return found.first;
+      if (DateTime.now().isAfter(deadline)) {
+        fail('The event never matched on the server');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  String stringOf(Map<String, Map<String, Object?>> doc, String field) =>
+      '${doc[field]?['stringValue']}';
+
+  // 1. Hộ › Đám tiệc: no event yet.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navEvents),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  expect(router.state.uri.path, AppRoutes.events);
+  expect(find.text(l10n.eventsEmptyTitle), findsOneWidget);
+  await takeScreenshot(binding, tester, '48a-events-empty');
+
+  // 2. "Tạo Đám tiệc": the name, then Lưu; the row is in "Sắp tới".
+  await _tap(tester, find.byKey(const ValueKey('events-create')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  expect(find.text(l10n.eventsFormNewTitle), findsOneWidget);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-name')),
+    'Đám cưới E2E',
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-venue')),
+    'Nhà hàng E2E',
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '48b-event-form');
+  await _tap(tester, find.byKey(const ValueKey('event-form-save')));
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  final created = store.current.snapshot.events.singleWhere(
+    (event) => event.deletedAt == null,
+  );
+  final row = find.byKey(ValueKey('events-row-${created.id}'));
+  await _pumpUntilFound(tester, row);
+  expect(find.text(l10n.eventsGroupUpcoming), findsWidgets);
+  final stored = await serverEventWhere(
+    (doc) => stringOf(doc, 'id') == created.id,
+  );
+  expect(stringOf(stored, 'name'), 'Đám cưới E2E');
+  expect(stringOf(stored, 'venue'), 'Nhà hàng E2E');
+  expect(stringOf(stored, 'status'), 'planned');
+  expect(stringOf(stored, 'write_op'), 'create');
+  expect(stringOf(stored, 'created_by'), uid);
+
+  // 3. A tap on the row opens S49 with the three tabs.
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(router.state.uri.path, AppRoutes.eventDetail(created.id));
+  final eventTabs = find.byType(PrimaryTabs<EventDetailTab>);
+  for (final label in [
+    l10n.eventsTabOverview,
+    l10n.eventsTabCosts,
+    l10n.eventsTabGuests,
+  ]) {
+    expect(
+      find.descendant(of: eventTabs, matching: find.text(label)),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '48c-event-detail');
+
+  // 4. ⋮ › Sửa: the name changes; the server has the new name.
+  await _tap(tester, find.byKey(const ValueKey('event-detail-more')));
+  await _tap(tester, find.byKey(const ValueKey('event-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  expect(find.text(l10n.eventsFormEditTitle), findsOneWidget);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-form-name')),
+    'Đám cưới E2E (sửa)',
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('event-form-save')));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  final edited = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        stringOf(doc, 'name') == 'Đám cưới E2E (sửa)',
+  );
+  expect(stringOf(edited, 'write_op'), 'update');
+
+  // 5. S50 › "Xoá Đám tiệc" asks first; confirmed, S48 is empty and the
+  // server has `deleted_at`.
+  await _tap(tester, find.byKey(const ValueKey('event-detail-more')));
+  await _tap(tester, find.byKey(const ValueKey('event-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(EventFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('event-form-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.eventsDeleteTitle));
+  await takeScreenshot(binding, tester, '48d-event-delete');
+  await _tap(tester, find.byKey(const ValueKey('event-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+  expect(find.text(l10n.eventsEmptyTitle), findsOneWidget);
+  final deleted = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        (doc['deleted_at']?.containsKey('timestampValue') ?? false),
+  );
+  expect(stringOf(deleted, 'write_op'), 'delete');
+
+  // 6. ⋮ › "Đám tiệc đã xoá" › Khôi phục: the row is back on S48.
+  await _tap(tester, find.byKey(const ValueKey('events-more')));
+  await _tap(tester, find.byKey(const ValueKey('events-menu-deleted')));
+  await _pumpUntilFound(tester, find.byType(DeletedEventsScreen));
+  final restore = find.byKey(ValueKey('deleted-event-restore-${created.id}'));
+  await _pumpUntilFound(tester, restore);
+  await takeScreenshot(binding, tester, '48e-events-deleted');
+  await _tap(tester, restore);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-restored-snackbar')),
+  );
+  final restored = await serverEventWhere(
+    (doc) =>
+        stringOf(doc, 'id') == created.id &&
+        stringOf(doc, 'write_op') == 'restore',
+  );
+  expect(restored['deleted_at']?.containsKey('timestampValue'), isNot(true));
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, row);
+
+  // The event goes again, so the later steps see the book as it was.
+  final writer = container.read(ledgerWriterProvider)!;
+  final live = store.current.snapshot.event(created.id)!;
+  final result = await writer.write([
+    LedgerOperation(EventChange.delete(live)),
+  ]);
+  expect(result.isOk, isTrue);
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+
+  // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.4: the guest list of an event, from S49 "Khách mời" to S48's
+/// guest lookup.
+Future<void> _eventGuests(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+
+  // The event "Cưới Khách" in ten days, as S50 would write it.
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Khách',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S49 › Khách mời is empty.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-guests')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-empty')),
+  );
+
+  // 2. S51 in quick-add mode: two "Lưu và thêm tiếp", then "Lưu".
+  await _tap(tester, find.byKey(const ValueKey('event-guests-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _tap(
+    tester,
+    find.byKey(ValueKey('guest-relation-${l10n.eventsRelationFriend}')),
+  );
+  for (final (name, gift, key) in [
+    ('Lê Hoa', '500000', 'guest-save-next'),
+    ('Phạm Nam', '200000', 'guest-save-next'),
+    ('Võ Lan', '1000000', 'guest-save'),
+  ]) {
+    await _enterText(tester, find.byKey(const ValueKey('guest-name')), name);
+    await _enterText(tester, find.byKey(const ValueKey('guest-gift')), gift);
+    if (name == 'Phạm Nam') {
+      await takeScreenshot(binding, tester, '50a-guest-sheet');
+    }
+    await _tap(tester, find.byKey(ValueKey(key)));
+  }
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-summary')),
+  );
+  expect(
+    store.current.snapshot.eventGuests.where((g) => g.eventId == event.id),
+    hasLength(3),
+  );
+  await takeScreenshot(binding, tester, '50b-guest-list');
+
+  // 3. Search, then sort by gift money.
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-guests-search')),
+    'pham',
+  );
+  expect(find.text('Phạm Nam'), findsOneWidget);
+  expect(find.text('Lê Hoa'), findsNothing);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('event-guests-search')),
+    '',
+  );
+  await _tap(tester, find.byKey(const ValueKey('event-guests-sort')));
+  await _tap(tester, find.text(l10n.eventsGuestsSortGift).last);
+
+  // 4. Change the attendance of one guest on S51.
+  final hoa = store.current.snapshot.eventGuests.singleWhere(
+    (g) => g.name == 'Lê Hoa',
+  );
+  await _tap(tester, find.byKey(ValueKey('event-guest-${hoa.id}')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _tap(tester, find.byKey(const ValueKey('guest-attendance-yes')));
+  await _tap(tester, find.byKey(const ValueKey('guest-save')));
+  await _pumpUntil(
+    tester,
+    () =>
+        store.current.snapshot.eventGuests
+            .singleWhere((g) => g.id == hoa.id)
+            .attendance ==
+        GuestAttendance.yes,
+  );
+
+  // 5. Delete one with a long press, then Hoàn tác.
+  await tester.longPress(find.byKey(ValueKey('event-guest-${hoa.id}')));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('event-guest-menu-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.eventsGuestUndo));
+  await _tap(tester, find.text(l10n.eventsGuestUndo));
+  await _pumpUntil(
+    tester,
+    () =>
+        store.current.snapshot.eventGuests
+            .singleWhere((g) => g.id == hoa.id)
+            .deletedAt ==
+        null,
+  );
+
+  // 6. S48 › Tra cứu Khách mời finds a guest without diacritics.
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('events-lookup')),
+    'vo lan',
+  );
+  await _pumpUntilFound(tester, find.textContaining('Võ Lan'));
+  await takeScreenshot(binding, tester, '50c-guest-lookup');
+
+  // Clean up: the guests and the event go, so the book is as it was.
+  final snapshot = store.current.snapshot;
+  final guestUseCases = container.read(eventGuestUseCasesProvider)!;
+  for (final guest in snapshot.eventGuests.where(
+    (g) => g.eventId == event.id && g.deletedAt == null,
+  )) {
+    expect(
+      (await guestUseCases.delete(snapshot: snapshot, id: guest.id)).isOk,
+      isTrue,
+    );
+  }
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(EventChange.delete(snapshot.event(event.id)!)),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.5: the Overview of an event. A guest gave 300.000 ₫ and nothing is
+/// in the book: the strip says "Chênh 300.000 ₫", "Ghi phần chênh vào sổ"
+/// opens S11 Thu with the amount and the event, Lưu records it and the strip
+/// then matches; the summary shows Thu and Tổng, S48's card shows Tổng. The
+/// income, the guest and the event are deleted at the end. Ends on the hub.
+Future<void> _eventSummary(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Tổng kết',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+  final guest = await container
+      .read(eventGuestUseCasesProvider)!
+      .create(
+        snapshot: store.current.snapshot,
+        eventId: event.id,
+        draft: const GuestDraft(
+          name: 'Khách Tổng kết',
+          gift: Money(300000, 'VND'),
+          relation: 'Bạn bè',
+        ),
+      );
+  expect(guest.isOk, isTrue);
+
+  // 1. The strip: the list has 300.000 ₫, the book nothing.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  final record = find.byKey(const ValueKey('event-reconcile-record'));
+  await _pumpUntilFound(tester, record);
+  expect(
+    find.text(l10n.eventsReconcileDifference(money(300000))),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '51a-event-reconcile');
+
+  // 2. S11 Thu opens with the amount and the event; pick a category, Lưu.
+  await _tap(tester, record);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới Tổng kết')),
+    ),
+    findsOneWidget,
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viIncomeCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindIncome, money(300000))),
+  );
+
+  // 3. Back on S49: the strip matches, the summary has Thu and Tổng.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, find.text(l10n.eventsReconcileMatch));
+  expect(find.text('+${money(300000)}'), findsWidgets);
+  await takeScreenshot(binding, tester, '51b-event-summary');
+
+  // 4. S48: the event card has Tổng.
+  router.go(AppRoutes.events);
+  await _pumpUntilFound(tester, find.byType(EventsBody));
+  expect(
+    find.descendant(
+      of: find.byKey(ValueKey('events-row-${event.id}')),
+      matching: find.text('+${money(300000)}'),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '51c-event-card-total');
+
+  // Clean up: the income, the guest and the event go.
+  final snapshot = store.current.snapshot;
+  for (final transaction in snapshot.transactions.where(
+    (t) => eventIdOf(t) == event.id && t.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(transactionUseCasesProvider)!
+              .delete(snapshot: snapshot, transaction: transaction))
+          .isOk,
+      isTrue,
+    );
+  }
+  final guestId = (guest as Ok<EventGuest, Failure>).value.id;
+  expect(
+    (await container
+            .read(eventGuestUseCasesProvider)!
+            .delete(snapshot: store.current.snapshot, id: guestId))
+        .isOk,
+    isTrue,
+  );
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.6: the Excel file of an event. S49 ⋮ "Tải file mẫu" shares the
+/// template; a filled file (two guests, one cost) is previewed on the import
+/// screen (nothing is written), imported (guests and cost carry the batch),
+/// the Overview shows the cost, "Hoàn tác lần nhập này" deletes both, and S49
+/// ⋮ "Xuất Excel" shares the event with its three sheets. The event is deleted
+/// at the end. Ends on the hub.
+Future<void> _eventExcel(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptFiles kept,
+  _KeptPicker picker,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  Finder key(String name) => find.byKey(ValueKey(name));
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Excel',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S49 ⋮ "Tải file mẫu": the template, built on the device.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, key('event-detail-more'));
+  await _tap(tester, key('event-detail-template'));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(kept.shares.last.single.name, eventTemplateFileName);
+
+  // 2. The filled file, with an account and a category of the household.
+  final lists = eventTemplateListsOf(store.current.snapshot);
+  final labels = eventExcelLabelsOf(l10n);
+  const empty = ExportEmpty();
+  picker.file = PickedFile(
+    name: 'event.xlsx',
+    bytes: encodeXlsx([
+      ExportTable(
+        key: 'guests',
+        title: labels.guestsSheet,
+        headers: [
+          for (final c in EventGuestColumn.values) labels.guestColumn(c),
+        ],
+        rows: const [
+          [
+            ExportText('Khách Excel Một'),
+            ExportText('Bạn bè'),
+            ExportNumber(300000, 0),
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+          ],
+          [
+            ExportText('Khách Excel Hai'),
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+          ],
+        ],
+      ),
+      ExportTable(
+        key: 'costs',
+        title: labels.costsSheet,
+        headers: [for (final c in EventCostColumn.values) labels.costColumn(c)],
+        rows: [
+          [
+            ExportDate(today),
+            const ExportText('Đặt cọc nhà hàng'),
+            ExportText(lists.categories.first),
+            empty,
+            const ExportNumber(2000000, 0),
+            ExportText(lists.accounts.first),
+            empty,
+          ],
+        ],
+      ),
+    ]),
+  );
+
+  // 3. The preview: nothing is written yet.
+  router.go(AppRoutes.eventImport(event.id));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  await _tap(tester, key('event-import-pick'));
+  await _pumpUntilFound(tester, key('event-import-run'));
+  expect(find.text(l10n.eventsExcelRun('3')), findsOneWidget);
+  expect(
+    store.current.snapshot.eventGuests.where((g) => g.eventId == event.id),
+    isEmpty,
+  );
+  await takeScreenshot(binding, tester, '52a-event-import-preview');
+
+  // 4. Nhập: the guests and the cost are in the ledger with one batch.
+  await _tap(tester, key('event-import-run'));
+  await _pumpUntilFound(tester, key('event-import-done'));
+  expect(find.text(l10n.eventsExcelDone('2', '1')), findsOneWidget);
+  final batches = {
+    for (final guest in store.current.snapshot.eventGuests)
+      if (guest.eventId == event.id) guest.importBatchId,
+  };
+  expect(batches, hasLength(1));
+  expect(batches.single, isNotNull);
+
+  // 5. The Overview shows the cost.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, key('event-summary'));
+  await takeScreenshot(binding, tester, '52b-event-import-overview');
+
+  // 6. Hoàn tác lần nhập này: asks with the counts, deletes both.
+  router.go(AppRoutes.eventImport(event.id));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  final undo = find.byWidgetPredicate(
+    (widget) =>
+        widget is TextButton &&
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith(
+          'event-import-undo-',
+        ),
+  );
+  await _pumpUntilFound(tester, undo);
+  await _tap(tester, undo);
+  await _pumpUntilFound(tester, key('event-import-undo-confirm'));
+  expect(find.text(l10n.eventsExcelUndoConfirmBody('2', '1')), findsOneWidget);
+  await _tap(tester, key('event-import-undo-confirm'));
+  await _pumpUntilFound(tester, key('event-import-pick'));
+  await tester.pumpAndSettle();
+  expect(
+    store.current.snapshot.eventGuests.where(
+      (g) => g.eventId == event.id && g.deletedAt == null,
+    ),
+    isEmpty,
+  );
+  await takeScreenshot(binding, tester, '52c-event-import-undone');
+
+  // 7. S49 ⋮ "Xuất Excel": the event with its three sheets.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, key('event-detail-more'));
+  await _tap(tester, key('event-detail-export'));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  expect(kept.shares.last.single.name, 'Cưới Excel.xlsx');
+
+  // Clean up: the event goes.
+  final writer = container.read(ledgerWriterProvider)!;
+  final deleted = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
+  ]);
+  expect(deleted.isOk, isTrue);
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 15.3: an expense linked to an event. The event is made (as the form
+/// S50 would), S11 picks it in the "Đám tiệc" chip and saves 50.000 ₫ (the
+/// document has `event_id`), the book row shows the `event-chip`, S49 "Chi
+/// phí" lists the row, and the reports leave it out with "Không tính Đám
+/// tiệc" and say how many. The expense and the event are deleted at the end,
+/// so later steps see the book as it was. Ends on the hub.
+Future<void> _eventLinks(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // The event "Cưới E2E" in ten days, as S50 would write it.
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới E2E',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S11: 50.000 ₫, a category, the "Đám tiệc" chip, then Lưu.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-event')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(ValueKey('record-event-${event.id}')),
+  );
+  await takeScreenshot(binding, tester, '49a-event-picker');
+  await _tap(tester, find.byKey(ValueKey('record-event-${event.id}')));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới E2E')),
+    ),
+    findsOneWidget,
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(50000))),
+  );
+
+  // The server: the transaction carries the event.
+  final linked = (await _readLedgerDocs(
+    householdId,
+    'transactions',
+    1,
+  )).where((doc) => doc['event_id']?['stringValue'] == event.id).single;
+  expect(linked['kind']!['stringValue'], 'expense');
+  expect(linked['amount']!['integerValue'], '50000');
+  final transactionId = linked['id']!['stringValue']! as String;
+
+  // 2. The book: the row has the event chip.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  final chip = find.byKey(ValueKey('event-chip-${event.id}'));
+  await _pumpUntilFound(tester, chip);
+  expect(
+    find.descendant(of: chip, matching: find.text('Cưới E2E')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '49b-book-event-chip');
+
+  // 3. S49 › Chi phí: the row, Thu and Chi.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-costs')));
+  final costRow = find.byKey(ValueKey('event-costs-row-$transactionId'));
+  await _pumpUntilFound(tester, costRow);
+  expect(find.byKey(const ValueKey('event-costs-add')), findsOneWidget);
+  await takeScreenshot(binding, tester, '49c-event-costs');
+
+  // 4. Báo cáo › Đám tiệc › "Không tính Đám tiệc": the note says 1.
+  router.go(AppRoutes.reports);
+  await _pumpUntilFound(tester, find.byType(ReportsBody));
+  await _tap(tester, find.byKey(const ValueKey('reports-more')));
+  await _tap(tester, find.byKey(const ValueKey('reports-events')));
+  await _tap(tester, find.byKey(const ValueKey('reports-event-excluded')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('reports-event-note')),
+  );
+  expect(find.text(l10n.reportsEventsLeftOutNote(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '49d-reports-without-events');
+  container
+      .read(reportsSelectionProvider.notifier)
+      .setEventScope(EventScope.all);
+  await tester.pumpAndSettle();
+
+  // Clean up: the expense and the event go, so the book is as it was.
+  final snapshot = store.current.snapshot;
+  final deletedTransaction = await container
+      .read(transactionUseCasesProvider)!
+      .delete(
+        snapshot: snapshot,
+        transaction: snapshot.transaction(transactionId)!,
+      );
+  expect(deletedTransaction.isOk, isTrue);
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(EventChange.delete(snapshot.event(event.id)!)),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

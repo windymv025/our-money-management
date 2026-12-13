@@ -5,6 +5,8 @@ import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_guest_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -1337,6 +1339,151 @@ void main() {
       expect(channelPath(_scope, channel), 'households/h1/budgets');
       expect(channelCollection(channel), 'budgets');
       expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('events and guests (Story 15.1)', () {
+    RawLedgerDoc eventDoc(
+      String id, {
+      required int micros,
+      String name = 'Đám cưới An',
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        EventDto.fromEvent(
+          event(id, name: name, budget: vnd(1000000)),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    RawLedgerDoc guestDoc(
+      String id, {
+      required int micros,
+      int companions = 0,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        EventGuestDto.fromGuest(
+          eventGuest(id, companions: companions),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads events with their stamps; a later version replaces one', () {
+      feed.apply(
+        LedgerChannel.sharedEvents,
+        _server([eventDoc('E', micros: 100)]),
+      );
+      final read = feed.state.events['E']!;
+      expect(read.name, 'Đám cưới An');
+      expect(read.budget, vnd(1000000));
+      expect(read.createdBy, 'u1');
+      expect(feed.state.eventStamps['E'], EntryStamp('w1', _edited));
+      feed.apply(
+        LedgerChannel.sharedEvents,
+        _server([eventDoc('E', micros: 200, name: 'Đổi', writeId: 'w2')]),
+      );
+      expect(feed.state.events['E']!.name, 'Đổi');
+      expect(feed.state.eventStamps['E'], EntryStamp('w2', _edited));
+      expect(feed.mark(LedgerChannel.sharedEvents), 200);
+    });
+
+    test('reads guests with their stamps; a later version replaces one', () {
+      feed.apply(
+        LedgerChannel.sharedEventGuests,
+        _server([guestDoc('G', micros: 100)]),
+      );
+      expect(feed.state.eventGuests['G']!.eventId, 'E');
+      expect(feed.state.eventGuestStamps['G'], EntryStamp('w1', _edited));
+      feed.apply(
+        LedgerChannel.sharedEventGuests,
+        _server([guestDoc('G', micros: 200, companions: 3, writeId: 'w2')]),
+      );
+      expect(feed.state.eventGuests['G']!.companions, 3);
+      expect(feed.mark(LedgerChannel.sharedEventGuests), 200);
+    });
+
+    test('an unreadable event or guest is left out, reported with the '
+        'collection only, and removes a known one', () async {
+      feed
+        ..apply(
+          LedgerChannel.sharedEvents,
+          _server([eventDoc('E', micros: 100)]),
+        )
+        ..apply(
+          LedgerChannel.sharedEvents,
+          _server([
+            const RawLedgerDoc('E', {
+              'id': 'E',
+              'name': '   ',
+            }, serverMicros: 200),
+          ]),
+        )
+        ..apply(
+          LedgerChannel.sharedEventGuests,
+          _server([guestDoc('G', micros: 100)]),
+        )
+        ..apply(
+          LedgerChannel.sharedEventGuests,
+          _server([
+            const RawLedgerDoc('G', {'id': 'G', 'name': ''}, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.events, isEmpty);
+      expect(feed.state.eventStamps, isEmpty);
+      expect(feed.state.eventGuests, isEmpty);
+      expect(feed.state.eventGuestStamps, isEmpty);
+      expect(reporter.recorded.map((r) => '${r.error}'), [
+        'LedgerReadError(events)',
+        'LedgerReadError(event_guests)',
+      ]);
+    });
+
+    test('the channel paths are in the shared book', () {
+      expect(
+        channelPath(_scope, LedgerChannel.sharedEvents),
+        'households/h1/events',
+      );
+      expect(
+        channelPath(_scope, LedgerChannel.sharedEventGuests),
+        'households/h1/event_guests',
+      );
+      expect(channelCollection(LedgerChannel.sharedEvents), 'events');
+      expect(
+        channelCollection(LedgerChannel.sharedEventGuests),
+        'event_guests',
+      );
+      expect(LedgerChannel.sharedEvents.isPrivate, isFalse);
+      expect(LedgerChannel.sharedEventGuests.isPrivate, isFalse);
+    });
+
+    test('a transaction document with event_id reads it into the income and '
+        'expense', () {
+      final doc = RawLedgerDoc(
+        't1',
+        _withoutPlaceholder(
+          TransactionDto.fromTransaction(
+            expense('t1', amount: vnd(5000), eventId: 'E'),
+            accountId: 'A',
+            toAccountId: null,
+            stamp: _stamp('w1', 100),
+          ).toMap(),
+        ),
+        serverMicros: 100,
+      );
+      feed.apply(LedgerChannel.sharedTransactions, _server([doc]));
+      expect((feed.state.transactions['t1']! as Expense).eventId, 'E');
     });
   });
 

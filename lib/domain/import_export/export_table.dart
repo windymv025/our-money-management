@@ -113,16 +113,62 @@ final class ExportEmpty extends ExportCell {
   String toString() => 'ExportEmpty';
 }
 
+/// A drop-down list on the cells of one column of a table (Story 15.6): the
+/// choices are the filled cells of a column of another table, usually a
+/// hidden one. Only an `.xlsx` file carries it; CSV ignores it.
+@immutable
+final class ExportListValidation {
+  /// Cells of [column] (0-based) from row 2 down offer the [count] choices
+  /// found in [listColumn] (0-based) of the table [listKey], from its row 2.
+  const new({
+    required this.column,
+    required this.listKey,
+    required this.listColumn,
+    required this.count,
+  });
+
+  /// The 0-based column of the table that gets the list.
+  final int column;
+
+  /// The [ExportTable.key] of the table that holds the choices.
+  final String listKey;
+
+  /// The 0-based column of that table that holds the choices.
+  final int listColumn;
+
+  /// How many choices there are; with none, no list is written.
+  final int count;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExportListValidation &&
+      other.column == column &&
+      other.listKey == listKey &&
+      other.listColumn == listColumn &&
+      other.count == count;
+
+  @override
+  int get hashCode => Object.hash(column, listKey, listColumn, count);
+
+  @override
+  String toString() => 'ExportListValidation($listKey, $count)';
+}
+
 /// One table of an export: a sheet of an `.xlsx` file, or one CSV file.
 @immutable
 final class ExportTable {
-  /// Creates the table [key] titled [title], with [headers] and [rows].
+  /// Creates the table [key] titled [title], with [headers] and [rows]. A
+  /// [hidden] table is a hidden sheet of an `.xlsx` file; [validations] put
+  /// drop-down lists on its columns.
   new({
     required this.key,
     required this.title,
     required List<String> headers,
     required List<List<ExportCell>> rows,
+    this.hidden = false,
+    List<ExportListValidation> validations = const [],
   }) : headers = List.unmodifiable(headers),
+       validations = List.unmodifiable(validations),
        rows = List.unmodifiable([
          for (final row in rows) List<ExportCell>.unmodifiable(row),
        ]);
@@ -139,6 +185,12 @@ final class ExportTable {
 
   /// The rows under the headers.
   final List<List<ExportCell>> rows;
+
+  /// Whether the sheet is hidden in an `.xlsx` file.
+  final bool hidden;
+
+  /// The drop-down lists of the columns, in an `.xlsx` file.
+  final List<ExportListValidation> validations;
 
   // The rows hold amounts, notes and names: kept out of logs.
   @override

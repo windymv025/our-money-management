@@ -66,7 +66,7 @@ function seedFamily(): Promise<SeededHousehold> {
 async function seedBook(seeded: SeededHousehold): Promise<void> {
   const household = householdDoc(seeded.hid);
   const now = Timestamp.now();
-  for (const name of ['accounts', 'categories', 'transactions', 'invites']) {
+  for (const name of ['accounts', 'categories', 'transactions', 'invites', 'events', 'event_guests']) {
     const id = uuidv7();
     await household.collection(name).doc(id).set({ id, created_at: now, deleted_at: null });
   }
@@ -126,7 +126,11 @@ describe('deleteHousehold', () => {
     await seedNoteSuggestion(editor, seeded.hid, 'Học phí Bin');
     const otherHousehold = uuidv7();
     const kept = await seedNoteSuggestion(editor, otherHousehold, 'Đi chợ');
-    assert.ok((await docsUnder(householdDoc(seeded.hid))).length > 20);
+    const before = await docsUnder(householdDoc(seeded.hid));
+    assert.ok(before.length > 20);
+    // The events and their guests (Story 15.1) are part of the tree.
+    assert.ok(before.some((path) => path.includes('/events/')));
+    assert.ok(before.some((path) => path.includes('/event_guests/')));
 
     assert.deepEqual(await remove(seeded, owner), {});
 

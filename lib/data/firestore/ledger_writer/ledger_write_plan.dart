@@ -5,6 +5,8 @@ import 'package:our_money/data/firestore/ledger_writer/attachment_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/event_guest_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -20,6 +22,8 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/fx.dart';
@@ -375,6 +379,8 @@ final class LedgerWritePlanner {
       InstallmentPlanChange() => _resolvePlanChange(change),
       BudgetChange() => _resolveBudgetChange(change),
       DayNoteChange() => _resolveDayNoteChange(change),
+      EventChange() => _resolveEventChange(change),
+      EventGuestChange() => _resolveEventGuestChange(change),
       AttachmentChange() => _resolveAttachmentChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
@@ -552,6 +558,7 @@ final class LedgerWritePlanner {
   ) {
     final after = change.after;
     final before = change.before;
+    if (!_isEventOp(change.op)) return const Err(InvalidDataFailure());
     if ((change.op == WriteOp.update) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
@@ -658,6 +665,66 @@ final class LedgerWritePlanner {
       _ResolvedChange(
         change: change,
         key: '$dayNotesCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// An event lives in the shared book only (Story 15.1): it must be valid
+  /// (a delete or restore does not check, as the stored event is what goes).
+  /// An update never changes the ID. The rules read no other document, and
+  /// no other document is written with it.
+  Result<_ResolvedChange, Failure> _resolveEventChange(EventChange change) {
+    final after = change.after;
+    final before = change.before;
+    if (!_isEventOp(change.op)) return const Err(InvalidDataFailure());
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op == WriteOp.create || change.op == WriteOp.update) {
+      if (validateEvent(after) case Err(:final error)) return Err(error);
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$eventsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// Whether [op] is one an event or a guest takes: it is not a move.
+  static bool _isEventOp(WriteOp op) =>
+      op == WriteOp.create ||
+      op == WriteOp.update ||
+      op == WriteOp.delete ||
+      op == WriteOp.restore;
+
+  /// An event guest lives in the shared book only (Story 15.1), checked like
+  /// an event. The rules do not look the event up.
+  Result<_ResolvedChange, Failure> _resolveEventGuestChange(
+    EventGuestChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op == WriteOp.create || change.op == WriteOp.update) {
+      if (validateEventGuest(after) case Err(:final error)) return Err(error);
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$eventGuestsCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: null, accountId: after.id),
       ),
@@ -1188,6 +1255,10 @@ final class LedgerWritePlanner {
             changes.add(_writeAttachment(change, resolved, stamp, writes));
           case final DayNoteChange change:
             changes.add(_writeDayNote(change, stamp, writes));
+          case final EventChange change:
+            changes.add(_writeEvent(change, stamp, writes));
+          case final EventGuestChange change:
+            changes.add(_writeEventGuest(change, stamp, writes));
           case final InstallmentPlanChange change:
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
@@ -1649,6 +1720,73 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return DayNoteChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `events` write of [change]: a create sets the whole document, an
+  /// update merges the whole DTO, and a delete or restore changes only
+  /// `deleted_at` and the protocol fields: one document, whatever guests or
+  /// transactions refer to the event (AD-30).
+  EventChange _writeEvent(
+    EventChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final creates = change.op == WriteOp.create;
+    final stamped = change.after.copyWith(
+      createdBy: creates
+          ? uid
+          : (change.before?.createdBy ?? change.after.createdBy),
+      editedAt: editedAt,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, eventsCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => EventDto.fromEvent(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => EventDto.fromEvent(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return EventChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `event_guests` write of [change], like [_writeEvent].
+  EventGuestChange _writeEventGuest(
+    EventGuestChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final creates = change.op == WriteOp.create;
+    final stamped = change.after.copyWith(
+      createdBy: creates
+          ? uid
+          : (change.before?.createdBy ?? change.after.createdBy),
+      editedAt: editedAt,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, eventGuestsCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => EventGuestDto.fromGuest(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => EventGuestDto.fromGuest(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return EventGuestChange(change.op, before: change.before, after: stamped);
   }
 
   /// The `attachments` write of [change], in the zone resolved: a create

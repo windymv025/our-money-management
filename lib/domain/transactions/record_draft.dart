@@ -22,6 +22,7 @@ final class RecordDraft {
     this.toAccountId,
     this.feeText = '',
     this.feeCategoryId,
+    this.eventId,
   });
 
   /// The tab of the form: income, expense or transfer.
@@ -58,6 +59,9 @@ final class RecordDraft {
   /// The tags as chosen.
   final List<String> tags;
 
+  /// The chosen Đám tiệc (Story 15.3), or `null`.
+  final String? eventId;
+
   @override
   bool operator ==(Object other) =>
       other is RecordDraft &&
@@ -71,7 +75,8 @@ final class RecordDraft {
       _sameList(other.tags, tags) &&
       other.toAccountId == toAccountId &&
       other.feeText == feeText &&
-      other.feeCategoryId == feeCategoryId;
+      other.feeCategoryId == feeCategoryId &&
+      other.eventId == eventId;
 
   @override
   int get hashCode => Object.hash(
@@ -86,6 +91,7 @@ final class RecordDraft {
     toAccountId,
     feeText,
     feeCategoryId,
+    eventId,
   );
 
   @override

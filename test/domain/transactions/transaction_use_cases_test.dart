@@ -147,6 +147,7 @@ TransactionDraft _draft({
   String? mainCurrency,
   Map<String, String> rates = const {},
   String? fxToMain,
+  String? eventId,
 }) => TransactionDraft(
   kind: kind,
   amount: amount ?? vnd(392000),
@@ -159,6 +160,7 @@ TransactionDraft _draft({
   mainCurrency: mainCurrency,
   rates: rates,
   fxToMain: fxToMain,
+  eventId: eventId,
 );
 
 void main() {
@@ -167,6 +169,56 @@ void main() {
   setUp(() async {
     env = _Env();
     await env.loaded();
+  });
+
+  group('the event link (Story 15.3)', () {
+    test('records an expense and an income with their event_id', () async {
+      final expense = await env.record(_draft(eventId: 'ev-1'));
+      final income = await env.record(
+        _draft(
+          kind: TransactionKind.income,
+          categoryId: 'salary',
+          eventId: 'ev-1',
+        ),
+      );
+
+      expect(expense.isOk && income.isOk, isTrue);
+      expect(env.doc('tx1')!['event_id'], 'ev-1');
+      expect(env.doc('tx2')!['event_id'], 'ev-1');
+    });
+
+    test('a record without an event has none', () async {
+      await env.record(_draft());
+      expect(env.doc('tx1')!['event_id'], isNull);
+    });
+
+    test('an edit keeps the event, changes it and takes it off', () async {
+      final before = await env.recorded(_draft(eventId: 'ev-1'));
+
+      final kept = await env.update(before, _draft(eventId: 'ev-1', note: 'a'));
+      expect(env.doc('tx1')!['event_id'], 'ev-1');
+
+      final moved = await env.update(
+        (kept as Ok<Transaction, Failure>).value,
+        _draft(eventId: 'ev-2', note: 'b'),
+      );
+      expect(env.doc('tx1')!['event_id'], 'ev-2');
+
+      final cleared = await env.update(
+        (moved as Ok<Transaction, Failure>).value,
+        _draft(note: 'c'),
+      );
+      expect(cleared.isOk, isTrue);
+      expect(env.doc('tx1')!['event_id'], isNull);
+    });
+
+    test('an event ID that is empty or too long is refused', () async {
+      final empty = await env.record(_draft(eventId: ''));
+      final long = await env.record(_draft(eventId: 'x' * 37));
+
+      expect(empty, const Err<Transaction, Failure>(InvalidDataFailure()));
+      expect(long, const Err<Transaction, Failure>(InvalidDataFailure()));
+    });
   });
 
   group('RecordTransaction', () {

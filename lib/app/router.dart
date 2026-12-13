@@ -36,6 +36,11 @@ import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
+import 'package:our_money/presentation/events/deleted_events_screen.dart';
+import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/event_import_screen.dart';
+import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -340,6 +345,10 @@ abstract final class AppRoutes {
     String? accountId,
     String? copyOfId,
     bool keepDate = false,
+    String? eventId,
+    String? eventCategoryId,
+    String? eventNote,
+    int? eventAmountMinor,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -350,12 +359,33 @@ abstract final class AppRoutes {
       transactionAccountParameter: ?accountId,
       transactionCopyParameter: ?copyOfId,
       if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
+      transactionEventParameter: ?eventId,
+      if (eventId != null) ...{
+        transactionEventCategoryParameter: ?eventCategoryId,
+        transactionEventNoteParameter: ?eventNote,
+        if (eventAmountMinor != null)
+          transactionEventAmountParameter: '$eventAmountMinor',
+      },
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the event a new transaction starts linked to (Story
+  /// 15.3, opened from S49).
+  static const String transactionEventParameter = 'event';
+
+  /// Query parameter of the category of the planned cost S49 "Ghi vào sổ"
+  /// opens S11 with.
+  static const String transactionEventCategoryParameter = 'eventCategory';
+
+  /// Query parameter of the note (the planned cost's name) S11 starts with.
+  static const String transactionEventNoteParameter = 'eventNote';
+
+  /// Query parameter of the amount in minor units S11 starts with.
+  static const String transactionEventAmountParameter = 'eventAmount';
 
   /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
   static const String transactionCopyParameter = 'copy';
@@ -474,6 +504,48 @@ abstract final class AppRoutes {
 
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
+
+  /// The events (S48, Story 15.2), under the household.
+  static final String events = AppDestination.events.path;
+
+  /// Path parameter of the event ID of S49 under [events].
+  static const String eventIdParameter = 'eventId';
+
+  /// Query parameter of the guest name S49 opens its Khách mời tab filtered
+  /// by (Story 15.4, the guest lookup of S48).
+  static const String eventGuestParameter = 'guest';
+
+  /// The location of S49 (the event detail) for event [id]:
+  /// `/household/events/<id>`, with the Khách mời tab filtered by
+  /// [guestQuery] when given.
+  static String eventDetail(String id, {String? guestQuery}) {
+    final path = '$events/${Uri.encodeComponent(id)}';
+    return guestQuery == null || guestQuery.isEmpty
+        ? path
+        : '$path?$eventGuestParameter=${Uri.encodeQueryComponent(guestQuery)}';
+  }
+
+  /// The route of the event form (S50) for a new event: a root route,
+  /// outside the shell.
+  static const String newEvent = '/events/new';
+
+  /// The route of the deleted events: a root route, outside the shell.
+  static const String deletedEvents = '/events/deleted';
+
+  /// The route of the event form (S50) for an existing event.
+  static const String editEventPath = '/events/edit/:$eventIdParameter';
+
+  /// The location of the event form for event [id]: `/events/edit/<id>`.
+  static String editEvent(String id) =>
+      '/events/edit/${Uri.encodeComponent(id)}';
+
+  /// The route of the Excel import of an event (Story 15.6): a root route,
+  /// outside the shell.
+  static const String eventImportPath = '/events/import/:$eventIdParameter';
+
+  /// The location of the Excel import of event [id]: `/events/import/<id>`.
+  static String eventImport(String id) =>
+      '/events/import/${Uri.encodeComponent(id)}';
 
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
   /// and the edits it did not keep. A root route, outside the shell: Home
@@ -656,6 +728,23 @@ List<RouteBase> appRoutes() => [
       ruleId: state.pathParameters[AppRoutes.recurringIdParameter],
     ),
   ),
+  GoRoute(path: AppRoutes.newEvent, builder: (_, _) => const EventFormScreen()),
+  GoRoute(
+    path: AppRoutes.deletedEvents,
+    builder: (_, _) => const DeletedEventsScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.eventImportPath,
+    builder: (_, state) => EventImportScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter]!,
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editEventPath,
+    builder: (_, state) => EventFormScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter],
+    ),
+  ),
   GoRoute(
     path: AppRoutes.newDayNotePath,
     builder: (_, state) => DayNoteFormScreen(
@@ -695,6 +784,8 @@ List<RouteBase> appRoutes() => [
       copyKeepDate:
           state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
           '1',
+      eventId: state.uri.queryParameters[AppRoutes.transactionEventParameter],
+      eventPrefill: _eventPrefillOf(state.uri.queryParameters),
     ),
   ),
   GoRoute(
@@ -794,6 +885,11 @@ List<RouteBase> appRoutes() => [
                     destination: child,
                     body: templatesBody,
                   ),
+                  AppDestination.events => DestinationPage(
+                    destination: child,
+                    body: eventsBody,
+                    actions: const [EventsMoreMenu()],
+                  ),
                   AppDestination.recurring => DestinationPage(
                     destination: child,
                     body: recurringBody,
@@ -824,6 +920,17 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.importFileSegment,
                       builder: (_, _) => const ImportScreen(),
+                    ),
+                  if (child == AppDestination.events)
+                    GoRoute(
+                      path: ':${AppRoutes.eventIdParameter}',
+                      builder: (_, state) => EventDetailScreen(
+                        eventId:
+                            state.pathParameters[AppRoutes.eventIdParameter]!,
+                        guestQuery: state
+                            .uri
+                            .queryParameters[AppRoutes.eventGuestParameter],
+                      ),
                     ),
                   if (child == AppDestination.householdMembers)
                     GoRoute(
@@ -1276,6 +1383,23 @@ GoRouter router(Ref ref) {
 /// day, otherwise `null` (the form then opens as usual).
 CalendarDay? calendarDayOfQuery(String? value) =>
     value == null ? null : CalendarDay.tryParse(value);
+
+/// The planned-cost prefill of the query of S11 (Story 15.3), or `null` when
+/// the query carries no event or no prefill value.
+EventCostPrefill? _eventPrefillOf(Map<String, String> query) {
+  if (query[AppRoutes.transactionEventParameter] == null) return null;
+  final category = query[AppRoutes.transactionEventCategoryParameter];
+  final note = query[AppRoutes.transactionEventNoteParameter];
+  final amount = int.tryParse(
+    query[AppRoutes.transactionEventAmountParameter] ?? '',
+  );
+  if (category == null && note == null && amount == null) return null;
+  return EventCostPrefill(
+    note: note ?? '',
+    categoryId: category,
+    amountMinor: amount,
+  );
+}
 
 /// The transfer prefill of the query of S11 (Story 7.2), or `null` when it
 /// names no account and no amount.

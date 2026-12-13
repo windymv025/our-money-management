@@ -56,6 +56,13 @@ const String budgetsCollection = 'budgets';
 /// Ledger collection of day notes (shared book only, Story 11.3).
 const String dayNotesCollection = 'day_notes';
 
+/// Ledger collection of events, Đám tiệc (shared book only, Story 15.1).
+const String eventsCollection = 'events';
+
+/// Ledger collection of event guests, Khách mời (shared book only, Story
+/// 15.1).
+const String eventGuestsCollection = 'event_guests';
+
 /// Ledger collection of receipt photos (both zones, Story 11.4).
 const String attachmentsCollection = 'attachments';
 

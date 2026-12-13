@@ -17,6 +17,8 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart' as ids;
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/household/private_fund_targets.dart';
@@ -57,6 +59,7 @@ import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
+import 'package:our_money/presentation/record/record_event_picker.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
@@ -162,7 +165,18 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.accountId,
     this.copyOfId,
     this.copyKeepDate = false,
+    this.eventId,
+    this.eventPrefill,
   });
+
+  /// The event (Đám tiệc, Story 15.3) a new income or expense starts linked
+  /// to, while it is not deleted; or `null`. Ignored when editing, copying or
+  /// from a template.
+  final String? eventId;
+
+  /// What S49 "Ghi vào sổ" fills in for a new transaction of [eventId]: the
+  /// note, category and amount of a planned cost; or `null`.
+  final EventCostPrefill? eventPrefill;
 
   /// The saved transaction a new one is copied from (Story 11.1), or
   /// `null`; ignored when editing.
@@ -201,6 +215,25 @@ class RecordFormScreen extends ConsumerStatefulWidget {
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
 }
 
+/// What a new transaction of an event starts with when S11 opens from a
+/// planned cost of S49 (Story 15.3): the name as the note, the category and an
+/// amount in minor units of the account's currency. Each stays editable; one
+/// that cannot be used is left out.
+@immutable
+final class EventCostPrefill {
+  /// Creates the prefill.
+  const new({this.note = '', this.categoryId, this.amountMinor});
+
+  /// The note, the name of the planned cost.
+  final String note;
+
+  /// The category of the planned cost, or `null`.
+  final String? categoryId;
+
+  /// The planned amount in minor units, or `null`.
+  final int? amountMinor;
+}
+
 /// What a new transfer starts with when S11 opens to pay a credit card
 /// (Story 7.2): the paying account, the card and an amount in minor units
 /// that stays editable. A side or amount that cannot be used is left out.
@@ -231,6 +264,7 @@ typedef _Values = ({
   String? toMemberFund,
   String feeText,
   String? feeCategoryId,
+  String? eventId,
 });
 
 /// The two editable fields of a transfer across currencies.
@@ -291,6 +325,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   bool _installmentExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
+
+  /// The event (Đám tiệc) the income or expense is linked to, or `null`.
+  String? _eventId;
 
   /// The receipt photos added in this form (Story 11.4), compressed.
   List<NewPhoto> _photos = const [];
@@ -549,6 +586,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     toMemberFund: _toMemberFund,
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
+    eventId: _eventId,
   );
 
   /// The other members whose private funds a new transfer may go to
@@ -593,6 +631,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeFromTransferPrefill(snapshot, household, transferPrefill);
       return;
     }
+    final linkedEvent = widget.eventId;
+    if (linkedEvent != null && _liveEvent(snapshot, linkedEvent) != null) {
+      _initializeFromEvent(snapshot, household, scope, linkedEvent);
+      return;
+    }
     final prefillAccount = widget.accountId;
     if (widget.date != null ||
         (prefillAccount != null &&
@@ -610,6 +653,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     String? toAccountId;
     String? toMemberFund;
     String? feeCategoryId;
+    String? eventId;
     DateTime when;
     if (draft != null) {
       _kind = draft.kind;
@@ -663,6 +707,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           )) {
         feeCategoryId = draftFeeCategory;
       }
+      if (_kind != TransactionKind.transfer &&
+          _liveEvent(snapshot, draft.eventId) != null) {
+        eventId = draft.eventId;
+      }
       expression = draft.expression;
       note = draft.note;
       tags = [...draft.tags];
@@ -698,12 +746,21 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeExpanded = feeText.isNotEmpty;
     _when = when;
     _tags = tags;
+    _eventId = eventId;
     _note.text = note;
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
     _syncFx();
     _initial = _values;
+  }
+
+  /// The live event [id] of [snapshot], or `null` when [id] is `null`, the
+  /// event is gone or deleted.
+  Event? _liveEvent(LedgerSnapshot snapshot, String? id) {
+    if (id == null) return null;
+    final event = snapshot.event(id);
+    return event == null || event.deletedAt != null ? null : event;
   }
 
   /// The saved transaction [RecordFormScreen.copyOfId] of [snapshot] that may
@@ -801,6 +858,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _when = ref.read(appClockProvider)();
     }
     _tags = List.unmodifiable(source.tags);
+    // A copy keeps the event while it is not deleted (Story 15.3).
+    _eventId = _liveEvent(snapshot, eventIdOf(source)) == null
+        ? null
+        : eventIdOf(source);
     _note.text = source.note;
     _note.addListener(_textChanged);
     _fee.text = feeText;
@@ -902,6 +963,59 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = day == null
         ? now
         : DateTime(day.year, day.month, day.day, now.hour, now.minute);
+    _note.addListener(_textChanged);
+    _fee.addListener(_textChanged);
+    _syncFx();
+    _initial = _values;
+  }
+
+  /// Fills the form as a new income or expense of event [eventId] (Story
+  /// 15.3, S49), once: the tab of [RecordFormScreen.kind] (an expense for a
+  /// transfer), the event chosen, the account used last, and what
+  /// [RecordFormScreen.eventPrefill] holds (note, category, amount), each only
+  /// while a new transaction may use it. A draft on the device is not opened
+  /// (this form's draft replaces it). With an amount, nothing takes the focus
+  /// and the keypad stays closed.
+  void _initializeFromEvent(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    LedgerScope scope,
+    String eventId,
+  ) {
+    final prefill = widget.eventPrefill;
+    _kind = widget.kind == TransactionKind.transfer
+        ? TransactionKind.expense
+        : widget.kind;
+    final id = lastUsedAccountId(snapshot, scope.uid);
+    final used = id == null ? null : snapshot.account(id);
+    final currency = used?.currency ?? household.mainCurrency;
+    final minor = prefill?.amountMinor;
+    _amount = AmountInputController(
+      currency: currency,
+      initial: minor != null && minor > 0 && currency == household.mainCurrency
+          ? Money(minor, currency)
+          : null,
+    )..addListener(_amountChanged);
+    _focusAmount = _amount!.expression.isEmpty;
+    _keypadOpen = _focusAmount;
+    final category = prefill?.categoryId;
+    if (category != null &&
+        offersCategory(
+          snapshot,
+          category,
+          _kind,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        )) {
+      _categoryId = category;
+    }
+    _accountId = id;
+    _eventId = eventId;
+    _feeCategoryId = defaultFeeCategoryId(
+      snapshot,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _when = ref.read(appClockProvider)();
+    _note.text = prefill?.note ?? '';
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
     _syncFx();
@@ -1019,6 +1133,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeExpanded = feeText.isNotEmpty;
     _when = when;
     _tags = List.unmodifiable(tx?.tags ?? const <String>[]);
+    // An edit keeps the event, even one deleted since (Story 15.3).
+    _eventId = tx == null ? null : eventIdOf(tx);
     _note.text = tx?.note ?? '';
     _note.addListener(_textChanged);
     _fee.text = feeText;
@@ -1208,6 +1324,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     },
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
+    eventId: _eventId,
   );
 
   void _enqueue(Future<void> Function() step) {
@@ -1300,8 +1417,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
     // Not a field used: the category picker may still open by itself.
     final touched = _touchedOtherField;
+    // A transfer never belongs to an event (Story 15.3): the link goes, and
+    // a line says so.
+    final dropsEvent = kind == TransactionKind.transfer && _eventId != null;
     _update(() {
       _kind = kind;
+      if (dropsEvent) _eventId = null;
       final categoryId = _categoryId;
       if (categoryId != null &&
           snapshot?.category(categoryId)?.kind != categoryKindOf(kind)) {
@@ -1310,6 +1431,29 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     });
     _touchedOtherField = touched;
     _syncFx();
+    if (dropsEvent) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey('record-event-dropped'),
+            content: Text(AppLocalizations.of(context).recordEventDropped),
+          ),
+        );
+    }
+  }
+
+  Future<void> _pickEvent(LedgerSnapshot snapshot, AppLanguage language) async {
+    _touchedOtherField = true;
+    final choice = await showRecordEventSheet(
+      context,
+      snapshot: snapshot,
+      today: ref.read(appTodayProvider),
+      language: language,
+      selectedId: _eventId,
+    );
+    if (!mounted || choice == null) return;
+    _update(() => _eventId = choice.id);
   }
 
   /// Chooses account [id] (the source of a transfer); a destination that
@@ -1628,6 +1772,17 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _update(() => _tags = List.unmodifiable(tags));
   }
 
+  /// The name the event chip shows: the event's name ("… (đã xoá)" when it is
+  /// deleted), or `null` with no event (or one the ledger does not have).
+  String? _eventChipName(LedgerSnapshot snapshot) {
+    final id = _eventId;
+    final event = id == null ? null : snapshot.event(id);
+    if (event == null) return null;
+    return event.deletedAt == null
+        ? event.name
+        : AppLocalizations.of(context).recordEventDeletedName(event.name);
+  }
+
   /// The amount worked out, or `null` while it is not one.
   Money? get _money => switch (_amount?.evaluation) {
     Ok(:final value) => value.money,
@@ -1893,6 +2048,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         fxToMain: _rateValue,
         origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
         attachments: attachments,
+        eventId: _eventId,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -2381,6 +2537,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                           ? () => unawaited(_editTags(snapshot))
                           : null,
                     ),
+                    if (_kind != TransactionKind.transfer)
+                      RecordEventChip(
+                        key: const ValueKey('record-form-event'),
+                        name: _eventChipName(snapshot),
+                        onPressed: enabled
+                            ? () => unawaited(_pickEvent(snapshot, language))
+                            : null,
+                      ),
                     RecordPhotoChip(
                       key: const ValueKey('record-form-photos'),
                       count: _storedPhotos(snapshot).length + _photos.length,

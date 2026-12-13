@@ -13,6 +13,8 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -25,9 +27,17 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The version of the layout of the JSON export, in its `schema_version`.
-/// Raised when a field changes meaning; [decodeLedgerJson] reads only this
-/// one.
-const int ledgerJsonSchemaVersion = 1;
+/// Raised when the layout grows or a field changes meaning;
+/// [decodeLedgerJson] reads this one and the older ones it can still read
+/// ([ledgerJsonOldestReadableVersion] on).
+///
+/// Version 2 (Story 15.3) adds `events`, `event_guests` and the `event_id` of
+/// an income or expense.
+const int ledgerJsonSchemaVersion = 2;
+
+/// The oldest `schema_version` [decodeLedgerJson] still reads: a file of
+/// version 1 has no events, guests or `event_id`.
+const int ledgerJsonOldestReadableVersion = 1;
 
 /// The value of the `format` field of every JSON export.
 const String ledgerJsonFormat = 'ourmoney-export';
@@ -210,6 +220,10 @@ String encodeLedgerJson(
       'note': value.note,
       'tags': [...value.tags],
       'origin': value.origin.wireName,
+      'event_id': switch (value) {
+        Income(:final eventId) || Expense(:final eventId) => eventId,
+        Transfer() => null,
+      },
       'created_by': value.createdBy,
       'created_at': _moment(value.createdAt),
       'updated_by': value.updatedBy,
@@ -334,6 +348,14 @@ String encodeLedgerJson(
           'deleted_at': _momentOrNull(note.deletedAt),
         },
     ],
+    'events': [
+      for (final event in _byId(snapshot.events, (e) => e.id))
+        _eventJson(event),
+    ],
+    'event_guests': [
+      for (final guest in _byId(snapshot.eventGuests, (g) => g.id))
+        _guestJson(guest),
+    ],
     'history': [
       for (final entry in _byId(snapshot.history, (h) => h.id))
         {
@@ -354,6 +376,58 @@ String encodeLedgerJson(
   return const JsonEncoder.withIndent('  ').convert(document);
 }
 
+Map<String, Object?> _eventJson(Event event) {
+  final currency =
+      event.budget?.currency ??
+      (event.budgetItems.isEmpty
+          ? null
+          : event.budgetItems.first.amount.currency);
+  return {
+    'id': event.id,
+    'event_type': event.eventType.wireName,
+    'event_type_label': event.eventTypeLabel,
+    'name': event.name,
+    'starts_on': event.startsOn.iso,
+    'ends_on': event.endsOn?.iso,
+    'venue': event.venue,
+    'vendor_notes': event.vendorNotes,
+    'notes': event.notes,
+    'budget_amount': event.budget?.minor,
+    'currency': currency,
+    'budget_items': [
+      for (final item in event.budgetItems)
+        {
+          'id': item.id,
+          'label': item.label,
+          'category_id': item.categoryId,
+          'amount': item.amount.minor,
+        },
+    ],
+    'status': event.status.wireName,
+    'created_by': event.createdBy,
+    'edited_at': _moment(event.editedAt),
+    'deleted_at': _momentOrNull(event.deletedAt),
+  };
+}
+
+Map<String, Object?> _guestJson(EventGuest guest) => {
+  'id': guest.id,
+  'event_id': guest.eventId,
+  'name': guest.name,
+  'relation': guest.relation,
+  'gift_amount': guest.gift.minor,
+  'gift_currency': guest.gift.currency,
+  'gift_via': guest.giftVia?.wireName,
+  'gift_in_kind': guest.giftInKind,
+  'companions': guest.companions,
+  'attendance': guest.attendance.wireName,
+  'note': guest.note,
+  'import_batch_id': guest.importBatchId,
+  'created_by': guest.createdBy,
+  'edited_at': _moment(guest.editedAt),
+  'deleted_at': _momentOrNull(guest.deletedAt),
+};
+
 /// Reads [text], a JSON export, back (Story 5.2): the file's entities with
 /// their original IDs as a [LedgerSnapshot], its household and members.
 ///
@@ -365,10 +439,10 @@ String encodeLedgerJson(
 /// reads back as UTC.
 ///
 /// Returns [InvalidDataFailure], never throws, when [text] is not JSON, is
-/// not an export of this app, has a `schema_version` other than
-/// [ledgerJsonSchemaVersion], misses a field that has no `null`, has a
-/// field of the wrong type, an unknown enum value or day, or a transaction
-/// that [validateTransaction] refuses.
+/// not an export of this app, has a `schema_version` outside
+/// [ledgerJsonOldestReadableVersion] to [ledgerJsonSchemaVersion], misses a
+/// field that has no `null`, has a field of the wrong type, an unknown enum
+/// value or day, or a transaction that [validateTransaction] refuses.
 Result<LedgerJson, Failure> decodeLedgerJson(
   String text, {
   required String membershipId,
@@ -415,7 +489,10 @@ final class _Reader {
     final document = _object(root);
     if (document['format'] != ledgerJsonFormat) _invalid();
     final version = _int(document, 'schema_version');
-    if (version != ledgerJsonSchemaVersion) _invalid();
+    if (version < ledgerJsonOldestReadableVersion ||
+        version > ledgerJsonSchemaVersion) {
+      _invalid();
+    }
     final household = _object(document['household']);
     final defaultReceivingFundId = _stringOrNull(
       document,
@@ -447,6 +524,8 @@ final class _Reader {
           'installment_plans',
         ).map(_installmentPlan),
         dayNotes: _optionalList(document, 'day_notes').map(_dayNote),
+        events: _optionalList(document, 'events').map(_event),
+        eventGuests: _optionalList(document, 'event_guests').map(_guest),
         history: _list(document, 'history').map(_historyEntry),
         privateZone: defaultReceivingFundId == null
             ? null
@@ -536,6 +615,7 @@ final class _Reader {
     final toAccountId = _stringOrNull(map, 'to_account_id');
     final categoryId = _stringOrNull(map, 'category_id');
     final feeOf = _stringOrNull(map, 'fee_of');
+    final eventId = _stringOrNull(map, 'event_id');
     final toAmountMinor = _intOrNull(map, 'to_amount');
     final toCurrency = map['to_currency'] == null
         ? null
@@ -548,6 +628,7 @@ final class _Reader {
       _invalid();
     }
     if (kind != TransactionKind.expense && feeOf != null) _invalid();
+    if (kind == TransactionKind.transfer && eventId != null) _invalid();
     final transaction = switch (kind) {
       TransactionKind.income => Transaction.income(
         id: id,
@@ -564,6 +645,7 @@ final class _Reader {
         tags: tags,
         origin: origin,
         fxToMain: fxToMain,
+        eventId: eventId,
         deletedAt: deletedAt,
       ),
       TransactionKind.expense => Transaction.expense(
@@ -582,6 +664,7 @@ final class _Reader {
         origin: origin,
         fxToMain: fxToMain,
         feeOf: feeOf,
+        eventId: eventId,
         deletedAt: deletedAt,
       ),
       TransactionKind.transfer =>
@@ -673,6 +756,72 @@ final class _Reader {
       deletedAt: _momentOrNullOf(map, 'deleted_at'),
     );
     return switch (validateDayNote(note)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
+  Event _event(Object? value) {
+    final map = _object(value);
+    final budgetAmount = _intOrNull(map, 'budget_amount');
+    final currency = map['currency'] == null
+        ? null
+        : _currency(map, 'currency');
+    if (budgetAmount != null && currency == null) _invalid();
+    final endsOn = _stringOrNull(map, 'ends_on');
+    final event = Event(
+      id: _string(map, 'id'),
+      eventType: EventType.fromWire(map['event_type']) ?? _invalid(),
+      eventTypeLabel: _stringOrNull(map, 'event_type_label'),
+      name: _string(map, 'name'),
+      startsOn: CalendarDay.tryParse(_string(map, 'starts_on')) ?? _invalid(),
+      endsOn: endsOn == null
+          ? null
+          : CalendarDay.tryParse(endsOn) ?? _invalid(),
+      venue: _string(map, 'venue'),
+      vendorNotes: _string(map, 'vendor_notes'),
+      notes: _string(map, 'notes'),
+      budget: budgetAmount == null ? null : Money(budgetAmount, currency!),
+      budgetItems: [
+        for (final raw in _list(map, 'budget_items').map(_object))
+          EventBudgetItem(
+            id: _string(raw, 'id'),
+            label: _string(raw, 'label'),
+            categoryId: _stringOrNull(raw, 'category_id'),
+            amount: Money(_int(raw, 'amount'), currency ?? _invalid()),
+          ),
+      ],
+      status: EventStatus.fromWire(map['status']) ?? _invalid(),
+      createdBy: _string(map, 'created_by'),
+      editedAt: _momentOf(map, 'edited_at'),
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateEvent(event)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
+  EventGuest _guest(Object? value) {
+    final map = _object(value);
+    final via = map['gift_via'];
+    final guest = EventGuest(
+      id: _string(map, 'id'),
+      eventId: _string(map, 'event_id'),
+      name: _string(map, 'name'),
+      relation: _string(map, 'relation'),
+      gift: Money(_int(map, 'gift_amount'), _currency(map, 'gift_currency')),
+      giftVia: via == null ? null : GiftVia.fromWire(via) ?? _invalid(),
+      giftInKind: _stringOrNull(map, 'gift_in_kind'),
+      companions: _int(map, 'companions'),
+      attendance: GuestAttendance.fromWire(map['attendance']) ?? _invalid(),
+      note: _string(map, 'note'),
+      importBatchId: _stringOrNull(map, 'import_batch_id'),
+      createdBy: _string(map, 'created_by'),
+      editedAt: _momentOf(map, 'edited_at'),
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateEventGuest(guest)) {
       Ok(:final value) => value,
       Err() => _invalid(),
     };

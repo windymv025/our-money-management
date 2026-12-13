@@ -212,4 +212,113 @@ void main() {
     );
     expect(xmlText('ok\u0000￾😀'), 'ok😀');
   });
+
+  group('hidden sheets and drop-down lists (Story 15.6)', () {
+    ExportTable lists({bool hidden = true}) => ExportTable(
+      key: 'lists',
+      title: 'Danh sách',
+      headers: const ['Quan hệ', 'Có đến'],
+      rows: const [
+        [ExportText('Họ hàng'), ExportText('Có')],
+        [ExportText('Bạn bè'), ExportText('Không')],
+        [ExportText('Hàng xóm'), ExportEmpty()],
+      ],
+      hidden: hidden,
+    );
+
+    ExportTable guests(List<ExportListValidation> validations) => ExportTable(
+      key: 'guests',
+      title: 'Khách mời',
+      headers: const ['Họ tên', 'Quan hệ', 'Có đến'],
+      rows: const [],
+      validations: validations,
+    );
+
+    test('marks a hidden table as a hidden sheet, the others visible', () {
+      final parts = _parts(encodeXlsx([guests(const []), lists()]));
+      final sheets = parts['xl/workbook.xml']!
+          .findAllElements('sheet', namespaceUri: _main)
+          .toList();
+      expect(sheets.map((s) => s.getAttribute('state')), [null, 'hidden']);
+    });
+
+    test('writes a list validation that points at the list sheet', () {
+      final parts = _parts(
+        encodeXlsx([
+          guests(const [
+            ExportListValidation(
+              column: 1,
+              listKey: 'lists',
+              listColumn: 0,
+              count: 3,
+            ),
+            ExportListValidation(
+              column: 2,
+              listKey: 'lists',
+              listColumn: 1,
+              count: 2,
+            ),
+          ]),
+          lists(),
+        ]),
+      );
+      final validations = parts['xl/worksheets/sheet1.xml']!
+          .findAllElements('dataValidation', namespaceUri: _main)
+          .toList();
+      expect(validations, hasLength(2));
+      expect(validations[0].getAttribute('type'), 'list');
+      expect(validations[0].getAttribute('errorStyle'), 'warning');
+      expect(validations[0].getAttribute('sqref'), 'B2:B2000');
+      expect(
+        validations[0]
+            .findElements('formula1', namespaceUri: _main)
+            .single
+            .innerText,
+        r"'Danh sách'!$A$2:$A$4",
+      );
+      expect(validations[1].getAttribute('sqref'), 'C2:C2000');
+      expect(
+        validations[1]
+            .findElements('formula1', namespaceUri: _main)
+            .single
+            .innerText,
+        r"'Danh sách'!$B$2:$B$3",
+      );
+      // The element comes after the cell data.
+      final root = parts['xl/worksheets/sheet1.xml']!.rootElement;
+      expect(root.childElements.map((e) => e.name.local), [
+        'sheetData',
+        'dataValidations',
+      ]);
+    });
+
+    test('writes no validation for an empty list or a missing list table', () {
+      final parts = _parts(
+        encodeXlsx([
+          guests(const [
+            ExportListValidation(
+              column: 1,
+              listKey: 'lists',
+              listColumn: 0,
+              count: 0,
+            ),
+            ExportListValidation(
+              column: 2,
+              listKey: 'nothing',
+              listColumn: 0,
+              count: 2,
+            ),
+          ]),
+          lists(),
+        ]),
+      );
+      expect(
+        parts['xl/worksheets/sheet1.xml']!.findAllElements(
+          'dataValidations',
+          namespaceUri: _main,
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

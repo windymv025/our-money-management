@@ -228,6 +228,10 @@ final class ConfirmProposal {
         tags: before.tags,
         mainCurrency: mainCurrency,
         rates: rates,
+        eventId: switch (before) {
+          Income(:final eventId) || Expense(:final eventId) => eventId,
+          Transfer() => null,
+        },
       ),
     );
     return _done(result);

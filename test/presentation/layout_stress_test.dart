@@ -1287,6 +1287,7 @@ void main() {
           for (final category in bookCategories) {
             seedCategory(server, category);
           }
+          seedEvent(server, event('ev-long', name: 'Đám cưới Hà và Nam'));
           for (final transaction in [
             (bookExpense as Expense).copyWith(tags: ['Gia đình']),
             bookIncome,
@@ -1306,6 +1307,7 @@ void main() {
             ..setCategories({bookFoodId})
             ..setCreators({'uid-lan', 'test-uid'})
             ..setTags({'Gia đình'})
+            ..setEventIds({'ev-long'})
             ..setKinds({TransactionKind.expense, TransactionKind.income})
             ..setDays(
               DayRange(CalendarDay(2026, 11, 10), CalendarDay(2026, 11, 28)),
@@ -1887,11 +1889,11 @@ void main() {
           });
         }
 
-        testWidgets('the hub has seven rows and no bottom bar '
+        testWidgets('the hub has eight rows and no bottom bar '
             '(Story 4.19)', (tester) async {
           await pumpAt(tester, location: '/household');
           expect(find.byType(AppBottomNav), findsNothing);
-          expect(find.byType(HubLinkRow), findsNWidgets(7));
+          expect(find.byType(HubLinkRow), findsNWidgets(8));
         });
       });
     }

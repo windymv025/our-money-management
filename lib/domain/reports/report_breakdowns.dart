@@ -14,6 +14,7 @@ import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -139,6 +140,7 @@ ReportBreakdown accountBreakdown(
   required String mainCurrency,
   required CategoryKind kind,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   final amounts = _amountsBy(
     snapshot,
@@ -147,6 +149,7 @@ ReportBreakdown accountBreakdown(
     mainCurrency: mainCurrency,
     kind: kind,
     excludeAdjustments: excludeAdjustments,
+    eventScope: eventScope,
     keyOf: (transaction) => switch (transaction) {
       Income(:final account) || Expense(:final account) => _accountKey(account),
       // Counted as an expense (Story 7.7): the source account pays.
@@ -178,6 +181,7 @@ ReportBreakdown creatorBreakdown(
   required String mainCurrency,
   required CategoryKind kind,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   final amounts = _amountsBy(
     snapshot,
@@ -186,6 +190,7 @@ ReportBreakdown creatorBreakdown(
     mainCurrency: mainCurrency,
     kind: kind,
     excludeAdjustments: excludeAdjustments,
+    eventScope: eventScope,
     keyOf: (transaction) => transaction.createdBy,
   );
   if (amounts.isEmpty) return ReportBreakdown(kind: kind);
@@ -309,6 +314,7 @@ List<FundFlow> fundFlows(
   required CalendarDay to,
   required String mainCurrency,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   final funds = [
     for (final account in liveAccountsInOrder(snapshot))
@@ -333,6 +339,7 @@ List<FundFlow> fundFlows(
           snapshot,
           mainCurrency,
           excludeAdjustments: excludeAdjustments,
+          eventScope: eventScope,
         );
         if (share == null) continue;
         sums.putIfAbsent(fund, _FundSums.new)
@@ -343,12 +350,14 @@ List<FundFlow> fundFlows(
         final destination = fundOf(transfer.to);
         if (source == null && destination == null) continue;
         if (!ledgerVisibility(transfer, snapshot).isShown) continue;
+        if (!eventScope.keeps(transfer)) continue;
         if (source != null) {
           final share = incomeExpenseShare(
             transfer,
             snapshot,
             mainCurrency,
             excludeAdjustments: excludeAdjustments,
+            eventScope: eventScope,
           );
           // A transfer counted as an expense (Story 7.7) is also an
           // expense of its source fund.
@@ -421,6 +430,7 @@ Map<String, int> _amountsBy(
   required String mainCurrency,
   required CategoryKind kind,
   required bool excludeAdjustments,
+  required EventScope eventScope,
   required String? Function(Transaction transaction) keyOf,
 }) {
   final amounts = <String, int>{};
@@ -440,6 +450,7 @@ Map<String, int> _amountsBy(
       snapshot,
       mainCurrency,
       excludeAdjustments: excludeAdjustments,
+      eventScope: eventScope,
     );
     if (share == null) continue;
     final key = keyOf(transaction);

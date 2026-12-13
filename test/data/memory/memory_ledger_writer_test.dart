@@ -161,6 +161,77 @@ void main() {
       );
     });
 
+    test('keeps the event rules of the Firestore Rules (Story 15.1): event_id '
+        'only on an income or expense that is not a fee, a string of at most '
+        '36 characters; events and guests in the shared book only', () {
+      List<PlannedWrite> writesOf(LedgerChange change, {String zone = 'm1'}) {
+        final planned = LedgerWritePlanner(
+          householdId: _householdId,
+          uid: 'u1',
+          membershipId: zone,
+          accountLookup: account,
+          clock: DateTime.now,
+          newWriteId: () => 'w1',
+        ).plan([LedgerOperation(change)]);
+        return switch (planned) {
+          Ok(:final value) => value.single.writes,
+          Err(:final error) => fail('$error'),
+        };
+      }
+
+      Map<String, Object?> withEventId(PlannedWrite write, Object? eventId) => {
+        ...write.data,
+        'event_id': eventId,
+      };
+
+      final write = writesOf(
+        TransactionChange.create(expense('t1', amount: vnd(5), eventId: 'E')),
+      ).single;
+      expect(write.data['event_id'], 'E');
+      final server = MemoryLedgerServer();
+      bool put(Map<String, Object?> data) => server.apply(
+        [PlannedWrite(path: write.path, data: data, merge: false)],
+        uid: 'u1',
+        membershipId: 'm1',
+      );
+      expect(put(withEventId(write, 'x' * 37)), isFalse);
+      expect(put(withEventId(write, 5)), isFalse);
+      expect(put(withEventId(write, '')), isFalse);
+      expect(put({...write.data, 'kind': 'transfer'}), isFalse);
+      expect(put({...write.data, 'origin': 'fee', 'fee_of': 'T'}), isFalse);
+      expect(server.paths, isEmpty);
+      expect(put(write.data), isTrue);
+
+      final eventWrite = writesOf(EventChange.create(event('E'))).single;
+      expect(server.apply([eventWrite], uid: 'u1', membershipId: 'm1'), isTrue);
+      final privateEvent = PlannedWrite(
+        path: 'households/$_householdId/private/m1/events/E',
+        data: eventWrite.data,
+        merge: false,
+      );
+      expect(
+        server.apply([privateEvent], uid: 'u1', membershipId: 'm1'),
+        isFalse,
+      );
+      final guestWrite = writesOf(EventGuestChange.create(eventGuest('G')))
+          .single;
+      expect(
+        server.apply(
+          [
+            PlannedWrite(
+              path: 'households/$_householdId/private/m1/event_guests/G',
+              data: guestWrite.data,
+              merge: false,
+            ),
+          ],
+          uid: 'u1',
+          membershipId: 'm1',
+        ),
+        isFalse,
+      );
+      expect(server.apply([guestWrite], uid: 'u1', membershipId: 'm1'), isTrue);
+    });
+
     test('takes a move (Story 6.5) only whole and from the creator; a '
         'tombstone takes no create, update or restore', () {
       final server = MemoryLedgerServer();

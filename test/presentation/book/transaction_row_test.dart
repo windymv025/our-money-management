@@ -80,6 +80,129 @@ void main() {
     expect(_inRow('tx-chi', find.text('Đ')), findsOneWidget);
   });
 
+  group('the event chip (Story 15.3)', () {
+    final linked = (bookExpense as Expense).copyWith(eventId: 'ev-wedding');
+
+    TestLedger ledgerOf({bool deleted = false}) => TestLedger(
+      LedgerSnapshot(
+        accounts: bookAccounts,
+        categories: bookCategories,
+        events: [
+          event(
+            'ev-wedding',
+            name: 'Cưới Hà',
+            deletedAt: deleted ? DateTime.utc(2026, 11) : null,
+          ),
+        ],
+        transactions: [linked, bookIncome, bookTransfer, bookFee],
+      ),
+    );
+
+    Finder chip(String id) => find.byKey(ValueKey('event-chip-$id'));
+
+    testWidgets('exactly one chip on a linked row: the icon and the name, '
+        'none on the others', (tester) async {
+      await pumpBook(tester, ledger: ledgerOf());
+
+      expect(_inRow(linked.id, chip('ev-wedding')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('event-chip-ev-wedding')),
+        findsOneWidget,
+      );
+      expect(_inRow(linked.id, find.text('Cưới Hà')), findsOneWidget);
+      expect(
+        _inRow(linked.id, find.byIcon(Symbols.celebration_rounded)),
+        findsOneWidget,
+      );
+      expect(
+        _inRow(bookIncome.id, find.byIcon(Symbols.celebration_rounded)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a screen reader reads the event in the row sentence', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(tester, ledger: ledgerOf());
+
+      expect(
+        _spoken(tester, linked.id),
+        contains(vi.eventChipSpoken('Cưới Hà')),
+      );
+      expect(_spoken(tester, bookIncome.id), isNot(contains('Cưới Hà')));
+      semantics.dispose();
+    });
+
+    testWidgets('a tap on the chip opens the event, not the details', (
+      tester,
+    ) async {
+      final router = await pumpBook(tester, ledger: ledgerOf());
+
+      await tester.tap(chip('ev-wedding'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.uri.path, '/household/events/ev-wedding');
+      expect(find.byType(TransactionDetailView), findsNothing);
+    });
+
+    testWidgets('a deleted event reads "(đã xoá)" and cannot be tapped', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final router = await pumpBook(tester, ledger: ledgerOf(deleted: true));
+
+      expect(_inRow(linked.id, find.text('Cưới Hà (đã xoá)')), findsOneWidget);
+      expect(
+        _spoken(tester, linked.id),
+        contains(vi.eventChipSpokenDeleted('Cưới Hà')),
+      );
+      await tester.tap(chip('ev-wedding'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, isNot(startsWith('/household/events')));
+      semantics.dispose();
+    });
+
+    testWidgets('a row of an event the snapshot does not have has no chip', (
+      tester,
+    ) async {
+      await pumpBook(
+        tester,
+        ledger: TestLedger(
+          LedgerSnapshot(
+            accounts: bookAccounts,
+            categories: bookCategories,
+            transactions: [linked, bookIncome, bookTransfer, bookFee],
+          ),
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('event-chip-ev-wedding')), findsNothing);
+    });
+
+    testWidgets('S12 shows the chip too', (tester) async {
+      await pumpBook(tester, ledger: ledgerOf());
+
+      await tester.tap(_inRow(linked.id, find.text('Chợ')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TransactionDetailView), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TransactionDetailView),
+          matching: find.text('Cưới Hà'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the book table shows it too', (tester) async {
+      await pumpBook(tester, ledger: ledgerOf(), size: expandedSize);
+
+      expect(find.text('Cưới Hà'), findsWidgets);
+    });
+  });
+
   testWidgets('an expense whose category has an icon shows it, not the '
       'first letter', (tester) async {
     final base = bookLedger();

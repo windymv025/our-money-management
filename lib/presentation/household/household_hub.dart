@@ -14,6 +14,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 const List<AppDestination> householdHubItems = [
   AppDestination.householdMembers,
   AppDestination.householdSettings,
+  AppDestination.events,
   AppDestination.categories,
   AppDestination.templates,
   AppDestination.recurring,

@@ -976,7 +976,10 @@ service cloud.firestore {
       // int) and `to_currency` (an ISO 4217 code), which are null or absent
       // otherwise. A transfer moves a positive amount, and receives one
       // (a negative transfer into another member's fund would take money
-      // out of it).
+      // out of it). `event_id` (Story 15.1, AD-30), when set, is a string of
+      // 1 to 36 characters on an income or an expense that is not a fee; no
+      // event is looked up, so a write for an event deleted meanwhile still
+      // goes through.
       function validTransactionContent() {
         let data = request.resource.data;
         return data.amount is int
@@ -988,6 +991,12 @@ service cloud.firestore {
             || (data.to_amount is int && data.to_amount > 0))
           && (data.get('to_currency', null) == null
             || isCurrency(data.to_currency))
+          && (data.get('event_id', null) == null
+            || (data.event_id is string
+              && data.event_id.size() >= 1 && data.event_id.size() <= 36
+              && data.kind in ['income', 'expense']
+              && data.get('fee_of', null) == null
+              && data.get('origin', 'normal') != 'fee'))
           && validNoteAndTags(data);
       }
 
@@ -1185,6 +1194,74 @@ service cloud.firestore {
           && (data.get('color', null) == null
             || data.color in ['chart-1', 'chart-3', 'chart-5', 'chart-6',
               'chart-7', 'chart-8']);
+      }
+
+      // The content of an event (Đám tiệc, Story 15.1, AD-30): a fixed type
+      // (a typed label only with `other`), a name of 1 to 80 characters,
+      // `starts_on` and an optional `ends_on` (`YYYY-MM-DD`, not before the
+      // start), short texts, an optional budget (`budget_amount` a whole
+      // number of at least 0, with an ISO `currency`), a list of at most 50
+      // `budget_items` and a status.
+      function validEventContent() {
+        let data = request.resource.data;
+        let day = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
+        let budget = data.get('budget_amount', null);
+        let items = data.get('budget_items', []);
+        return data.get('event_type', null) in ['wedding', 'engagement',
+            'birthday', 'first_month', 'housewarming', 'funeral', 'other']
+          && (data.get('event_type_label', null) == null
+            || (data.event_type_label is string
+              && data.event_type_label.size() <= 40
+              && data.event_type == 'other'))
+          && data.get('name', null) is string
+          && data.name.size() >= 1 && data.name.size() <= 80
+          && data.name.matches('(?s).*[^ \t\r\n].*')
+          && data.get('starts_on', null) is string
+          && data.starts_on.matches(day)
+          && (data.get('ends_on', null) == null
+            || (data.ends_on is string && data.ends_on.matches(day)
+              && data.ends_on >= data.starts_on))
+          && data.get('venue', '') is string && data.get('venue', '').size() <= 200
+          && data.get('vendor_notes', '') is string
+          && data.get('vendor_notes', '').size() <= 1000
+          && data.get('notes', '') is string && data.get('notes', '').size() <= 1000
+          && (budget == null
+            || (budget is int && budget >= 0 && budget <= 9007199254740991
+              && isCurrency(data.get('currency', null))))
+          && (data.get('currency', null) == null
+            || isCurrency(data.currency))
+          && items is list && items.size() <= 50
+          && (items.size() == 0 || isCurrency(data.get('currency', null)))
+          && data.get('status', null) in ['planned', 'done'];
+      }
+
+      // The content of an event guest (Khách mời, Story 15.1, AD-30): the
+      // event ID (not looked up), a name of 1 to 100 characters, a relation,
+      // gift money of at least 0 in an ISO currency, 0 to 99 companions, an
+      // attendance, how the gift came, a note-only in-kind gift of at most
+      // 200 characters and a note.
+      function validEventGuestContent() {
+        let data = request.resource.data;
+        return data.get('event_id', null) is string
+          && data.event_id.size() >= 1 && data.event_id.size() <= 36
+          && data.get('name', null) is string
+          && data.name.size() >= 1 && data.name.size() <= 100
+          && data.name.matches('(?s).*[^ \t\r\n].*')
+          && data.get('relation', '') is string
+          && data.get('relation', '').size() <= 40
+          && data.get('gift_amount', null) is int
+          && data.gift_amount >= 0 && data.gift_amount <= 9007199254740991
+          && isCurrency(data.get('currency', null))
+          && data.get('companions', null) is int
+          && data.companions >= 0 && data.companions <= 99
+          && data.get('attendance', null) in ['yes', 'no', 'unknown']
+          && (data.get('gift_via', null) == null
+            || data.gift_via in ['cash', 'transfer'])
+          && (data.get('gift_in_kind', null) == null
+            || (data.gift_in_kind is string && data.gift_in_kind.size() <= 200))
+          && data.get('note', '') is string && data.get('note', '').size() <= 500
+          && (data.get('import_batch_id', null) == null
+            || data.import_batch_id is string);
       }
 
       function validPlanContent() {
@@ -1853,6 +1930,34 @@ service cloud.firestore {
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
           && validDayNoteContent();
+        allow delete: if false;
+      }
+
+      // Events (Đám tiệc, Story 15.1, AD-30), shared book only. Every active
+      // member reads; the owner and unlocked editors (canRecord) create, edit,
+      // soft-delete and restore. Deleting or restoring an event writes this
+      // one document only, and no rule looks an event up.
+      match /events/{eventId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(eventId, ['create'])
+          && validEventContent();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validEventContent();
+        allow delete: if false;
+      }
+
+      // Guests of the events (Khách mời, Story 15.1, AD-30), shared book only,
+      // one flat collection for the household: read and written like events.
+      match /event_guests/{guestId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(guestId, ['create'])
+          && validEventGuestContent();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validEventGuestContent();
         allow delete: if false;
       }
 

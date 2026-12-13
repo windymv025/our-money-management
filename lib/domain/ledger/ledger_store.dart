@@ -11,6 +11,8 @@ import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -68,6 +70,14 @@ enum LedgerChannel {
   /// 11.3).
   sharedDayNotes,
 
+  /// `households/{hid}/events`: the events (Đám tiệc) of the household (Story
+  /// 15.1).
+  sharedEvents,
+
+  /// `households/{hid}/event_guests`: the guests of the events of the
+  /// household (Story 15.1).
+  sharedEventGuests,
+
   /// `households/{hid}/attachments`: the receipt photos of the shared book
   /// (Story 11.4).
   sharedAttachments,
@@ -104,6 +114,8 @@ enum LedgerChannel {
     sharedInstallmentPlans ||
     sharedBudgets ||
     sharedDayNotes ||
+    sharedEvents ||
+    sharedEventGuests ||
     sharedAttachments ||
     sharedRecurringRules => false,
     privateAccounts ||
@@ -169,6 +181,10 @@ final class LedgerSourceState {
     Map<String, EntryStamp> budgetStamps = const {},
     Map<String, DayNote> dayNotes = const {},
     Map<String, EntryStamp> dayNoteStamps = const {},
+    Map<String, Event> events = const {},
+    Map<String, EntryStamp> eventStamps = const {},
+    Map<String, EventGuest> eventGuests = const {},
+    Map<String, EntryStamp> eventGuestStamps = const {},
     Map<String, Attachment> attachments = const {},
     Map<String, EntryStamp> attachmentStamps = const {},
     this.privateZone,
@@ -197,6 +213,10 @@ final class LedgerSourceState {
        budgetStamps = Map.unmodifiable(budgetStamps),
        dayNotes = Map.unmodifiable(dayNotes),
        dayNoteStamps = Map.unmodifiable(dayNoteStamps),
+       events = Map.unmodifiable(events),
+       eventStamps = Map.unmodifiable(eventStamps),
+       eventGuests = Map.unmodifiable(eventGuests),
+       eventGuestStamps = Map.unmodifiable(eventGuestStamps),
        attachments = Map.unmodifiable(attachments),
        attachmentStamps = Map.unmodifiable(attachmentStamps),
        transferSides = Map.unmodifiable(transferSides),
@@ -266,6 +286,18 @@ final class LedgerSourceState {
 
   /// The stamp of each note in [dayNotes], by ID.
   final Map<String, EntryStamp> dayNoteStamps;
+
+  /// Every event, deleted ones included, by ID (Story 15.1).
+  final Map<String, Event> events;
+
+  /// The stamp of each event in [events], by ID.
+  final Map<String, EntryStamp> eventStamps;
+
+  /// Every event guest, deleted ones included, by ID (Story 15.1).
+  final Map<String, EventGuest> eventGuests;
+
+  /// The stamp of each guest in [eventGuests], by ID.
+  final Map<String, EntryStamp> eventGuestStamps;
 
   /// Every receipt photo of both zones, deleted ones included, by ID (Story
   /// 11.4).
@@ -366,6 +398,8 @@ final class LedgerStore {
   final Map<String, _Overlay<InstallmentPlan>> _planOverlays = {};
   final Map<String, _Overlay<Budget>> _budgetOverlays = {};
   final Map<String, _Overlay<DayNote>> _dayNoteOverlays = {};
+  final Map<String, _Overlay<Event>> _eventOverlays = {};
+  final Map<String, _Overlay<EventGuest>> _eventGuestOverlays = {};
   final Map<String, _Overlay<Attachment>> _attachmentOverlays = {};
   final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
@@ -473,6 +507,20 @@ final class LedgerStore {
             );
           case DayNoteChange(:final after):
             _dayNoteOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case EventChange(:final after):
+            _eventOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case EventGuestChange(:final after):
+            _eventGuestOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -586,6 +634,8 @@ final class LedgerStore {
         InstallmentPlanChange() => _planOverlays,
         BudgetChange() => _budgetOverlays,
         DayNoteChange() => _dayNoteOverlays,
+        EventChange() => _eventOverlays,
+        EventGuestChange() => _eventGuestOverlays,
         AttachmentChange() => _attachmentOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
@@ -622,6 +672,8 @@ final class LedgerStore {
         _planOverlays.length +
         _budgetOverlays.length +
         _dayNoteOverlays.length +
+        _eventOverlays.length +
+        _eventGuestOverlays.length +
         _attachmentOverlays.length +
         _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
@@ -696,6 +748,20 @@ final class LedgerStore {
         _synced.dayNotes.containsKey(id),
       ),
     );
+    _eventOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.eventStamps[id],
+        _synced.events.containsKey(id),
+      ),
+    );
+    _eventGuestOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.eventGuestStamps[id],
+        _synced.eventGuests.containsKey(id),
+      ),
+    );
     _sideOverlays.removeWhere(
       (id, overlay) => settled(
         overlay,
@@ -758,6 +824,16 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _dayNoteOverlays.entries)
         key: value.value,
     };
+    final events = <String, Event>{
+      ..._synced.events,
+      for (final MapEntry(:key, :value) in _eventOverlays.entries)
+        key: value.value,
+    };
+    final eventGuests = <String, EventGuest>{
+      ..._synced.eventGuests,
+      for (final MapEntry(:key, :value) in _eventGuestOverlays.entries)
+        key: value.value,
+    };
     final attachments = <String, Attachment>{
       ..._synced.attachments,
       for (final MapEntry(:key, :value) in _attachmentOverlays.entries)
@@ -793,6 +869,8 @@ final class LedgerStore {
         installmentPlans: plans.values,
         budgets: budgets.values,
         dayNotes: dayNotes.values,
+        events: events.values,
+        eventGuests: eventGuests.values,
         attachments: attachments.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,

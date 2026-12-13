@@ -11,6 +11,7 @@ import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show isLedgerLoading;
@@ -85,6 +86,7 @@ final class ReportsChoice {
     this.tab = ReportsTab.category,
     this.categoryKind = CategoryKind.expense,
     this.excludeAdjustments = false,
+    this.eventScope = EventScope.all,
   }) : assert(
          (kind == ReportRangeKind.custom) == (custom != null),
          'a custom range, and only it, has its days',
@@ -112,6 +114,11 @@ final class ReportsChoice {
   /// on a transaction.
   final bool excludeAdjustments;
 
+  /// Which transactions count by their Đám tiệc (Story 15.3): all (the
+  /// default), all but those of an event, or one event's. Never written on a
+  /// transaction.
+  final EventScope eventScope;
+
   /// The same choice on another range: [kind] from [anchor], or [custom].
   ReportsChoice _onRange(
     ReportRangeKind kind, {
@@ -124,6 +131,7 @@ final class ReportsChoice {
     tab: tab,
     categoryKind: categoryKind,
     excludeAdjustments: excludeAdjustments,
+    eventScope: eventScope,
   );
 
   /// The same choice on the same range, with [tab], [categoryKind] or
@@ -132,6 +140,7 @@ final class ReportsChoice {
     ReportsTab? tab,
     CategoryKind? categoryKind,
     bool? excludeAdjustments,
+    EventScope? eventScope,
   }) => ReportsChoice(
     kind: kind,
     anchor: anchor,
@@ -139,6 +148,7 @@ final class ReportsChoice {
     tab: tab ?? this.tab,
     categoryKind: categoryKind ?? this.categoryKind,
     excludeAdjustments: excludeAdjustments ?? this.excludeAdjustments,
+    eventScope: eventScope ?? this.eventScope,
   );
 
   @override
@@ -149,16 +159,25 @@ final class ReportsChoice {
       other.custom == custom &&
       other.tab == tab &&
       other.categoryKind == categoryKind &&
-      other.excludeAdjustments == excludeAdjustments;
+      other.excludeAdjustments == excludeAdjustments &&
+      other.eventScope == eventScope;
 
   @override
-  int get hashCode =>
-      Object.hash(kind, anchor, custom, tab, categoryKind, excludeAdjustments);
+  int get hashCode => Object.hash(
+    kind,
+    anchor,
+    custom,
+    tab,
+    categoryKind,
+    excludeAdjustments,
+    eventScope,
+  );
 
   @override
   String toString() =>
       'ReportsChoice(${kind.name}, $anchor, $custom, ${tab.name}, '
-      '${categoryKind.name}${excludeAdjustments ? ', no adjustments' : ''})';
+      '${categoryKind.name}${excludeAdjustments ? ', no adjustments' : ''}'
+      '${eventScope.isAll ? '' : ', $eventScope'})';
 }
 
 /// The days of the range of [choice]: its [ReportsChoice.custom] range, or
@@ -254,6 +273,12 @@ class ReportsSelection extends _$ReportsSelection {
     state = state._with(excludeAdjustments: exclude);
   }
 
+  /// Counts the transactions by their Đám tiệc as [scope] says (Story 15.3).
+  void setEventScope(EventScope scope) {
+    if (scope == state.eventScope) return;
+    state = state._with(eventScope: scope);
+  }
+
   ({int startDay, int weekStartDay}) _settings() {
     final household = ref.read(currentHouseholdProvider).value;
     return (
@@ -300,6 +325,8 @@ final class ReportsView {
     this.tab = ReportsTab.category,
     this.categoryKind = CategoryKind.expense,
     this.excludeAdjustments = false,
+    this.eventScope = EventScope.all,
+    this.eventTransactionsLeftOut = 0,
     CategoryBreakdown? expense,
     CategoryBreakdown? income,
     ReportBreakdown? accountExpense,
@@ -347,6 +374,13 @@ final class ReportsView {
 
   /// Whether balance adjustments are left out of every figure below.
   final bool excludeAdjustments;
+
+  /// Which transactions count by their Đám tiệc (Story 15.3).
+  final EventScope eventScope;
+
+  /// How many transactions of [range] that show are left out because they
+  /// belong to a Đám tiệc, when [eventScope] leaves them out; otherwise 0.
+  final int eventTransactionsLeftOut;
 
   /// The expense of [range] by category.
   final CategoryBreakdown expenseBreakdown;
@@ -425,6 +459,8 @@ final class ReportsView {
       other.tab == tab &&
       other.categoryKind == categoryKind &&
       other.excludeAdjustments == excludeAdjustments &&
+      other.eventScope == eventScope &&
+      other.eventTransactionsLeftOut == eventTransactionsLeftOut &&
       other.expenseBreakdown == expenseBreakdown &&
       other.incomeBreakdown == incomeBreakdown &&
       other.accountExpenseBreakdown == accountExpenseBreakdown &&
@@ -444,6 +480,8 @@ final class ReportsView {
     tab,
     categoryKind,
     excludeAdjustments,
+    eventScope,
+    eventTransactionsLeftOut,
     expenseBreakdown,
     incomeBreakdown,
     accountExpenseBreakdown,
@@ -506,6 +544,7 @@ ReportsView? reportsView(Ref ref) {
   final loaded = !isLedgerLoading(ledgerState);
   final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
   final exclude = choice.excludeAdjustments;
+  final scope = choice.eventScope;
   CategoryBreakdown? byCategory(CategoryKind kind) => loaded
       ? categoryBreakdown(
           snapshot,
@@ -515,6 +554,7 @@ ReportsView? reportsView(Ref ref) {
           kind: kind,
           subcategories: household.subcategories,
           excludeAdjustments: exclude,
+          eventScope: scope,
         )
       : null;
   ReportBreakdown? byAccount(CategoryKind kind) => loaded
@@ -525,6 +565,7 @@ ReportsView? reportsView(Ref ref) {
           mainCurrency: household.currency,
           kind: kind,
           excludeAdjustments: exclude,
+          eventScope: scope,
         )
       : null;
   ReportBreakdown? byCreator(CategoryKind kind) => loaded
@@ -535,6 +576,7 @@ ReportsView? reportsView(Ref ref) {
           mainCurrency: household.currency,
           kind: kind,
           excludeAdjustments: exclude,
+          eventScope: scope,
         )
       : null;
   return ReportsView(
@@ -547,6 +589,10 @@ ReportsView? reportsView(Ref ref) {
     tab: choice.tab,
     categoryKind: choice.categoryKind,
     excludeAdjustments: exclude,
+    eventScope: scope,
+    eventTransactionsLeftOut: loaded && scope.isExcluded
+        ? eventTransactionCount(snapshot, from: range.first, to: range.last)
+        : 0,
     expense: byCategory(CategoryKind.expense),
     income: byCategory(CategoryKind.income),
     accountExpense: byAccount(CategoryKind.expense),
@@ -560,6 +606,7 @@ ReportsView? reportsView(Ref ref) {
             to: range.last,
             mainCurrency: household.currency,
             excludeAdjustments: exclude,
+            eventScope: scope,
           )
         : const [],
   );

@@ -73,6 +73,9 @@ abstract final class TransactionFields {
   /// `proposal_id`: see [TransactionDto.proposalId].
   static const String proposalId = 'proposal_id';
 
+  /// `event_id`: see [TransactionDto.eventId].
+  static const String eventId = 'event_id';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -97,6 +100,7 @@ abstract final class TransactionFields {
     generatedBy,
     importBatchId,
     proposalId,
+    eventId,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -141,6 +145,7 @@ final class TransactionDto {
     this.generatedBy,
     this.importBatchId,
     this.proposalId,
+    this.eventId,
     this.deletedAt,
     this.extra = const {},
   });
@@ -190,6 +195,10 @@ final class TransactionDto {
     generatedBy: transaction.generatedBy,
     importBatchId: transaction.importBatchId,
     proposalId: transaction.proposalId,
+    eventId: switch (transaction) {
+      Income(:final eventId) || Expense(:final eventId) => eventId,
+      Transfer() => null,
+    },
     deletedAt: transaction.deletedAt?.toUtc(),
     createdBy: transaction.createdBy,
     createdAt: transaction.createdAt.toUtc(),
@@ -230,6 +239,7 @@ final class TransactionDto {
       generatedBy: reader.optionalString(TransactionFields.generatedBy),
       importBatchId: reader.optionalString(TransactionFields.importBatchId),
       proposalId: reader.optionalString(TransactionFields.proposalId),
+      eventId: reader.optionalString(TransactionFields.eventId),
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.string(LedgerFields.createdBy),
       createdAt: reader.time(LedgerFields.createdAt),
@@ -332,6 +342,10 @@ final class TransactionDto {
   /// The AI proposal this transaction was made from (Story 14.4), or `null`.
   final String? proposalId;
 
+  /// The event (Đám tiệc) this income or expense belongs to (Story 15.1), or
+  /// `null`; never set on a transfer or a fee.
+  final String? eventId;
+
   /// When the transaction was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -373,6 +387,7 @@ final class TransactionDto {
     TransactionFields.generatedBy: generatedBy,
     TransactionFields.importBatchId: importBatchId,
     TransactionFields.proposalId: proposalId,
+    TransactionFields.eventId: eventId,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: createdBy,
     LedgerFields.createdAt: createdAt.toUtc(),
@@ -416,6 +431,7 @@ final class TransactionDto {
             generatedBy: generatedBy,
             importBatchId: importBatchId,
             proposalId: proposalId,
+            eventId: eventId,
             deletedAt: deletedAt,
           ),
         );
@@ -443,6 +459,7 @@ final class TransactionDto {
             generatedBy: generatedBy,
             importBatchId: importBatchId,
             proposalId: proposalId,
+            eventId: eventId,
             deletedAt: deletedAt,
           ),
         );

@@ -480,6 +480,8 @@ final class OutboxEntry {
           InstallmentPlanChange() => installmentPlansCollection,
           BudgetChange() => budgetsCollection,
           DayNoteChange() => dayNotesCollection,
+          EventChange() => eventsCollection,
+          EventGuestChange() => eventGuestsCollection,
           AttachmentChange() => attachmentsCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,

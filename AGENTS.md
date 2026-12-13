@@ -60,6 +60,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Known pitfalls
 
+- Never `git add -f` / `--force`: generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, `lib/l10n/gen/`) and `build/` are ignored on purpose. On 12/12/2026 an Epic 19 review session force-added 46 of them to `main`, so every later `build_runner` run left the tree dirty and stopped the pipeline.
 - `dev` holds test data only; `prod` holds the family's real data from the first P1 release. Never write test data to `prod` or point tests or scripts at it; a deploy to `prod` is an "Ask Vuong" action. See `docs/firebase-environments.md`, "What each project holds".
 - Use only this project's `bmad-*` skills; the user-wide `elcai-method:*` skills show up too but are not used here, and `install-elcai-method` would overwrite `_bmad/`.
 
