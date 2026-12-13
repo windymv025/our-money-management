@@ -159,6 +159,48 @@ describe('config/app', () => {
   });
 });
 
+describe('market_prices (Story 16.3, AD-31)', () => {
+  const SNAPSHOT = { schema_version: 1, gold: {}, fx: {}, sources: {} };
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/latest').set(SNAPSHOT);
+    });
+  });
+
+  it('can be read by a signed-in client', async () => {
+    await assertSucceeds(alice().firestore().doc('market_prices/latest').get());
+  });
+
+  it('cannot be read by a signed-out client', async () => {
+    await assertFails(signedOut().firestore().doc('market_prices/latest').get());
+  });
+
+  it('keeps the held prices of the server away from clients', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/pending').set({ gold: {}, fx: {} });
+    });
+    await assertFails(alice().firestore().doc('market_prices/pending').get());
+    await assertFails(alice().firestore().doc('market_prices/pending').set({ gold: {} }));
+  });
+
+  for (const [who, context] of CLIENTS) {
+    it(`cannot be written by a client (${who})`, async () => {
+      const ref = context().firestore().doc('market_prices/latest');
+      await assertFails(ref.set(SNAPSHOT));
+      await assertFails(ref.update({ schema_version: 2 }));
+      await assertFails(ref.delete());
+      await assertFails(context().firestore().doc('market_prices/new').set(SNAPSHOT));
+    });
+  }
+
+  it('can be written by the Admin SDK', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await assertSucceeds(admin.firestore().doc('market_prices/latest').set(SNAPSHOT));
+    });
+  });
+});
+
 describe('consents', () => {
   it('a signed-in client can get its own record', async () => {
     await assertSucceeds(alice().firestore().doc(`consents/${ALICE_CONSENT}`).get());
@@ -1734,6 +1776,73 @@ describe('households/{hid}/currencies/{code} (Story 7.8)', () => {
 
   it('nobody deletes a currency', async () => {
     await assertFails(currency(OWNER, 'USD').delete());
+  });
+
+  describe('rate_source and rate_source_at (Story 16.4)', () => {
+    const sourced = (value: string, extra: Record<string, unknown>) => ({ ...rate(value), ...extra });
+
+    it('the owner applies a market rate and then a manual one', async () => {
+      await assertSucceeds(
+        currency(OWNER, 'USD').set(
+          sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+        ),
+      );
+      await assertSucceeds(
+        currency(OWNER, 'USD').update(
+          sourced('25500', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(2_000_000) }),
+        ),
+      );
+      await assertSucceeds(currency(OWNER, 'USD').set(sourced('25000', { rate_source: 'manual' })));
+    });
+
+    it('refuses a bad rate_source and a rate_source_at that is not a timestamp', async () => {
+      for (const value of ['auto', 'MARKET', '', 1, null, true]) {
+        await assertFails(currency(OWNER, 'EUR').set(sourced('27000', { rate_source: value })));
+      }
+      for (const value of ['2026-12-08', 5, true, null]) {
+        await assertFails(
+          currency(OWNER, 'EUR').set(sourced('27000', { rate_source: 'market', rate_source_at: value })),
+        );
+      }
+    });
+
+    it('a non-owner cannot apply a market rate', async () => {
+      for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+        await assertFails(
+          currency(uid, 'USD').set(
+            sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+          ),
+        );
+      }
+    });
+  });
+});
+
+describe('households/{hid}/settings/currency auto_apply_market_prices (Story 16.4)', () => {
+  before(seedHouseholds);
+
+  const currencySettings = (uid: string) => as(uid).doc(`households/${LIVE}/settings/currency`);
+  const flag = (value: unknown) => ({ auto_apply_market_prices: value, server_updated_at: serverTimestamp() });
+
+  it('the owner switches it on and off', async () => {
+    await assertSucceeds(currencySettings(OWNER).update(flag(true)));
+    await assertSucceeds(currencySettings(OWNER).update(flag(false)));
+  });
+
+  it('refuses a value that is not a bool', async () => {
+    for (const value of ['true', 1, null]) {
+      await assertFails(currencySettings(OWNER).update(flag(value)));
+    }
+  });
+
+  it('an editor, a viewer, a member who left or an outsider cannot change it', async () => {
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(currencySettings(uid).update(flag(true)));
+    }
+  });
+
+  it('refuses other keys next to it', async () => {
+    await assertFails(currencySettings(OWNER).update({ ...flag(true), extra: 1 }));
   });
 });
 

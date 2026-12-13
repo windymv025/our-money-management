@@ -128,8 +128,25 @@ void main() {
     await tester.tap(find.byKey(currencyRatesSaveKey));
     await tester.pumpAndSettle();
     expect(fake.saves, [
-      {'USD': '25100', 'EUR': '27000'},
+      {'USD': '25100'},
     ]);
+  });
+
+  testWidgets('"Cập nhật mọi tỷ giá" saves only the rows that changed; '
+      'nothing changed writes nothing', (tester) async {
+    final fake = await pump(tester, rates: {'USD': '25000', 'EUR': '27000'});
+    final all = find.byKey(
+      const ValueKey('household-settings-currency-update-all'),
+    );
+    await scrollTo(tester, all);
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    // "25000,0" is the same rate once normalized.
+    await tester.enterText(find.byKey(currencyRateFieldKey('USD')), '25000,0');
+    await tester.tap(find.byKey(currencyRatesSaveKey));
+    await tester.pumpAndSettle();
+    expect(fake.saves, isEmpty);
+    expect(find.byKey(currencyRatesDialogKey), findsNothing);
   });
 
   testWidgets('tapping a row edits that one rate', (tester) async {

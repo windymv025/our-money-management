@@ -181,7 +181,11 @@ class HomeBody extends ConsumerWidget {
     final ledgerLoading = isLedgerLoading(ledgerState);
     final layout = ledger == null
         ? null
-        : accountLayout(ledger.snapshot, current.mainCurrency);
+        : accountLayout(
+            ledger.snapshot,
+            current.mainCurrency,
+            goldTypes: ref.watch(goldTypesByCodeProvider),
+          );
     final totals = ledger == null || !ledger.loaded
         ? (income: 0, expense: 0)
         : incomeExpenseTotals(

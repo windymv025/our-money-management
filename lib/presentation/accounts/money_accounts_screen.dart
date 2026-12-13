@@ -20,6 +20,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/net_worth_chart.dart';
+import 'package:our_money/presentation/accounts/price_strip.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/book/transaction_row.dart' show todayOf;
@@ -248,7 +249,11 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
     final layout = current == null || state == null
         ? null
-        : accountLayout(state.snapshot, current.mainCurrency);
+        : accountLayout(
+            state.snapshot,
+            current.mainCurrency,
+            goldTypes: ref.watch(goldTypesByCodeProvider),
+          );
     final deletedCount = canManage && state != null
         ? deletedAccounts(state.snapshot).length
         : 0;
@@ -315,12 +320,14 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                   current!.mainCurrency,
                   startDay: current.periodStartDay,
                   today: todayOf(ref),
+                  goldTypes: ref.watch(goldTypesByCodeProvider),
                 ),
                 currency: current.mainCurrency,
                 language: language,
                 open: ref.watch(netWorthChartOpenProvider),
                 onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
               ),
+              const PriceStrip(),
               const SizedBox(height: AppSpacing.spaceSm),
               AccountSections(
                 layout: layout,

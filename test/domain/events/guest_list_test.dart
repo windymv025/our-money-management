@@ -167,6 +167,21 @@ void main() {
       expect(summary.giftTotal, vnd(1500000));
     });
 
+    test('sums the gift gold per gold code in the order the codes appear, '
+        'and cash totals ignore it', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      const pnj = 'XAU-LUONG-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      final summary = guestSummary([
+        eventGuest('a', gift: vnd(100), giftGold: const Money(200, sjc)),
+        eventGuest('b', giftGold: const Money(1000, pnj)),
+        eventGuest('c', giftGold: const Money(100, sjc)),
+        eventGuest('d'),
+      ], mainCurrency: 'VND');
+      expect(summary.goldTotals, const [Money(300, sjc), Money(1000, pnj)]);
+      expect(summary.giftTotal, vnd(100));
+      expect(guestSummary(guests, mainCurrency: 'VND').goldTotals, isEmpty);
+    });
+
     test('an in-kind gift and another currency count for nothing', () {
       final summary = guestSummary([
         eventGuest('a', giftInKind: '2 chỉ vàng'),

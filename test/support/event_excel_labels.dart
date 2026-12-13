@@ -43,6 +43,8 @@ final EventExcelLabels viEventLabels = _labels(
     EventGuestColumn.giftVia: 'Hình thức nhận',
     EventGuestColumn.giftInKind: 'Quà hiện vật',
     EventGuestColumn.note: 'Ghi chú',
+    EventGuestColumn.goldQuantity: 'Vàng (số lượng)',
+    EventGuestColumn.goldType: 'Loại vàng',
   },
   cost: {
     EventCostColumn.date: 'Ngày',
@@ -91,6 +93,8 @@ final EventExcelLabels enEventLabels = _labels(
     EventGuestColumn.giftVia: 'Received by',
     EventGuestColumn.giftInKind: 'In-kind gift',
     EventGuestColumn.note: 'Note',
+    EventGuestColumn.goldQuantity: 'Gold (quantity)',
+    EventGuestColumn.goldType: 'Gold type',
   },
   cost: {
     EventCostColumn.date: 'Date',

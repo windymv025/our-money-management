@@ -41,6 +41,7 @@ import 'package:our_money/presentation/events/event_detail_screen.dart';
 import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/event_import_screen.dart';
 import 'package:our_money/presentation/events/events_screen.dart';
+import 'package:our_money/presentation/gold/gold_type_editor_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -220,6 +221,30 @@ abstract final class AppRoutes {
   static String editMoneyAccount(String id) =>
       '/money-account/edit/${Uri.encodeComponent(id)}';
 
+  /// S54, the gold type editor (Story 16.2), for a new gold type: a root
+  /// route, outside the shell. With the query `private=1` it is the private
+  /// variant. It pops with the code of the saved gold type.
+  static const String newGoldType = '/gold-type/new';
+
+  /// The query parameter of [newGoldType] for a private gold type.
+  static const String goldTypePrivateParameter = 'private';
+
+  /// Path parameter of the gold type code under [editGoldTypePath].
+  static const String goldTypeCodeParameter = 'goldTypeCode';
+
+  /// The route of S54 for an existing gold type.
+  static const String editGoldTypePath =
+      '/gold-type/edit/:$goldTypeCodeParameter';
+
+  /// The location of S54 for a new gold type; [private] for the variant of
+  /// the signed-in member.
+  static String newGoldTypeLocation({bool private = false}) =>
+      private ? '$newGoldType?$goldTypePrivateParameter=1' : newGoldType;
+
+  /// The location of S54 for the gold type [code].
+  static String editGoldType(String code) =>
+      '/gold-type/edit/${Uri.encodeComponent(code)}';
+
   /// The route of the balance adjustment of a money account (Story 3.13):
   /// a root route, outside the shell, next to [editMoneyAccountPath].
   static const String balanceAdjustmentPath =
@@ -349,6 +374,7 @@ abstract final class AppRoutes {
     String? eventCategoryId,
     String? eventNote,
     int? eventAmountMinor,
+    String? eventAccountId,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -365,6 +391,7 @@ abstract final class AppRoutes {
         transactionEventNoteParameter: ?eventNote,
         if (eventAmountMinor != null)
           transactionEventAmountParameter: '$eventAmountMinor',
+        transactionEventAccountParameter: ?eventAccountId,
       },
     };
     return Uri(
@@ -386,6 +413,10 @@ abstract final class AppRoutes {
 
   /// Query parameter of the amount in minor units S11 starts with.
   static const String transactionEventAmountParameter = 'eventAmount';
+
+  /// Query parameter of the account S11 starts with when it opens from the
+  /// gold difference of S49 (Story 16.5).
+  static const String transactionEventAccountParameter = 'eventAccount';
 
   /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
   static const String transactionCopyParameter = 'copy';
@@ -676,6 +707,19 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editMoneyAccountPath,
     builder: (_, state) => AccountFormScreen(
       accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newGoldType,
+    builder: (_, state) => GoldTypeEditorScreen(
+      private:
+          state.uri.queryParameters[AppRoutes.goldTypePrivateParameter] == '1',
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editGoldTypePath,
+    builder: (_, state) => GoldTypeEditorScreen(
+      code: state.pathParameters[AppRoutes.goldTypeCodeParameter],
     ),
   ),
   GoRoute(
@@ -1393,11 +1437,15 @@ EventCostPrefill? _eventPrefillOf(Map<String, String> query) {
   final amount = int.tryParse(
     query[AppRoutes.transactionEventAmountParameter] ?? '',
   );
-  if (category == null && note == null && amount == null) return null;
+  final account = query[AppRoutes.transactionEventAccountParameter];
+  if (category == null && note == null && amount == null && account == null) {
+    return null;
+  }
   return EventCostPrefill(
     note: note ?? '',
     categoryId: category,
     amountMinor: amount,
+    accountId: account,
   );
 }
 

@@ -442,7 +442,7 @@ void main() {
     test('refuses a missing or wrong field', () {
       final map = AccountDto.fromAccount(fund, stamp: _stamp()).toMap();
       for (final broken in [
-        {...map, 'type': 'gold'},
+        {...map, 'type': 'platinum'},
         {...map, 'hidden': 'no'},
         {...map, 'sort_order': 'first'},
         {...map}..remove('name'),

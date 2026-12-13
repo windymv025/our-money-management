@@ -1,0 +1,9 @@
+<ExrateList>
+  <DateTime>12/13/2026 1:04:18 PM</DateTime>
+  <Exrate CurrencyCode="DKK" CurrencyName="DANISH KRONE        " Buy="-" Transfer="3,704.23" Sell="3,845.93" />
+  <Exrate CurrencyCode="EUR" CurrencyName="EURO                " Buy="27,485.28" Transfer="27,762.91" Sell="28,934.72" />
+  <Exrate CurrencyCode="JPY" CurrencyName="YEN                 " Buy="155.83" Transfer="157.40" Sell="166.56" />
+  <Exrate CurrencyCode="KWD" CurrencyName="KUWAITI DINAR       " Buy="-" Transfer="83,744.18" Sell="87,804.35" />
+  <Exrate CurrencyCode="USD" CurrencyName="US DOLLAR           " Buy="25,840.00" Transfer="25,870.00" Sell="26,250.00" />
+  <Source>Joint Stock Commercial Bank for Foreign Trade of Vietnam - Vietcombank</Source>
+</ExrateList>

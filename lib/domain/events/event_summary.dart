@@ -3,6 +3,8 @@
 // Pure functions of `eventTotals`, never stored (AD-30).
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/events/event_guest.dart';
@@ -115,6 +117,24 @@ GiftDifferenceSplit? splitGiftDifference(
     transfer: Money(capped(transfer), difference.currency),
   );
 }
+
+/// The gold lines the reconcile strip shows (Story 16.5): the gold codes the
+/// guest list holds, with what is recorded and the difference, in the order
+/// of [EventTotals.gold]. Gold that is only recorded, with none on the list,
+/// is in Thu and Tổng and has no line here.
+List<EventGoldRow> goldReconcileRows(EventTotals totals) => [
+  for (final row in totals.gold)
+    if (row.listed.minor > 0) row,
+];
+
+/// The accounts a gold income of [goldCode] may go to, in the order of the
+/// book: the Household gold accounts of that type and the member's own
+/// private funds in it (the snapshot holds no one else's), as far as a new
+/// transaction may use them.
+List<Account> goldRecordAccounts(LedgerSnapshot snapshot, String goldCode) => [
+  for (final account in pickableAccounts(snapshot))
+    if (account.currency == goldCode) account,
+];
 
 /// The category of the income of event [eventId] recorded last (by
 /// `occurredAt`, then ID), as it stands now (a deleted one resolved), or

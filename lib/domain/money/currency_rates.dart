@@ -1,6 +1,9 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/fx.dart';
+
+part 'currency_rates.freezed.dart';
 
 // Secondary currencies and their current rates (Story 7.8, FR-11, AD-10).
 //
@@ -51,12 +54,52 @@ String? normalizeRateInput(String input) {
   return result.length > maxRateLength ? null : result;
 }
 
+/// A rate that came from a market price: the rate and when the price was
+/// fetched (`rate_source_at`).
+typedef AppliedRate = ({String rate, DateTime at});
+
+/// The document of a secondary currency as stored (`currencies/{code}`):
+/// the rate, where it came from and when the document last changed. The
+/// rate in force is `effectiveRate` (Story 16.4), not always this one.
+@freezed
+abstract class CurrencyRateDoc with _$CurrencyRateDoc {
+  /// Creates the document value. [changedAt] is `server_updated_at`; it is
+  /// `null` while the write has not reached the server.
+  const factory({
+    required String rate,
+    @Default(false) bool fromMarket,
+    DateTime? rateSourceAt,
+    DateTime? changedAt,
+  }) = _CurrencyRateDoc;
+}
+
 /// Reads and saves the current rates of a household (`currencies/{code}`).
 abstract interface class CurrencyRatesRepository {
   /// The current rate of every secondary currency of household
   /// [householdId], by currency code, on every change; empty when it has
   /// none. The device cache gives the first answer, offline too.
   Stream<Map<String, String>> watchRates(String householdId);
+
+  /// The documents behind [watchRates], by currency code: the stored rate
+  /// with its source and last change (Story 16.4).
+  Stream<Map<String, CurrencyRateDoc>> watchRateDocs(String householdId);
+
+  /// Whether the owner switched on auto-apply of market prices
+  /// (`settings/currency.auto_apply_market_prices`, default off).
+  Stream<bool> watchAutoApply(String householdId);
+
+  /// Switches auto-apply on or off. Only the owner may; a refused write
+  /// gives [SyncRejectedFailure]. Never throws.
+  Future<Result<void, Failure>> setAutoApply(String householdId, bool value);
+
+  /// Applies market rates ([AppliedRate] by currency code) as the current
+  /// rates of household [householdId], all or none: each document gets
+  /// `fx_to_main`, `rate_source: market` and `rate_source_at`. Same
+  /// validation and failures as [saveRates]. Works offline.
+  Future<Result<void, Failure>> applyMarketRates(
+    String householdId,
+    Map<String, AppliedRate> rates,
+  );
 
   /// Saves [rates] (currency code to rate) as the current rates of
   /// household [householdId], all or none. Only the owner may; the caller
@@ -79,6 +122,25 @@ final class UnavailableCurrencyRates implements CurrencyRatesRepository {
   @override
   Stream<Map<String, String>> watchRates(String householdId) =>
       Stream.value(const {});
+
+  @override
+  Stream<Map<String, CurrencyRateDoc>> watchRateDocs(String householdId) =>
+      Stream.value(const {});
+
+  @override
+  Stream<bool> watchAutoApply(String householdId) => Stream.value(false);
+
+  @override
+  Future<Result<void, Failure>> setAutoApply(
+    String householdId,
+    bool value,
+  ) async => const Err(SyncRejectedFailure());
+
+  @override
+  Future<Result<void, Failure>> applyMarketRates(
+    String householdId,
+    Map<String, AppliedRate> rates,
+  ) async => const Err(SyncRejectedFailure());
 
   @override
   Future<Result<void, Failure>> saveRates(

@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_summary.dart';
 import 'package:our_money/domain/events/event_totals.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -297,5 +299,63 @@ void main() {
     expect(rows, hasLength(7));
     expect(shares, hasLength(2));
     expect(watch.elapsedMilliseconds, lessThan(1000));
+  });
+
+  group('gift gold (Story 16.5)', () {
+    const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+    const pnj = 'XAU-LUONG-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+
+    test('goldRecordAccounts lists the gold accounts of the type, the own '
+        'private fund in it, and nothing hidden from new transactions', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('cash'),
+          account(
+            'g1',
+            name: 'Vàng nhà',
+            type: AccountType.gold,
+            initialBalance: const Money(0, sjc),
+          ),
+          account(
+            'fund',
+            name: 'Quỹ vàng của tôi',
+            type: AccountType.fund,
+            initialBalance: const Money(0, sjc),
+            visibility: const AccountVisibility.private('m1'),
+          ),
+          account(
+            'other',
+            type: AccountType.gold,
+            initialBalance: const Money(0, pnj),
+          ),
+          account(
+            'gone',
+            type: AccountType.gold,
+            initialBalance: const Money(0, sjc),
+            deletedAt: DateTime.utc(2026, 12),
+          ),
+        ],
+      );
+      expect(
+        goldRecordAccounts(snapshot, sjc).map((a) => a.id),
+        unorderedEquals(['g1', 'fund']),
+      );
+      expect(goldRecordAccounts(snapshot, pnj).map((a) => a.id), ['other']);
+      expect(goldRecordAccounts(snapshot, 'VND'), isNot(contains('g1')));
+    });
+
+    test('goldReconcileRows keeps the codes the guest list holds', () {
+      final totals = eventTotals(
+        event('E'),
+        LedgerSnapshot(
+          events: [event('E')],
+          eventGuests: [eventGuest('g1', giftGold: const Money(500, sjc))],
+        ),
+        mainCurrency: 'VND',
+      );
+      final rows = goldReconcileRows(totals);
+      expect(rows.single.code, sjc);
+      expect(rows.single.difference, const Money(500, sjc));
+    });
   });
 }

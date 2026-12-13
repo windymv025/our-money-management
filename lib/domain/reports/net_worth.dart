@@ -2,7 +2,9 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
@@ -60,6 +62,9 @@ final class NetWorthPoint {
 /// through [convertMoney] at the rate saved on its transaction, and one
 /// without a rate is left out. An opening balance in another currency converts
 /// at the rate its account kept at creation, and is left out without one.
+/// An account in a gold code (Story 16.1) is valued at the price of today in
+/// [goldTypes] at every point, whatever rate its transactions kept; a gold
+/// type with no usable price counts nothing.
 /// Balances use [balanceContribution] and group by `occurred_on`. Nothing is
 /// stored (AD-11).
 List<NetWorthPoint> netWorthTrend(
@@ -68,6 +73,7 @@ List<NetWorthPoint> netWorthTrend(
   required int startDay,
   required CalendarDay today,
   int maxPeriods = defaultNetWorthPeriods,
+  Map<String, GoldType> goldTypes = const {},
 }) {
   final counted = <String, Account>{
     for (final account in snapshot.accounts)
@@ -76,9 +82,18 @@ List<NetWorthPoint> netWorthTrend(
           account.type != AccountType.debitCard)
         account.id: account,
   };
+  // The gold code of each counted gold account: its balance is a quantity
+  // of gold until it is valued.
+  final goldCodes = <String, String>{
+    for (final account in counted.values)
+      if (isGoldCode(account.initialBalance.currency))
+        account.id: account.initialBalance.currency,
+  };
   final opening = <String, int>{
     for (final account in counted.values)
-      account.id: _openingInMain(account, mainCurrency),
+      account.id: goldCodes.containsKey(account.id)
+          ? account.initialBalance.minor
+          : _openingInMain(account, mainCurrency),
   };
 
   // What each transaction adds to a counted account, in the main currency.
@@ -95,7 +110,10 @@ List<NetWorthPoint> netWorthTrend(
       snapshot,
     ).entries) {
       if (key is! Owned || !counted.containsKey(key.accountId)) continue;
-      final minor = _inMain(transaction, value, mainCurrency);
+      final goldCode = goldCodes[key.accountId];
+      final minor = goldCode == null
+          ? _inMain(transaction, value, mainCurrency)
+          : (value.currency == goldCode ? value.minor : null);
       if (minor == null) continue;
       moves.add((
         accountId: key.accountId,
@@ -129,7 +147,11 @@ List<NetWorthPoint> netWorthTrend(
     }
     var assets = 0;
     var debt = 0;
-    for (final balance in balances.values) {
+    for (final MapEntry(:key, value: quantity) in balances.entries) {
+      final goldCode = goldCodes[key];
+      final balance = goldCode == null
+          ? quantity
+          : _goldInMain(quantity, goldCode, mainCurrency, goldTypes);
       if (balance >= 0) {
         assets += balance;
       } else {
@@ -148,6 +170,22 @@ List<NetWorthPoint> netWorthTrend(
             : CalendarDay(period.end.year, period.end.month, period.end.day),
       ),
   ];
+}
+
+/// [quantity] of gold [code] in the main currency at the price of its gold
+/// type; 0 when there is no type or no usable price.
+int _goldInMain(
+  int quantity,
+  String code,
+  String mainCurrency,
+  Map<String, GoldType> goldTypes,
+) {
+  final type = goldTypes[code];
+  if (type == null) return 0;
+  return switch (valueOfGold(Money(quantity, code), type, mainCurrency)) {
+    Ok(:final value) => value.minor,
+    Err() => 0,
+  };
 }
 
 /// [money] of [transaction] in the main currency, or `null` when it has no
