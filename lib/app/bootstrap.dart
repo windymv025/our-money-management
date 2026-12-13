@@ -355,6 +355,7 @@ void bootstrap(
               FirestoreNutritionBackend(
                 marks: syncMarks,
                 reporter: errorReporter,
+                connectivity: connectivityService,
               ),
             ),
             privateReceivingPublisherProvider.overrideWith((ref) {

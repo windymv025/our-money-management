@@ -211,7 +211,52 @@ final class MemoryNutritionBackend implements NutritionBackend {
       _settings.stream;
 
   /// Shows [settings] as the household's `settings/nutrition` (tests).
-  void setSettings(NutritionSettings settings) => _settings.add(settings);
+  void setSettings(NutritionSettings settings) {
+    _current = settings;
+    _settings.add(settings);
+  }
+
+  /// The `nutrition` consents recorded so far, newest last (tests).
+  final List<({int policyVersion, String locale})> consents = [];
+
+  /// What the next [recordConsent] or [setEnabled] answers instead of
+  /// success; `null` for success (tests).
+  Failure? failure;
+
+  NutritionSettings _current = NutritionSettings(editedAt: DateTime.utc(1970));
+
+  @override
+  Future<Result<String, Failure>> recordConsent(
+    NutritionScope scope, {
+    required int policyVersion,
+    required String locale,
+  }) async {
+    if (!_online) return const Err(NetworkRequiredFailure());
+    final error = failure;
+    if (error != null) return Err(error);
+    consents.add((policyVersion: policyVersion, locale: locale));
+    return Ok('consent-${consents.length}');
+  }
+
+  @override
+  Future<Result<void, Failure>> setEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+    String? consentId,
+  }) async {
+    if (enabled && !_online) return const Err(NetworkRequiredFailure());
+    final error = failure;
+    if (error != null) return Err(error);
+    _current = NutritionSettings(
+      editedAt: _clock().toUtc(),
+      enabled: enabled,
+      consentId: consentId ?? _current.consentId,
+      aiEnabled: _current.aiEnabled,
+      createdBy: scope.uid,
+    );
+    _settings.add(_current);
+    return const Ok(null);
+  }
 
   Future<bool> _submit(NutritionPlannedBatch batch) {
     if (_online) {

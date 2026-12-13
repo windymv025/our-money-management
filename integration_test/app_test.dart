@@ -42,6 +42,7 @@ import 'package:our_money/data/firestore/firestore_private_receiving_publisher.d
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
@@ -174,6 +175,12 @@ import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meals_screen.dart'
+    show mealsEmptyKey;
+import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
+    show mealsConsentAcceptKey;
+import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
+    show mealsSwitchKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -445,6 +452,13 @@ void main() {
           ),
           proposalRepositoryProvider.overrideWithValue(
             FirestoreProposalRepository(reporter: reporter),
+          ),
+          nutritionBackendProvider.overrideWithValue(
+            FirestoreNutritionBackend(
+              marks: syncMarks,
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
@@ -1206,6 +1220,13 @@ void main() {
     // Story 14.1: S41 turns AI connections on, creates a connection code and
     // revokes it; it ends on the hub.
     await _aiConnections(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.3: the owner turns Ăn uống on through the consent screen; the
+    // module opens on an empty Hôm nay; `settings/nutrition` holds the
+    // switch and the consent ID that every member's device reads; it ends
+    // on the hub.
+    await _mealsEnable(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -11642,6 +11663,80 @@ Future<void> _aiConnections(
   await takeScreenshot(binding, tester, '29g-ai-connections-revoked');
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.3: Ăn uống. The hub has "Ăn uống" for the owner while it is off;
+/// S70's switch opens the consent screen; "Đồng ý và bật" records the
+/// `nutrition` consent (the `recordConsent` Command) and writes
+/// `settings/nutrition`, and the module opens on an empty Hôm nay. A second
+/// device reads the same document, so what it must show (the hub row for
+/// every member) follows from it; the widget tests cover the roles.
+Future<void> _mealsEnable(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // 1. The hub has "Ăn uống" for the owner; S70 shows the switch.
+  // ignore: cascade_invocations
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  expect(find.text(l10n.navMeals), findsOneWidget);
+  await _tap(tester, find.text(l10n.navMeals));
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) {
+    router.go(AppRoutes.household);
+    await _pumpUntilFound(tester, find.byType(HubLinkRow));
+    return;
+  }
+
+  // 2. The switch opens the consent screen; "Đồng ý và bật" turns it on.
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  await _pumpUntilFound(tester, find.byKey(mealsConsentAcceptKey));
+  expect(find.text(l10n.mealsConsentTitle), findsOneWidget);
+  await _pumpUntil(
+    tester,
+    () =>
+        tester.widget<FilledButton>(find.byKey(mealsConsentAcceptKey)).enabled,
+  );
+  await takeScreenshot(binding, tester, 'meals_consent');
+  await _tap(tester, find.byKey(mealsConsentAcceptKey));
+
+  // 3. The module opens on Hôm nay, empty.
+  await _pumpUntilFound(tester, find.byKey(mealsEmptyKey));
+  expect(find.text(l10n.mealsEmptyTitle), findsOneWidget);
+  await takeScreenshot(binding, tester, 'meals_empty');
+
+  // 4. What every device reads: the switch and the consent that proves it.
+  final settings = await FirestoreRest(_emulator.emulatorHost!)
+      .get('$householdsCollection/$householdId/settings/nutrition');
+  expect(settings?['enabled'], isTrue);
+  expect(settings?['consent_id'], isA<String>());
+
+  // 5. Turning it off hides the module, and nothing else changes.
+  router.go(AppRoutes.mealsSettings);
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final settingsPath = '$householdsCollection/$householdId/settings/nutrition';
+  var stillOn = true;
+  for (var i = 0; i < 50 && stillOn; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    stillOn = (await rest.get(settingsPath))?['enabled'] != false;
+  }
+  expect(stillOn, isFalse);
+  // Turning off keeps the consent.
+  expect((await rest.get(settingsPath))?['consent_id'], isA<String>());
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

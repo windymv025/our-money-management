@@ -1,4 +1,6 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
@@ -169,4 +171,24 @@ abstract interface class NutritionBackend {
   /// `settings/nutrition` of the household: no document is the default,
   /// disabled settings. Never errors; a failure keeps the last value.
   Stream<NutritionSettings> watchSettings(NutritionScope scope);
+
+  /// Records the owner's consent to the `nutrition` purpose (the health-data
+  /// screen of Story 21.3) and gives the ID of the consent record.
+  ///
+  /// Needs a connection. Never throws: fails with `NetworkRequiredFailure`
+  /// when offline.
+  Future<Result<String, Failure>> recordConsent(
+    NutritionScope scope, {
+    required int policyVersion,
+    required String locale,
+  });
+
+  /// Turns the module on or off for the household by merging `enabled` (and
+  /// [consentId] when given) into `settings/nutrition`. Only the owner's
+  /// write is accepted. Turning off deletes nothing.
+  Future<Result<void, Failure>> setEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+    String? consentId,
+  });
 }
