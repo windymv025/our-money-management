@@ -62,6 +62,7 @@ import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_excel.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_link.dart' show eventIdOf;
+import 'package:our_money/domain/events/event_totals.dart' show eventTotals;
 import 'package:our_money/domain/events/event_use_cases.dart';
 import 'package:our_money/domain/events/guest_use_cases.dart' show GuestDraft;
 import 'package:our_money/domain/household/household.dart';
@@ -151,6 +152,8 @@ import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/events_providers.dart'
     show EventDetailTab;
 import 'package:our_money/presentation/events/events_screen.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart'
+    show goldQuantityLine;
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -1314,6 +1317,15 @@ void main() {
     // strip and S53; auto-apply follows a newer snapshot without writing
     // `currencies`. It ends on the hub.
     await _marketPricesFlow(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.5: the gold type and the gold account of the flows above; a
+    // guest of an event gives 2 chỉ on S51, S49 shows the gold difference,
+    // "Ghi phần vàng chênh vào sổ" opens S11 Thu on the gold account, Lưu
+    // brings the difference to zero, Thu and Tổng follow at the stored
+    // price and S52 shows the income with the event chip. It ends on the
+    // hub.
+    await _eventGoldFlow(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
@@ -12553,6 +12565,186 @@ Future<void> _eventSummary(
         .isOk,
     isTrue,
   );
+  final writer = container.read(ledgerWriterProvider)!;
+  final deletedEvent = await writer.write([
+    LedgerOperation(
+      EventChange.delete(store.current.snapshot.event(event.id)!),
+    ),
+  ]);
+  expect(deletedEvent.isOk, isTrue);
+
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 16.5: the gift gold of an event goes into a gold account. The gold
+/// type "SJC miếng" and the account "Vàng nhà" come from the gold flow.
+///
+/// 1. S49 › Khách mời › S51: a guest with 2 chỉ of SJC miếng; the row and
+///    the strip show it.
+/// 2. S49 › Tổng quan: "Chênh 2 chỉ"; "Ghi phần vàng chênh vào sổ" opens S11
+///    Thu with the gold account, the event and 2 chỉ; a category, Lưu.
+/// 3. S49: the gold matches, Thu and Tổng include the gold at its stored
+///    price; S52 lists the income with the event chip.
+///
+/// The income, the guest and the event are deleted at the end. It ends on
+/// the hub.
+Future<void> _eventGoldFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final goldTypes = await container.read(householdGoldTypesProvider.future);
+  final sjc = goldTypes.singleWhere((type) => type.label == 'SJC miếng');
+  final gold = store.current.snapshot.accounts.singleWhere(
+    (account) =>
+        account.type == AccountType.gold && account.currency == sjc.code,
+  );
+  final twoChi = Money(200, sjc.code);
+
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final made = await container
+      .read(eventUseCasesProvider)!
+      .create(
+        EventDraft(
+          eventType: EventType.wedding,
+          name: 'Cưới Vàng',
+          startsOn: today.addDays(10),
+        ),
+      );
+  expect(made.isOk, isTrue);
+  final event = (made as Ok<Event, Failure>).value;
+
+  // 1. S51: the guest with 2 chỉ.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('event-tab-guests')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('event-guests-empty')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('event-guests-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('guest-name')),
+    'Khách Vàng',
+  );
+  await _tap(tester, find.byKey(ValueKey('guest-gold-type-${sjc.code}')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('guest-gold-quantity')),
+  );
+  await _enterText(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('guest-gold-quantity')),
+      matching: find.byType(TextFormField),
+    ),
+    '2',
+  );
+  await takeScreenshot(binding, tester, '16e-guest-gold');
+  await _tap(tester, find.byKey(const ValueKey('guest-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(
+      l10n.eventsGuestsSummaryGold(
+        l10n.eventsGuestGoldLine(goldQuantityLine(twoChi, language), sjc.label),
+      ),
+    ),
+  );
+
+  // 2. S49 › Tổng quan: the difference, then S11 Thu.
+  await _tap(tester, find.byKey(const ValueKey('event-tab-overview')));
+  final record = find.byKey(
+    ValueKey('event-reconcile-gold-record-${sjc.code}'),
+  );
+  await _pumpUntilFound(tester, record);
+  expect(
+    find.text(
+      l10n.eventsReconcileGoldDifference(goldQuantityLine(twoChi, language)),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '16f-event-gold-before');
+  await _tap(tester, record);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-event')),
+      matching: find.text(l10n.recordEventNamed('Cưới Vàng')),
+    ),
+    findsOneWidget,
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viIncomeCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await tester.pumpAndSettle();
+
+  // 3. The gold matches; Thu and Tổng include it at the stored price.
+  router.go(AppRoutes.eventDetail(event.id));
+  await _pumpUntilFound(tester, find.byType(EventDetailBody));
+  await _pumpUntilFound(tester, find.text(l10n.eventsReconcileGoldMatch));
+  final totals = eventTotals(
+    event,
+    store.current.snapshot,
+    mainCurrency: 'VND',
+  );
+  expect(totals.income.minor, greaterThan(0));
+  expect(totals.gold.single.difference.minor, 0);
+  expect(find.text('+${money(totals.income.minor)}'), findsWidgets);
+  await takeScreenshot(binding, tester, '16g-event-gold-after');
+
+  // S52: the income with the event chip.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  await _pumpUntilFound(tester, find.byKey(ValueKey('event-chip-${event.id}')));
+  await takeScreenshot(binding, tester, '16h-gold-detail-event');
+
+  // Clean up: the income, the guest and the event go.
+  final snapshot = store.current.snapshot;
+  for (final transaction in snapshot.transactions.where(
+    (t) => eventIdOf(t) == event.id && t.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(transactionUseCasesProvider)!
+              .delete(snapshot: snapshot, transaction: transaction))
+          .isOk,
+      isTrue,
+    );
+  }
+  for (final guest in store.current.snapshot.eventGuests.where(
+    (g) => g.eventId == event.id && g.deletedAt == null,
+  )) {
+    expect(
+      (await container
+              .read(eventGuestUseCasesProvider)!
+              .delete(snapshot: store.current.snapshot, id: guest.id))
+          .isOk,
+      isTrue,
+    );
+  }
   final writer = container.read(ledgerWriterProvider)!;
   final deletedEvent = await writer.write([
     LedgerOperation(

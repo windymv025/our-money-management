@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category_layout.dart'
     show categoryLabel;
 import 'package:our_money/domain/events/event.dart';
@@ -13,11 +14,14 @@ import 'package:our_money/domain/events/event_summary.dart';
 import 'package:our_money/domain/events/event_totals.dart';
 import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show bookSnapshotProvider, pendingIdsProvider;
+import 'package:our_money/presentation/events/guest_labels.dart'
+    show goldTypeNamesOf;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'events_providers.g.dart';
@@ -273,6 +277,13 @@ final class EventGuestsView {
   String toString() => 'EventGuestsView(${guests.length}, $total)';
 }
 
+/// The names of the Household gold types by code (Story 16.5), worked out
+/// once for a list of guests so that no row builds them.
+@riverpod
+Map<String, String> householdGoldNames(Ref ref) => goldTypeNamesOf(
+  ref.watch(householdGoldTypesProvider).value ?? const <GoldType>[],
+);
+
 /// The guests of event [id] for the Khách mời tab: worked out once per
 /// ledger or filter change, never in a row. `null` while the household is
 /// missing.
@@ -332,7 +343,11 @@ final class EventTotalsView {
     required this.giftSplit,
     required this.lastGiftCategoryId,
     required Map<String, String> categoryNames,
+    List<EventGoldRow> goldRows = const [],
+    Map<String, List<Account>> goldAccounts = const {},
   }) : categoryNames = Map.unmodifiable(categoryNames),
+       goldRows = List.unmodifiable(goldRows),
+       goldAccounts = Map.unmodifiable(goldAccounts),
        categoryShares = List.unmodifiable(categoryShares),
        relationRows = List.unmodifiable(relationRows);
 
@@ -354,6 +369,14 @@ final class EventTotalsView {
 
   /// The category of the income recorded last for the event, or `null`.
   final String? lastGiftCategoryId;
+
+  /// The gold the guest list holds, per gold code, with what is recorded and
+  /// the difference ([goldReconcileRows]).
+  final List<EventGoldRow> goldRows;
+
+  /// The accounts a gold income of each code of [goldRows] may go to
+  /// ([goldRecordAccounts]).
+  final Map<String, List<Account>> goldAccounts;
 
   /// The name of each category the charts show, by ID.
   final Map<String, String> categoryNames;
@@ -377,6 +400,7 @@ EventTotalsView? eventTotalsView(Ref ref, String id) {
   final snapshot = ref.watch(bookSnapshotProvider);
   final totals = eventTotals(event, snapshot, mainCurrency: currency);
   final guests = liveGuestsOf(snapshot, id);
+  final goldRows = goldReconcileRows(totals);
   return EventTotalsView(
     totals: totals,
     netState: summaryNetState(totals),
@@ -384,6 +408,11 @@ EventTotalsView? eventTotalsView(Ref ref, String id) {
     relationRows: relationGiftRows(totals, guests),
     giftSplit: splitGiftDifference(guests, totals.giftDifference),
     lastGiftCategoryId: lastGiftCategoryId(snapshot, id),
+    goldRows: goldRows,
+    goldAccounts: {
+      for (final row in goldRows)
+        row.code: goldRecordAccounts(snapshot, row.code),
+    },
     categoryNames: {
       for (final categoryId in {
         ...totals.spentByCategory.keys,

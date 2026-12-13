@@ -4,6 +4,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart' show maxMinorAmount;
 import 'package:our_money/domain/period/calendar_day.dart';
 
 import '../../support/ledger_fixtures.dart';
@@ -222,6 +223,22 @@ void main() {
       expect(ok(eventGuest('G', companions: -1)), isFalse);
       expect(ok(eventGuest('G', companions: 100)), isFalse);
       expect(ok(eventGuest('G')), isTrue);
+    });
+
+    test('gift gold is a gold code with a quantity above 0', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      expect(ok(eventGuest('G', giftGold: const Money(200, sjc))), isTrue);
+      expect(ok(eventGuest('G', giftGold: const Money(0, sjc))), isFalse);
+      expect(ok(eventGuest('G', giftGold: const Money(-1, sjc))), isFalse);
+      expect(ok(eventGuest('G', giftGold: vnd(5))), isFalse);
+      expect(
+        ok(eventGuest('G', giftGold: const Money(5, 'XAU-CHI-x'))),
+        isFalse,
+      );
+      expect(
+        ok(eventGuest('G', giftGold: const Money(maxMinorAmount + 1, sjc))),
+        isFalse,
+      );
     });
 
     test('an invalid guest is InvalidDataFailure', () {

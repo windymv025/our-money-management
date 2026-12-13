@@ -374,6 +374,7 @@ abstract final class AppRoutes {
     String? eventCategoryId,
     String? eventNote,
     int? eventAmountMinor,
+    String? eventAccountId,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -390,6 +391,7 @@ abstract final class AppRoutes {
         transactionEventNoteParameter: ?eventNote,
         if (eventAmountMinor != null)
           transactionEventAmountParameter: '$eventAmountMinor',
+        transactionEventAccountParameter: ?eventAccountId,
       },
     };
     return Uri(
@@ -411,6 +413,10 @@ abstract final class AppRoutes {
 
   /// Query parameter of the amount in minor units S11 starts with.
   static const String transactionEventAmountParameter = 'eventAmount';
+
+  /// Query parameter of the account S11 starts with when it opens from the
+  /// gold difference of S49 (Story 16.5).
+  static const String transactionEventAccountParameter = 'eventAccount';
 
   /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
   static const String transactionCopyParameter = 'copy';
@@ -1431,11 +1437,15 @@ EventCostPrefill? _eventPrefillOf(Map<String, String> query) {
   final amount = int.tryParse(
     query[AppRoutes.transactionEventAmountParameter] ?? '',
   );
-  if (category == null && note == null && amount == null) return null;
+  final account = query[AppRoutes.transactionEventAccountParameter];
+  if (category == null && note == null && amount == null && account == null) {
+    return null;
+  }
   return EventCostPrefill(
     note: note ?? '',
     categoryId: category,
     amountMinor: amount,
+    accountId: account,
   );
 }
 

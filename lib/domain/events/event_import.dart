@@ -26,6 +26,7 @@ import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -92,6 +93,16 @@ enum EventImportProblem {
   /// A text is longer than the limit.
   badNote,
 
+  /// "Vàng (số lượng)" is not a number above zero, or has more digits after
+  /// the decimal mark than the unit of its gold type.
+  badGoldQuantity,
+
+  /// Only one of "Vàng (số lượng)" and "Loại vàng" is filled.
+  missingGold,
+
+  /// "Loại vàng" is not a gold type of the household.
+  unknownGoldType,
+
   /// The account is not in the main currency and the household has no rate.
   missingRate,
 
@@ -143,6 +154,8 @@ final class EventGuestRow {
     required this.giftVia,
     required this.giftInKind,
     required this.note,
+    this.goldQuantity = '',
+    this.goldType = '',
   });
 
   /// The 1-based row number in the sheet.
@@ -172,14 +185,23 @@ final class EventGuestRow {
   /// The note, trimmed.
   final String note;
 
+  /// The quantity of gold as plain decimal text in the unit of its type;
+  /// empty for none.
+  final String goldQuantity;
+
+  /// The name of the gold type, trimmed; empty for none.
+  final String goldType;
+
   /// The text that tells this row from every other row of the file: name,
   /// relation, gift money and companions, without case or diacritics (the
-  /// "row fingerprint" of the ID, AD-7).
+  /// "row fingerprint" of the ID, AD-7). The gold is part of it only when
+  /// there is some, so the IDs of files without gold stay as they were.
   String get fingerprint => [
     _fold(name),
     _fold(relation),
     if (gift.isEmpty) '0' else gift,
     '$companions',
+    if (goldType.isNotEmpty) ...[_fold(goldType), goldQuantity],
   ].join('\u001f');
 
   // Names, relations and amounts: kept out of logs.
@@ -475,6 +497,24 @@ Result<EventGuestRow, EventImportProblem> _guestRow(
     via = vias[_fold(viaCell.value)];
     if (via == null) return fail(EventImportProblem.badGiftVia);
   }
+  final goldQuantityCell = cell(EventGuestColumn.goldQuantity);
+  final goldType = cell(EventGuestColumn.goldType).value.trim();
+  var goldQuantity = '';
+  if (goldQuantityCell.isBlank != goldType.isEmpty) {
+    return fail(EventImportProblem.missingGold);
+  }
+  if (!goldQuantityCell.isBlank) {
+    final read = readImportDecimal(goldQuantityCell);
+    if (read == null ||
+        !RegExp('[1-9]').hasMatch(read) ||
+        read.startsWith('-')) {
+      return fail(EventImportProblem.badGoldQuantity);
+    }
+    goldQuantity = read;
+  }
+  if (goldType.length > maxGoldLabelLength) {
+    return fail(EventImportProblem.unknownGoldType);
+  }
   return Ok(
     EventGuestRow(
       row: row,
@@ -486,6 +526,8 @@ Result<EventGuestRow, EventImportProblem> _guestRow(
       giftVia: via,
       giftInKind: inKind,
       note: note,
+      goldQuantity: goldQuantity,
+      goldType: goldType,
     ),
   );
 }
@@ -541,6 +583,7 @@ final class EventImportContext {
     this.canCreate = false,
     this.subcategoriesEnabled = true,
     this.rates = const {},
+    this.goldTypes = const [],
     this.mapping = ImportMapping.none,
     this.knownRelations = const [],
     this.now,
@@ -571,6 +614,10 @@ final class EventImportContext {
 
   /// The household's current rates by currency (`fx_to_main`).
   final Map<String, String> rates;
+
+  /// The Household gold types (never the private ones) a guest's gold may
+  /// name.
+  final List<GoldType> goldTypes;
 
   /// The member's choices for names the household does not have.
   final ImportMapping mapping;
@@ -838,11 +885,28 @@ final class _EventPlanner {
       if (read == null) return const Err(EventImportProblem.badAmount);
       minor = read;
     }
+    Money? gold;
+    if (row.goldType.isNotEmpty) {
+      final key = _fold(row.goldType);
+      final type = context.goldTypes
+          .where(
+            (type) =>
+                type.visibility is SharedGoldType && _fold(type.label) == key,
+          )
+          .firstOrNull;
+      if (type == null) return const Err(EventImportProblem.unknownGoldType);
+      final goldMinor = importMinorOf(row.goldQuantity, type.code);
+      if (goldMinor == null || goldMinor <= 0) {
+        return const Err(EventImportProblem.badGoldQuantity);
+      }
+      gold = Money(goldMinor, type.code);
+    }
     final guest = EventGuest(
       id: id,
       eventId: context.event.id,
       name: row.name,
       gift: Money(minor, context.mainCurrency),
+      giftGold: gold,
       editedAt: DateTime.utc(1970),
       relation: row.relation,
       companions: row.companions,

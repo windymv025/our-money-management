@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_gold_type_repository.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 
 import '../../support/fake_household_repository.dart';
@@ -187,6 +189,44 @@ void main() {
         .singleWhere((doc) => doc['kind'] == 'transfer');
     expect(doc['amount'], 100);
     expect(doc['to_amount'], 8520000);
+    expect(doc['fx_to_main'], '8520000');
+  });
+
+  testWidgets('opened from the gold difference of an event: the gold account, '
+      'the quantity, the event and the category are filled and the stored '
+      'price is the one in force; nothing is saved before Save', (
+    tester,
+  ) async {
+    seedEvent(server, event('ev-wedding', name: 'Cưới Hà'));
+    final before = storedTransactions(server).length;
+    await pumpRecord(
+      tester,
+      server,
+      location: AppRoutes.newTransaction(
+        TransactionKind.income,
+        eventId: 'ev-wedding',
+        eventCategoryId: salaryId,
+        eventAmountMinor: 200,
+        eventAccountId: _goldId,
+      ),
+      overrides: overrides(),
+    );
+
+    expect(find.text(vi.recordEventNamed('Cưới Hà')), findsOneWidget);
+    expect(find.text('Vàng nhà'), findsWidgets);
+    expect(find.byKey(_rate), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(_rateSummary)).data,
+      vi.recordGoldRateSummary('chỉ', '8520000', '₫'),
+    );
+    expect(storedTransactions(server), hasLength(before));
+    await tapShown(tester, find.byKey(recordSave));
+    final doc = storedTransactions(server)
+        .singleWhere((doc) => doc['event_id'] == 'ev-wedding');
+    expect(doc['amount'], 200);
+    expect(doc['currency'], _code);
+    expect(doc['account_id'], _goldId);
+    expect(doc['category_id'], salaryId);
     expect(doc['fx_to_main'], '8520000');
   });
 }

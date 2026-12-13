@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_excel.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/events/event_excel_labels.dart';
@@ -25,11 +26,14 @@ Future<void> shareEventExport(
   var shared = false;
   if (event != null && household != null) {
     try {
+      final goldTypes =
+          ref.read(householdGoldTypesProvider).value ?? const <GoldType>[];
       final file = eventExportFile(
         event,
         ref.read(bookSnapshotProvider),
         mainCurrency: household.mainCurrency,
         labels: eventExcelLabelsOf(l10n),
+        goldTypes: goldTypes,
       );
       shared = await ref.read(fileSharerProvider).share([file]);
     } on Object {
@@ -56,7 +60,13 @@ Future<void> shareEventTemplate(
   var shared = false;
   try {
     shared = await ref.read(fileSharerProvider).share([
-      eventTemplateFileFor(ref.read(bookSnapshotProvider), l10n, type: type),
+      eventTemplateFileFor(
+        ref.read(bookSnapshotProvider),
+        l10n,
+        type: type,
+        goldTypes:
+            ref.read(householdGoldTypesProvider).value ?? const <GoldType>[],
+      ),
     ]);
   } on Object {
     shared = false;

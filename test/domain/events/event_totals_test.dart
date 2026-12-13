@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/events/event_summary.dart'
+    show goldReconcileRows;
 import 'package:our_money/domain/events/event_totals.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -315,6 +318,173 @@ void main() {
         ],
       );
       expect(totals.giftByRelation, {'Họ hàng': vnd(300), 'Bạn bè': vnd(50)});
+    });
+  });
+
+  group('gift gold (Story 16.5)', () {
+    const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+    const pnj = 'XAU-LUONG-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+
+    EventTotals goldTotals({
+      List<Transaction> transactions = const [],
+      List<EventGuest> guests = const [],
+      bool withAccounts = true,
+    }) => eventTotals(
+      wedding,
+      LedgerSnapshot(
+        accounts: [
+          account('A'),
+          if (withAccounts) ...[
+            account(
+              'Gdel',
+              type: AccountType.gold,
+              initialBalance: const Money(0, sjc),
+              deletedAt: _gone,
+            ),
+            account(
+              'G1',
+              type: AccountType.gold,
+              initialBalance: const Money(0, sjc),
+            ),
+            account(
+              'G2',
+              type: AccountType.gold,
+              initialBalance: const Money(0, pnj),
+            ),
+          ],
+        ],
+        categories: [category('gift', kind: CategoryKind.income)],
+        transactions: transactions,
+        events: [wedding],
+        eventGuests: guests,
+      ),
+      mainCurrency: 'VND',
+    );
+
+    Transaction goldIncome(
+      String id,
+      String account,
+      Money amount, {
+      String rate = '7000000',
+      String? eventId = 'E',
+    }) => income(
+      id,
+      amount: amount,
+      account: owned(account),
+      categoryId: 'gift',
+      fxToMain: rate,
+      eventId: eventId,
+    );
+
+    test('two gold types: listed per code in the order they appear, nothing '
+        'recorded', () {
+      final totals = goldTotals(
+        guests: [
+          eventGuest('g1', giftGold: const Money(200, sjc)),
+          eventGuest('g2', giftGold: const Money(100, sjc)),
+          eventGuest('g3', giftGold: const Money(1000, pnj)),
+          eventGuest('g4'),
+        ],
+      );
+      expect(totals.gold.map((row) => row.code), [sjc, pnj]);
+      expect(totals.gold[0].listed, const Money(300, sjc));
+      expect(totals.gold[0].recorded, const Money(0, sjc));
+      expect(totals.gold[0].difference, const Money(300, sjc));
+      expect(totals.gold[1].listed, const Money(1000, pnj));
+      expect(totals.gold[1].difference, const Money(1000, pnj));
+    });
+
+    test('a positive difference: list 5 chi, recorded 3 chi', () {
+      final totals = goldTotals(
+        guests: [eventGuest('g1', giftGold: const Money(500, sjc))],
+        transactions: [goldIncome('i1', 'G1', const Money(300, sjc))],
+      );
+      expect(totals.gold.single.difference, const Money(200, sjc));
+      expect(totals.gold.single.recorded, const Money(300, sjc));
+    });
+
+    test('a negative difference: the book holds more than the list', () {
+      final totals = goldTotals(
+        guests: [eventGuest('g1', giftGold: const Money(200, sjc))],
+        transactions: [goldIncome('i1', 'G1', const Money(300, sjc))],
+      );
+      expect(totals.gold.single.difference, const Money(-100, sjc));
+    });
+
+    test('gold income counts in Thu and Tổng at its stored rate, and never '
+        'shrinks the cash difference', () {
+      final totals = goldTotals(
+        guests: [
+          eventGuest('g1', gift: vnd(1000000), giftGold: const Money(100, sjc)),
+        ],
+        transactions: [
+          // 1 chi at 7.000.000 per chi.
+          goldIncome('i1', 'G1', const Money(100, sjc)),
+          income('i2', amount: vnd(400000), categoryId: 'gift', eventId: 'E'),
+        ],
+      );
+      expect(totals.income, vnd(7400000));
+      expect(totals.net, vnd(7400000));
+      expect(totals.goldIncome, vnd(7000000));
+      expect(totals.cashIncome, vnd(400000));
+      expect(totals.guestGiftTotal, vnd(1000000));
+      expect(totals.giftDifference, vnd(600000));
+      expect(totals.gold.single.difference, const Money(0, sjc));
+    });
+
+    test('a gold expense or a transfer is not recorded gift gold', () {
+      final totals = goldTotals(
+        guests: [eventGuest('g1', giftGold: const Money(200, sjc))],
+        transactions: [
+          expense(
+            'e1',
+            amount: const Money(50, sjc),
+            account: owned('G1'),
+            fxToMain: '7000000',
+            eventId: 'E',
+          ),
+        ],
+      );
+      expect(totals.gold.single.recorded, const Money(0, sjc));
+    });
+
+    test('a gold income of another event or of a deleted account '
+        'is left out (another member private fund is not in the snapshot)', () {
+      final totals = goldTotals(
+        guests: [eventGuest('g1', giftGold: const Money(200, sjc))],
+        transactions: [
+          goldIncome('i1', 'G1', const Money(100, sjc), eventId: 'other'),
+          goldIncome('i2', 'Gdel', const Money(100, sjc)),
+        ],
+      );
+      expect(totals.gold.single.recorded, const Money(0, sjc));
+      expect(totals.income, vnd(0));
+    });
+
+    test('guests that are deleted do not count; cash totals ignore gold', () {
+      final totals = goldTotals(
+        guests: [
+          eventGuest(
+            'g1',
+            gift: vnd(100),
+            giftGold: const Money(200, sjc),
+            deletedAt: _gone,
+          ),
+          eventGuest('g2', gift: vnd(50), giftGold: const Money(100, sjc)),
+        ],
+      );
+      expect(totals.gold.single.listed, const Money(100, sjc));
+      expect(totals.guestGiftTotal, vnd(50));
+      expect(totals.giftByRelation, {'Họ hàng': vnd(50)});
+    });
+
+    test('a gold income with no guest gold is recorded only', () {
+      final totals = goldTotals(
+        transactions: [goldIncome('i1', 'G1', const Money(100, sjc))],
+      );
+      expect(totals.gold.single.listed, const Money(0, sjc));
+      expect(totals.gold.single.recorded, const Money(100, sjc));
+      expect(goldReconcileRows(totals), isEmpty);
     });
   });
 }

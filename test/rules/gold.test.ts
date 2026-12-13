@@ -559,6 +559,57 @@ describe('gold stays out of budgets, events and guests; plans take it (Story 16.
     await assertSucceeds(dbOf(OWNER).doc(`households/${hid}/event_guests/g2`).set(guest('g2', 'USD')));
   });
 
+  it('a guest gift gold takes both fields or neither, a whole quantity above 0 and a Household gold type', async () => {
+    const hid = await household('guest-gold');
+    const guest = (id: string, extra: Record<string, unknown>): Record<string, unknown> => ({
+      id,
+      event_id: 'e2',
+      name: 'Chú Ba',
+      relation: '',
+      gift_amount: 0,
+      currency: 'VND',
+      companions: 0,
+      attendance: 'yes',
+      gift_via: null,
+      gift_in_kind: null,
+      note: '',
+      import_batch_id: null,
+      deleted_at: null,
+      created_by: OWNER,
+      created_at: ago(0),
+      ...stamp('create', OWNER),
+      ...extra,
+    });
+    const path = (id: string): string => `households/${hid}/event_guests/${id}`;
+    const db = dbOf(OWNER);
+    await assertSucceeds(db.doc(path('ok')).set(guest('ok', { gift_gold_amount: 200, gift_gold_currency: SJC })));
+    await assertSucceeds(db.doc(path('ok2')).set(guest('ok2', { gift_gold_amount: 1, gift_gold_currency: LUONG })));
+    await assertSucceeds(db.doc(path('none')).set(guest('none', {})));
+    await assertSucceeds(
+      db.doc(path('nulls')).set(guest('nulls', { gift_gold_amount: null, gift_gold_currency: null })),
+    );
+    // An update clears them.
+    await assertSucceeds(
+      db.doc(path('ok')).update({ gift_gold_amount: null, gift_gold_currency: null, ...stamp('update', OWNER) }),
+    );
+    const refused: [string, Record<string, unknown>][] = [
+      ['fraction', { gift_gold_amount: 1.5, gift_gold_currency: SJC }],
+      ['zero', { gift_gold_amount: 0, gift_gold_currency: SJC }],
+      ['negative', { gift_gold_amount: -1, gift_gold_currency: SJC }],
+      ['string', { gift_gold_amount: '2', gift_gold_currency: SJC }],
+      ['too-big', { gift_gold_amount: 9007199254740992, gift_gold_currency: SJC }],
+      ['amount-only', { gift_gold_amount: 2 }],
+      ['currency-only', { gift_gold_currency: SJC }],
+      ['amount-null-currency', { gift_gold_amount: null, gift_gold_currency: SJC }],
+      ['iso', { gift_gold_amount: 2, gift_gold_currency: 'USD' }],
+      ['unknown-type', { gift_gold_amount: 2, gift_gold_currency: UNKNOWN_GOLD }],
+      ['private-type', { gift_gold_amount: 2, gift_gold_currency: PRIVATE_GOLD }],
+    ];
+    for (const [name, extra] of refused) {
+      await assertFails(db.doc(path(`bad-${name}`)).set(guest(`bad-${name}`, extra)));
+    }
+  });
+
   it('XAU alone is not a currency', async () => {
     const hid = await household('xau');
     const db = dbOf(OWNER);

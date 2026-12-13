@@ -17,13 +17,15 @@ import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The version of the event template, on its "Hướng dẫn" sheet. Raised when a
 /// column changes meaning; a file with a higher version than the app knows is
-/// refused.
-const int eventTemplateVersion = 1;
+/// refused. Version 2 adds the guest columns Vàng (số lượng) and Loại vàng
+/// (Story 16.5); a version 1 file, without them, still imports.
+const int eventTemplateVersion = 2;
 
 /// The name of the template file.
 const String eventTemplateFileName = 'ourmoney-event-template.xlsx';
@@ -61,6 +63,12 @@ enum EventGuestColumn {
 
   /// Ghi chú.
   note,
+
+  /// Vàng (số lượng): the quantity of gold, in the unit of its type.
+  goldQuantity,
+
+  /// Loại vàng: the name of a Household gold type.
+  goldType,
 }
 
 /// A column of the sheet Chi phí, in order.
@@ -251,6 +259,7 @@ final class EventTemplateLists {
     this.relations = const [],
     this.categories = const [],
     this.accounts = const [],
+    this.goldTypes = const [],
   });
 
   /// The relations: the fixed ones and those the household used.
@@ -262,6 +271,9 @@ final class EventTemplateLists {
   /// The accounts the member may use.
   final List<String> accounts;
 
+  /// The names of the Household gold types (never a private one).
+  final List<String> goldTypes;
+
   @override
   String toString() => 'EventTemplateLists';
 }
@@ -269,11 +281,17 @@ final class EventTemplateLists {
 /// The drop-down lists for [snapshot]: the names of the expense categories
 /// that are not hidden (top level) and of the accounts the member may use. The
 /// snapshot holds the member's own private funds and no other member's, so
-/// none of those leaks. [relations] are passed through.
+/// none of those leaks. [relations] are passed through; [goldTypes] are the
+/// Household gold types, by name.
 EventTemplateLists eventTemplateListsOf(
   LedgerSnapshot snapshot, {
   List<String> relations = const [],
+  Iterable<GoldType> goldTypes = const [],
 }) => EventTemplateLists(
+  goldTypes: [
+    for (final type in goldTypes)
+      if (type.visibility is SharedGoldType) type.label,
+  ],
   relations: relations,
   categories: [
     for (final category in liveCategoriesInOrder(
@@ -341,6 +359,7 @@ ExportFile eventTemplateFile(
     via,
     lists.categories,
     lists.accounts,
+    lists.goldTypes,
   ];
   final height = columns.fold<int>(0, (a, b) => a > b.length ? a : b.length);
   final listsTable = ExportTable(
@@ -352,6 +371,7 @@ ExportFile eventTemplateFile(
       labels.guestColumn(EventGuestColumn.giftVia),
       labels.costColumn(EventCostColumn.category),
       labels.costColumn(EventCostColumn.account),
+      labels.guestColumn(EventGuestColumn.goldType),
     ],
     rows: [
       for (var i = 0; i < height; i++)
@@ -402,6 +422,13 @@ ExportFile eventTemplateFile(
         listColumn: 2,
         count: via.length,
       ),
+      if (lists.goldTypes.isNotEmpty)
+        ExportListValidation(
+          column: EventGuestColumn.goldType.index,
+          listKey: 'lists',
+          listColumn: 5,
+          count: lists.goldTypes.length,
+        ),
     ],
   );
   final costs = ExportTable(
@@ -450,12 +477,15 @@ String eventFileBaseName(String name) {
 /// Tổng kết (the numbers of [eventTotals]; labels Thu, Chi and Tổng only),
 /// Khách mời and Chi phí with the columns of the template. The costs are the
 /// event's expenses that show ([ledgerVisibility]) and that the member can
-/// see: never the private fund of another member.
+/// see: never the private fund of another member. The gold of a guest is
+/// written as a quantity in the unit of its type and the name of the type
+/// found in [goldTypes] (the Household ones).
 ExportFile eventExportFile(
   Event event,
   LedgerSnapshot snapshot, {
   required String mainCurrency,
   required EventExcelLabels labels,
+  Iterable<GoldType> goldTypes = const [],
 }) {
   final totals = eventTotals(event, snapshot, mainCurrency: mainCurrency);
   return ExportFile(
@@ -465,7 +495,7 @@ ExportFile eventExportFile(
       _summaryTable(event, totals, labels),
       ..._sheets(
         labels,
-        _guestRows(event, snapshot, labels),
+        _guestRows(event, snapshot, labels, goldTypes),
         _costRows(event, snapshot, labels),
       ),
     ]),
@@ -545,6 +575,7 @@ List<List<ExportCell>> _guestRows(
   Event event,
   LedgerSnapshot snapshot,
   EventExcelLabels labels,
+  Iterable<GoldType> goldTypes,
 ) => [
   for (final guest in filterAndSortGuests(liveGuestsOf(snapshot, event.id)))
     [
@@ -559,8 +590,23 @@ List<List<ExportCell>> _guestRows(
         const ExportEmpty(),
       _text(guest.giftInKind ?? ''),
       _text(guest.note),
+      ..._goldCells(guest, goldTypes),
     ],
 ];
+
+/// The two cells of the gold of [guest]: the quantity in the unit of the type
+/// and the name of the type; empty when there is none, or when the type is
+/// not known (the quantity is then left out too, so the row stays readable).
+List<ExportCell> _goldCells(EventGuest guest, Iterable<GoldType> goldTypes) {
+  final gold = guest.giftGold;
+  final name = gold == null
+      ? null
+      : lookupGoldType(gold.currency, goldTypes, const [])?.label;
+  if (gold == null || name == null) {
+    return const [ExportEmpty(), ExportEmpty()];
+  }
+  return [ExportNumber.money(gold), ExportText(name)];
+}
 
 List<List<ExportCell>> _costRows(
   Event event,

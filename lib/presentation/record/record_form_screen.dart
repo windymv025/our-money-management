@@ -225,7 +225,12 @@ class RecordFormScreen extends ConsumerStatefulWidget {
 @immutable
 final class EventCostPrefill {
   /// Creates the prefill.
-  const new({this.note = '', this.categoryId, this.amountMinor});
+  const new({
+    this.note = '',
+    this.categoryId,
+    this.amountMinor,
+    this.accountId,
+  });
 
   /// The note, the name of the planned cost.
   final String note;
@@ -233,8 +238,15 @@ final class EventCostPrefill {
   /// The category of the planned cost, or `null`.
   final String? categoryId;
 
-  /// The planned amount in minor units, or `null`.
+  /// The planned amount in minor units, or `null`. It is in the currency of
+  /// [accountId] when that is given and usable, otherwise in the main
+  /// currency.
   final int? amountMinor;
+
+  /// The account the form starts with (the gold account of the gold
+  /// difference of S49, Story 16.5), or `null` for the one used last. Left
+  /// out when a new transaction may not use it.
+  final String? accountId;
 }
 
 /// What a new transfer starts with when S11 opens to pay a credit card
@@ -989,13 +1001,20 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _kind = widget.kind == TransactionKind.transfer
         ? TransactionKind.expense
         : widget.kind;
-    final id = lastUsedAccountId(snapshot, scope.uid);
+    final prefillAccountId = prefill?.accountId;
+    final prefillAccount = prefillAccountId == null
+        ? null
+        : pickableAccount(snapshot, prefillAccountId);
+    final id = prefillAccount?.id ?? lastUsedAccountId(snapshot, scope.uid);
     final used = id == null ? null : snapshot.account(id);
     final currency = used?.currency ?? household.mainCurrency;
     final minor = prefill?.amountMinor;
     _amount = AmountInputController(
       currency: currency,
-      initial: minor != null && minor > 0 && currency == household.mainCurrency
+      initial:
+          minor != null &&
+              minor > 0 &&
+              (prefillAccount != null || currency == household.mainCurrency)
           ? Money(minor, currency)
           : null,
     )..addListener(_amountChanged);

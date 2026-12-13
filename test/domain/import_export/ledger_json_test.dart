@@ -461,6 +461,48 @@ void main() {
       );
     });
 
+    test('a guest with gift gold writes both fields and reads them back; a '
+        'file without them has no gold; one field alone is refused', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      final original = _eventLedger();
+      final withGold = LedgerSnapshot(
+        accountGroups: original.accountGroups,
+        accounts: original.accounts,
+        categories: original.categories,
+        transactions: original.transactions,
+        events: original.events,
+        eventGuests: [
+          eventGuest(
+            'g-gold',
+            eventId: 'ev-1',
+            giftGold: const Money(250, sjc),
+          ),
+        ],
+      );
+      final document = _document(_encode(withGold));
+      final stored = _byId(document, 'event_guests', 'g-gold');
+      expect(stored['gift_gold_amount'], 250);
+      expect(stored['gift_gold_currency'], sjc);
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        const Money(250, sjc),
+      );
+
+      stored
+        ..remove('gift_gold_amount')
+        ..remove('gift_gold_currency');
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        isNull,
+      );
+
+      stored['gift_gold_amount'] = 250;
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me).isErr,
+        isTrue,
+      );
+    });
+
     test('an event_id on a transfer is refused', () {
       final document = _document(_encode(_fullLedger()));
       _byId(document, 'transactions', 't-t2')['event_id'] = 'ev-1';

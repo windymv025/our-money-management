@@ -1317,12 +1317,29 @@ service cloud.firestore {
           && data.get('status', null) in ['planned', 'done'];
       }
 
+      // The gift gold of an event guest (Story 16.5): both fields or neither;
+      // a whole quantity above 0 of a gold code that is a Household gold
+      // type as it will be after the batch (never a private type).
+      // The type is looked up only when the code is new or changes, so a guest
+      // keeps working after its gold type is gone.
+      function validGuestGiftGold(data, isNew) {
+        return (data.get('gift_gold_amount', null) == null
+            && data.get('gift_gold_currency', null) == null)
+          || (data.get('gift_gold_amount', null) is int
+            && data.gift_gold_amount >= 1
+            && data.gift_gold_amount <= 9007199254740991
+            && isGoldCode(data.get('gift_gold_currency', null))
+            && (!isNew
+                && data.gift_gold_currency == resource.data.get('gift_gold_currency', null)
+              || isCurrency(data.gift_gold_currency, null)));
+      }
+
       // The content of an event guest (Khách mời, Story 15.1, AD-30): the
       // event ID (not looked up), a name of 1 to 100 characters, a relation,
       // gift money of at least 0 in an ISO currency, 0 to 99 companions, an
       // attendance, how the gift came, a note-only in-kind gift of at most
       // 200 characters and a note.
-      function validEventGuestContent() {
+      function validEventGuestContent(isNew) {
         let data = request.resource.data;
         return data.get('event_id', null) is string
           && data.event_id.size() >= 1 && data.event_id.size() <= 36
@@ -1339,6 +1356,7 @@ service cloud.firestore {
           && data.get('attendance', null) in ['yes', 'no', 'unknown']
           && (data.get('gift_via', null) == null
             || data.gift_via in ['cash', 'transfer'])
+          && validGuestGiftGold(data, isNew)
           && (data.get('gift_in_kind', null) == null
             || (data.gift_in_kind is string && data.gift_in_kind.size() <= 200))
           && data.get('note', '') is string && data.get('note', '').size() <= 500
@@ -2068,10 +2086,10 @@ service cloud.firestore {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
           && validCreate(guestId, ['create'])
-          && validEventGuestContent();
+          && validEventGuestContent(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
-          && validEventGuestContent();
+          && validEventGuestContent(false);
         allow delete: if false;
       }
 

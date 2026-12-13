@@ -448,6 +448,8 @@ Map<String, Object?> _guestJson(EventGuest guest) => {
   'gift_amount': guest.gift.minor,
   'gift_currency': guest.gift.currency,
   'gift_via': guest.giftVia?.wireName,
+  'gift_gold_amount': guest.giftGold?.minor,
+  'gift_gold_currency': guest.giftGold?.currency,
   'gift_in_kind': guest.giftInKind,
   'companions': guest.companions,
   'attendance': guest.attendance.wireName,
@@ -860,6 +862,10 @@ final class _Reader {
   EventGuest _guest(Object? value) {
     final map = _object(value);
     final via = map['gift_via'];
+    // The gold of a guest (Story 16.5); a file without the two keys has none.
+    final goldAmount = _intOrNull(map, 'gift_gold_amount');
+    final goldCurrency = _stringOrNull(map, 'gift_gold_currency');
+    if ((goldAmount == null) != (goldCurrency == null)) _invalid();
     final guest = EventGuest(
       id: _string(map, 'id'),
       eventId: _string(map, 'event_id'),
@@ -867,6 +873,9 @@ final class _Reader {
       relation: _string(map, 'relation'),
       gift: Money(_int(map, 'gift_amount'), _currency(map, 'gift_currency')),
       giftVia: via == null ? null : GiftVia.fromWire(via) ?? _invalid(),
+      giftGold: goldAmount == null || goldCurrency == null
+          ? null
+          : Money(goldAmount, goldCurrency),
       giftInKind: _stringOrNull(map, 'gift_in_kind'),
       companions: _int(map, 'companions'),
       attendance: GuestAttendance.fromWire(map['attendance']) ?? _invalid(),

@@ -13,6 +13,8 @@ import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/events/event_suggestions.dart';
 import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/events/guest_use_cases.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -23,6 +25,7 @@ import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/guest_labels.dart';
+import 'package:our_money/presentation/gold/quantity_input.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -73,6 +76,7 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _gift = TextEditingController();
   final TextEditingController _otherRelation = TextEditingController();
+  final TextEditingController _goldQuantity = TextEditingController();
   final TextEditingController _inKind = TextEditingController();
   final TextEditingController _note = TextEditingController();
   final FocusNode _nameFocus = FocusNode();
@@ -82,6 +86,7 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
   int _companions = 0;
   GuestAttendance _attendance = GuestAttendance.unknown;
   GiftVia? _via;
+  String? _goldCode;
   bool _showErrors = false;
   bool _busy = false;
   bool _duplicate = false;
@@ -104,6 +109,7 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
     _name.dispose();
     _gift.dispose();
     _otherRelation.dispose();
+    _goldQuantity.dispose();
     _inKind.dispose();
     _note.dispose();
     _nameFocus.dispose();
@@ -136,6 +142,14 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
     _companions = guest.companions;
     _attendance = guest.attendance;
     _via = guest.giftVia;
+    final gold = guest.giftGold;
+    if (gold != null) {
+      _goldCode = gold.currency;
+      _goldQuantity.text = goldQuantityText(
+        gold,
+        ref.read(appLanguageProvider),
+      );
+    }
     _inKind.text = guest.giftInKind ?? '';
     _note.text = guest.note;
   }
@@ -168,6 +182,30 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
         AmountInputError.invalid,
       ),
       final result => result,
+    };
+  }
+
+  /// The gold of the form: `null` with no quantity (clearing the quantity
+  /// clears the gold), an error for a quantity that is not above zero in the
+  /// unit of the chosen type, or one with no type.
+  Result<Money?, AmountInputError> _giftGold(AppLanguage language) {
+    final code = _goldCode;
+    if (_goldQuantity.text.trim().isEmpty) return const Ok(null);
+    if (code == null) return const Err(AmountInputError.invalid);
+    return switch (parseGoldQuantity(_goldQuantity.text, code, language)) {
+      Ok(:final value) when value.minor > 0 => Ok(value),
+      Ok() => const Err(AmountInputError.invalid),
+      Err(:final error) => Err(error),
+    };
+  }
+
+  String? _goldError(AppLocalizations l10n, AppLanguage language) {
+    if (!_showErrors) return null;
+    final code = _goldCode;
+    return switch (_giftGold(language)) {
+      Ok() => null,
+      Err() when code == null => l10n.eventsGuestGoldNeedsType,
+      Err(:final error) => goldQuantityErrorMessage(l10n, error, code!),
     };
   }
 
@@ -204,7 +242,11 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
     final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
     final gift = _giftAmount(language);
-    if (name.isEmpty || name.length > eventGuestNameMaxLength || gift.isErr) {
+    final gold = _giftGold(language);
+    if (name.isEmpty ||
+        name.length > eventGuestNameMaxLength ||
+        gift.isErr ||
+        gold.isErr) {
       setState(() => _showErrors = true);
       return;
     }
@@ -227,6 +269,10 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
       companions: _companions,
       attendance: _attendance,
       giftVia: _via,
+      giftGold: switch (gold) {
+        Ok(:final value) => value,
+        Err() => null,
+      },
       giftInKind: _inKind.text,
       note: _note.text,
     );
@@ -273,6 +319,8 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
   void _resetForNext() {
     _name.clear();
     _gift.clear();
+    // Quick add keeps the gold type and clears the quantity.
+    _goldQuantity.clear();
     _inKind.clear();
     _note.clear();
     setState(() {
@@ -316,6 +364,9 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
     final selected = _relation.trim().toLowerCase();
     final nameError = _nameError(l10n);
     final giftError = _giftError(l10n, language);
+    final goldTypes =
+        ref.watch(householdGoldTypesProvider).value ?? const <GoldType>[];
+    final goldError = _goldError(l10n, language);
     final inKindLength = _inKind.text.length;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -470,6 +521,23 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
               ],
             ),
             if (giftError != null) _error('guest-gift-error', giftError),
+            if (goldTypes.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.spaceMd),
+              _GoldField(
+                types: goldTypes,
+                selected: _goldCode,
+                controller: _goldQuantity,
+                language: language,
+                enabled: !_busy,
+                error: goldError,
+                onType: (code) => setState(() {
+                  _goldCode = code;
+                  // No type, no quantity: clearing the type clears the gold.
+                  if (code == null) _goldQuantity.clear();
+                }),
+                onQuantity: () => setState(() {}),
+              ),
+            ],
             const SizedBox(height: AppSpacing.spaceMd),
             _CompanionsStepper(
               count: _companions,
@@ -578,6 +646,92 @@ class _GuestSheetState extends ConsumerState<GuestSheet> {
       child: FieldError(key: ValueKey(key), message: message),
     ),
   );
+}
+
+/// "Mừng vàng": the Household gold types as chips (tap the chosen one again
+/// to clear it) and, once one is chosen, the quantity in its unit
+/// (`quantity-input`).
+class _GoldField extends StatelessWidget {
+  const new({
+    required this.types,
+    required this.selected,
+    required this.controller,
+    required this.language,
+    required this.enabled,
+    required this.error,
+    required this.onType,
+    required this.onQuantity,
+  });
+
+  final List<GoldType> types;
+  final String? selected;
+  final TextEditingController controller;
+  final AppLanguage language;
+  final bool enabled;
+  final String? error;
+  final ValueChanged<String?> onType;
+  final VoidCallback onQuantity;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final code = selected;
+    return Column(
+      key: const ValueKey('guest-gold'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.eventsGuestFieldGold,
+            style: AppTypography.labelLg.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceXs),
+        Wrap(
+          spacing: AppSpacing.spaceSm,
+          runSpacing: AppSpacing.spaceXs,
+          children: [
+            for (final type in types)
+              ChoiceChip(
+                key: ValueKey('guest-gold-type-${type.code}'),
+                label: Text(type.label),
+                selected: code == type.code,
+                onSelected: enabled
+                    ? (on) => onType(on ? type.code : null)
+                    : null,
+              ),
+          ],
+        ),
+        if (code != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          QuantityInput(
+            key: const ValueKey('guest-gold-quantity'),
+            controller: controller,
+            goldCode: code,
+            language: language,
+            label: l10n.eventsGuestGoldQuantity,
+            enabled: enabled,
+            onChanged: (_) => onQuantity(),
+          ),
+        ],
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+            child: Semantics(
+              liveRegion: true,
+              child: FieldError(
+                key: const ValueKey('guest-gold-error'),
+                message: error!,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// A guest of another event offered under the name field: "Name · đã mừng
