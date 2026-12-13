@@ -532,7 +532,11 @@ service cloud.firestore {
                 || request.resource.data.carry_over_enabled is bool))
             || (settingId == 'integrations'
               && request.resource.data.keys().hasOnly(['mcp_enabled', 'server_updated_at'])
-              && request.resource.data.mcp_enabled is bool));
+              && request.resource.data.mcp_enabled is bool)
+            || (settingId == 'nutrition'
+              && request.resource.data.keys().hasOnly(['enabled', 'consent_id',
+                'ai_enabled', 'server_updated_at'])
+              && validNutritionSettings()));
 
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
@@ -562,7 +566,11 @@ service cloud.firestore {
                 || request.resource.data.carry_over_enabled is bool))
             || (settingId == 'integrations'
               && changedKeys().hasOnly(['mcp_enabled', 'server_updated_at'])
-              && request.resource.data.mcp_enabled is bool));
+              && request.resource.data.mcp_enabled is bool)
+            || (settingId == 'nutrition'
+              && changedKeys().hasOnly(['enabled', 'consent_id', 'ai_enabled',
+                'server_updated_at'])
+              && validNutritionSettings()));
       }
 
       // Secondary currencies (Story 7.8; AD-10): one document per currency,
@@ -2090,6 +2098,260 @@ service cloud.firestore {
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
           && validEventGuestContent(false);
+        allow delete: if false;
+      }
+
+      // ---- Ăn uống (meals, Story 21.2, AD-35): five collections of shared
+      // household data, never in a private zone. Every active member reads
+      // all of it. The owner and unlocked editors (canRecord) create, edit,
+      // soft-delete and restore, like events. The one exception is the
+      // self-write of a member whose own profile is linked to them (a viewer
+      // or locked editor too): see `nutritionLinkedToMe`. No rule reads
+      // `settings/nutrition.enabled`, and no rule looks up the profile or
+      // food an item points to (a deleted one is handled when reading).
+
+      // `settings/nutrition` (owner only, in the settings match above): the
+      // module is `enabled`, and turning it on needs a `consent_id` that
+      // exists; `ai_enabled` is a bool.
+      function validNutritionSettings() {
+        let data = request.resource.data;
+        return data.get('enabled', null) is bool
+          && (data.get('consent_id', null) == null
+            || (data.consent_id is string
+              && data.consent_id.size() >= 1 && data.consent_id.size() <= 36))
+          && (data.enabled != true
+            || (data.get('consent_id', null) is string
+              && data.consent_id.matches('^[^/]+$')
+              && exists(/databases/$(database)/documents/consents/$(data.consent_id))))
+          && (data.get('ai_enabled', null) == null || data.ai_enabled is bool);
+      }
+
+      function nutritionDay() {
+        return '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
+      }
+
+      function nutritionNumber(value, min, max) {
+        return value is number && value >= min && value <= max;
+      }
+
+      // `value` is absent, null, or a string of at most `max` characters.
+      function nutritionOptionalString(value, max) {
+        return value == null || (value is string && value.size() <= max);
+      }
+
+      // A string of 1 to `max` characters (an ID or a short code).
+      function nutritionString(value, max) {
+        return value is string && value.size() >= 1 && value.size() <= max;
+      }
+
+      function nutritionName(value, max) {
+        return nutritionString(value, max)
+          && value.matches('(?s).*[^ \t\r\n].*');
+      }
+
+      function nutritionProfilePath(profileId) {
+        return /databases/$(database)/documents/households/$(hid)/nutrition_profiles/$(profileId);
+      }
+
+      // The caller is an active member whose member document holds the same
+      // `membership_id` as the live profile `profileId` (one `get` of the
+      // profile; `members/{uid}` is read for the role anyway).
+      function nutritionLinkedToMe(profileId) {
+        return isActiveMember(hid)
+          && profileId is string && profileId.matches('^[^/]+$')
+          && get(nutritionProfilePath(profileId)).data.get('membership_id', null)
+            == myMember().get('membership_id', '')
+          && get(nutritionProfilePath(profileId)).data.get('deleted_at', null) == null;
+      }
+
+      function validNutritionFoodContent() {
+        let data = request.resource.data;
+        return nutritionName(data.get('name', null), 80)
+          && nutritionOptionalString(data.get('short_name', null), 40)
+          && nutritionString(data.get('unit', null), 20)
+          && data.get('grams_per_unit', null) is number
+          && data.grams_per_unit > 0 && data.grams_per_unit <= 5000
+          && nutritionNumber(data.get('kcal_per_100g', null), 0, 900)
+          && nutritionNumber(data.get('protein_per_100g', null), 0, 100)
+          && nutritionNumber(data.get('carb_per_100g', null), 0, 100)
+          && nutritionNumber(data.get('fat_per_100g', null), 0, 100)
+          && data.get('group', null) is string && data.group.size() <= 40
+          && (data.get('portion_g', null) == null
+            || (data.portion_g is number && data.portion_g > 0
+              && data.portion_g <= 5000))
+          && data.get('favorite', null) is bool
+          && (data.get('sort_order', null) == null || data.sort_order is int)
+          && data.get('shopping', null) in ['cook', 'ready_made']
+          && nutritionOptionalString(data.get('note', null), 500)
+          && nutritionOptionalString(data.get('import_batch_id', null), 36);
+      }
+
+      function validNutritionProfileContent() {
+        let data = request.resource.data;
+        return nutritionName(data.get('display_name', null), 40)
+          && (data.get('membership_id', null) == null
+            || nutritionString(data.get('membership_id', null), 36))
+          && data.get('sex', null) in ['male', 'female']
+          && data.get('age', null) is int && data.age >= 10 && data.age <= 100
+          && nutritionNumber(data.get('height_cm', null), 100, 250)
+          && nutritionNumber(data.get('start_weight_kg', null), 20, 300)
+          && data.get('activity', null) in ['sedentary', 'light', 'moderate',
+            'active', 'very_active']
+          && data.get('plan_start_on', null) is string
+          && data.plan_start_on.matches(nutritionDay())
+          && nutritionNumber(data.get('goal_weight_kg', null), 20, 300)
+          && data.get('plan_weeks', null) is int
+          && data.plan_weeks >= 1 && data.plan_weeks <= 104
+          && (data.get('min_kcal_override', null) == null
+            || nutritionNumber(data.min_kcal_override, 800, 3000))
+          && nutritionNumber(data.get('tolerance_pct', null), 0, 50)
+          && nutritionNumber(data.get('protein_g_per_kg', null), 0.5, 3)
+          && nutritionNumber(data.get('fat_pct', null), 10, 50)
+          && nutritionString(data.get('consent_id', null), 36)
+          && nutritionOptionalString(data.get('import_batch_id', null), 36);
+      }
+
+      // A new profile cites a consent record that exists (`recordConsent`).
+      function nutritionConsentExists() {
+        let data = request.resource.data;
+        return data.get('consent_id', null) is string
+          && data.consent_id.matches('^[^/]+$')
+          && exists(/databases/$(database)/documents/consents/$(data.consent_id));
+      }
+
+      // An item keeps its profile (`isNew` false: compared with the stored
+      // one). An unplanned item is always eaten.
+      function validNutritionItemContent(isNew) {
+        let data = request.resource.data;
+        return nutritionString(data.get('profile_id', null), 36)
+          && (isNew || data.profile_id == resource.data.get('profile_id', null))
+          && nutritionString(data.get('food_id', null), 36)
+          && data.get('occurred_on', null) is string
+          && data.occurred_on.matches(nutritionDay())
+          && data.get('meal', null) in ['breakfast', 'lunch', 'snack', 'dinner']
+          && data.get('quantity', null) is number
+          && data.quantity > 0 && data.quantity <= 10000
+          && data.get('status', null) in ['open', 'eaten', 'skipped']
+          && data.get('unplanned', null) is bool
+          && (data.unplanned != true || data.status == 'eaten')
+          && nutritionOptionalString(data.get('cooking', null), 80)
+          && nutritionOptionalString(data.get('note', null), 500)
+          && (data.get('sort_order', null) == null || data.sort_order is int)
+          && data.get('origin', null) in ['manual', 'import', 'ai']
+          && nutritionOptionalString(data.get('proposal_id', null), 36)
+          && nutritionOptionalString(data.get('import_batch_id', null), 36);
+      }
+
+      // The members linked to a profile create only unplanned, eaten,
+      // manual items on it.
+      function nutritionSelfItemCreate() {
+        let data = request.resource.data;
+        return data.get('unplanned', null) == true
+          && data.get('status', null) == 'eaten'
+          && data.get('origin', null) == 'manual'
+          && nutritionLinkedToMe(data.get('profile_id', null));
+      }
+
+      // ... change only `status` and `quantity` of an item on it, and delete
+      // or restore only an unplanned one.
+      function nutritionSelfItemChange() {
+        return nutritionLinkedToMe(resource.data.get('profile_id', null))
+          && (request.resource.data.write_op == 'update'
+            ? changedKeys().hasOnly(protocolKeys().concat(['status', 'quantity']))
+            : resource.data.get('unplanned', false) == true);
+      }
+
+      function validNutritionWeightContent(isNew) {
+        let data = request.resource.data;
+        return nutritionString(data.get('profile_id', null), 36)
+          && (isNew || data.profile_id == resource.data.get('profile_id', null))
+          && data.get('occurred_on', null) is string
+          && data.occurred_on.matches(nutritionDay())
+          && nutritionNumber(data.get('weight_kg', null), 20, 300)
+          && nutritionOptionalString(data.get('note', null), 200)
+          && nutritionOptionalString(data.get('import_batch_id', null), 36);
+      }
+
+      // The range key is `<first meal code>-<last meal code>`, a meal code
+      // being `YYYYMMDD` plus the meal number 1 to 4.
+      function validNutritionTickContent() {
+        let data = request.resource.data;
+        return data.get('range_key', null) is string
+          && data.range_key.matches('^[0-9]{8}[1-4]-[0-9]{8}[1-4]$')
+          && nutritionString(data.get('food_id', null), 36)
+          && data.get('bought', null) is bool;
+      }
+
+      // Foods (Thực phẩm): the owner and unlocked editors write.
+      match /nutrition_foods/{foodId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(foodId, ['create'])
+          && validNutritionFoodContent();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validNutritionFoodContent();
+        allow delete: if false;
+      }
+
+      // Profiles (Hồ sơ ăn uống): the owner and unlocked editors write, and
+      // nobody else, a member's own profile included. A new profile cites a
+      // consent record that exists.
+      match /nutrition_profiles/{profileId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(profileId, ['create'])
+          && validNutritionProfileContent()
+          && nutritionConsentExists();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validNutritionProfileContent();
+        allow delete: if false;
+      }
+
+      // Meal plan items: the owner and unlocked editors write; a member
+      // linked to the profile has the self-write exception.
+      match /nutrition_plan_items/{itemId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if stampedWrite()
+          && validCreate(itemId, ['create'])
+          && validNutritionItemContent(true)
+          && (canRecord() || nutritionSelfItemCreate());
+        allow update: if stampedWrite()
+          && validChange(false)
+          && validNutritionItemContent(false)
+          && (canRecord() || nutritionSelfItemChange());
+        allow delete: if false;
+      }
+
+      // Weight entries: the owner and unlocked editors write; a member
+      // linked to the profile writes its weights.
+      match /nutrition_weights/{weightId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if stampedWrite()
+          && validCreate(weightId, ['create'])
+          && validNutritionWeightContent(true)
+          && (canRecord()
+            || nutritionLinkedToMe(request.resource.data.get('profile_id', null)));
+        allow update: if stampedWrite()
+          && validChange(false)
+          && validNutritionWeightContent(false)
+          && (canRecord()
+            || nutritionLinkedToMe(resource.data.get('profile_id', null)));
+        allow delete: if false;
+      }
+
+      // Shopping ticks ("Đã mua"): the ID is a UUID v5 the rules cannot
+      // compute. The owner and unlocked editors write; "unmark all" sets
+      // `bought` to false, it never deletes.
+      match /nutrition_shopping_ticks/{tickId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(tickId, ['create'])
+          && validNutritionTickContent();
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validNutritionTickContent();
         allow delete: if false;
       }
 

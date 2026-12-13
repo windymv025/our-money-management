@@ -58,6 +58,15 @@ function seedFamily(): Promise<SeededHousehold> {
   });
 }
 
+/** The Ăn uống collections of a household (Story 21.2, AD-35). */
+const NUTRITION_COLLECTIONS = [
+  'nutrition_foods',
+  'nutrition_profiles',
+  'nutrition_plan_items',
+  'nutrition_weights',
+  'nutrition_shopping_ticks',
+] as const;
+
 /**
  * Seeds the book of [seeded]: an account, a category, a transaction, a
  * setting and an invite; the private zone of the owner (with its own
@@ -66,11 +75,20 @@ function seedFamily(): Promise<SeededHousehold> {
 async function seedBook(seeded: SeededHousehold): Promise<void> {
   const household = householdDoc(seeded.hid);
   const now = Timestamp.now();
-  for (const name of ['accounts', 'categories', 'transactions', 'invites', 'events', 'event_guests']) {
+  for (const name of [
+    'accounts',
+    'categories',
+    'transactions',
+    'invites',
+    'events',
+    'event_guests',
+    ...NUTRITION_COLLECTIONS,
+  ]) {
     const id = uuidv7();
     await household.collection(name).doc(id).set({ id, created_at: now, deleted_at: null });
   }
   await household.collection('settings').doc('period').set({ start_day: 1 });
+  await household.collection('settings').doc('nutrition').set({ enabled: true, consent_id: uuidv7() });
   await seedPrivateZone(seeded.hid, seeded.membershipIds.owner!);
   const editorZone = privateZoneDoc(seeded.hid, seeded.membershipIds.editor!);
   const id = uuidv7();
@@ -131,10 +149,22 @@ describe('deleteHousehold', () => {
     // The events and their guests (Story 15.1) are part of the tree.
     assert.ok(before.some((path) => path.includes('/events/')));
     assert.ok(before.some((path) => path.includes('/event_guests/')));
+    // The Ăn uống data (Story 21.2) goes with the household, `settings/nutrition` included.
+    for (const name of NUTRITION_COLLECTIONS) {
+      assert.ok(
+        before.some((path) => path.includes(`/${name}/`)),
+        name,
+      );
+    }
+    assert.ok(before.some((path) => path.endsWith('/settings/nutrition')));
 
     assert.deepEqual(await remove(seeded, owner), {});
 
     assert.deepEqual(await docsUnder(householdDoc(seeded.hid)), []);
+    for (const name of NUTRITION_COLLECTIONS) {
+      assert.equal((await householdDoc(seeded.hid).collection(name).count().get()).data().count, 0, name);
+    }
+    assert.equal((await householdDoc(seeded.hid).collection('settings').doc('nutrition').get()).exists, false);
     assert.deepEqual(await docsUnder(privateZoneDoc(seeded.hid, seeded.membershipIds.editor!)), []);
     assert.deepEqual(await noteSuggestionDocs(owner), []);
     assert.deepEqual(await noteSuggestionDocs(editor), [kept]);

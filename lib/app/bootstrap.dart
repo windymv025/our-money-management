@@ -30,6 +30,7 @@ import 'package:our_money/data/firestore/firestore_private_receiving_publisher.d
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
@@ -349,6 +350,12 @@ void bootstrap(
                     outbox: outbox,
                     epoch: cacheEpoch,
                   ),
+            ),
+            nutritionBackendProvider.overrideWithValue(
+              FirestoreNutritionBackend(
+                marks: syncMarks,
+                reporter: errorReporter,
+              ),
             ),
             privateReceivingPublisherProvider.overrideWith((ref) {
               final scope = ref.watch(ledgerScopeProvider);

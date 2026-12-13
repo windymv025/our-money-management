@@ -51,6 +51,10 @@ import 'package:our_money/domain/money/gold_type_use_cases.dart';
 import 'package:our_money/domain/money/market_prices_repository.dart';
 import 'package:our_money/domain/money/market_rates.dart' as market;
 import 'package:our_money/domain/money/market_snapshot.dart';
+import 'package:our_money/domain/nutrition/nutrition_repository.dart';
+import 'package:our_money/domain/nutrition/nutrition_settings.dart';
+import 'package:our_money/domain/nutrition/nutrition_store.dart';
+import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/domain/proposals/confirm_proposal.dart';
@@ -1310,6 +1314,66 @@ LedgerWriter? ledgerWriter(Ref ref) {
     backend.writer(scope, (id) => store.current.snapshot.account(id)),
     store,
   );
+}
+
+/// The data adapter of the nutrition module (AD-35): `null` by default, so
+/// nothing is read; `bootstrap` overrides it with the Firestore adapter,
+/// tests with the memory one.
+@Riverpod(keepAlive: true)
+NutritionBackend? nutritionBackend(Ref ref) => null;
+
+/// Whose nutrition data is open: the user and household of the
+/// [ledgerScopeProvider], `null` while there is none.
+@Riverpod(keepAlive: true)
+NutritionScope? nutritionScope(Ref ref) => ref.watch(
+  ledgerScopeProvider.select(
+    (scope) => scope == null
+        ? null
+        : NutritionScope(householdId: scope.householdId, uid: scope.uid),
+  ),
+);
+
+/// `settings/nutrition` of the open household: the module is off until the
+/// owner turns it on (AD-35). Empty while there is no backend or scope.
+@Riverpod(keepAlive: true)
+Stream<NutritionSettings> nutritionSettings(Ref ref) {
+  final backend = ref.watch(nutritionBackendProvider);
+  final scope = ref.watch(nutritionScopeProvider);
+  if (backend == null || scope == null) return const Stream.empty();
+  return backend.watchSettings(scope);
+}
+
+/// The single [NutritionStore] of the open household (AD-35): `null` while
+/// `settings/nutrition.enabled` is not true, and without a backend or scope.
+/// Turning the module off, another household or leaving disposes the store,
+/// which cancels its five listeners.
+@Riverpod(keepAlive: true)
+NutritionStore? nutritionStore(Ref ref) {
+  final backend = ref.watch(nutritionBackendProvider);
+  final scope = ref.watch(nutritionScopeProvider);
+  final enabled = ref.watch(
+    // While the settings reload (another household), the old value is not
+    // this household's: count it as not enabled.
+    nutritionSettingsProvider.select(
+      (settings) => settings.isLoading ? null : settings.value?.enabled,
+    ),
+  );
+  if (backend == null || scope == null || enabled != true) return null;
+  final store = NutritionStore(backend.repository(scope));
+  ref.onDispose(() => unawaited(store.dispose()));
+  return store;
+}
+
+/// The [NutritionWriter] use cases write through: the backend's writer
+/// behind an [OptimisticNutritionWriter], so each batch shows in the
+/// [nutritionStoreProvider] at once. `null` while there is no store.
+@Riverpod(keepAlive: true)
+NutritionWriter? nutritionWriter(Ref ref) {
+  final store = ref.watch(nutritionStoreProvider);
+  final backend = ref.watch(nutritionBackendProvider);
+  final scope = ref.watch(nutritionScopeProvider);
+  if (store == null || backend == null || scope == null) return null;
+  return OptimisticNutritionWriter(backend.writer(scope), store);
 }
 
 /// Publishes whether the member of the open [ledgerScopeProvider] takes
