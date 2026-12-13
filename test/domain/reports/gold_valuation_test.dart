@@ -112,6 +112,36 @@ void main() {
       expect(layout.total, vnd(10000000));
     });
 
+    test('two viewers: the holder of a private gold fund counts it, the '
+        'owner of the household has no such account in the snapshot', () {
+      final fund = _goldAccount(
+        id: 'F',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private('lan'),
+      );
+      final shared = _goldAccount(id: 'S', quantity: 100);
+      final types = {_code: _type('1000000')};
+      // Lan's device reads her zone; the owner's snapshot has the shared
+      // book only.
+      final lan = accountLayout(
+        LedgerSnapshot(accounts: [shared, fund]),
+        'VND',
+        goldTypes: types,
+      );
+      final owner = accountLayout(
+        LedgerSnapshot(accounts: [shared]),
+        'VND',
+        goldTypes: types,
+      );
+      expect(lan.total, vnd(11000000));
+      expect(owner.total, vnd(1000000));
+      final ownerNames = [
+        for (final section in owner.sections)
+          for (final entry in section.entries) entry.account.id,
+      ];
+      expect(ownerNames, isNot(contains('F')));
+    });
+
     test('ISO accounts in another currency stay out of the total', () {
       final snapshot = LedgerSnapshot(
         accounts: [account('U', initialBalance: usd(100))],

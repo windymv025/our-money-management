@@ -41,6 +41,7 @@ import 'package:our_money/presentation/events/event_detail_screen.dart';
 import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/event_import_screen.dart';
 import 'package:our_money/presentation/events/events_screen.dart';
+import 'package:our_money/presentation/gold/gold_type_editor_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -219,6 +220,30 @@ abstract final class AppRoutes {
   /// The location of S25 for account [id]: `/money-account/edit/<id>`.
   static String editMoneyAccount(String id) =>
       '/money-account/edit/${Uri.encodeComponent(id)}';
+
+  /// S54, the gold type editor (Story 16.2), for a new gold type: a root
+  /// route, outside the shell. With the query `private=1` it is the private
+  /// variant. It pops with the code of the saved gold type.
+  static const String newGoldType = '/gold-type/new';
+
+  /// The query parameter of [newGoldType] for a private gold type.
+  static const String goldTypePrivateParameter = 'private';
+
+  /// Path parameter of the gold type code under [editGoldTypePath].
+  static const String goldTypeCodeParameter = 'goldTypeCode';
+
+  /// The route of S54 for an existing gold type.
+  static const String editGoldTypePath =
+      '/gold-type/edit/:$goldTypeCodeParameter';
+
+  /// The location of S54 for a new gold type; [private] for the variant of
+  /// the signed-in member.
+  static String newGoldTypeLocation({bool private = false}) =>
+      private ? '$newGoldType?$goldTypePrivateParameter=1' : newGoldType;
+
+  /// The location of S54 for the gold type [code].
+  static String editGoldType(String code) =>
+      '/gold-type/edit/${Uri.encodeComponent(code)}';
 
   /// The route of the balance adjustment of a money account (Story 3.13):
   /// a root route, outside the shell, next to [editMoneyAccountPath].
@@ -676,6 +701,19 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editMoneyAccountPath,
     builder: (_, state) => AccountFormScreen(
       accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newGoldType,
+    builder: (_, state) => GoldTypeEditorScreen(
+      private:
+          state.uri.queryParameters[AppRoutes.goldTypePrivateParameter] == '1',
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editGoldTypePath,
+    builder: (_, state) => GoldTypeEditorScreen(
+      code: state.pathParameters[AppRoutes.goldTypeCodeParameter],
     ),
   ),
   GoRoute(

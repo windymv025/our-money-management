@@ -31,6 +31,7 @@ import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
+import 'package:our_money/data/firestore/firestore_gold_type_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -75,6 +76,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -440,6 +442,9 @@ void main() {
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
+          ),
+          goldTypeRepositoryProvider.overrideWithValue(
+            FirestoreGoldTypeRepository(reporter: reporter),
           ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
@@ -1295,6 +1300,12 @@ void main() {
     // "Ví E2E", [+] opens S11 with that account, and the heading with the
     // day and the account. Nothing is saved. It ends on the hub.
     await _dayHeadingRecord(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 16.2: a gold type from S54, a gold account with its row and
+    // value on S24, and the head of S52 with the buy and sell gold menu. It
+    // ends on the hub.
+    await _goldAccountFlow(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
@@ -6766,6 +6777,105 @@ Future<void> _periodSettings(
   );
   expect(usd?['fx_to_main']?['stringValue'], '25000.5');
   await takeScreenshot(binding, tester, '29g-household-currencies');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 16.2: a gold account from S54 to the detail of S52.
+///
+/// 1. S23 › "Thêm Loại vàng" opens S54; "SJC miếng", chỉ, 8.520.000 ₫ per
+///    chỉ; saving goes back to S23, whose gold group lists it.
+/// 2. S24 › "Tạo Tài khoản" › type Vàng › the gold type › 10 chỉ opening
+///    quantity; S24 shows the gold row with the quantity and its value.
+/// 3. S52 shows the quantity, the value, the other units and the price; the
+///    menu has "Mua vàng" and "Bán vàng".
+///
+/// It ends on the hub.
+Future<void> _goldAccountFlow(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider)
+    ..go(AppRoutes.householdSettings);
+
+  // 1. The gold type, from S23.
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await _tap(tester, find.byKey(const ValueKey('household-settings-gold-add')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('gold-type-name')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('gold-type-name')),
+    'SJC miếng',
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('gold-type-price')),
+    '8520000',
+  );
+  await takeScreenshot(binding, tester, '16a-gold-type-editor');
+  await _tap(tester, find.byKey(const ValueKey('gold-type-save')));
+  await _pumpUntilFound(tester, find.text('SJC miếng'));
+
+  // 2. The gold account, from S24.
+  router.go(AppRoutes.accounts);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('money-accounts-create')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-form-type')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await _tap(tester, find.text(l10n.accountTypeGold).last);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-name')),
+    'Vàng nhà',
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-gold-type')));
+  await _tap(tester, find.text('SJC miếng').last);
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-balance')),
+    '10',
+  );
+  await takeScreenshot(binding, tester, '16b-gold-account-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.text('Vàng nhà'));
+  final gold = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.type == AccountType.gold);
+  expect(isGoldCode(gold.currency), isTrue);
+  expect(gold.initialBalance.minor, 1000);
+  expect(find.byKey(ValueKey('gold-quantity-${gold.id}')), findsOneWidget);
+  expect(find.byKey(ValueKey('gold-value-${gold.id}')), findsOneWidget);
+  await takeScreenshot(binding, tester, '16c-gold-accounts');
+
+  // 3. S52.
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, gold.id));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('gold-detail-value')),
+  );
+  expect(find.byKey(const ValueKey('gold-detail-units')), findsOneWidget);
+  expect(find.byKey(const ValueKey('gold-price-freshness')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('account-detail-menu')));
+  expect(find.text(l10n.goldDetailBuy), findsOneWidget);
+  expect(find.text(l10n.goldDetailSell), findsOneWidget);
+  await takeScreenshot(binding, tester, '16d-gold-detail-menu');
+  await tester.tapAt(const Offset(5, 5));
+  await tester.pumpAndSettle();
 
   // Back to the hub.
   router.go(AppRoutes.household);

@@ -16,7 +16,10 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -33,6 +36,8 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart';
+import 'package:our_money/presentation/gold/quantity_input.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart'
     show currencyChoiceLabel;
 import 'package:our_money/presentation/shell/full_screen_page.dart';
@@ -139,6 +144,7 @@ typedef _Values = ({
   bool makeDefault,
   String? newDefault,
   String? currency,
+  String? goldCode,
 });
 
 class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
@@ -160,6 +166,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String? _newDefault;
   // The secondary currency chosen for a new account; `null` is the main one.
   String? _currency;
+  // The gold type chosen for a new gold account or a new private gold fund
+  // (Story 16.2); `null` for none.
+  String? _goldCode;
   bool _canManageShared = false;
   bool _busy = false;
   Failure? _failure;
@@ -203,6 +212,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     makeDefault: _makeDefault,
     newDefault: _newDefault,
     currency: _currency,
+    goldCode: _goldCode,
   );
 
   /// Whether the form is for a private fund now.
@@ -349,10 +359,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       transferAsExpense: _transferAsExpense,
       hidden: _hidden,
       private: _isPrivate,
-      makeDefault: _isPrivate && !_hidden && _makeDefault,
+      makeDefault:
+          _isPrivate && !_hidden && _makeDefault && !isGoldCode(currency),
       newDefaultId: archivingDefault ? _newDefault : null,
       currency: currency == mainCurrency ? null : currency,
     );
+    final goldTypes = ref.read(goldTypesByCodeProvider);
     final useCases = ref.read(accountUseCasesProvider);
     if (useCases == null) {
       setState(() => _failure = const NotFoundFailure());
@@ -364,6 +376,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       draft: draft,
       mainCurrency: mainCurrency,
       rates: rates,
+      goldTypes: goldTypes,
       accountId: widget.accountId,
     );
     if (!mounted) return;
@@ -600,6 +613,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       final linked = linkedId == null ? null : snapshot.account(linkedId);
       if (linked != null) return linked.currency;
     }
+    final gold = _goldCode;
+    if (gold != null && (_type == AccountType.gold || _isPrivate)) return gold;
     final chosen = _currency;
     if (chosen != null && _type != AccountType.fund && rates[chosen] != null) {
       return chosen;
@@ -668,6 +683,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           snapshot: ledger.snapshot,
           mainCurrency: household.mainCurrency,
           rates: ref.watch(currencyRatesProvider).value ?? const {},
+          goldTypes: ref.watch(goldTypesByCodeProvider),
           language: language,
           canWrite: canWrite,
         ),
@@ -877,16 +893,126 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     return l10n.accountFormInitialBalanceHelper;
   }
 
+  /// The line under the opening quantity: what it is worth, or `null`.
+  String? _quantityValueLine(
+    AppLocalizations l10n,
+    AppLanguage language,
+    String goldCode,
+    GoldType? type,
+    String mainCurrency,
+  ) {
+    final parsed = parseGoldQuantity(_balance.text, goldCode, language);
+    if (parsed case Ok(:final value) when value.minor != 0) {
+      return goldValueText(l10n, language, value, type, mainCurrency);
+    }
+    return null;
+  }
+
+  /// Opens S54 and chooses the gold type it saves.
+  Future<void> _addGoldType({required bool private}) async {
+    final code = await context.push<String>(
+      AppRoutes.newGoldTypeLocation(private: private),
+    );
+    if (code == null || !mounted) return;
+    setState(() => _goldCode = code);
+  }
+
+  static const String _addGoldValue = '_add_gold_type';
+  static const String _mainCurrencyValue = '_main_currency';
+
+  /// The gold type choice of a new gold account (Story 16.2): the Household
+  /// gold types, then "Thêm Loại vàng…" for the owner. With [forPrivate] it
+  /// is the currency choice of a new private fund: the main currency, the
+  /// Household gold types, the member's own, and "Tạo Loại vàng riêng…" last.
+  Widget _goldTypeField(
+    BuildContext context, {
+    required Map<String, GoldType> goldTypes,
+    required String mainCurrency,
+    required TextStyle choiceStyle,
+    required bool forPrivate,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final choices = [
+      for (final type in goldTypes.values)
+        if (type.visibility is SharedGoldType) type,
+      if (forPrivate)
+        for (final type in goldTypes.values)
+          if (type.visibility is PrivateGoldType) type,
+    ];
+    final selected = choices.any((type) => type.code == _goldCode)
+        ? _goldCode
+        : null;
+    final addValue = forPrivate || _canManageShared ? _addGoldValue : null;
+    return DropdownButtonFormField<String>(
+      icon: const Icon(Symbols.chevron_right_rounded),
+      key: ValueKey(
+        forPrivate ? 'account-form-currency' : 'account-form-gold-type',
+      ),
+      initialValue: selected ?? (forPrivate ? _mainCurrencyValue : null),
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: forPrivate
+            ? l10n.accountFormCurrencyLabel
+            : l10n.goldPickerLabel,
+        helperText: forPrivate
+            ? l10n.accountFormCurrencyMain
+            : (choices.isEmpty && !_canManageShared
+                  ? l10n.goldPickerEmpty
+                  : l10n.goldAccountFormCurrencyNote),
+        helperMaxLines: 4,
+      ),
+      items: [
+        if (forPrivate)
+          DropdownMenuItem(
+            value: _mainCurrencyValue,
+            child: Text(
+              currencyChoiceLabel(l10n, mainCurrency),
+              style: choiceStyle,
+            ),
+          ),
+        for (final type in choices)
+          DropdownMenuItem(
+            value: type.code,
+            child: Text(goldTypeName(l10n, type), style: choiceStyle),
+          ),
+        if (addValue != null)
+          DropdownMenuItem(
+            value: addValue,
+            child: Text(
+              forPrivate ? l10n.goldPickerAddPrivate : l10n.goldPickerAdd,
+              style: choiceStyle,
+            ),
+          ),
+      ],
+      validator: (value) =>
+          !forPrivate && selected == null ? l10n.goldPickerRequired : null,
+      errorBuilder: fieldErrorBuilder,
+      onChanged: _busy
+          ? null
+          : (value) {
+              if (value == _addGoldValue) {
+                unawaited(_addGoldType(private: forPrivate));
+              } else {
+                setState(
+                  () => _goldCode = value == _mainCurrencyValue ? null : value,
+                );
+              }
+            },
+    );
+  }
+
   Widget _buildForm(
     BuildContext context, {
     required LedgerSnapshot snapshot,
     required String mainCurrency,
     required Map<String, String> rates,
+    required Map<String, GoldType> goldTypes,
     required AppLanguage language,
     required bool canWrite,
   }) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    final isGoldAccount = _type == AccountType.gold;
     final isCard = _type == AccountType.debitCard;
     final isFund = _type == AccountType.fund;
     final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
@@ -926,7 +1052,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     // A new account that is not a debit card or a fund may use any secondary
     // currency that has a rate (Story 7.8).
     final canChooseCurrency =
-        !_editing && !isCard && !isFund && rates.isNotEmpty;
+        !_editing && !isCard && !isFund && !isGoldAccount && rates.isNotEmpty;
     final failure = _failure;
     final margin = windowClassOf(context).margin;
 
@@ -962,6 +1088,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 if (type == null || type == _type) return;
                 setState(() {
                   _type = type;
+                  _goldCode = null;
                   if (!_groupPicked) {
                     _group = _defaultGroupValue(snapshot);
                   } else if (_group == newDefaultGroupValue ||
@@ -1004,7 +1131,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 ? null
                 : (private) {
                     if (private == null) return;
-                    setState(() => _private = private);
+                    setState(() {
+                      _private = private;
+                      _goldCode = null;
+                    });
                   },
           )
         else
@@ -1039,7 +1169,37 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         errorBuilder: fieldErrorBuilder,
       ),
       const SizedBox(height: AppSpacing.spaceMd),
-      if (canChooseCurrency)
+      if (!_editing && isGoldAccount)
+        _goldTypeField(
+          context,
+          goldTypes: goldTypes,
+          mainCurrency: mainCurrency,
+          choiceStyle: choiceStyle,
+          forPrivate: false,
+        )
+      else if (!_editing && isPrivate)
+        _goldTypeField(
+          context,
+          goldTypes: goldTypes,
+          mainCurrency: mainCurrency,
+          choiceStyle: choiceStyle,
+          forPrivate: true,
+        )
+      else if (isGoldCode(currency))
+        InputDecorator(
+          key: const ValueKey('account-form-currency'),
+          decoration: InputDecoration(
+            labelText: l10n.goldPickerLabel,
+            helperText: l10n.accountFormCurrencyFixed,
+            helperMaxLines: 3,
+            enabled: false,
+          ),
+          child: Text(
+            goldTypes[currency]?.label ?? l10n.accountTypeGold,
+            style: choiceStyle,
+          ),
+        )
+      else if (canChooseCurrency)
         DropdownButtonFormField<String>(
           icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('account-form-currency'),
@@ -1133,36 +1293,55 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             payers: payers,
             choiceStyle: choiceStyle,
           ),
-        TextFormField(
-          key: const ValueKey('account-form-balance'),
-          controller: _balance,
-          enabled: !_busy,
-          keyboardType: const TextInputType.numberWithOptions(
-            signed: true,
-            decimal: true,
+        if (isGoldCode(currency))
+          QuantityInput(
+            key: const ValueKey('account-form-balance'),
+            controller: _balance,
+            goldCode: currency,
+            language: language,
+            label: l10n.goldQuantityInitialLabel(
+              goldUnitName(l10n, goldUnitOfCode(currency)!),
+            ),
+            enabled: !_busy,
+            valueLine: _quantityValueLine(
+              l10n,
+              language,
+              currency,
+              goldTypes[currency],
+              mainCurrency,
+            ),
+          )
+        else
+          TextFormField(
+            key: const ValueKey('account-form-balance'),
+            controller: _balance,
+            enabled: !_busy,
+            keyboardType: const TextInputType.numberWithOptions(
+              signed: true,
+              decimal: true,
+            ),
+            decoration: InputDecoration(
+              labelText: l10n.accountFormInitialBalanceLabel,
+              helperText: currency == mainCurrency
+                  ? l10n.accountFormInitialBalanceHelper
+                  : _balanceInMain(
+                      l10n,
+                      currency: currency,
+                      mainCurrency: mainCurrency,
+                      rate: stored?.initialFxToMain ?? rates[currency],
+                      language: language,
+                    ),
+              helperMaxLines: 3,
+              suffixText: currencySymbolOf(currency),
+            ),
+            textInputAction: TextInputAction.next,
+            validator: (value) =>
+                switch (parseMoneyInput(value ?? '', currency, language)) {
+                  Ok() => null,
+                  Err(:final error) => amountErrorMessage(l10n, error),
+                },
+            errorBuilder: fieldErrorBuilder,
           ),
-          decoration: InputDecoration(
-            labelText: l10n.accountFormInitialBalanceLabel,
-            helperText: currency == mainCurrency
-                ? l10n.accountFormInitialBalanceHelper
-                : _balanceInMain(
-                    l10n,
-                    currency: currency,
-                    mainCurrency: mainCurrency,
-                    rate: stored?.initialFxToMain ?? rates[currency],
-                    language: language,
-                  ),
-            helperMaxLines: 3,
-            suffixText: currencySymbolOf(currency),
-          ),
-          textInputAction: TextInputAction.next,
-          validator: (value) =>
-              switch (parseMoneyInput(value ?? '', currency, language)) {
-                Ok() => null,
-                Err(:final error) => amountErrorMessage(l10n, error),
-              },
-          errorBuilder: fieldErrorBuilder,
-        ),
         const SizedBox(height: AppSpacing.spaceMd),
       ],
       DropdownButtonFormField<String>(
@@ -1231,7 +1410,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
-      if (isPrivate) ..._receivingFields(context, snapshot, choiceStyle),
+      if (isPrivate && !isGoldCode(currency))
+        ..._receivingFields(context, snapshot, choiceStyle)
+      else if (isPrivate)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+          child: Text(
+            l10n.goldFundNoReceiving,
+            key: const ValueKey('account-form-gold-no-receiving'),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
       // Only who manages the account deletes it, the owner a shared one and
       // its holder a private fund: others get no button at all (Stories
       // 3.16, 6.1).

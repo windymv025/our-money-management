@@ -14,8 +14,10 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 
 /// The longest account name, in characters after trimming.
@@ -25,8 +27,8 @@ const int accountNameMaxLength = 50;
 const int accountGroupNameMaxLength = 40;
 
 /// The account types the account form offers, in order: the four money
-/// account types of Story 3.4, the credit card, the Story 7.5 types, then
-/// shared funds (Story 3.5).
+/// account types of Story 3.4, the credit card, the Story 7.5 types, the gold
+/// account (Story 16.2, the owner only), then shared funds (Story 3.5).
 const List<AccountType> creatableAccountTypes = [
   AccountType.cash,
   AccountType.bank,
@@ -41,6 +43,7 @@ const List<AccountType> creatableAccountTypes = [
   AccountType.realEstate,
   AccountType.lent,
   AccountType.borrowed,
+  AccountType.gold,
   AccountType.fund,
 ];
 
@@ -138,7 +141,9 @@ final class AccountDraft {
   });
 
   /// For a new account: the ISO 4217 code of a secondary currency
-  /// (Story 7.8), or `null` for the main currency. Ignored once the account
+  /// (Story 7.8), or `null` for the main currency. A gold account needs the
+  /// code of a Household gold type here; a private fund may have the code of
+  /// a gold type it can use (Story 16.2). Ignored once the account
   /// exists (the currency never changes), for a debit card (the currency of
   /// its linked account) and for a fund.
   final String? currency;
@@ -313,7 +318,10 @@ Result<_DefaultPlan, Failure> _planDefault(
     privateZone: snapshot.privateZone,
   );
   final usable =
-      changed.deletedAt == null && !changed.hidden && isPrivateFund(changed);
+      changed.deletedAt == null &&
+      !changed.hidden &&
+      isPrivateFund(changed) &&
+      !isGoldFund(changed);
   final String? target;
   if (before != null && before.id == changed.id && !usable) {
     final candidates = receivingCandidates(afterFunds, excludeId: changed.id);
@@ -428,11 +436,14 @@ final class SaveAccount {
   /// secondary currencies (`currencies/{code}`): a new account in one of
   /// them keeps the current rate in `initialFxToMain`, and has none to keep
   /// when the currency has no rate, which gives [InvalidDataFailure].
+  /// [goldTypes] are the gold types the caller can use, by code: a new gold
+  /// account needs a Household one, a new private fund may use any.
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required AccountDraft draft,
     required String mainCurrency,
     Map<String, String> rates = const {},
+    Map<String, GoldType> goldTypes = const {},
     String? accountId,
   }) async {
     final makeId = _newId ?? newId;
@@ -463,15 +474,35 @@ final class SaveAccount {
       return const Err(InvalidDataFailure());
     }
     final isCard = draft.type == AccountType.debitCard;
+    final isGold = draft.type == AccountType.gold;
 
     var currency = before?.currency ?? mainCurrency;
     var initialFxToMain = before?.initialFxToMain;
     final chosen = draft.currency;
-    if (before == null &&
+    final goldChoice =
+        isGold || (draft.private && chosen != null && isGoldCode(chosen));
+    if (before == null && goldChoice) {
+      // A gold account counts gold of a Household type; a private fund may
+      // also count gold of one of its holder's private types (Story 16.2).
+      final type = chosen == null ? null : goldTypes[chosen];
+      final owner = switch (type?.visibility) {
+        PrivateGoldType(:final membershipId) => membershipId,
+        _ => null,
+      };
+      if (type == null ||
+          !isWellFormedGoldType(type) ||
+          (isGold && type.visibility is! SharedGoldType) ||
+          (owner != null && owner != membershipId)) {
+        return const Err(InvalidDataFailure());
+      }
+      currency = type.code;
+      initialFxToMain = type.fxToMain;
+    } else if (before == null &&
         chosen != null &&
         chosen != mainCurrency &&
         draft.type != AccountType.debitCard &&
-        draft.type != AccountType.fund) {
+        draft.type != AccountType.fund &&
+        !isGold) {
       final rate = rates[chosen];
       if (!secondaryCurrencyChoices.contains(chosen) ||
           rate == null ||

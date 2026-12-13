@@ -566,3 +566,167 @@ describe('gold stays out of budgets, events and guests; plans take it (Story 16.
     await assertSucceeds(db.doc(`households/${hid}/transactions/x2`).set(newExpense('x2', OWNER, { currency: 'USD' })));
   });
 });
+
+describe('private gold funds and private gold types (Story 16.2)', () => {
+  const LOCKED = ROLE_UIDS.locked_editor;
+  const LEFT = ROLE_UIDS.left;
+  const REMOVED = ROLE_UIDS.removed;
+
+  it('the holder creates, edits and reads a gold fund and its gold transactions', async () => {
+    const hid = await household('p2-fund');
+    for (const uid of [OWNER, EDITOR]) {
+      const db = dbOf(uid);
+      const zone = zoneOf(hid, uid);
+      const fund = `gf-${uid}`;
+      const code = uid === EDITOR ? PRIVATE_GOLD : SJC;
+      await assertSucceeds(db.doc(`${zone}/accounts/${fund}`).set(newAccount(fund, uid, { type: 'fund', currency: code })));
+      await assertSucceeds(db.doc(`${zone}/accounts/${fund}`).update({ name: 'Vàng của tôi', ...stamp('update', uid) }));
+      await assertSucceeds(db.doc(`${zone}/accounts/${fund}`).get());
+      await assertSucceeds(
+        db.doc(`${zone}/transactions/t-${uid}`).set(newExpense(`t-${uid}`, uid, { account_id: fund, currency: code })),
+      );
+    }
+  });
+
+  it('the owner of the household, other members, outsiders and ended memberships neither read nor write it', async () => {
+    const hid = await household('p2-fund-others', async (admin, id) => {
+      await admin
+        .doc(`${zoneOf(id, EDITOR)}/accounts/gf`)
+        .set({ ...newAccount('gf', EDITOR, { type: 'fund', currency: PRIVATE_GOLD }), ...stored('create', EDITOR) });
+      await admin.doc(`${zoneOf(id, EDITOR)}/transactions/gt`).set({
+        ...newExpense('gt', EDITOR, { account_id: 'gf', currency: PRIVATE_GOLD }),
+        ...stored('create', EDITOR),
+      });
+    });
+    for (const uid of [OWNER, VIEWER, OUTSIDER, LEFT, REMOVED]) {
+      const db = dbOf(uid);
+      const zone = zoneOf(hid, EDITOR);
+      await assertFails(db.doc(`${zone}/accounts/gf`).get());
+      await assertFails(db.doc(`${zone}/transactions/gt`).get());
+      await assertFails(db.doc(`${zone}/accounts/gf`).update({ name: 'x', ...stamp('update', uid) }));
+      await assertFails(db.doc(`${zone}/accounts/gf2`).set(newAccount('gf2', uid, { type: 'fund', currency: PRIVATE_GOLD })));
+    }
+  });
+
+  it('a viewer and a suspended writer create no gold fund and no private gold type', async () => {
+    const hid = await household('p2-nocreate');
+    for (const uid of [VIEWER, LOCKED]) {
+      const zone = zoneOf(hid, uid);
+      await assertFails(dbOf(uid).doc(`${zone}/accounts/gf`).set(newAccount('gf', uid, { type: 'fund', currency: SJC })));
+      await assertFails(dbOf(uid).doc(`${zone}/currencies/${UNKNOWN_GOLD}`).set(goldType('chi')));
+    }
+  });
+
+  it('a private gold type takes only a well-formed gold code, a matching unit and its own fields', async () => {
+    const hid = await household('p2-type-fields');
+    const db = dbOf(EDITOR);
+    const zone = zoneOf(hid, EDITOR);
+    const path = (code: string): string => `${zone}/currencies/${code}`;
+    // An ISO code, a code that is not v7, a unit that differs from the code.
+    await assertFails(db.doc(path('VND')).set(goldType('chi')));
+    await assertFails(db.doc(path('XAU-CHI-not-a-uuid')).set(goldType('chi')));
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).set(goldType('luong')));
+    // Price: not a decimal, negative, zero.
+    for (const price of ['abc', '-5', '1e3', '0', '0.0', '']) {
+      await assertFails(db.doc(path(UNKNOWN_GOLD)).set(goldType('chi', { fx_to_main: price })));
+    }
+    // An unknown field, a wrong kind.
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).set(goldType('chi', { extra: 1 })));
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).set(goldType('chi', { kind: 'currency' })));
+    // The same type created right.
+    await assertSucceeds(db.doc(path(UNKNOWN_GOLD)).set(goldType('chi')));
+    // Kind and unit never change; the label stays within 40 characters.
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).update({ kind: 'currency', server_updated_at: serverTimestamp() }));
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).update({ unit: 'gram', server_updated_at: serverTimestamp() }));
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).update({ label: 'x'.repeat(41), server_updated_at: serverTimestamp() }));
+    await assertSucceeds(db.doc(path(UNKNOWN_GOLD)).update({ label: 'Nhẫn', server_updated_at: serverTimestamp() }));
+    await assertFails(db.doc(path(UNKNOWN_GOLD)).delete());
+  });
+
+  it('members/{uid}.private_receiving_currency never holds a gold code', async () => {
+    const hid = await household('p2-receiving');
+    for (const code of [SJC, PRIVATE_GOLD]) {
+      await assertFails(
+        dbOf(EDITOR)
+          .doc(`households/${hid}/members/${EDITOR}`)
+          .update({ private_receiving_currency: code, server_updated_at: serverTimestamp() }),
+      );
+    }
+  });
+
+  it('a shared transfer into a private gold fund carries the pf: alias only; the gold code, amount and price live in the transfer side', async () => {
+    const hid = await household('p2-pf-transfer', async (admin, id) => {
+      await admin
+        .doc(`${zoneOf(id, EDITOR)}/accounts/gf`)
+        .set({ ...newAccount('gf', EDITOR, { type: 'fund', currency: PRIVATE_GOLD }), ...stored('create', EDITOR) });
+    });
+    const db = dbOf(EDITOR);
+    const alias = `pf:${membershipIdOf(EDITOR)}`;
+    const writeId = `w-pf-gold-${++writeCount}`;
+    const protocol = { ...stamp('create', EDITOR), write_id: writeId };
+    const batch = db.batch();
+    batch.set(db.doc(`households/${hid}/transactions/tx-g`), {
+      ...newExpense('tx-g', EDITOR, {
+        kind: 'transfer',
+        category_id: null,
+        account_id: ACCOUNT_A,
+        to_account_id: alias,
+        amount: 17040000,
+        currency: 'VND',
+        fx_to_main: null,
+      }),
+      ...protocol,
+    });
+    batch.set(db.doc(`${zoneOf(hid, EDITOR)}/transfer_sides/tx-g`), {
+      id: 'tx-g',
+      side: 'dest',
+      fund_id: 'gf',
+      to_amount: 200,
+      to_currency: PRIVATE_GOLD,
+      to_fx_to_main: '2000000',
+      created_by: EDITOR,
+      created_at: ago(0),
+      ...protocol,
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('the shared transfer document never names the private gold type or a real private fund', async () => {
+    const hid = await household('p2-pf-leak', async (admin, id) => {
+      await admin
+        .doc(`${zoneOf(id, EDITOR)}/accounts/gf`)
+        .set({ ...newAccount('gf', EDITOR, { type: 'fund', currency: PRIVATE_GOLD }), ...stored('create', EDITOR) });
+    });
+    const db = dbOf(EDITOR);
+    const base = (id: string, extra: Record<string, unknown>): Record<string, unknown> =>
+      newExpense(id, EDITOR, {
+        kind: 'transfer',
+        category_id: null,
+        account_id: ACCOUNT_A,
+        amount: 17040000,
+        currency: 'VND',
+        fx_to_main: null,
+        ...extra,
+      });
+    const path = (id: string): string => `households/${hid}/transactions/${id}`;
+    // The private gold code as the destination currency of a shared document.
+    await assertFails(
+      db.doc(path('l1')).set(
+        base('l1', {
+          to_account_id: `pf:${membershipIdOf(EDITOR)}`,
+          to_amount: 200,
+          to_currency: PRIVATE_GOLD,
+          to_fx_to_main: '2000000',
+        }),
+      ),
+    );
+    // The real ID of the fund instead of the alias.
+    await assertFails(db.doc(path('l2')).set(base('l2', { to_account_id: 'gf' })));
+    // A private gold fund as the source of a shared transfer.
+    await assertFails(
+      db.doc(path('l3')).set(
+        base('l3', { account_id: `pf:${membershipIdOf(EDITOR)}`, to_account_id: ACCOUNT_B, currency: PRIVATE_GOLD }),
+      ),
+    );
+  });
+});

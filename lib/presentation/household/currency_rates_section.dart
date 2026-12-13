@@ -1,12 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
@@ -108,6 +115,8 @@ class CurrencyRatesSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final rates = ref.watch(currencyRatesProvider).value ?? const {};
+    final language = ref.watch(appLanguageProvider);
+    final goldTypes = ref.watch(householdGoldTypesProvider).value ?? const [];
     final codes = [
       for (final code in secondaryCurrencyChoices)
         if (rates.containsKey(code)) code,
@@ -139,6 +148,16 @@ class CurrencyRatesSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                TonalButton.icon(
+                  key: const ValueKey('household-settings-gold-add'),
+                  expand: true,
+                  onPressed: () => unawaited(
+                    context.push<String>(AppRoutes.newGoldTypeLocation()),
+                  ),
+                  icon: const Icon(Symbols.add_rounded),
+                  label: Text(l10n.householdSettingsAddGoldType),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
                 if (addable.isNotEmpty)
                   TonalButton.icon(
                     key: const ValueKey('household-settings-currency-add'),
@@ -234,9 +253,74 @@ class CurrencyRatesSection extends ConsumerWidget {
                   )
                 : null,
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.spaceMd,
+            AppSpacing.spaceMd,
+            AppSpacing.spaceMd,
+            AppSpacing.spaceXs,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              l10n.householdSettingsGoldTypesTitle,
+              style: AppTypography.bodyLg.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        if (goldTypes.isEmpty)
+          Padding(
+            key: const ValueKey('household-settings-gold-types-empty'),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
+            child: Text(
+              l10n.householdSettingsGoldTypesEmpty,
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        for (final type in goldTypes)
+          row(
+            key: ValueKey('household-settings-gold-row-${type.code}'),
+            label: type.label,
+            value: l10n.householdSettingsGoldTypeValue(
+              _goldPriceText(type, mainCurrency, language),
+              goldUnitSymbol(type.unit, language),
+            ),
+            valueKey: ValueKey('household-settings-gold-value-${type.code}'),
+            onTap: canManage
+                ? () => unawaited(
+                    context.push<String>(AppRoutes.editGoldType(type.code)),
+                  )
+                : null,
+          ),
       ],
     );
   }
+}
+
+/// The conversion price of one unit of [type] in [mainCurrency], such as
+/// "8.520.000 ₫".
+String _goldPriceText(
+  GoldType type,
+  String mainCurrency,
+  AppLanguage language,
+) {
+  var unit = 1;
+  for (var i = 0; i < minorDigitsOf(type.code); i++) {
+    unit *= 10;
+  }
+  return switch (convertMoney(
+    Money(unit, type.code),
+    rate: goldRateOf(type),
+    toCurrency: mainCurrency,
+  )) {
+    Ok(:final value) => formatMoney(value, language),
+    _ => goldRateOf(type),
+  };
 }
 
 /// The dialog of the owner: a rate field for each of [codes] prefilled from

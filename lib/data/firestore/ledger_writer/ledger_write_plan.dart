@@ -33,6 +33,7 @@ import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -1234,6 +1235,31 @@ final class LedgerWritePlanner {
     }
   }
 
+  /// The gold a transfer puts into the writer's private fund and its price,
+  /// when [placement] has a private fund on the destination side and the
+  /// transfer's `toAmount` is in a gold code; `null` otherwise.
+  (Money, String)? _goldReceivedInFund(
+    Transaction transaction,
+    _Placement placement,
+  ) {
+    if (placement.privateSide?.$1 != TransferSide.dest) return null;
+    return switch (transaction) {
+      Transfer(:final toAmount?, :final toFxToMain?)
+          when isGoldCode(toAmount.currency) =>
+        (toAmount, toFxToMain),
+      _ => null,
+    };
+  }
+
+  /// [transaction] as the shared book stores it: without what a private
+  /// gold fund receives ([_goldReceivedInFund]).
+  Transaction _withoutGoldInFund(
+    Transaction transaction,
+    _Placement placement,
+  ) => _goldReceivedInFund(transaction, placement) == null
+      ? transaction
+      : (transaction as Transfer).copyWith(toAmount: null, toFxToMain: null);
+
   String _storedInSharedBook(_Side side) => switch (side) {
     _SharedSide(:final accountId) => accountId,
     _MySide() => privateFundAlias(membershipId),
@@ -1373,9 +1399,18 @@ final class LedgerWritePlanner {
       createdAt: creates ? editedAt : kept.createdAt,
     );
     final path = _path(placement.zone, transactionsCollection, stamped.id);
+    // What a private gold fund receives is not for the shared book (Story
+    // 16.2, AD-31): the gold code, the quantity and the price live in the
+    // transfer side only, so the shared document and its history name
+    // nothing of the fund's gold type.
+    final goldInFund = _goldReceivedInFund(stamped, placement);
+    // An edit that drops the gold must clear it from the side too.
+    final hadGoldInFund =
+        change.before != null &&
+        _goldReceivedInFund(change.before!, placement) != null;
     TransactionDto dtoOf(Transaction transaction, _Placement placement) =>
         TransactionDto.fromTransaction(
-          transaction,
+          _withoutGoldInFund(transaction, placement),
           accountId: placement.accountId,
           toAccountId: placement.toAccountId,
           stamp: stamp,
@@ -1394,6 +1429,9 @@ final class LedgerWritePlanner {
                 id: stamped.id,
                 side: side,
                 fundId: fundId,
+                toAmount: goldInFund?.$1.minor,
+                toCurrency: goldInFund?.$1.currency,
+                toFxToMain: goldInFund?.$2,
                 createdBy: uid,
                 createdAt: editedAt,
                 stamp: stamp,
@@ -1412,6 +1450,37 @@ final class LedgerWritePlanner {
             merge: true,
           ),
         );
+        if ((goldInFund != null || hadGoldInFund) &&
+            placement.privateSide != null) {
+          // The quantity and the price of the gold the fund receives follow
+          // the edit, as a repin of the transfer side.
+          final (side, fundId) = placement.privateSide!;
+          writes.add(
+            PlannedWrite(
+              path: _path(membershipId, transferSidesCollection, stamped.id),
+              data:
+                  TransferSideDto(
+                      id: stamped.id,
+                      side: side,
+                      fundId: fundId,
+                      toAmount: goldInFund?.$1.minor,
+                      toCurrency: goldInFund?.$1.currency,
+                      toFxToMain: goldInFund?.$2,
+                      createdBy: uid,
+                      createdAt: editedAt,
+                      stamp: WriteStamp(
+                        writeOp: WriteOp.repin,
+                        writeId: stamp.writeId,
+                        editedAt: stamp.editedAt,
+                        updatedBy: stamp.updatedBy,
+                      ),
+                    ).repinMap()
+                    ..remove(LedgerFields.createdBy)
+                    ..remove(LedgerFields.createdAt),
+              merge: true,
+            ),
+          );
+        }
       case _:
         writes.add(
           PlannedWrite(
