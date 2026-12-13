@@ -169,6 +169,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   // The gold type chosen for a new gold account or a new private gold fund
   // (Story 16.2); `null` for none.
   String? _goldCode;
+  int _goldFieldEpoch = 0;
   bool _canManageShared = false;
   bool _busy = false;
   Failure? _failure;
@@ -913,8 +914,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final code = await context.push<String>(
       AppRoutes.newGoldTypeLocation(private: private),
     );
-    if (code == null || !mounted) return;
-    setState(() => _goldCode = code);
+    if (!mounted) return;
+    // A cancelled add must not leave the "add" row shown as the choice.
+    setState(() {
+      if (code != null) _goldCode = code;
+      _goldFieldEpoch += 1;
+    });
   }
 
   static const String _addGoldValue = '_add_gold_type';
@@ -943,61 +948,65 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         ? _goldCode
         : null;
     final addValue = forPrivate || _canManageShared ? _addGoldValue : null;
-    return DropdownButtonFormField<String>(
-      icon: const Icon(Symbols.chevron_right_rounded),
-      key: ValueKey(
-        forPrivate ? 'account-form-currency' : 'account-form-gold-type',
-      ),
-      initialValue: selected ?? (forPrivate ? _mainCurrencyValue : null),
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: forPrivate
-            ? l10n.accountFormCurrencyLabel
-            : l10n.goldPickerLabel,
-        helperText: forPrivate
-            ? l10n.accountFormCurrencyMain
-            : (choices.isEmpty && !_canManageShared
-                  ? l10n.goldPickerEmpty
-                  : l10n.goldAccountFormCurrencyNote),
-        helperMaxLines: 4,
-      ),
-      items: [
-        if (forPrivate)
-          DropdownMenuItem(
-            value: _mainCurrencyValue,
-            child: Text(
-              currencyChoiceLabel(l10n, mainCurrency),
-              style: choiceStyle,
+    return KeyedSubtree(
+      key: ValueKey(_goldFieldEpoch),
+      child: DropdownButtonFormField<String>(
+        icon: const Icon(Symbols.chevron_right_rounded),
+        key: ValueKey(
+          forPrivate ? 'account-form-currency' : 'account-form-gold-type',
+        ),
+        initialValue: selected ?? (forPrivate ? _mainCurrencyValue : null),
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: forPrivate
+              ? l10n.accountFormCurrencyLabel
+              : l10n.goldPickerLabel,
+          helperText: forPrivate
+              ? l10n.accountFormCurrencyMain
+              : (choices.isEmpty && !_canManageShared
+                    ? l10n.goldPickerEmpty
+                    : l10n.goldAccountFormCurrencyNote),
+          helperMaxLines: 4,
+        ),
+        items: [
+          if (forPrivate)
+            DropdownMenuItem(
+              value: _mainCurrencyValue,
+              child: Text(
+                currencyChoiceLabel(l10n, mainCurrency),
+                style: choiceStyle,
+              ),
             ),
-          ),
-        for (final type in choices)
-          DropdownMenuItem(
-            value: type.code,
-            child: Text(goldTypeName(l10n, type), style: choiceStyle),
-          ),
-        if (addValue != null)
-          DropdownMenuItem(
-            value: addValue,
-            child: Text(
-              forPrivate ? l10n.goldPickerAddPrivate : l10n.goldPickerAdd,
-              style: choiceStyle,
+          for (final type in choices)
+            DropdownMenuItem(
+              value: type.code,
+              child: Text(goldTypeName(l10n, type), style: choiceStyle),
             ),
-          ),
-      ],
-      validator: (value) =>
-          !forPrivate && selected == null ? l10n.goldPickerRequired : null,
-      errorBuilder: fieldErrorBuilder,
-      onChanged: _busy
-          ? null
-          : (value) {
-              if (value == _addGoldValue) {
-                unawaited(_addGoldType(private: forPrivate));
-              } else {
-                setState(
-                  () => _goldCode = value == _mainCurrencyValue ? null : value,
-                );
-              }
-            },
+          if (addValue != null)
+            DropdownMenuItem(
+              value: addValue,
+              child: Text(
+                forPrivate ? l10n.goldPickerAddPrivate : l10n.goldPickerAdd,
+                style: choiceStyle,
+              ),
+            ),
+        ],
+        validator: (value) =>
+            !forPrivate && selected == null ? l10n.goldPickerRequired : null,
+        errorBuilder: fieldErrorBuilder,
+        onChanged: _busy
+            ? null
+            : (value) {
+                if (value == _addGoldValue) {
+                  unawaited(_addGoldType(private: forPrivate));
+                } else {
+                  setState(
+                    () =>
+                        _goldCode = value == _mainCurrencyValue ? null : value,
+                  );
+                }
+              },
+      ),
     );
   }
 

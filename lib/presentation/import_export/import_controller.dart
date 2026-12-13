@@ -207,8 +207,12 @@ class ImportController extends _$ImportController {
     }
     final file = await ref.read(importFilePickerProvider).pickSpreadsheet();
     if (file == null || !ref.mounted) return;
-    await ref.read(householdGoldTypesProvider.future);
-    await ref.read(privateGoldTypesProvider.future);
+    try {
+      await ref.read(householdGoldTypesProvider.future);
+      await ref.read(privateGoldTypesProvider.future);
+    } on Object {
+      // A failed stream must not leave the work stuck: use the types known.
+    }
     if (!ref.mounted) return;
     final source = state.source;
     state = ImportState(source: source, phase: ImportPhase.reading);

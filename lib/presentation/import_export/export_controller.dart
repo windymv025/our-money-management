@@ -96,8 +96,12 @@ class ExportController extends _$ExportController {
     // The gold types arrive on streams: wait for the first answer so a gold
     // currency is not read as an unknown one.
     state = ExportStatus.working;
-    await ref.read(householdGoldTypesProvider.future);
-    await ref.read(privateGoldTypesProvider.future);
+    try {
+      await ref.read(householdGoldTypesProvider.future);
+      await ref.read(privateGoldTypesProvider.future);
+    } on Object {
+      // A failed stream must not leave the work stuck: use the types known.
+    }
     if (!ref.mounted) return false;
     final snapshot = ref.read(bookSnapshotProvider);
     final labels = exportLabelsOf(l10n, ref.read(memberNamesProvider).value);
@@ -164,8 +168,12 @@ class ExportController extends _$ExportController {
     // The gold types arrive on streams: wait for the first answer so a gold
     // currency is not read as an unknown one.
     state = ExportStatus.working;
-    await ref.read(householdGoldTypesProvider.future);
-    await ref.read(privateGoldTypesProvider.future);
+    try {
+      await ref.read(householdGoldTypesProvider.future);
+      await ref.read(privateGoldTypesProvider.future);
+    } on Object {
+      // A failed stream must not leave the work stuck: use the types known.
+    }
     if (!ref.mounted) return false;
     final snapshot = ref.read(bookSnapshotProvider);
     final today = ref.read(appTodayProvider);
