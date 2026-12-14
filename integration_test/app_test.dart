@@ -2986,8 +2986,9 @@ Future<void> _openTab(
 }
 
 /// Expects the household and settings hub (S20): "Thành viên & Lời mời",
-/// "Cài đặt Hộ", "Đám tiệc", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ",
-/// "Thùng rác", then "Cài đặt".
+/// "Cài đặt Hộ", "Đám tiệc", "Ăn uống" (always there for the owner, Story
+/// 21.3), "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng rác", then
+/// "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.householdHub);
@@ -3001,6 +3002,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
       l10n.navEvents,
+      l10n.navMeals,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
