@@ -10,6 +10,8 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/nutrition/food_rules.dart';
+import 'package:our_money/domain/nutrition/meal_item_use_cases.dart'
+    show mealCookingMaxLength, mealNoteMaxLength;
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
@@ -455,10 +457,17 @@ int _column(
   return fallback;
 }
 
-String? _text(XlsxCell cell) {
+String? _text(XlsxCell cell, [int? maxLength]) {
   final text = cell.value.trim();
-  return text.isEmpty ? null : text;
+  if (text.isEmpty) return null;
+  // Over the Rules' length caps the whole batch would be refused, so cut.
+  return maxLength != null && text.length > maxLength
+      ? text.substring(0, maxLength)
+      : text;
 }
+
+/// The longest weight note the Rules accept.
+const int _weightNoteMaxLength = 200;
 
 /// A number in [cell]: a number cell, or text with `.` or `,` as the decimal
 /// mark. `null` when it is neither or not finite.
@@ -657,8 +666,8 @@ List<ParsedPlanRow> _readPlan(XlsxSheet sheet, List<NutritionRowIssue> issues) {
         quantity: amount,
         status: itemStatus,
         unplanned: unplanned,
-        cooking: _text(_at(row, cooking)),
-        note: _text(_at(row, note)),
+        cooking: _text(_at(row, cooking), mealCookingMaxLength),
+        note: _text(_at(row, note), mealNoteMaxLength),
       ),
     );
   }
@@ -793,7 +802,7 @@ List<ParsedWeightRow> _readWeights(
         row: r + 1,
         day: day,
         weightKg: weight,
-        note: _text(_at(row, 5)),
+        note: _text(_at(row, 5), _weightNoteMaxLength),
       ),
     );
   }
