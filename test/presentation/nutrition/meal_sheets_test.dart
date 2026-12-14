@@ -223,7 +223,7 @@ void main() {
     expect(parseQuantityText('1,5'), 1.5);
     expect(parseQuantityText('0.500'), 0.5);
     expect(parseQuantityText('1.5'), 1.5);
-    expect(parseQuantityText('0.250'), 250);
+    expect(parseQuantityText('0.250'), 0.25);
     expect(parseQuantityText('.500'), 0.5);
     expect(parseQuantityText('1.000.5'), isNull);
     expect(parseQuantityText('abc'), isNull);
