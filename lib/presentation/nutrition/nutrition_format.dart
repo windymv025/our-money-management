@@ -125,7 +125,7 @@ double? parseQuantityText(String text) {
   final trimmed = text.trim();
   // A lone mark with exactly three digits after it, and digits before it, is
   // a thousands separator: "1.000" and "1,000" are 1000.
-  if (RegExp(r'^\d+[.,]\d{3}$').hasMatch(trimmed)) {
+  if (RegExp(r'^[1-9]\d*[.,]\d{3}$').hasMatch(trimmed)) {
     return double.tryParse(trimmed.replaceAll(RegExp('[.,]'), ''));
   }
   return double.tryParse(trimmed.replaceAll(',', '.'));
