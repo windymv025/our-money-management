@@ -11986,10 +11986,18 @@ Future<void> _mealsToday(
     tester.element(find.byType(OurMoneyApp)),
   );
   final router = container.read(routerProvider);
-  final profile = container.read(liveProfilesProvider).firstOrNull;
-  final food = container.read(liveFoodsProvider).firstOrNull;
-  // The earlier steps make both where `recordConsent` is loaded.
-  if (profile == null || food == null) return;
+  // The earlier steps make a profile and a Food where `recordConsent` is
+  // loaded; the store may still be reading after the last step.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
 
   final today = container.read(appTodayProvider);
   MealPlanItem item(CalendarDay day, {ItemStatus status = ItemStatus.open}) =>
@@ -12041,12 +12049,18 @@ Future<void> _mealsMark(
     tester.element(find.byType(OurMoneyApp)),
   );
   final router = container.read(routerProvider);
-  final profile = container.read(liveProfilesProvider).firstOrNull;
-  final food = container.read(liveFoodsProvider).firstOrNull;
-  // The earlier steps made both; a missing one must fail the step.
-  expect(profile, isNotNull);
-  expect(food, isNotNull);
-  if (profile == null || food == null) return;
+  // CI web does not build functions/, so the earlier steps made nothing
+  // there; where they ran, a missing profile or Food must fail the step.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
 
   final today = container.read(appTodayProvider);
   final item = MealPlanItem(
