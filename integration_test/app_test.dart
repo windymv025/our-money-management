@@ -85,6 +85,8 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart'
     show NutritionBatch, PlanItemChange;
+import 'package:our_money/domain/nutrition/shopping_range.dart'
+    show MealRangePreset;
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
@@ -221,9 +223,13 @@ import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
         mealItemProvider,
         nutritionEnabledProvider,
         nutritionImportsProvider,
-        nutritionStateProvider;
+        nutritionStateProvider,
+        shoppingListForProvider,
+        shoppingRangeChoiceProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
+import 'package:our_money/presentation/nutrition/nutrition_shopping_tab.dart'
+    show mealsShoppingPresetKey, mealsShoppingRangeKey;
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
@@ -1311,6 +1317,11 @@ void main() {
     // quantity is raised on S62, and a dish outside the plan is added on S63;
     // the store holds each change; it ends on the hub.
     await _mealsMark(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 22.1: the Đi chợ tab lists what the plan needs in the default
+    // range, and another range chip changes the range; it ends on the hub.
+    await _mealsShopping(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12124,6 +12135,51 @@ Future<void> _mealsMark(
         );
   });
   await takeScreenshot(binding, tester, 'meals_unplanned');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 22.1: S67. The Đi chợ tab lists the food of the dinner the earlier
+/// step planned for today, in the default range; the weekend chip moves the
+/// range line to Saturday and Sunday.
+Future<void> _mealsShopping(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  router.go(AppRoutes.mealsShopping);
+  await _pumpUntilFound(tester, find.byKey(mealsShoppingRangeKey));
+  expect(find.text(l10n.mealsShoppingPresetTonightAndTomorrow), findsOneWidget);
+  await _pumpUntil(
+    tester,
+    () => container.read(shoppingListForProvider)?.isEmpty == false,
+  );
+  await takeScreenshot(binding, tester, 'meals_shopping');
+
+  await _tap(
+    tester,
+    find.byKey(mealsShoppingPresetKey(MealRangePreset.weekend)),
+  );
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(shoppingRangeChoiceProvider).preset ==
+        MealRangePreset.weekend,
+  );
 
   keepStore.close();
   router.go(AppRoutes.household);

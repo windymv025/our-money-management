@@ -95,7 +95,12 @@ enum _AddMode { extra, plan }
 final DateTime _firstPickable = DateTime(2020);
 final DateTime _lastPickable = DateTime(2100);
 
-Future<CalendarDay?> _pickDay(BuildContext context, CalendarDay initial) async {
+/// Asks for a day with the date picker, starting at [initial]; `null` when the
+/// member backs out.
+Future<CalendarDay?> pickMealDay(
+  BuildContext context,
+  CalendarDay initial,
+) async {
   var start = DateTime(initial.year, initial.month, initial.day);
   if (start.isBefore(_firstPickable)) start = _firstPickable;
   if (start.isAfter(_lastPickable)) start = _lastPickable;
@@ -410,7 +415,7 @@ class _MealAddSheetState extends ConsumerState<_MealAddSheet> {
         value: mealsDayLabel(l10n, _planDay, today),
         placeholder: '',
         onTap: () => unawaited(() async {
-          final picked = await _pickDay(context, _planDay);
+          final picked = await pickMealDay(context, _planDay);
           if (picked != null && mounted) setState(() => _planDay = picked);
         }()),
       ),
@@ -655,7 +660,7 @@ class _CopySheetState extends ConsumerState<_CopySheet> {
           value: mealsDayLabel(l10n, _source, today),
           placeholder: '',
           onTap: () => unawaited(() async {
-            final picked = await _pickDay(context, _source);
+            final picked = await pickMealDay(context, _source);
             if (picked != null && mounted) setState(() => _source = picked);
           }()),
         ),

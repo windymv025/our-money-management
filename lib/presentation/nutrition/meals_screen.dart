@@ -12,6 +12,7 @@ import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_shopping_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -107,6 +108,8 @@ class MealsFrame extends ConsumerWidget {
         Expanded(
           child: hasProfiles && tab == MealsTab.today
               ? MealsTodayTab(padding: padding.copyWith(top: 0))
+              : hasProfiles && tab == MealsTab.shopping
+              ? MealsShoppingTab(padding: padding.copyWith(top: 0))
               : tab == MealsTab.me && hasProfiles
               ? MealsPersonalTab(padding: padding.copyWith(top: 0))
               : EmptyState(

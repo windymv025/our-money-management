@@ -22,6 +22,8 @@ import 'package:our_money/domain/nutrition/nutrition_seen_store.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart'
     show nutritionRestoreWindow;
 import 'package:our_money/domain/nutrition/profile_use_cases.dart';
+import 'package:our_money/domain/nutrition/shopping_list.dart';
+import 'package:our_money/domain/nutrition/shopping_range.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -554,4 +556,97 @@ List<PickerSection> foodPickerSections(Ref ref, String query) {
     for (final section in ref.watch(foodSectionsProvider(foodsQuery)))
       (group: section.group, favorites: false, foods: section.foods),
   ];
+}
+
+/// What the Đi chợ tab asked for: a ready-made range of `preset` from the
+/// day `base` (`null` is today), or, for `MealRangePreset.custom`, the meals
+/// `from` and `to`.
+typedef ShoppingChoice = ({
+  MealRangePreset preset,
+  CalendarDay? base,
+  MealCode? from,
+  MealCode? to,
+});
+
+/// The range the Đi chợ tab shows; forgotten once the tab closes, so the next
+/// visit starts on "Tối nay + Sáng·Trưa·Phụ mai".
+@riverpod
+class ShoppingRangeChoice extends _$ShoppingRangeChoice {
+  @override
+  ShoppingChoice build() => (
+    preset: MealRangePreset.tonightAndTomorrow,
+    base: null,
+    from: null,
+    to: null,
+  );
+
+  /// Shows the ready-made range [preset], keeping the base day.
+  void selectPreset(MealRangePreset preset) => state = (
+    preset: preset,
+    base: state.base,
+    from: state.from,
+    to: state.to,
+  );
+
+  /// Moves the base day of the ready-made ranges; `null` is today.
+  void selectBase(CalendarDay? base) => state = (
+    preset: state.preset,
+    base: base,
+    from: state.from,
+    to: state.to,
+  );
+
+  /// Shows the custom range from [from] to [to].
+  void selectCustom(MealCode from, MealCode to) => state = (
+    preset: MealRangePreset.custom,
+    base: state.base,
+    from: from,
+    to: to,
+  );
+}
+
+/// Whether the Đi chợ tab lists by meal instead of by food group.
+@riverpod
+class ShoppingByMeal extends _$ShoppingByMeal {
+  @override
+  bool build() => false;
+
+  /// Lists by meal when [value] is `true`, else by group.
+  // ignore: use_setters_to_change_properties
+  void select({required bool value}) => state = value;
+}
+
+/// The range of the Đi chợ tab, or `null` while a custom range is not valid.
+@riverpod
+ShoppingRange? shoppingRange(Ref ref) {
+  final choice = ref.watch(shoppingRangeChoiceProvider);
+  final today = ref.watch(appTodayProvider);
+  return mealRange(
+    choice.preset,
+    choice.base ?? today,
+    from: choice.from,
+    to: choice.to,
+  ).fold((range) => range, (_) => null);
+}
+
+/// What to buy in the range of the Đi chợ tab (FR-76). Derived once per
+/// change of the range or the data; a row reads its own part.
+@riverpod
+ShoppingList? shoppingListFor(Ref ref) {
+  final range = ref.watch(shoppingRangeProvider);
+  if (range == null) return null;
+  final byDay = ref.watch(mealsItemsByDayProvider);
+  return shoppingList(
+    range: range,
+    items: [
+      for (
+        var day = range.first.day;
+        day.compareTo(range.last.day) <= 0;
+        day = day.addDays(1)
+      )
+        ...?byDay[day],
+    ],
+    foods: ref.watch(mealsFoodsByIdProvider),
+    profiles: ref.watch(liveProfilesProvider),
+  );
 }
