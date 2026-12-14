@@ -8,6 +8,7 @@ import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/nutrition/energy_plan.dart';
 import 'package:our_money/domain/nutrition/food_rules.dart';
 import 'package:our_money/domain/nutrition/food_use_cases.dart';
+import 'package:our_money/domain/nutrition/meal_item_use_cases.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/meals_today.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
@@ -486,4 +487,59 @@ HomeMeals? homeMeals(Ref ref) {
     ],
     intakes: intakes,
   );
+}
+
+/// The meal plan item [id], deleted or not, or `null` when there is none.
+@riverpod
+MealPlanItem? mealItem(Ref ref, String id) => ref.watch(
+  nutritionStateProvider.select((state) => readyNutrition(state)?.items[id]),
+);
+
+/// What the signed-in member may edit on the Today tab: every item
+/// (`all`, owner and unlocked recorder), or only the items of the profile
+/// linked to them (`ownProfileId`, viewer and locked recorder).
+typedef MealsEditRight = ({bool all, String? ownProfileId});
+
+/// The edit right of the signed-in member (Story 21.8).
+@riverpod
+MealsEditRight mealsEditRight(Ref ref) => (
+  all: ref.watch(canEditMealsProvider),
+  ownProfileId: ref.watch(ownProfileProvider.select((profile) => profile?.id)),
+);
+
+/// The meal use cases, or `null` while there is no writer.
+@riverpod
+NutritionMealUseCases? nutritionMealUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  if (writer == null) return null;
+  return NutritionMealUseCases(writer: writer);
+}
+
+/// One group of the food picker: the favorites first, then each group.
+typedef PickerSection = ({
+  String group,
+  bool favorites,
+  List<NutritionFood> foods,
+});
+
+/// The sections of the food picker for [query] (S63): the favorites, then one
+/// section per group.
+@riverpod
+List<PickerSection> foodPickerSections(Ref ref, String query) {
+  final FoodsQuery foodsQuery = (
+    query: query,
+    group: null,
+    favoritesOnly: false,
+    sort: FoodSort.order,
+    ascending: true,
+  );
+  final favorites = [
+    for (final food in ref.watch(foodsViewProvider(foodsQuery)))
+      if (food.favorite) food,
+  ];
+  return [
+    if (favorites.isNotEmpty) (group: '', favorites: true, foods: favorites),
+    for (final section in ref.watch(foodSectionsProvider(foodsQuery)))
+      (group: section.group, favorites: false, foods: section.foods),
+  ];
 }

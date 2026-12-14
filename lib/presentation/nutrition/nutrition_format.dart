@@ -113,3 +113,20 @@ String mealsDayLabel(
       ? l10n.mealsDayToday(weekday, date)
       : l10n.mealsDayOther(weekday, date);
 }
+
+/// A quantity as the quantity field of a sheet holds it: plain digits, at most
+/// two decimals, no digit grouping.
+String formatQuantityField(double value, String locale) =>
+    _format(locale, '0.##').format(value);
+
+/// The number typed in a quantity field, with a comma or a point as the
+/// decimal mark, or `null` when it is not a number.
+double? parseQuantityText(String text) {
+  final trimmed = text.trim();
+  // A lone mark with exactly three digits after it, and digits before it, is
+  // a thousands separator: "1.000" and "1,000" are 1000.
+  if (RegExp(r'^\d+[.,]\d{3}$').hasMatch(trimmed)) {
+    return double.tryParse(trimmed.replaceAll(RegExp('[.,]'), ''));
+  }
+  return double.tryParse(trimmed.replaceAll(',', '.'));
+}

@@ -178,6 +178,12 @@ import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meal_add_sheet.dart'
+    show mealsAddButtonKey, mealsAddFoodKey, mealsAddSubmitKey;
+import 'package:our_money/presentation/nutrition/meal_food_picker.dart'
+    show mealsPickerFoodKey;
+import 'package:our_money/presentation/nutrition/meal_item_sheet.dart'
+    show mealsItemSheetKey, mealsStatusKey;
 import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey;
 import 'package:our_money/presentation/nutrition/meals_today_card.dart'
@@ -212,6 +218,7 @@ import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
     show
         liveFoodsProvider,
         liveProfilesProvider,
+        mealItemProvider,
         nutritionEnabledProvider,
         nutritionImportsProvider,
         nutritionStateProvider;
@@ -220,7 +227,7 @@ import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
-    show mealsDayNextKey, mealsIntakeKey;
+    show mealsDayNextKey, mealsIntakeKey, mealsRowKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -1298,6 +1305,12 @@ void main() {
     // card opens S61 on Cả nhà, the next day shows the plan, and one person
     // can be picked; it ends on the hub.
     await _mealsToday(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.8: on S61 one dish is marked eaten with the status icon, its
+    // quantity is raised on S62, and a dish outside the plan is added on S63;
+    // the store holds each change; it ends on the hub.
+    await _mealsMark(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12008,6 +12021,82 @@ Future<void> _mealsToday(
   final person = find.byKey(ValueKey('meals-view-${profile.id}'));
   if (person.evaluate().isNotEmpty) await _tap(tester, person);
   await takeScreenshot(binding, tester, 'meals_today_person');
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.8: S61 marks an open dish eaten with its status icon, S62 raises
+/// the quantity by one step and saves it when the sheet closes, and S63 adds
+/// an unplanned dish (always eaten). Each change shows in the store at once.
+Future<void> _mealsMark(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final profile = container.read(liveProfilesProvider).firstOrNull;
+  final food = container.read(liveFoodsProvider).firstOrNull;
+  // The earlier steps made both; a missing one must fail the step.
+  expect(profile, isNotNull);
+  expect(food, isNotNull);
+  if (profile == null || food == null) return;
+
+  final today = container.read(appTodayProvider);
+  final item = MealPlanItem(
+    id: newId(),
+    profileId: profile.id,
+    occurredOn: today,
+    meal: MealType.dinner,
+    foodId: food.id,
+    quantity: 1,
+    editedAt: DateTime.now().toUtc(),
+  );
+  final written = await container.read(nutritionWriterProvider)!.write([
+    PlanItemChange.create(item),
+  ]);
+  expect(written, isA<Ok<List<NutritionBatch>, Failure>>());
+
+  router.go(AppRoutes.meals);
+  await _pumpUntilFound(tester, find.byKey(mealsIntakeKey(profile.id)));
+  final person = find.byKey(ValueKey('meals-view-${profile.id}'));
+  if (person.evaluate().isNotEmpty) await _tap(tester, person);
+
+  ItemStatus? statusOf() => container.read(mealItemProvider(item.id))?.status;
+  await _pumpUntilFound(tester, find.byKey(mealsStatusKey(item.id)));
+  await _tap(tester, find.byKey(mealsStatusKey(item.id)));
+  await _pumpUntil(tester, () => statusOf() == ItemStatus.eaten);
+  await takeScreenshot(binding, tester, 'meals_mark_eaten');
+
+  await _tap(tester, find.byKey(mealsRowKey(item.id)));
+  await _pumpUntilFound(tester, find.byKey(mealsItemSheetKey));
+  await _tap(tester, find.byKey(const ValueKey('meals-item-quantity-more')));
+  await takeScreenshot(binding, tester, 'meals_item_sheet');
+  await _tap(tester, find.byTooltip(l10n.mealsItemSheetClose).last);
+  await _pumpUntil(
+    tester,
+    () => container.read(mealItemProvider(item.id))?.quantity == 1.5,
+  );
+
+  final before = container.read(nutritionStateProvider).value?.items.length;
+  await _tap(tester, find.byKey(mealsAddButtonKey));
+  await _tap(tester, find.byKey(mealsAddFoodKey));
+  await _pumpUntilFound(tester, find.byKey(mealsPickerFoodKey(food.id)).first);
+  await _tap(tester, find.byKey(mealsPickerFoodKey(food.id)).first);
+  await _tap(tester, find.byKey(mealsAddSubmitKey));
+  await _pumpUntil(tester, () {
+    final items = container.read(nutritionStateProvider).value?.items;
+    return items != null &&
+        items.length == (before ?? 0) + 1 &&
+        items.values.any(
+          (stored) => stored.unplanned && stored.status == ItemStatus.eaten,
+        );
+  });
+  await takeScreenshot(binding, tester, 'meals_unplanned');
 
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

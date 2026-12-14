@@ -333,4 +333,88 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
     });
   });
+
+  group('Meal edit providers (Story 21.8)', () {
+    test('mealItem is the item by ID and ignores other items', () async {
+      await write([
+        ProfileChange.create(person('p1', 'An')),
+        FoodChange.create(fixtures.food()),
+        PlanItemChange.create(fixtures.item()),
+      ]);
+      var calls = 0;
+      container.listen(mealItemProvider('i1'), (_, _) => calls++);
+      expect(container.read(mealItemProvider('i1'))?.id, 'i1');
+      expect(container.read(mealItemProvider('nope')), isNull);
+
+      now = now.add(const Duration(minutes: 1));
+      await write([PlanItemChange.create(fixtures.item(id: 'i2'))]);
+      expect(calls, 0);
+
+      now = now.add(const Duration(minutes: 1));
+      final stored = container.read(mealItemProvider('i1'))!;
+      await write([PlanItemChange.update(stored.copyWith(quantity: 3))]);
+      expect(calls, 1);
+      expect(container.read(mealItemProvider('i1'))!.quantity, 3);
+    });
+
+    test('mealsEditRight follows the membership', () async {
+      expect(container.read(mealsEditRightProvider).ownProfileId, isNull);
+      await write([
+        ProfileChange.create(person('p1', 'An', membershipId: 'm1')),
+        ProfileChange.create(person('p2', 'Bình')),
+      ]);
+      final right = container.read(mealsEditRightProvider);
+      expect(right.ownProfileId, 'p1');
+      // No household is open here, so the member cannot edit everything.
+      expect(right.all, isFalse);
+    });
+
+    test('mealsEditRight is all for a member who can edit meals', () async {
+      final editor = ProviderContainer(
+        overrides: [
+          nutritionBackendProvider.overrideWithValue(backend),
+          ledgerScopeProvider.overrideWithValue(
+            const LedgerScope(householdId: 'h1', uid: 'u1', membershipId: 'm1'),
+          ),
+          canEditMealsProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(editor.dispose);
+      expect(editor.read(mealsEditRightProvider).all, isTrue);
+    });
+
+    test('the use cases exist while the module is on', () async {
+      expect(container.read(nutritionMealUseCasesProvider), isNotNull);
+    });
+
+    test(
+      'foodPickerSections: favorites first, then groups, by search',
+      () async {
+        await write([
+          FoodChange.create(
+            fixtures.food().copyWith(name: 'Cơm trắng', group: 'Tinh bột'),
+          ),
+          FoodChange.create(
+            fixtures
+                .food(id: 'f2')
+                .copyWith(name: 'Trứng gà', group: 'Đạm', favorite: true),
+          ),
+          FoodChange.create(
+            fixtures.food(id: 'f3').copyWith(name: 'Rau muống', group: 'Rau'),
+          ),
+        ]);
+        final all = container.read(foodPickerSectionsProvider(''));
+        expect(all.first.favorites, isTrue);
+        expect([for (final f in all.first.foods) f.id], ['f2']);
+        expect(
+          [for (final s in all.skip(1)) s.group],
+          ['Đạm', 'Rau', 'Tinh bột'],
+        );
+        final found = container.read(foodPickerSectionsProvider('rau muong'));
+        expect(found, hasLength(1));
+        expect(found.single.group, 'Rau');
+        expect(container.read(foodPickerSectionsProvider('zzz')), isEmpty);
+      },
+    );
+  });
 }

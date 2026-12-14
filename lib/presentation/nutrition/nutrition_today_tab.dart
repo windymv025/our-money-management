@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/nutrition/meal_item_use_cases.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/meals_today.dart';
 import 'package:our_money/domain/nutrition/nutrition_totals.dart';
@@ -13,9 +14,13 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/nutrition/meal_add_sheet.dart';
+import 'package:our_money/presentation/nutrition/meal_item_sheet.dart';
+import 'package:our_money/presentation/nutrition/meal_sheet_common.dart';
 import 'package:our_money/presentation/nutrition/nutrition_format.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -253,6 +258,7 @@ class _DayBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(appTodayProvider);
+    final right = ref.watch(mealsEditRightProvider);
     void move(int days) =>
         ref.read(mealsDayProvider.notifier).select(day.addDays(days));
     return Row(
@@ -280,6 +286,21 @@ class _DayBar extends ConsumerWidget {
           onPressed: () => move(1),
           icon: const Icon(Symbols.chevron_right_rounded),
         ),
+        // The owner and an unlocked recorder add anything; a member linked
+        // to a profile adds an extra item for it.
+        if (right.all || right.ownProfileId != null)
+          IconButton(
+            key: mealsAddButtonKey,
+            tooltip: l10n.mealsAddTooltip,
+            onPressed: () => unawaited(
+              openMealAdd(
+                context,
+                day: day,
+                view: ref.read(shownMealsViewProvider),
+              ),
+            ),
+            icon: const Icon(Symbols.add_rounded),
+          ),
       ],
     );
   }
@@ -530,7 +551,7 @@ class _KcalBar extends StatelessWidget {
 
 /// One meal: its title (outside the card, with its kcal) over the rows, or
 /// "Chưa có món".
-class _MealGroupView extends StatelessWidget {
+class _MealGroupView extends ConsumerWidget {
   const new({
     required this.group,
     required this.names,
@@ -542,10 +563,31 @@ class _MealGroupView extends StatelessWidget {
   final bool showParts;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final colors = context.appColors;
+    // Read once for the whole meal; a row gets what it shows.
+    final right = ref.watch(mealsEditRightProvider);
+    ItemEditRight accessOf(MealRow row) {
+      if (row.parts.length == 1) {
+        return itemEditRight(
+          canEditAll: right.all,
+          ownProfileId: right.ownProfileId,
+          profileId: row.parts.first.profileId,
+        );
+      }
+      // A joined row opens the list of people when any of them may change.
+      final any = row.parts.any(
+        (part) => canEditItem(
+          canEditAll: right.all,
+          ownProfileId: right.ownProfileId,
+          profileId: part.profileId,
+        ),
+      );
+      return any ? ItemEditRight.full : ItemEditRight.none;
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
       child: GroupedList(
@@ -575,6 +617,8 @@ class _MealGroupView extends StatelessWidget {
                         row: row,
                         names: names,
                         showParts: showParts,
+                        access: accessOf(row),
+                        hasOwnProfile: right.ownProfileId != null,
                       ),
                   ],
           ),
@@ -588,13 +632,20 @@ class _MealGroupView extends StatelessWidget {
 /// cooked, the quantity and the kcal. A skipped item is struck through; an
 /// extra one carries the "Phát sinh" tag. In Cả nhà a row that joins several
 /// people says how many and how much, with each person's part below.
-class MealItemRow extends StatelessWidget {
+///
+/// The icon moves the status on (UX-DR527); on a joined row it opens the list
+/// of people instead. A tap on the rest opens S62 (the list of people for a
+/// joined row). When the member may not change the row, the icon is off and a
+/// note says why.
+class MealItemRow extends ConsumerWidget {
   /// Creates the row.
   const new({
     super.key,
     required this.row,
     required this.names,
     this.showParts = false,
+    this.access = ItemEditRight.none,
+    this.hasOwnProfile = false,
   });
 
   /// What the row shows.
@@ -606,29 +657,32 @@ class MealItemRow extends StatelessWidget {
   /// Whether the row lists each person's part when it joins several.
   final bool showParts;
 
+  /// What the member may change on this row; for a joined row, whether any
+  /// person's item may be changed.
+  final ItemEditRight access;
+
+  /// Whether a profile is linked to the member: it picks the note of a row
+  /// that is off.
+  final bool hasOwnProfile;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final colors = context.appColors;
     final status = row.status;
     final skipped = status == ItemStatus.skipped;
+    final joined = row.people > 1;
+    final itemId = row.parts.first.itemId;
+    // Only a single row shows its own "waiting" state.
+    final pending = !joined && ref.watch(nutritionPendingProvider(itemId));
     var title = row.cooking == null
         ? row.name
         : l10n.mealsItemCooking(row.name, row.cooking!);
     if (row.foodDeleted) title = l10n.mealsItemDeletedFood(title);
     final quantity = quantityText(l10n, row.quantity, row.unit, locale);
-    final joined = row.people > 1;
     final kcal = formatWhole(row.kcal, locale);
     final statusText = itemStatusText(l10n, status);
-    final (icon, iconColor) = switch (status) {
-      ItemStatus.eaten => (Symbols.check_circle_rounded, colors.incomeText),
-      ItemStatus.skipped => (Symbols.cancel_rounded, colors.onSurfaceVariant),
-      ItemStatus.open => (
-        Symbols.radio_button_unchecked_rounded,
-        colors.onSurfaceVariant,
-      ),
-    };
     final titleStyle = AppTypography.bodyLg.copyWith(
       color: skipped ? colors.onSurfaceVariant : colors.onSurface,
       decoration: skipped ? TextDecoration.lineThrough : null,
@@ -636,69 +690,126 @@ class MealItemRow extends StatelessWidget {
     final detailStyle = AppTypography.bodySm.copyWith(
       color: colors.onSurfaceVariant,
     );
-    return Semantics(
-      container: true,
-      label: l10n.mealsItemSpoken(title, quantity, kcal, statusText),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.spaceMd,
-            vertical: AppSpacing.spaceSm,
+    final editable = access != ItemEditRight.none;
+    final itemIds = [for (final part in row.parts) part.itemId];
+    void open() => unawaited(
+      joined
+          ? openMealParts(context, itemIds)
+          : openMealItem(context, ref, itemId),
+    );
+    // An unplanned item is always eaten: no status to move.
+    VoidCallback? onStatus;
+    if (editable && joined) {
+      onStatus = () => unawaited(openMealParts(context, itemIds));
+    } else if (editable && !row.unplanned) {
+      onStatus = () => unawaited(cycleMealItem(context, ref, itemId));
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.spaceXs,
+            ),
+            child: MealStatusButton(
+              key: mealsStatusKey(itemId),
+              status: status,
+              onPressed: onStatus,
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 24, color: iconColor),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: titleStyle),
-                    if (joined)
-                      Text(
-                        l10n.mealsItemPeople(row.people, quantity),
-                        style: detailStyle,
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: l10n.mealsItemSpoken(title, quantity, kcal, statusText),
+              excludeSemantics: true,
+              onTap: editable ? open : null,
+              child: InkWell(
+                onTap: editable ? open : null,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.spaceXs,
+                    end: AppSpacing.spaceMd,
+                    top: AppSpacing.spaceSm,
+                    bottom: AppSpacing.spaceSm,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: titleStyle),
+                            if (joined)
+                              Text(
+                                l10n.mealsItemPeople(row.people, quantity),
+                                style: detailStyle,
+                              ),
+                            if (joined && showParts)
+                              for (final part in row.parts)
+                                Text(
+                                  l10n.mealsPartRow(
+                                    names[part.profileId] ?? '',
+                                    quantityText(
+                                      l10n,
+                                      part.quantity,
+                                      row.unit,
+                                      locale,
+                                    ),
+                                    formatWhole(part.kcal, locale),
+                                  ),
+                                  style: detailStyle,
+                                ),
+                            if (row.unplanned)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.spaceXs,
+                                ),
+                                child: _Tag(
+                                  label: l10n.mealsItemUnplanned,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            if (!editable)
+                              Text(
+                                itemReadOnlyNote(
+                                  l10n,
+                                  hasOwnProfile: hasOwnProfile,
+                                ),
+                                style: detailStyle,
+                              ),
+                            if (pending)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.spaceXs,
+                                ),
+                                child: PendingSyncPill(l10n.bookPendingSync),
+                              ),
+                          ],
+                        ),
                       ),
-                    if (joined && showParts)
-                      for (final part in row.parts)
-                        Text(
-                          l10n.mealsPartRow(
-                            names[part.profileId] ?? '',
-                            quantityText(l10n, part.quantity, row.unit, locale),
-                            formatWhole(part.kcal, locale),
+                      const SizedBox(width: AppSpacing.spaceSm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (!joined) Text(quantity, style: detailStyle),
+                          Text(
+                            '$kcal kcal',
+                            style: AppTypography.labelMd.copyWith(
+                              color: colors.onSurface,
+                            ),
                           ),
-                          style: detailStyle,
-                        ),
-                    if (row.unplanned)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
-                        child: _Tag(
-                          label: l10n.mealsItemUnplanned,
-                          color: colors.onSurfaceVariant,
-                        ),
+                        ],
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (!joined) Text(quantity, style: detailStyle),
-                  Text(
-                    '$kcal kcal',
-                    style: AppTypography.labelMd.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
