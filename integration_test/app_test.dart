@@ -12178,7 +12178,10 @@ Future<void> _mealsImport(
   expect(find.textContaining(l10n.mealsImportReasonUnknownDish), findsWidgets);
   await takeScreenshot(binding, tester, 'meals_import_preview');
 
-  // 2. The file without errors, imported.
+  // 2. The file without errors, imported. The screen is still on the
+  // preview: two steps back reach the file picker again.
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _tap(tester, find.byKey(mealsImportBackKey));
   await pickFile(withErrors: false);
   await mapPeople();
   await _pumpUntil(
