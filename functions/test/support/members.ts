@@ -129,6 +129,7 @@ export const SEEDED_PRIVATE_COLLECTIONS = [
   'history',
   'recurring_rules',
   'templates',
+  'proposals',
 ] as const;
 
 /**

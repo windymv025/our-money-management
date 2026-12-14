@@ -8,6 +8,7 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -15,7 +16,8 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// Size of the `history` icon of the "Không được giữ" tag.
 const double editHistoryTagIconSize = 16;
 
-/// "Lịch sử sửa" of S12 (FR-15, Story 3.12): the [entries] of the
+/// "Lịch sử sửa" of S12 (FR-15, Story 3.12), a `grouped-list` with one row
+/// per entry (Story 19.4): the [entries] of the
 /// transaction ([transactionHistory]: its own and those of its fee, latest
 /// first), then always "Tạo · Người tạo · lúc tạo" from [transaction]
 /// itself (creating writes no entry; a move into another zone does, Story
@@ -64,7 +66,6 @@ class EditHistorySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = labels.l10n;
-    final colors = context.appColors;
     String moment(DateTime at) {
       final local = at.toLocal();
       return l10n.recordDateOther(
@@ -86,7 +87,9 @@ class EditHistorySection extends StatelessWidget {
           key: ValueKey('edit-history-${entry.id}'),
           heading: () {
             final line = heading(
-              _actionOf(l10n, entry),
+              entry.via == 'ai'
+                  ? l10n.editHistoryViaAi(_actionOf(l10n, entry))
+                  : _actionOf(l10n, entry),
               entry.editedBy,
               entry.editedAt,
             );
@@ -129,7 +132,9 @@ class EditHistorySection extends StatelessWidget {
       _HistoryBlock(
         key: const ValueKey('edit-history-create'),
         heading: heading(
-          l10n.editHistoryCreate,
+          transaction.origin == TransactionOrigin.ai
+              ? l10n.editHistoryViaAi(l10n.editHistoryCreate)
+              : l10n.editHistoryCreate,
           transaction.createdBy,
           transaction.createdAt,
         ),
@@ -137,22 +142,10 @@ class EditHistorySection extends StatelessWidget {
         notKept: false,
       ),
     ];
-    return Column(
+    return GroupedListSection(
       key: const ValueKey('edit-history'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.editHistoryTitle,
-            style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-          ),
-        ),
-        for (final block in blocks) ...[
-          const SizedBox(height: AppSpacing.spaceSm),
-          block,
-        ],
-      ],
+      title: l10n.editHistoryTitle,
+      rows: blocks,
     );
   }
 
@@ -261,37 +254,43 @@ class _HistoryBlock extends StatelessWidget {
         if (notKept) l10n.editHistoryNotKept,
       ].join(bookSpokenSeparator),
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            heading,
-            style: AppTypography.labelMd.copyWith(color: colors.onSurface),
-          ),
-          for (final change in changes) Text(change, style: secondary),
-          if (notKept) ...[
-            const SizedBox(height: AppSpacing.spaceXs),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Symbols.history_rounded,
-                  size: editHistoryTagIconSize,
-                  color: colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.spaceXs),
-                Flexible(
-                  child: Text(
-                    l10n.editHistoryNotKept,
-                    style: AppTypography.labelSm.copyWith(
-                      color: colors.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceMd,
+          vertical: AppSpacing.spaceSmMd,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              heading,
+              style: AppTypography.labelMd.copyWith(color: colors.onSurface),
+            ),
+            for (final change in changes) Text(change, style: secondary),
+            if (notKept) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Symbols.history_rounded,
+                    size: editHistoryTagIconSize,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.spaceXs),
+                  Flexible(
+                    child: Text(
+                      l10n.editHistoryNotKept,
+                      style: AppTypography.labelSm.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

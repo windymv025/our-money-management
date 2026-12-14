@@ -5,6 +5,7 @@ import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/scope_note.dart';
@@ -25,7 +26,9 @@ const double periodCardIconSize = 18;
 /// transfers are not in them (`incomeExpenseTotals`), their fees are in the
 /// expense.
 ///
-/// With [home] (Home, the default) it is the lean variant of Story 4.13:
+/// With [home] (Home, the default) it is a `HeroCard` (Story 19.4, Calm
+/// Layers) with white Thu and Chi chips, a champagne day progress bar and a
+/// white scope note, laid out as the lean variant of Story 4.13:
 /// the first line "Kỳ này · 05/11/2026 – 04/12/2026 · Ngày 24/30" is the
 /// heading of the card for screen readers; "Còn lại trong Kỳ" and its figure
 /// are on the next line, then the tiles Thu and Chi without an icon, then
@@ -93,6 +96,7 @@ class PeriodCard extends StatelessWidget {
       _day(period.start, language),
       _day(period.end, language),
     );
+    if (home) return _buildHero(context, l10n, range, remaining);
     final remainingLabel = Text(
       remainingInPeriod ? l10n.homePeriodRemaining : l10n.bookRemaining,
       style: AppTypography.labelMd.copyWith(color: colors.onSurfaceVariant),
@@ -107,7 +111,7 @@ class PeriodCard extends StatelessWidget {
       children: [
         Expanded(
           child: _PeriodTile(
-            icon: home ? null : Symbols.arrow_downward_rounded,
+            icon: Symbols.arrow_downward_rounded,
             iconColor: colors.income,
             label: l10n.homePeriodIncome,
             figure: Money(income, currency),
@@ -118,7 +122,7 @@ class PeriodCard extends StatelessWidget {
         const SizedBox(width: AppSpacing.spaceSm),
         Expanded(
           child: _PeriodTile(
-            icon: home ? null : Symbols.arrow_upward_rounded,
+            icon: Symbols.arrow_upward_rounded,
             iconColor: colors.expense,
             label: l10n.homePeriodExpense,
             figure: Money(expense, currency),
@@ -128,97 +132,66 @@ class PeriodCard extends StatelessWidget {
         ),
       ],
     );
-    final scope = ScopeNote(adjustmentsExcluded: adjustmentsExcluded);
-    final Widget content;
-    if (home) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.spaceMd),
-          Semantics(
-            header: true,
-            child: Text(
-              l10n.homePeriodEyebrow(range, period.dayNumber, period.dayCount),
-              key: const ValueKey('period-card-eyebrow'),
-              // `eyebrowTypography` of DESIGN: label-md keeps it on one
-              // line at 360 wide.
-              style: AppTypography.labelMd.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Wrap(
-            spacing: AppSpacing.spaceSm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [remainingLabel, remainingFigure],
-          ),
-          const SizedBox(height: AppSpacing.spaceSm),
-          tiles,
-          scope,
-        ],
-      );
-    } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.spaceMd),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.spaceSm,
-            runSpacing: AppSpacing.spaceXs,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Symbols.calendar_today_rounded,
-                    size: periodCardIconSize,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.spaceSm),
-                  Flexible(
-                    child: Text(
-                      range,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (showDayOfPeriod)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainer,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(AppRadius.full),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.space2xs,
-                      horizontal: AppSpacing.spaceSm,
-                    ),
-                    child: Text(
-                      l10n.homePeriodDay(period.dayNumber, period.dayCount),
-                      style: AppTypography.labelMd.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.spaceMd),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.spaceSm,
+          runSpacing: AppSpacing.spaceXs,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Symbols.calendar_today_rounded,
+                  size: periodCardIconSize,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                Flexible(
+                  child: Text(
+                    range,
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.spaceSmMd),
-          remainingLabel,
-          remainingFigure,
-          const SizedBox(height: AppSpacing.spaceSm),
-          tiles,
-          scope,
-        ],
-      );
-    }
+              ],
+            ),
+            if (showDayOfPeriod)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainer,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppRadius.full),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.space2xs,
+                    horizontal: AppSpacing.spaceSm,
+                  ),
+                  child: Text(
+                    l10n.homePeriodDay(period.dayNumber, period.dayCount),
+                    style: AppTypography.labelMd.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.spaceSmMd),
+        remainingLabel,
+        remainingFigure,
+        const SizedBox(height: AppSpacing.spaceSm),
+        tiles,
+        ScopeNote(adjustmentsExcluded: adjustmentsExcluded),
+      ],
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
@@ -234,6 +207,73 @@ class PeriodCard extends StatelessWidget {
           AppSpacing.space2xs,
         ),
         child: content,
+      ),
+    );
+  }
+
+  /// The Home variant: a [HeroCard] (Story 19.4, DESIGN `hero-card`) with the
+  /// eyebrow (the first line, the heading of the card for screen readers),
+  /// "Còn lại trong Kỳ" over the signed figure, the Thu and Chi chips, the
+  /// champagne day progress bar and the scope note in white.
+  Widget _buildHero(
+    BuildContext context,
+    AppLocalizations l10n,
+    String range,
+    int remaining,
+  ) {
+    String spoken(Money money) => spokenMoney(l10n, language, money);
+    Widget chip(String label, int minor, AmountTone tone) {
+      final money = Money(minor, currency);
+      return HeroChip(
+        label: label,
+        figure: formatSignedMoney(money, tone, language),
+        semanticLabel: '$label ${spoken(money)}',
+      );
+    }
+
+    final dayCount = period.dayCount;
+    return HeroCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: HeroEyebrow(
+              l10n.homePeriodEyebrow(range, period.dayNumber, dayCount),
+              key: const ValueKey('period-card-eyebrow'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          HeroEyebrow(
+            remainingInPeriod ? l10n.homePeriodRemaining : l10n.bookRemaining,
+          ),
+          HeroFigure(
+            heroFigureText(Money(remaining, currency), language),
+            semanticLabel: spoken(Money(remaining, currency)),
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: chip(l10n.homePeriodIncome, income, AmountTone.income),
+              ),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Expanded(
+                child: chip(
+                  l10n.homePeriodExpense,
+                  expense,
+                  AmountTone.expense,
+                ),
+              ),
+            ],
+          ),
+          if (dayCount > 0) ...[
+            const SizedBox(height: AppSpacing.spaceSmMd),
+            HeroProgress(value: period.dayNumber / dayCount),
+          ],
+          ScopeNote(adjustmentsExcluded: adjustmentsExcluded, onHero: true),
+        ],
       ),
     );
   }

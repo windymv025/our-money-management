@@ -5,6 +5,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/theme_harness.dart';
@@ -46,8 +47,8 @@ Finder get _dividers => find.byKey(const ValueKey('day-group-divider'));
 
 /// The block of one day of Story 4.13: surface, corners, shadow, hairlines.
 void main() {
-  testWidgets('the block: surface-container-lowest, rounded.md, the shadow '
-      'of a row (light)', (tester) async {
+  testWidgets('the block: surface-container-lowest, rounded.lg, a hairline and '
+      'the level-1 shadow (light)', (tester) async {
     setUpTestView(tester);
     await tester.pumpWidget(themedApp(home: _group()));
 
@@ -61,8 +62,12 @@ void main() {
     );
     final decoration = box.decoration as BoxDecoration;
     expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
-    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.md));
-    expect(decoration.boxShadow, hasLength(1));
+    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.lg));
+    expect(
+      decoration.border,
+      Border.all(color: AppColors.defaultLight.outlineVariant),
+    );
+    expect(decoration.boxShadow, AppElevation.light.level1);
     // The rows are clipped to the corners.
     expect(
       find.descendant(
@@ -73,24 +78,25 @@ void main() {
     );
   });
 
-  testWidgets('dark: surface-container (Story 4.20) and no shadow', (
-    tester,
-  ) async {
-    setUpTestView(tester, brightness: Brightness.dark);
-    await tester.pumpWidget(themedApp(home: _group()));
+  testWidgets(
+    'dark: the same card layer as light (Calm Layers) and no shadow',
+    (tester) async {
+      setUpTestView(tester, brightness: Brightness.dark);
+      await tester.pumpWidget(themedApp(home: _group()));
 
-    final box = tester.widget<DecoratedBox>(
-      find
-          .descendant(
-            of: find.byType(DayGroup),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
-    final decoration = box.decoration as BoxDecoration;
-    expect(decoration.color, AppColors.defaultDark.surfaceContainer);
-    expect(decoration.boxShadow, isEmpty);
-  });
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(DayGroup),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final decoration = box.decoration as BoxDecoration;
+      expect(decoration.color, AppColors.defaultDark.surfaceContainerLowest);
+      expect(decoration.boxShadow, isEmpty);
+    },
+  );
 
   testWidgets('a hairline between two rows only: none under the heading, none '
       'after the last row', (tester) async {

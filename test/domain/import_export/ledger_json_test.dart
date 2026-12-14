@@ -6,10 +6,15 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -271,7 +276,244 @@ Map<String, Object?> _byId(
   String id,
 ) => _array(document, key).singleWhere((item) => item['id'] == id);
 
+/// A ledger with an event, a deleted one, two guests and an income and an
+/// expense linked to the event (Story 15.3).
+LedgerSnapshot _eventLedger() => LedgerSnapshot(
+  accounts: [account('A', name: 'Ví')],
+  categories: [
+    category('food', name: 'Ăn uống'),
+    category('salary', name: 'Lương', kind: CategoryKind.income),
+  ],
+  transactions: [
+    income('t-in', amount: vnd(500000), eventId: 'ev-1'),
+    expense('t-out', amount: vnd(200000), eventId: 'ev-1'),
+    expense('t-plain', amount: vnd(10000)),
+  ],
+  events: [
+    event(
+      'ev-1',
+      name: 'Cưới Hà',
+      budget: vnd(50000000),
+      budgetItems: const [
+        EventBudgetItem(
+          id: 'bi-1',
+          label: 'Tiệc',
+          amount: Money(30000000, 'VND'),
+          categoryId: 'food',
+        ),
+      ],
+    ),
+    event('ev-2', name: 'Cũ', deletedAt: _deletedAt),
+  ],
+  eventGuests: [
+    eventGuest(
+      'g-1',
+      eventId: 'ev-1',
+      gift: vnd(1000000),
+      giftVia: GiftVia.cash,
+      attendance: GuestAttendance.yes,
+      companions: 1,
+      giftInKind: '2 chỉ vàng',
+    ),
+    eventGuest('g-2', eventId: 'ev-1', deletedAt: _deletedAt),
+  ],
+);
+
 void main() {
+  group('events (Story 15.3)', () {
+    test('events, guests and event_id are in the file and read back', () {
+      final original = _eventLedger();
+      final document = _document(_encode(original));
+
+      expect(_byId(document, 'transactions', 't-in')['event_id'], 'ev-1');
+      expect(_byId(document, 'transactions', 't-out')['event_id'], 'ev-1');
+      expect(_byId(document, 'transactions', 't-plain')['event_id'], isNull);
+      expect(_array(document, 'events'), hasLength(2));
+      expect(_array(document, 'event_guests'), hasLength(2));
+      expect(_byId(document, 'events', 'ev-2')['deleted_at'], isNotNull);
+      expect(_byId(document, 'event_guests', 'g-1')['gift_amount'], 1000000);
+
+      final read = _decode(_encode(original)).snapshot;
+      expect(read.events.toSet(), original.events.toSet());
+      expect(read.eventGuests.toSet(), original.eventGuests.toSet());
+      expect(read.transaction('t-in'), original.transaction('t-in'));
+      expect(read.transaction('t-out'), original.transaction('t-out'));
+    });
+
+    test('gold types and gold codes round-trip (Story 16.1)', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      const mine = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      final types = [
+        GoldType(
+          code: sjc,
+          label: 'SJC',
+          unit: GoldUnit.chi,
+          fxToMain: '7000000',
+          visibility: const GoldTypeVisibility.shared(),
+          priceKey: 'sjc',
+          rateSource: RateSource.market,
+          rateSourceAt: DateTime.utc(2026, 12, 3, 4, 5),
+        ),
+        const GoldType(
+          code: mine,
+          label: 'Riêng',
+          unit: GoldUnit.gram,
+          fxToMain: '2000000.5',
+          visibility: GoldTypeVisibility.private(_me),
+        ),
+      ];
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account(
+            'G',
+            type: AccountType.gold,
+            initialBalance: const Money(1250, sjc),
+          ),
+        ],
+        transactions: [
+          income(
+            'g1',
+            amount: const Money(250, sjc),
+            account: owned('G'),
+            fxToMain: '7000000',
+          ),
+        ],
+      );
+      final text = encodeLedgerJson(
+        snapshot,
+        household: _household,
+        memberNames: _members,
+        exportedAt: _exportedAt,
+        goldTypes: types,
+      );
+      final read = switch (decodeLedgerJson(text, membershipId: _me)) {
+        Ok(:final value) => value,
+        Err(:final error) => fail('could not read the file back: $error'),
+      };
+      expect(read.goldTypes.toSet(), types.toSet());
+      expect(
+        read.snapshot.accounts.single.initialBalance,
+        const Money(1250, sjc),
+      );
+      expect(read.snapshot.transaction('g1')?.amount, const Money(250, sjc));
+      expect(accountBalances(read.snapshot)['G'], const Money(1500, sjc));
+    });
+
+    test('a gold code is not a main currency, a bad gold type is refused', () {
+      final document = _document(_encode(LedgerSnapshot()));
+      (document['household']! as Map<String, Object?>)['main_currency'] =
+          'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me).isErr,
+        isTrue,
+      );
+      final broken = _document(_encode(LedgerSnapshot()))
+        ..['gold_types'] = [
+          {
+            'code': 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab',
+            'label': 'SJC',
+            'unit': 'luong',
+            'zone': 'shared',
+            'price_key': null,
+            'fx_to_main': '7000000',
+            'rate_source': 'manual',
+            'rate_source_at': null,
+          },
+        ];
+      expect(
+        decodeLedgerJson(jsonEncode(broken), membershipId: _me).isErr,
+        isTrue,
+      );
+    });
+
+    test('a file of version 2, without gold types, still reads', () {
+      final document = _document(_encode(LedgerSnapshot()))
+        ..['schema_version'] = 2
+        ..remove('gold_types');
+      final read = _decode(jsonEncode(document));
+      expect(read.goldTypes, isEmpty);
+    });
+
+    test('a file of version 1, without events, still reads', () {
+      final document = _document(_encode(_eventLedger()))
+        ..['schema_version'] = 1
+        ..remove('events')
+        ..remove('event_guests');
+      for (final item in _array(document, 'transactions')) {
+        item.remove('event_id');
+      }
+
+      final read = _decode(jsonEncode(document));
+
+      expect(read.schemaVersion, 1);
+      expect(read.snapshot.events, isEmpty);
+      expect(read.snapshot.eventGuests, isEmpty);
+      expect(read.snapshot.transactions, hasLength(3));
+      expect(
+        read.snapshot.transactions.every(
+          (tx) => switch (tx) {
+            Income(:final eventId) ||
+            Expense(:final eventId) => eventId == null,
+            Transfer() => true,
+          },
+        ),
+        isTrue,
+      );
+    });
+
+    test('a guest with gift gold writes both fields and reads them back; a '
+        'file without them has no gold; one field alone is refused', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      final original = _eventLedger();
+      final withGold = LedgerSnapshot(
+        accountGroups: original.accountGroups,
+        accounts: original.accounts,
+        categories: original.categories,
+        transactions: original.transactions,
+        events: original.events,
+        eventGuests: [
+          eventGuest(
+            'g-gold',
+            eventId: 'ev-1',
+            giftGold: const Money(250, sjc),
+          ),
+        ],
+      );
+      final document = _document(_encode(withGold));
+      final stored = _byId(document, 'event_guests', 'g-gold');
+      expect(stored['gift_gold_amount'], 250);
+      expect(stored['gift_gold_currency'], sjc);
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        const Money(250, sjc),
+      );
+
+      stored
+        ..remove('gift_gold_amount')
+        ..remove('gift_gold_currency');
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        isNull,
+      );
+
+      stored['gift_gold_amount'] = 250;
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me).isErr,
+        isTrue,
+      );
+    });
+
+    test('an event_id on a transfer is refused', () {
+      final document = _document(_encode(_fullLedger()));
+      _byId(document, 'transactions', 't-t2')['event_id'] = 'ev-1';
+
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me),
+        const Err<LedgerJson, Failure>(InvalidDataFailure()),
+      );
+    });
+  });
+
   group('round trip', () {
     test('reads back every entity, equal, with the same balances', () {
       final original = _fullLedger();
@@ -347,7 +589,7 @@ void main() {
   });
 
   group('layout', () {
-    test('the root keys, in order, with the format and schema version 1', () {
+    test('the root keys, in order, with the format and schema version 3', () {
       final document = _document(_encode(_fullLedger()));
 
       expect(document.keys.toList(), [
@@ -364,11 +606,14 @@ void main() {
         'templates',
         'installment_plans',
         'day_notes',
+        'events',
+        'event_guests',
+        'gold_types',
         'history',
       ]);
       expect(document['format'], 'ourmoney-export');
-      expect(document['schema_version'], 1);
-      expect(ledgerJsonSchemaVersion, 1);
+      expect(document['schema_version'], 3);
+      expect(ledgerJsonSchemaVersion, 3);
       expect(document['exported_at'], '2026-12-04T08:15:30.123Z');
     });
 
@@ -462,6 +707,7 @@ void main() {
         'note',
         'tags',
         'origin',
+        'event_id',
         'created_by',
         'created_at',
         'updated_by',
@@ -592,6 +838,7 @@ void main() {
         'note': '',
         'tags': <Object?>[],
         'origin': 'normal',
+        'event_id': null,
         'created_by': 'u1',
         'created_at': '2026-11-30T03:00:00.000Z',
         'updated_by': 'u1',
@@ -825,7 +1072,8 @@ void main() {
       'a JSON array': '[]',
       'JSON null': 'null',
       'another format': edited((d) => d['format'] = 'money-manager'),
-      'schema_version 2': edited((d) => d['schema_version'] = 2),
+      'schema_version 4': edited((d) => d['schema_version'] = 4),
+      'schema_version 0': edited((d) => d['schema_version'] = 0),
       'no schema_version': edited((d) => d.remove('schema_version')),
       'schema_version as text': edited((d) => d['schema_version'] = '1'),
       'no transactions': edited((d) => d.remove('transactions')),
@@ -856,7 +1104,7 @@ void main() {
         (d) => _array(d, 'accounts').first['zone'] = 'family',
       ),
       'an unknown account type': edited(
-        (d) => _array(d, 'accounts').first['type'] = 'gold',
+        (d) => _array(d, 'accounts').first['type'] = 'platinum',
       ),
       'a bad currency': edited(
         (d) => _array(d, 'accounts').first['currency'] = 'dong',

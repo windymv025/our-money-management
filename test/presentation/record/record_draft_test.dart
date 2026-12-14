@@ -11,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 
@@ -117,10 +118,10 @@ void main() {
     expect(find.byType(RecordFormScreen), findsOneWidget);
     expect(find.byKey(recordRestored), findsOneWidget);
     expect(find.text(vi.recordDraftRestored), findsOneWidget);
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.income});
+    expect(kind.selected, TransactionKind.income);
     expect(saveLabel(tester), vi.recordSaveAmount(_vnd(392000)));
     expect(_fieldValue(tester, recordCategory), 'Lương');
     expect(_fieldValue(tester, recordAccount), 'Techcombank');
@@ -247,10 +248,10 @@ void main() {
       drafts: drafts,
       location: '/transaction/new/income',
     );
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
+    expect(kind.selected, TransactionKind.expense);
     expect(find.byKey(recordRestored), findsOneWidget);
     expect(_fieldValue(tester, recordCategory), vi.recordPickCategory);
     expect(_fieldValue(tester, recordAccount), vi.recordPickAccount);

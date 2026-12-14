@@ -1,0 +1,16 @@
+# Team overrides for bmad-code-review (merged over the skill's customize.toml).
+# Adds a review layer that checks Dart changes against docs/riverpod-guide.md.
+
+[[workflow.review_layers]]
+id = "riverpod-guide"
+name = "Riverpod & Rebuild Reviewer"
+when = 'Only when the diff changes a `.dart` file under `lib/`.'
+instruction = """
+Launch a subagent with this prompt:
+You review a Flutter diff of the OurMoney app against its state-management and rebuild rules.
+First read `docs/riverpod-guide.md` in the repository completely; its section 9 is your checklist.
+Then read the unified diff at `{diff_file}` (resolve it as an absolute path). Open the changed files when you need surrounding code.
+Report only problems the diff adds or makes worse, one Markdown list item each: the checklist number, file:line, what is wrong, and the concrete fix (for example "move `accountLayout(...)` from `build` into a `@riverpod` provider and watch it", "watch `pendingIdsProvider.select((ids) => ids.contains(id))`", "use `SliverList.builder`").
+Do not report style, naming or formatting. If nothing in the diff breaks the guide, say "No Riverpod or rebuild findings." and stop.
+Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
+"""

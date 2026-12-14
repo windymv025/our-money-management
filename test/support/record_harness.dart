@@ -31,6 +31,7 @@ const ValueKey<String> recordDatePrev = ValueKey('record-form-date-prev');
 const ValueKey<String> recordDateNext = ValueKey('record-form-date-next');
 const ValueKey<String> recordNote = ValueKey('record-form-note');
 const ValueKey<String> recordTags = ValueKey('record-form-tags');
+const ValueKey<String> recordEvent = ValueKey('record-form-event');
 const ValueKey<String> recordPhotos = ValueKey('record-form-photos');
 const ValueKey<String> recordSave = ValueKey('record-form-save');
 const ValueKey<String> recordSaveReason = ValueKey('record-form-save-reason');
@@ -164,13 +165,14 @@ Future<void> openWithFab(WidgetTester tester) async {
 }
 
 /// The key of the numeric keypad that types [character] (`0-9`, `+`, `−`,
-/// `×`, `÷`, and `k` for `000`).
+/// `×`, `÷`, `k` for `000`, and `,` or `.` for the decimal mark).
 AmountKey amountKeyOf(String character) => switch (character) {
   '+' => AmountKey.plus,
   '−' || '-' => AmountKey.minus,
   '×' => AmountKey.times,
   '÷' => AmountKey.divide,
   'k' => AmountKey.tripleZero,
+  ',' || '.' => AmountKey.decimal,
   _ => AmountKey.ofDigit(int.parse(character)),
 };
 

@@ -17,13 +17,14 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// Border width of the amount field at rest (DESIGN `amount-input`
-/// `borderWidth`).
+/// Width of the (invisible) border of the amount field at rest. DESIGN
+/// `amount-input` has no border at rest (Calm Layers); the transparent 1px
+/// keeps the box the same size when the focus border appears.
 const double amountInputBorderWidth = 1;
 
 /// Border width of the amount field with focus or an error (DESIGN
 /// `amount-input` `focusedBorderWidth`).
-const double amountInputFocusedBorderWidth = 2;
+const double amountInputFocusedBorderWidth = 1.5;
 
 /// Width of the caret of a focused amount field.
 const double amountInputCaretWidth = 2;
@@ -320,7 +321,7 @@ class _AmountInputState extends State<AmountInput> {
         ? colors.error
         : focused
         ? colors.primary
-        : colors.outlineField;
+        : Colors.transparent;
     final borderWidth = error != null || focused
         ? amountInputFocusedBorderWidth
         : amountInputBorderWidth;
@@ -405,7 +406,7 @@ class _AmountInputState extends State<AmountInput> {
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         border: Border.all(color: borderColor, width: borderWidth),
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
       child: Padding(
         // The thicker border takes its width from the padding, so the

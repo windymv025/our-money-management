@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -14,7 +14,7 @@ PRD này dành cho chủ sản phẩm (anh Vương) và các bước tiếp theo
 
 Cách đọc:
 - Thuật ngữ ở §3 được dùng đúng nguyên văn trong toàn bộ tài liệu.
-- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-68. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
+- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-79 (FR-69…FR-71 do các PR đang mở dùng; FR-72…FR-79 là module Ăn uống, §4.19). Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
 - FR không ghi giai đoạn thuộc P1. FR ghi `— P2` hoặc `— P3` ra mắt ở giai đoạn đó. Nhãn giai đoạn ở tiêu đề mục §4.x (ví dụ "§4.10 … — P2") áp cho mọi FR trong mục. Ý nào trong một FR chỉ áp dụng từ giai đoạn sau thì được ghi tại chỗ, ví dụ "(áp dụng từ P3)". Nhãn `— Miễn phí` (FR-11, FR-26) là nhãn giá — có ở mọi Gói — không phải nhãn giai đoạn. Danh sách đầy đủ theo giai đoạn ở §9.
 - Chỗ suy ra mà chưa được xác nhận gắn `[ASSUMPTION]` và được liệt kê lại ở §13. Chỗ chủ sản phẩm cố ý đổi so với tài liệu kỹ thuật được ghi tại chỗ (ví dụ FR-11, FR-13, §4.13).
 - Đầu vào: tài liệu kỹ thuật tổng quan (24/11/2026), bản trích xuất [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md), nghiên cứu thị trường [research-landscape.md](research-landscape.md), so sánh tính năng với Money Manager [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md) (25/11/2026).
@@ -61,6 +61,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Chuyển đổi:** bỏ app cũ mà không mất lịch sử giao dịch nhiều năm.
 - **Gia đình / xã hội:** lo một đám cưới, thôi nôi hay đám tang mà vẫn biết đã chi bao nhiêu, ai mừng bao nhiêu, cuối cùng Thu trừ Chi còn bao nhiêu, và tra lại được khi đi đáp lễ (§4.17).
 - **Chức năng:** biết số vàng nhà mình đang giữ đáng bao nhiêu tiền theo giá hôm nay, mà không phải tự tra giá rồi nhân tay (§4.18).
+- **Sức khoẻ / gia đình:** cả nhà cùng biết hôm nay ăn gì, đi chợ mua gì, mỗi người đã ăn bao nhiêu kcal so với mục tiêu và cân nặng có theo kịp kế hoạch giảm cân không, mà không phải mở file Excel (§4.19).
 
 ### 2.2 Không phải người dùng (v1)
 
@@ -123,6 +124,13 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
   - **Kết thúc:** Báo cáo tháng 3 lọc "Không tính Đám tiệc" để xem chi tiêu thường ngày; Minh xuất Đám tiệc ra Excel gửi bố mẹ.
   - **Ngoại lệ:** tổng Tiền mừng theo danh sách lệch tiền đã ghi sổ → màn Đám tiệc báo số chênh và cho "Ghi phần chênh vào sổ"; sáu tháng sau bạn của Hà mời cưới → Lan tra cứu Khách mời để biết bạn đó đã mừng bao nhiêu.
 
+- **UJ-8. Minh và Lan cùng giảm cân.** *(Thêm 13/12/2026, §4.19.)*
+  - **Bối cảnh:** Minh và Lan đã lên thực đơn 7 tuần trong một file Excel: danh sách thực phẩm, thực đơn từng bữa, hồ sơ và nhật ký cân của mỗi người; mỗi tối mở file xem mai ăn gì, đi chợ mua gì.
+  - **Diễn biến:** Minh (Chủ hộ) bật Ăn uống, đọc và đồng ý màn dữ liệu sức khoẻ → nhập file Excel, gắn sheet của mình với hồ sơ của Minh, sheet của Lan với Thành viên Lan (Lan đã đồng ý), xem trước 2 dòng lỗi món chưa có rồi nhập → tab Hôm nay hiện bữa trưa của cả nhà, Minh chạm "Cơm gạo lứt" đánh dấu Đã ăn, đổi ức gà từ 1 thành 1,5 phần, thêm một ly trà sữa phát sinh → thẻ của Minh chuyển "Vượt mục tiêu" → tối, Lan mở Đi chợ "Tối nay + Sáng·Trưa·Phụ mai", gửi danh sách qua Zalo cho Minh đang ở siêu thị → Minh đánh dấu "Đã mua" từng món, Lan thấy dấu hiện trên máy mình.
+  - **Cao trào:** sáng thứ Hai Lan ghi cân nặng; tab Cá nhân hiện điểm mới nằm dưới đường kế hoạch, bảng 7 tuần ghi tuần 2 "Còn dư 1.200 kcal", thâm hụt luỹ kế đủ so với kế hoạch.
+  - **Kết thúc:** Minh nhờ Claude trên claude.ai lên thực đơn 3 ngày tới cho Lan đúng mục tiêu, chỉ dùng thực phẩm nhà có; trong app Lan xem từng ngày sát mục tiêu rồi chạm Áp dụng.
+  - **Ngoại lệ:** mất mạng ở siêu thị → dấu "Đã mua" vẫn ghi, lên máy Lan khi có mạng; nhập lại file Excel đã sửa → chỉ thêm dòng mới, không trùng; mục tiêu thấp hơn mức an toàn → hồ sơ báo đã áp mức tối thiểu và thời gian thực tế dài hơn.
+
 ## 3. Thuật ngữ
 
 - **Người dùng** — một người có tài khoản đăng nhập OurMoney. Có thể thuộc nhiều Hộ. `[ASSUMPTION]`
@@ -180,6 +188,10 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Giá quy đổi** — số Tiền chính cho 1 đơn vị của một Loại vàng; là tỷ giá hiện hành của Loại vàng đó (FR-67).
 - **Giá thị trường** — giá vàng và tỷ giá app lấy tự động từ nguồn công khai; chỉ là gợi ý cho tới khi Chủ hộ áp dụng (FR-68).
 - **Ngôn ngữ giao diện** — ngôn ngữ app hiển thị cho một Người dùng (tiếng Việt hoặc tiếng Anh). Thuộc về Người dùng, không thuộc về Hộ.
+- **Ăn uống** — module theo dõi thực đơn, kcal và kế hoạch giảm cân của người trong Hộ (§4.19). Chủ hộ bật cho cả Hộ. Dữ liệu Ăn uống không phải dữ liệu sổ.
+- **Hồ sơ ăn uống** — thông tin cơ thể và mục tiêu của một người trong Hộ (một Thành viên, hoặc một người không dùng app), từ đó app tính mục tiêu kcal mỗi ngày (FR-73).
+- **Thực phẩm** — một thực phẩm hay món ăn trong danh sách chung của Hộ, có đơn vị, gram mỗi đơn vị và dinh dưỡng trên 100 g (FR-74).
+- **Thực đơn** — các món theo người, ngày và bữa; mỗi món là một Thực phẩm với số lượng và trạng thái Đã ăn / Không ăn / chưa đánh dấu (FR-75).
 
 ## 4. Tính năng
 
@@ -884,6 +896,99 @@ Hệ thống lấy định kỳ giá vàng (theo loại: vàng miếng SJC, nh�
 - Không dữ liệu người dùng nào gửi tới nguồn giá; Analytics, log, báo cáo lỗi không chứa số lượng vàng, giá trị quy đổi hay tên Loại vàng (như NFR chung về số tiền và tên).
 - Test tự động của hàm lấy giá dùng dữ liệu mẫu và nguồn giả, không bao giờ gọi nguồn thật (AGENTS.md).
 
+### 4.19 Ăn uống — kcal, thực đơn, đi chợ và giảm cân của cả nhà
+
+**Mô tả:** Module **Ăn uống** (en: *Meals*) giúp cả nhà lên thực đơn, theo dõi kcal và protein, đi chợ theo thực đơn, và theo dõi kế hoạch giảm cân của từng người. Nó thay file Excel kế hoạch ăn uống gia đình chủ sản phẩm đang dùng, với cùng công thức (FR-73, FR-77), và nhập được chính file đó (FR-78). Yêu cầu của chủ sản phẩm, 13/12/2026 (sprint-change-proposal-2026-12-13-nutrition.md). Money Manager không có tính năng này, nên quy tắc Money Manager (§0) **không áp dụng**; đây là phần riêng của OurMoney. Dữ liệu Ăn uống **không phải dữ liệu sổ**: không phải Giao dịch, không vào Số dư, Sổ, Báo cáo hay Ngân sách.
+
+**Quyết định của Vuong (13/12/2026):** (1) ba epic của module chạy ngay sau Epic 16, trước Story 9.5 và Epic 20; (2) thực đơn do AI gợi ý đi qua kết nối MCP và claude.ai (FR-58…FR-60), app không tự gọi mô hình AI, không có API key; (3) **cả Hộ thấy** thực đơn, kcal, mục tiêu và cân nặng của mọi người (như file Excel); quyền sửa theo Vai trò, riêng Người xem tự ghi được món và cân nặng của hồ sơ gắn với mình (Q-NUT-2); người rời Hộ hay xoá tài khoản thì hồ sơ của họ bị xoá hẳn (Q-NUT-6); dữ liệu sức khoẻ là dữ liệu cá nhân nhạy cảm nên có bước đồng ý riêng khi bật module và khi lập hồ sơ cho một người (§7, CR-12).
+
+**Gia đình dùng lại Hộ:** người trong nhà vào bằng Lời mời link hoặc mã (FR-4), đăng nhập trên nhiều thiết bị, thấy thay đổi theo thời gian thực (FR-1, FR-20, NFR-2). "Sửa" = Chủ hộ và Người ghi; "chỉ xem" = Người xem và Người ghi tạm khoá (FR-5). Không có hệ thống mời hay phân quyền thứ hai.
+
+#### FR-72: Bật Ăn uống cho Hộ và đồng ý
+Chủ hộ bật hoặc tắt module Ăn uống cho cả Hộ ở **Cài đặt Ăn uống**; mặc định tắt.
+- **Bật lần đầu:** màn đồng ý nói rõ: module lưu cân nặng, chiều cao, tuổi, giới tính, mức vận động và thực đơn của người trong nhà — dữ liệu sức khoẻ, thuộc dữ liệu cá nhân nhạy cảm; **mọi Thành viên của Hộ thấy** dữ liệu này; chỉ lập hồ sơ cho người đã đồng ý (trẻ em: cha mẹ hoặc người giám hộ đồng ý); tắt và xoá được bất cứ lúc nào. Chủ hộ chạm "Đồng ý và bật"; app lưu bằng chứng đồng ý (ai, lúc nào, phiên bản văn bản; CR-12). Bước này cần mạng. Câu chữ là `[ASSUMPTION]`, chờ xác nhận pháp lý.
+- **Tắt:** mọi lối vào biến mất với mọi Thành viên; dữ liệu giữ nguyên; bật lại thì thấy lại (không hỏi đồng ý lại nếu phiên bản văn bản không đổi).
+- **Lối vào:** mục "Ăn uống" trong hub Hộ và Cài đặt (nút ⚙), và thẻ "Hôm nay ăn gì" ở Trang chủ khi Hộ có ít nhất một hồ sơ; không thêm ô thứ sáu ở thanh dưới `[ASSUMPTION]`. Bên trong module có ba tab **Hôm nay · Đi chợ · Cá nhân**.
+- **Quyền:** Chủ hộ và Người ghi tạo, sửa, xoá mọi dữ liệu Ăn uống của Hộ (hồ sơ, thực phẩm, thực đơn, cân nặng, dấu "Đã mua"); Người xem và Người ghi tạm khoá chỉ xem, trừ phần tự ghi dưới đây. Chỉ Chủ hộ bật, tắt module và cài đặt AI của module (FR-79).
+- **Tự ghi cho mình** (Vuong chốt 13/12/2026, Q-NUT-2): Người xem và Người ghi tạm khoá (`[ASSUMPTION]`: Người ghi tạm khoá như Người xem) ghi được **chỉ trên hồ sơ gắn với chính mình** (`membership_id` của hồ sơ là của họ): đổi trạng thái (Đã ăn / Không ăn / chưa đánh dấu) và lượng các món của mình, thêm món phát sinh cho mình (xoá, khôi phục món phát sinh của mình `[ASSUMPTION]`), thêm, sửa, xoá lần cân của mình. Họ không sửa thực đơn kế hoạch (Thực phẩm của món, ngày, bữa, cách nấu, ghi chú), không sửa hồ sơ và mục tiêu, kể cả của mình `[ASSUMPTION]`, không sửa Thực phẩm, không đánh dấu "Đã mua" `[ASSUMPTION]`, không nhập file, không áp dụng đề xuất AI. Người xem không gắn hồ sơ nào chỉ xem.
+- **Riêng tư:** mọi dữ liệu Ăn uống thuộc phần chung của Hộ; không có hồ sơ hay thực đơn riêng tư ở P1 (Vuong 13/12).
+- **Offline:** xem, đánh dấu, sửa, thêm món, ghi cân nặng, đánh dấu "Đã mua" chạy khi mất mạng như ghi sổ (FR-20); bước đồng ý, nhập file, xoá hẳn và AI cần mạng.
+- **Xoá dữ liệu:** xoá một hồ sơ là xoá mềm, khôi phục được trong 30 ngày; "Xoá hẳn hồ sơ" (Chủ hộ, hoặc chính người được gắn với hồ sơ) xoá luôn thực đơn và nhật ký cân của người đó, không khôi phục được. Rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản thì hồ sơ gắn với người đó cùng thực đơn và nhật ký cân bị xoá hẳn (Vuong chốt 13/12/2026, Q-NUT-6). Xoá Hộ xoá mọi dữ liệu Ăn uống (FR-31).
+
+#### FR-73: Hồ sơ ăn uống và mục tiêu
+Mỗi người theo dõi có một **Hồ sơ ăn uống**; Chủ hộ và Người ghi lập, sửa; mọi Thành viên xem. Người xem không sửa được hồ sơ và mục tiêu, kể cả của mình `[ASSUMPTION]` (FR-72).
+- **Gắn với ai:** một Thành viên của Hộ, hoặc một người không dùng app (trẻ nhỏ, ông bà) chỉ có tên hiển thị. Mỗi Thành viên gắn tối đa một hồ sơ; một Hộ tối đa 10 hồ sơ `[ASSUMPTION]`.
+- **Đồng ý khi lập:** ô xác nhận "<tên> đã đồng ý cho ghi dữ liệu này và cho cả Hộ xem" (với chính mình: "Tôi đồng ý…"); app lưu bằng chứng (CR-12); cần mạng. Thành viên được gắn hồ sơ do người khác lập thấy một lần thông báo "Hồ sơ ăn uống của bạn do <người lập> lập; cả Hộ thấy" kèm lối sửa hoặc xoá hẳn `[ASSUMPTION]`.
+- **Trường nhập** (đúng các ô nhập tay của file Excel): giới tính (Nam/Nữ), tuổi, chiều cao (cm), cân nặng lúc bắt đầu (kg), mức vận động (Ít vận động 1,2 · Vận động nhẹ 1,375 · Vận động vừa 1,55 · Vận động nhiều 1,725 · Rất nhiều 1,9), ngày bắt đầu kế hoạch, cân nặng mục tiêu (kg), thời gian dự kiến (tuần), mức calo tối thiểu an toàn (mặc định Nữ 1.200, Nam 1.500 kcal/ngày; sửa được), dung sai cho phép vượt mục tiêu (%), protein mong muốn (g/kg), chất béo (% tổng calo).
+- **App tính, không lưu, khớp file Excel:**
+  - Mức tối thiểu = số đã sửa, hoặc 1.200 nếu Nữ, 1.500 nếu Nam.
+  - BMR (Mifflin-St Jeor) = 10 × kg + 6,25 × cm − 5 × tuổi + 5 (Nam) hoặc − 161 (Nữ); TDEE = BMR × hệ số vận động; BMI = kg / m² (hiện kèm nhãn Thiếu cân < 18,5 · Bình thường < 23 · Thừa cân < 25 · Béo phì độ I < 30 · Béo phì độ II `[ASSUMPTION: theo ngưỡng châu Á như file Excel]`), BMI ở cân nặng mục tiêu.
+  - Số kg cần giảm = cân bắt đầu − cân mục tiêu; tổng thâm hụt = max(0, số kg) × 7.700 kcal; số ngày = số tuần × 7; ngày dự kiến đạt = ngày bắt đầu + số ngày; thâm hụt/ngày = tổng / số ngày (0 nếu số ngày = 0); thâm hụt/tuần = × 7; tốc độ = số kg / số tuần.
+  - Calo theo kế hoạch = TDEE − thâm hụt/ngày; **★ Mục tiêu mỗi ngày = max(calo theo kế hoạch, mức tối thiểu)**; mục tiêu tuần = ★ × 7.
+  - Thâm hụt áp dụng/ngày = max(0, TDEE − ★); số tuần nếu ăn đúng mục tiêu = tổng thâm hụt / (thâm hụt áp dụng × 7), hoặc "Không giảm được" khi thâm hụt áp dụng = 0; số tuần tối thiểu khuyến nghị = làm tròn lên (số kg / min(1, cân bắt đầu × 1%)).
+  - Protein (g) = g/kg × cân bắt đầu; chất béo (g) = ★ × % chất béo / 9; carb (g) = max(0, (★ − protein × 4 − chất béo × 9) / 4).
+  - **Đánh giá kế hoạch**, theo thứ tự, câu đầu tiên đúng: "Cân nặng mục tiêu phải nhỏ hơn cân nặng hiện tại" · "Calo theo kế hoạch thấp hơn mức an toàn → đã áp dụng <mức tối thiểu>; thời gian thực tế ≈ <số tuần> tuần" · "Thâm hụt > 1.000 kcal/ngày – quá nhanh, dễ mất cơ" · "Giảm > 1% cân nặng/tuần – hơi nhanh, nên kéo dài lên ≥ <số tuần tối thiểu> tuần" · "Kế hoạch hợp lý và an toàn".
+- Hồ sơ không có mục tiêu giảm (mục tiêu ≥ cân bắt đầu) vẫn dùng được: ★ = max(TDEE, mức tối thiểu), không có đường cân kế hoạch `[ASSUMPTION]`.
+- Mọi màn có mục tiêu ghi "Công cụ ước tính, không thay thế tư vấn y tế".
+- "Bắt đầu chặng mới từ lần cân gần nhất": đặt ngày bắt đầu và cân bắt đầu theo lần cân mới nhất, giữ các trường khác `[ASSUMPTION]`.
+
+#### FR-74: Thực phẩm
+Hộ có một danh sách **Thực phẩm** (thực phẩm và món ăn) dùng chung; Chủ hộ và Người ghi tạo, sửa, xoá; mọi Thành viên xem.
+- Mỗi Thực phẩm: tên, tên hiển thị ngắn, đơn vị (gợi ý: g, bát, bịch, chai, chén, cuốn, cái, cây, củ, gói, hộp, lon, ly, lá, lát, miếng, muỗng, muỗng canh, muỗng cà phê, mẹt, phần, quả, suất, trái, tép, tô, viên, xiên, đĩa, ổ; gõ được đơn vị khác), gram mỗi đơn vị (đơn vị "g" thì là 1), kcal, protein, carb, chất béo trên 100 g, nhóm (gợi ý: Dầu mỡ - Gia vị - Ăn vặt, Món ăn Việt, Rau củ, Sữa - Đồ uống, Thịt - Cá - Trứng, Tinh bột, Trái cây, Đậu - Hạt; gõ được nhóm khác), khẩu phần gợi ý (g), ⭐ hay ăn, thứ tự trong danh sách, cách mua (**Tự nấu – cần mua** hoặc **Mua sẵn – ăn ngoài**), ghi chú.
+- App tính kcal mỗi khẩu phần = kcal/100 g × khẩu phần / 100 (không lưu).
+- Tìm theo tên, lọc theo nhóm; ⭐ hay ăn lên đầu bộ chọn món.
+- Xoá mềm; món cũ dùng thực phẩm đã xoá vẫn hiện "(đã xoá)" và vẫn tính kcal; khôi phục trong 30 ngày.
+- Hộ mới bật module có danh sách trống; nạp bằng nhập Excel (FR-78) hoặc tạo tay. Không có bộ thực phẩm mặc định ở P1 `[ASSUMPTION]`.
+
+#### FR-75: Thực đơn và Hôm nay
+**Thực đơn** là các món theo người, ngày và **bữa** (Bữa sáng · Bữa trưa · Bữa phụ · Bữa tối; thứ tự trong ngày theo file Excel: sáng, trưa, phụ, tối).
+- Mỗi món: Thực phẩm, số lượng theo đơn vị của Thực phẩm (bước 0,5; đơn vị g thì số nguyên), cách nấu (ngắn, hiện cạnh tên món), ghi chú, trạng thái **Chưa đánh dấu · Đã ăn ✔ · Không ăn ✖**; món **phát sinh** (thêm ngoài kế hoạch, luôn là đã ăn).
+- Lượng của món: gram = số lượng × gram mỗi đơn vị; kcal, protein, carb, chất béo = giá trị trên 100 g × gram / 100.
+- **Kế hoạch** của một ngày = mọi món trừ món phát sinh; **thực tế** = mọi món trừ món Không ăn (đã ăn + chưa đánh dấu + phát sinh), như file Excel.
+- **Hôm nay** (tab đầu): xem hôm nay, ngày mai hoặc ngày bất kỳ; **Cả nhà** (món giống nhau trong cùng bữa gộp một dòng, ghi tổng lượng cần nấu và phần từng người) hoặc **từng người**.
+- Chạm một món: đánh dấu Đã ăn hoặc Không ăn (chạm lại để bỏ dấu), đổi lượng, đổi món, sửa cách nấu, ghi chú, xoá. Thêm món phát sinh vào hôm nay; thêm món vào thực đơn ngày bất kỳ cho một hoặc nhiều người cùng lúc; chép thực đơn một ngày (của một người hoặc cả nhà) sang ngày khác `[ASSUMPTION]`.
+- Mỗi người, mỗi ngày: kcal và protein thực tế so với ★ mục tiêu ngày và protein mục tiêu; **trạng thái ngày** như file Excel: Chưa có dữ liệu (thực tế = 0) · Vượt TDEE (thực tế > TDEE) · Vượt mục tiêu (thực tế > ★ × (1 + dung sai)) · Quá ít (thực tế < mức tối thiểu) · Đạt mục tiêu; và tuần kế hoạch đang chứa ngày đó (tuần 1 bắt đầu từ ngày bắt đầu kế hoạch): tổng thực tế từ đầu tuần so với mục tiêu tuần.
+- Ghi, sửa, đánh dấu chạy khi mất mạng; thay đổi hiện trên máy khác theo NFR-2.
+
+#### FR-76: Đi chợ
+Từ thực đơn, app lập danh sách đi chợ của cả nhà cho một khoảng bữa.
+- **Khoảng:** "Tối nay + Sáng·Trưa·Phụ mai" (mặc định) · "Tối nay + Sáng mai" · "Cả ngày hôm nay" · "Cả ngày mai" · "Cuối tuần (T7 + CN)" · "Tuỳ chọn" từ bữa X ngày A tới bữa Y ngày B; ngày gốc mặc định hôm nay, đổi được (như file Excel).
+- **Gộp:** mọi món chưa bị đánh dấu Không ăn trong khoảng, của mọi hồ sơ, gộp theo Thực phẩm; cộng số lượng; hiện theo đơn vị của Thực phẩm, kèm quy ra gram khi đơn vị khác g; dưới dòng ghi phần của từng người; nhóm theo nhóm Thực phẩm. Thực phẩm "Mua sẵn – ăn ngoài" nằm ở mục riêng **Mua sẵn / ăn ngoài** cuối danh sách `[ASSUMPTION — Q-NUT-3]`. Cách xem thứ hai **Theo bữa**: mỗi bữa trong khoảng, lượng nấu cho cả nhà và phần từng người.
+- **Đã mua:** Chủ hộ và Người ghi đánh dấu "Đã mua" từng dòng; dấu dùng chung cho cả Hộ theo khoảng bữa và hiện trên máy người khác trong ≤ 5 giây khi có mạng (NFR-2); "Bỏ hết dấu đã mua" cho khoảng đang xem; đổi lượng trong thực đơn thì dòng giữ dấu. Người xem và Người ghi tạm khoá thấy dấu, không đổi được `[ASSUMPTION]`.
+- **Gửi qua Zalo:** "Gửi danh sách" tạo chữ thường (tiêu đề khoảng, từng nhóm, từng dòng có ô ☐/☑ và lượng) và mở bảng chia sẻ của hệ thống (Android), Web Share API hoặc chép vào bộ nhớ tạm kèm thông báo "Đã chép, dán vào Zalo" (web); không dùng SDK Zalo. Định dạng chữ `[ASSUMPTION]`.
+
+#### FR-77: Cân nặng, thâm hụt và bảng 7 tuần
+Tab **Cá nhân** cho mỗi hồ sơ: mục tiêu (FR-73), cân nặng, thâm hụt calo và bảng theo tuần.
+- **Nhật ký cân:** ngày, cân nặng (kg, một số lẻ), ghi chú; mỗi lần cân hiện cân kế hoạch của ngày đó và chênh lệch ("đúng hoặc đi trước kế hoạch" khi chênh ≤ 0,2 kg, ngược lại "chậm hơn kế hoạch" `[ASSUMPTION]`). Chủ hộ và Người ghi thêm, sửa, xoá mọi lần cân; Người xem và Người ghi tạm khoá thêm, sửa, xoá lần cân của hồ sơ gắn với chính mình (Vuong chốt 13/12/2026, Q-NUT-2).
+- **Cân kế hoạch** ngày d = cân bắt đầu − min(max(0, d − ngày bắt đầu) × thâm hụt áp dụng/ngày, tổng thâm hụt) / 7.700 (đúng công thức nhật ký cân của file Excel).
+- **Biểu đồ:** cân thực tế (điểm) so với đường cân kế hoạch và đường cân mục tiêu, từ ngày bắt đầu tới ngày dự kiến đạt (hoặc tới lần cân mới nhất nếu muộn hơn); có "Xem dạng bảng".
+- **Thâm hụt:** mỗi ngày đã qua = TDEE − thực tế (chỉ ngày có dữ liệu); mỗi tuần và luỹ kế so với tổng thâm hụt cần; ước giảm (kg) = thâm hụt đạt / 7.700.
+- **Bảng 7 tuần** (tuần kế hoạch, bắt đầu từ ngày bắt đầu kế hoạch; xem được 7 tuần kế tiếp): mỗi tuần một hàng gồm khoảng ngày, kcal kế hoạch, kcal thực tế, còn dư hoặc vượt so với mục tiêu tuần, số ngày vượt mục tiêu (theo dung sai), thâm hụt đạt / cần, ước giảm (kg), luỹ kế thâm hụt đạt / cần, cân kế hoạch cuối tuần, cân trung bình thực tế trong tuần, protein trung bình/ngày; hàng cuối **Cả kế hoạch** ("Đủ thâm hụt" hoặc "Thiếu <n> kcal thâm hụt"). Cột cụ thể `[ASSUMPTION]`; mục tiêu tuần dùng ★ × 7 `[ASSUMPTION — Q-NUT-1]`.
+
+#### FR-78: Nhập file Excel Ăn uống
+Chủ hộ và Người ghi nhập file Excel kế hoạch ăn uống của gia đình để dùng ngay dữ liệu đang có (Vuong 13/12). Cấu trúc file ở `docs/nutrition-excel-format.md`.
+- App đọc file trên máy, không gửi file lên máy chủ; chỉ đọc các ô nhập tay: sheet Thực phẩm, sheet Thực đơn và sheet Hồ sơ (kể cả nhật ký cân) của từng người; mọi cột công thức được app tính lại.
+- **Không cố định tên người:** app tìm sheet người theo mẫu tên sheet ("Thực đơn <tên>", "Hồ sơ <tên>") và hỏi mỗi người trong file ứng với hồ sơ nào: một hồ sơ có sẵn, một hồ sơ mới gắn với một Thành viên, hoặc một hồ sơ mới không gắn ai; hồ sơ mới cần bước đồng ý của FR-73.
+- **Xem trước:** số Thực phẩm mới / đã có, số món theo người, số lần cân, các trường hồ sơ đọc được, từng dòng lỗi kèm lý do (món không có trong Thực phẩm, số lượng không đọc được, bữa lạ, ngày sai); không ghi gì tới khi xác nhận.
+- **Nhập lại không trùng:** mỗi dòng có định danh suy ra từ nội dung; dòng đã có thì giữ bản trong app; xem trước báo số dòng sẽ bỏ qua. Thực phẩm đã có mà số liệu trong file khác thì người nhập chọn "Cập nhật theo file" hoặc "Giữ bản trong app" (mặc định giữ) `[ASSUMPTION — Q-NUT-4]`.
+- **Hoàn tác một lần nhập:** xoá mềm mọi bản ghi lần nhập đó tạo ra (như FR-57); cập nhật đã ghi đè không hoàn tác `[ASSUMPTION]`.
+- Cần mạng. Không có xuất Excel cho Ăn uống ở P1 `[ASSUMPTION]`; file JSON xuất đầy đủ (FR-31) có dữ liệu Ăn uống.
+
+#### FR-79: Thực đơn từ AI qua MCP
+Thành viên nhờ AI của mình (Claude trên claude.ai, qua kết nối MCP của FR-58) gợi ý thực đơn 1–7 ngày cho một người theo mục tiêu của người đó; app xem trước rồi áp dụng.
+- App **không** gọi mô hình AI, không có API key (Vuong 13/12). AI dùng cùng kết nối, đồng ý và thu hồi của FR-58.
+- Chủ hộ bật "Cho AI đọc và đề xuất thực đơn" trong Cài đặt Ăn uống (mặc định tắt), cần cả "Cho phép kết nối AI trong Hộ" (FR-58) `[ASSUMPTION — Q-NUT-5]`.
+- AI đọc: danh sách Thực phẩm; hồ sơ và mục tiêu đã tính (FR-73) của mọi người; thực đơn trong một khoảng ≤ 31 ngày.
+- AI đề xuất thực đơn cho **một** hồ sơ, 1–7 ngày, từ hôm nay tới 30 ngày sau; mỗi món là một Thực phẩm có sẵn, số lượng, bữa, ngày (cách nấu, ghi chú tuỳ chọn); chế độ **Thêm vào** thực đơn đang có hoặc **Thay** các món chưa đánh dấu của những bữa được đề xuất.
+- Đề xuất chờ trong app như FR-60: thẻ trong danh sách đề xuất từ AI và dải trên tab Hôm nay; màn xem trước hiện từng ngày, từng bữa, kcal và protein của ngày so với mục tiêu (trạng thái ngày như FR-75), món sẽ bị thay; **Áp dụng** hoặc **Bỏ**. Chỉ Chủ hộ và Người ghi áp dụng; Người xem chỉ có công cụ đọc. Đề xuất hết hạn sau 7 ngày.
+- Giới hạn tần suất, số đề xuất chờ và nhật ký như FR-60; nhật ký không có tên món, lượng, kcal hay cân nặng.
+
+#### NFR riêng của Ăn uống
+- Tab Hôm nay và Cá nhân hiện trong ≤ 1 giây với 4 hồ sơ, 2 năm thực đơn (khoảng 35.000 món) và 500 Thực phẩm trên máy Android tầm trung `[ASSUMPTION]`.
+- Analytics, log, báo cáo lỗi, `audit_log` và thông báo không chứa tên Thực phẩm hay món, số lượng, kcal, protein, cân nặng, chiều cao, tuổi, giới tính, ghi chú hay tên hồ sơ (mở rộng NFR-8, AGENTS.md).
+- Mọi công thức của FR-73, FR-75, FR-77 có unit test khớp kết quả file Excel trên cùng dữ liệu, sai khác không quá đơn vị hiển thị (kcal và gram số nguyên, kg hai số lẻ).
+- Test tự động chỉ dùng file Excel giả (tên "Người A", "Người B", số liệu bịa); file thật của gia đình không bao giờ vào repo, log hay CI.
+
 ## 5. Mô hình kiếm tiền
 
 Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) chỉ áp dụng từ P3 (§9).
@@ -945,12 +1050,15 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | CR-8 | Dữ liệu của Thành viên trẻ em (FR-47): Lời mời cho Thành viên trẻ em cần đồng ý của cha mẹ/người giám hộ theo luật, có lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. `[ASSUMPTION: ngưỡng tuổi — Q12]` | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) Đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42). (2) Chỉ gửi tối thiểu cần thiết: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác), Mẫu giao dịch người nhắn được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại. Không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên. (3) Hợp đồng với nhà cung cấp cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý. (4) Nhà cung cấp AI được đưa vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6). (5) Lịch sử trò chuyện tự xoá sau 30 ngày. `[ASSUMPTION: thời hạn 30 ngày]` | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá được trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật dữ liệu, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store có yêu cầu tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
+| CR-12 | Dữ liệu sức khoẻ của module Ăn uống (§4.19): đồng ý riêng của Chủ hộ khi bật module và xác nhận đồng ý của người được lập hồ sơ (cha mẹ, người giám hộ với trẻ em), lưu bằng chứng (ai, lúc nào, phiên bản văn bản, hồ sơ nào); xoá hẳn được từng hồ sơ; không đưa vào Analytics, log, báo cáo lỗi; đoạn riêng trong chính sách bảo mật. `[ASSUMPTION: câu chữ, cần xác nhận pháp lý]` | Đồng ý và bằng chứng: P1, cùng Epic 21. Xác nhận pháp lý: trước beta công khai (P2) |
 
 Kết nối AI bên ngoài (FR-58): dữ liệu sổ trong phạm vi của Thành viên đi tới nhà cung cấp AI do chính người đó chọn và chịu điều khoản của nhà cung cấp đó. OurMoney yêu cầu đồng ý riêng trước khi tạo kết nối, chính sách bảo mật (CR-2) có đoạn riêng về MCP, và Thành viên thu hồi kết nối bất cứ lúc nào.
 
 Đám tiệc (§4.17): danh sách Khách mời là dữ liệu cá nhân của **người ngoài Hộ** (họ tên, quan hệ, Tiền mừng) do Hộ tự nhập cho việc riêng của gia đình. OurMoney chỉ lưu những trường ở FR-64 (không số điện thoại, địa chỉ, ngày sinh), không dùng chúng vào việc gì khác, không đưa vào Analytics, log hay báo cáo lỗi; chúng có trong file xuất (CR-3) và bị xoá cùng Đám tiệc (sau 30 ngày trong Thùng rác) hoặc cùng Hộ (FR-31). Chính sách bảo mật (CR-2) thêm một đoạn về dữ liệu Khách mời. `[ASSUMPTION: việc hộ gia đình tự ghi danh sách khách cho mục đích cá nhân không phát sinh nghĩa vụ xin đồng ý của từng Khách mời — cần người có chuyên môn pháp lý xác nhận cùng CR-6…CR-9]`
 
 Giá thị trường (FR-68): hàm trên máy chủ đọc bảng giá công khai của nơi bán vàng và ngân hàng; không gửi dữ liệu người dùng nào tới nguồn giá. Nhiều nguồn (trang SJC, PNJ, DOJI, Bảo Tín Minh Châu, Vietcombank) không công bố API hay điều khoản cho phép dùng lại dữ liệu; trước khi bật trên `prod`, chủ sản phẩm kiểm điều khoản của từng nguồn đã chọn và xin phép bằng văn bản khi điều khoản không rõ; nguồn có điều khoản ghi công (ví dụ ExchangeRate-API) được ghi công cạnh giá. Giá chỉ để tham khảo, app ghi rõ "Giá tham khảo, không phải giá giao dịch". Nguồn đã chọn (Vuong xác nhận 08/12, Q-GOLD-1): tỷ giá Vietcombank, ExchangeRate-API dự phòng; giá vàng SJC và một nơi bán dự phòng; nguồn chưa kiểm xong điều khoản hay chưa có phép thì không bật trên `prod`; giá nhập tay luôn dùng được.
+
+Ăn uống (§4.19): cân nặng, chiều cao, tuổi, giới tính, mức vận động và thực đơn là **dữ liệu sức khoẻ**, thuộc dữ liệu cá nhân nhạy cảm theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (trước đây Nghị định 13/2023). Theo quyết định của chủ sản phẩm (13/12/2026) cả Hộ thấy dữ liệu này, nên OurMoney: (1) chỉ bật module sau khi Chủ hộ đồng ý trên màn nêu rõ loại dữ liệu và việc cả Hộ thấy (FR-72); (2) chỉ lập hồ sơ cho một người sau xác nhận người đó đã đồng ý, hoặc cha mẹ, người giám hộ đã đồng ý với trẻ em (FR-73); (3) lưu bằng chứng của cả hai bước (CR-12); (4) không đưa dữ liệu này vào Analytics, log, báo cáo lỗi hay thông báo; (5) không gửi tới AI nào nếu Chủ hộ chưa bật riêng (FR-79), và khi gửi thì đi tới nhà cung cấp AI do chính Thành viên chọn, như FR-58; (6) xoá hẳn được từng hồ sơ, và xoá hẳn hồ sơ của người rời Hộ hoặc xoá tài khoản; (7) có trong file xuất (CR-3). Chính sách bảo mật (CR-2) thêm một đoạn về dữ liệu sức khoẻ. Câu chữ màn đồng ý và đoạn chính sách là `[ASSUMPTION]`; cần người có chuyên môn pháp lý xem trước khi mở cho người ngoài gia đình (beta công khai, P2).
 
 `[NOTE FOR PM]` Cần người có chuyên môn pháp lý xác nhận CR-6…CR-9 (thời điểm bắt buộc, có được miễn trừ cho cá nhân/khởi nghiệp không, ngưỡng tuổi trẻ em — Q12, vùng đặt dữ liệu — Q13) trước khi mở beta công khai. Mức phạt có thể tới 5% doanh thu.
 
@@ -961,6 +1069,7 @@ Giá thị trường (FR-68): hàm trên máy chủ đọc bảng giá công kha
 - Không giữ tiền, không chuyển tiền thật, không kết nối thanh toán — OurMoney chỉ ghi sổ. Quỹ (FR-13) cũng chỉ là sổ ghi cho tiền đang nằm ở nơi khác (quỹ nhóm MoMo, tiền mặt để riêng…).
 - Không đọc thông báo ngân hàng và không đồng bộ ngân hàng trong P1–P3 (để ở backlog, §9.4).
 - Không mã hoá đầu cuối, không có bản desktop native.
+- Ăn uống (§4.19) không phải app y tế: không chẩn đoán, không tư vấn dinh dưỡng chuyên môn, không đồng bộ thiết bị đeo hay Health Connect, không quét mã vạch hay ảnh món ăn, không có cơ sở dữ liệu thực phẩm tải sẵn ở P1; chỉ ước tính theo công thức của FR-73.
 - Trợ lý AI không tự ghi vào sổ khi chưa có xác nhận, không tư vấn tài chính hay đầu tư, không trả lời ngoài chủ đề ghi Giao dịch (§4.13). AI bên ngoài nối qua MCP (§4.16) cũng không ghi được vào sổ khi chưa có xác nhận; OurMoney không kiểm soát câu trả lời của AI đó.
 - Không lấy quảng cáo làm nguồn thu chính: không đánh đổi trải nghiệm ghi chép để tăng doanh thu quảng cáo (SM-C1).
 
@@ -971,7 +1080,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026), FR-61 (thông báo chung từ OurMoney, Epic 12 — quyết định của chủ sản phẩm, 08/12/2026; phần flash sale dùng được từ P3 khi có Gói trả phí), FR-62…FR-65 (Đám tiệc, Epic 15 sau Epic 14 — Vuong xác nhận 08/12; yêu cầu của chủ sản phẩm 08/12/2026 `[ASSUMPTION: thuộc P1]`), FR-66…FR-68 (vàng và giá thị trường, Epic 16 sau Epic 15; yêu cầu của chủ sản phẩm 08/12/2026 `[ASSUMPTION: thuộc P1]`); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026), FR-61 (thông báo chung từ OurMoney, Epic 12 — quyết định của chủ sản phẩm, 08/12/2026; phần flash sale dùng được từ P3 khi có Gói trả phí), FR-62…FR-65 (Đám tiệc, Epic 15 sau Epic 14 — Vuong xác nhận 08/12; yêu cầu của chủ sản phẩm 08/12/2026 `[ASSUMPTION: thuộc P1]`), FR-66…FR-68 (vàng và giá thị trường, Epic 16 sau Epic 15; yêu cầu của chủ sản phẩm 08/12/2026 `[ASSUMPTION: thuộc P1]`), FR-72…FR-79 (Ăn uống, Epic 21–23 ngay sau Epic 16, trước Story 9.5 và Epic 20 — Vuong quyết định 13/12/2026, để gia đình bỏ file Excel ăn uống ngay ở P1); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10, CR-12 (đồng ý và bằng chứng). Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
 - **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 đã chốt theo năm tầng, không cắt phạm vi (Q14).
 - **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
 - **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.
@@ -1087,6 +1196,13 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - ~~**Q-GOLD-2.**~~ Đã giải (08/12/2026, Vuong xác nhận): định giá vàng theo giá **mua vào** của nơi bán (FR-67).
 - ~~**Q-GOLD-3.**~~ Đã giải (08/12/2026, Vuong xác nhận): biểu đồ tài sản ròng định giá vàng ở mọi điểm theo giá hôm nay, không lưu lịch sử giá (FR-67).
 - ~~**Q-GOLD-4.**~~ Đã giải (08/12/2026, Vuong xác nhận, đổi so với đề xuất): **có Quỹ riêng bằng vàng** — Chủ hộ và Người ghi tạo Quỹ riêng bằng một Loại vàng của Hộ hoặc một Loại vàng riêng do chính mình tạo (bổ sung cùng ngày: mọi Thành viên tạo được Loại vàng cho Quỹ riêng của mình); riêng tư theo FR-13 không ngoại lệ; Tài khoản vàng vẫn thuộc sổ chung; Loại vàng của Hộ chỉ Chủ hộ tạo, sửa (FR-66).
+- **Q-NUT-1.** Mục tiêu tuần ở Hôm nay và bảng 7 tuần dùng ★ × 7 (mục tiêu ngày đã áp mức tối thiểu); file Excel có cột "Tối đa / tuần" = (TDEE − thâm hụt/ngày) × 7, chưa áp mức tối thiểu. Hai số chỉ khác khi mức tối thiểu bị chạm. Tạm dùng ★ × 7 `[ASSUMPTION]`.
+- ~~**Q-NUT-2.**~~ Đã giải (Vuong chốt 13/12/2026, ngược với đề xuất tạm): Người xem (và Người ghi tạm khoá `[ASSUMPTION]`) tự đánh dấu, đổi lượng món của mình, thêm món phát sinh cho mình và ghi cân của mình, chỉ trên hồ sơ gắn với chính họ; không sửa thực đơn người khác, hồ sơ và mục tiêu (kể cả của mình `[ASSUMPTION]`), Thực phẩm, dấu "Đã mua" `[ASSUMPTION]`, không áp dụng đề xuất AI (FR-72).
+- **Q-NUT-3.** Thực phẩm có "Đi chợ?" = Không (Mua sẵn – ăn ngoài) hiện ở mục riêng cuối danh sách đi chợ như file Excel (tạm), hay bỏ hẳn khỏi danh sách? `[ASSUMPTION]`
+- **Q-NUT-4.** Nhập lại file Excel: dòng thực đơn đã có giữ bản trong app (tạm), hay lấy bản trong file khi bản trong app chưa sửa từ lần nhập trước? Thực phẩm khác số liệu: mặc định giữ bản trong app `[ASSUMPTION]`.
+- **Q-NUT-5.** AI đọc dữ liệu Ăn uống của cả nhà: cần công tắc riêng của Chủ hộ (tạm, mặc định tắt), hay chỉ cần kết nối AI của Hộ? `[ASSUMPTION]`
+- ~~**Q-NUT-6.**~~ Đã giải (Vuong chốt 13/12/2026, như đề xuất): người rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản thì hồ sơ gắn với họ cùng thực đơn và nhật ký cân bị xoá hẳn (FR-72).
+- **Q-NUT-7.** Câu chữ màn đồng ý dữ liệu sức khoẻ, đoạn chính sách bảo mật, và việc có cần đồng ý riêng của từng người lớn (không chỉ xác nhận của người lập hồ sơ) — cần xác nhận pháp lý trước beta công khai `[ASSUMPTION]`.
 
 ## 13. Danh sách giả định
 
@@ -1178,6 +1294,19 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-66 — Không bật Chuyển khoản tính như Chi; không tính lãi/lỗ khi bán. Quỹ riêng bằng vàng: không làm Quỹ nhận mặc định; không có Quỹ chung bằng vàng. Loại vàng riêng: không Tự áp dụng giá thị trường; không xoá được, mất cùng vùng riêng; Quỹ có Loại vàng riêng chỉ chuyển ra tới Quỹ riêng của chính mình. (Đã xác nhận, không còn là giả định — Vuong 08/12: Tài khoản vàng ở sổ chung, có Quỹ riêng bằng vàng, Loại vàng của Hộ chỉ Chủ hộ tạo, mọi Thành viên tạo được Loại vàng riêng cho Quỹ riêng của mình (Q-GOLD-4); "khoản riêng" là một dòng tài sản riêng; đơn vị nhỏ và đơn vị không đổi sau khi tạo.)
 - FR-68 — Tỷ giá theo giá mua chuyển khoản của Vietcombank; NFR ≤ 2 giờ. (Đã xác nhận, Vuong 08/12: giá mua vào cho vàng (Q-GOLD-2), biểu đồ theo giá hôm nay (Q-GOLD-3), mỗi giờ 07:00–22:00, tự áp dụng mặc định tắt, ngưỡng 24/72 giờ và 15%/5%.)
 - §9.1 — vàng thuộc P1, Epic 16 sau Epic 15. (§7 nguồn giá đã xác nhận, Q-GOLD-1, Vuong 08/12.)
+
+**Ăn uống**
+- FR-72 — Lối vào ở hub và thẻ Trang chủ, không thêm ô thanh dưới; Người ghi tạm khoá tự ghi như Người xem; Người xem không sửa mục tiêu của mình, không đánh dấu "Đã mua", xoá được món phát sinh của mình (Q-NUT-2 đã chốt phần còn lại); câu chữ màn đồng ý (Q-NUT-7).
+- FR-73 — Tối đa 10 hồ sơ mỗi Hộ, một hồ sơ mỗi Thành viên; ngưỡng BMI theo file Excel; hồ sơ không giảm cân dùng max(TDEE, mức tối thiểu); "Bắt đầu chặng mới"; thông báo một lần cho người được gắn hồ sơ.
+- FR-74 — Không có bộ Thực phẩm mặc định.
+- FR-75 — Chép thực đơn một ngày.
+- FR-76 — Mục "Mua sẵn / ăn ngoài" (Q-NUT-3); định dạng chữ gửi qua Zalo.
+- FR-77 — Ngưỡng 0,2 kg; các cột của bảng 7 tuần; mục tiêu tuần = ★ × 7 (Q-NUT-1).
+- FR-78 — Nhập lại giữ bản trong app, thực phẩm khác số liệu mặc định giữ (Q-NUT-4); hoàn tác không gỡ cập nhật; không xuất Excel ở P1.
+- FR-79 — Công tắc AI riêng của module (Q-NUT-5).
+- NFR riêng — ngưỡng 1 giây với 2 năm thực đơn.
+- §7, CR-12 — câu chữ đồng ý và chính sách; cần xác nhận pháp lý.
+- §9.1 — Ăn uống thuộc P1, Epic 21–23 chạy ngay sau Epic 16, trước Story 9.5 và Epic 20 (Vuong 13/12).
 
 **NFR, pháp lý**
 - NFR-2, NFR-5, NFR-9, NFR-10, NFR-11 — các ngưỡng định lượng.

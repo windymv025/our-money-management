@@ -9,6 +9,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
@@ -290,6 +291,7 @@ CategoryBreakdown categoryBreakdown(
   required CategoryKind kind,
   required bool subcategories,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   final tops = <String, _Top>{};
   for (final transaction in snapshot.transactions) {
@@ -307,6 +309,7 @@ CategoryBreakdown categoryBreakdown(
           snapshot,
           mainCurrency,
           excludeAdjustments: excludeAdjustments,
+          eventScope: eventScope,
         );
         if (share == null) continue;
         tops.putIfAbsent(accountId, () => _Top(isAccount: true))
@@ -328,6 +331,7 @@ CategoryBreakdown categoryBreakdown(
       snapshot,
       mainCurrency,
       excludeAdjustments: excludeAdjustments,
+      eventScope: eventScope,
     );
     if (share == null) continue;
     final amount = kind == CategoryKind.income ? share.income : share.expense;

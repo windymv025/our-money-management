@@ -12,8 +12,9 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
-/// DESIGN `summary-strip`: the totals of a range in one band on
-/// `surface-container-low`, at least [SummaryStripTokens.minHeight] tall:
+/// DESIGN `summary-strip`: the totals of a range in one white card
+/// (`surface-container-lowest`, `rounded.lg`), at least
+/// [SummaryStripTokens.minHeight] tall:
 /// three cells, Thu · Chi · Còn lại (a label in `label-md`, the figure in
 /// `currency-body`), and under it the [ScopeNote]. It never repeats the dates
 /// of the range: the period selector above it shows them.
@@ -182,8 +183,10 @@ class SummaryStrip extends StatelessWidget {
     ];
     final body = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        border: Border.all(color: colors.outlineVariant),
+        boxShadow: context.appElevation.level1,
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(

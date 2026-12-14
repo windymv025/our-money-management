@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/gold_type_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
@@ -9,6 +10,9 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -1151,6 +1155,178 @@ void ledgerWriterContract(
       expect(await h.serverDoc('day_notes/${bad.id}'), isNull);
     });
 
+    define('writes an event and a guest in the shared book: create, update '
+        'keeping unknown fields, delete and restore as one document each '
+        '(Story 15.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final e = event('ev-1', budget: vnd(5000000));
+      final g = eventGuest('guest-1', eventId: e.id, gift: vnd(1000000));
+      final created = await _write(h, clock, [
+        LedgerOperation(EventChange.create(e)),
+      ]);
+      await _write(h, clock, [LedgerOperation(EventGuestChange.create(g))]);
+      var doc = await _doc(h, 'events/${e.id}');
+      expect(doc['name'], 'Đám cưới An');
+      expect(doc['event_type'], 'wedding');
+      expect(doc['starts_on'], '2026-12-20');
+      expect(doc['budget_amount'], 5000000);
+      expect(doc['currency'], 'VND');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      expect(doc.containsKey('kind'), isFalse);
+      _expectStamped(doc, h, created.single, WriteOp.create);
+      var guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['event_id'], e.id);
+      expect(guestDoc['gift_amount'], 1000000);
+      expect(guestDoc['created_by'], h.uid);
+      // Shared book only.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/events/${e.id}'),
+        isNull,
+      );
+      expect(
+        await h.serverDoc('private/${h.membershipId}/event_guests/${g.id}'),
+        isNull,
+      );
+
+      // A field a later version wrote stays through an update.
+      await h.patchServerDoc('events/${e.id}', {'later_field': 'x'});
+      final edited = e.copyWith(name: 'Đổi tên', budget: null);
+      final updated = await _write(h, clock, [
+        LedgerOperation(EventChange.update(before: e, after: edited)),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['name'], 'Đổi tên');
+      expect(doc['budget_amount'], isNull);
+      expect(doc['later_field'], 'x');
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, updated.single, WriteOp.update);
+
+      // Delete and restore touch the event only.
+      final guestBefore = await _doc(h, 'event_guests/${g.id}');
+      final deleted = await _write(h, clock, [
+        LedgerOperation(EventChange.delete(edited)),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['name'], 'Đổi tên');
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+      expect(await _doc(h, 'event_guests/${g.id}'), guestBefore);
+
+      final restored = await _write(h, clock, [
+        LedgerOperation(
+          EventChange.restore(
+            edited.copyWith(deletedAt: deleted.single.editedAt),
+          ),
+        ),
+      ]);
+      doc = await _doc(h, 'events/${e.id}');
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, restored.single, WriteOp.restore);
+
+      // The guest: update, delete, restore.
+      final guestEdited = g.copyWith(companions: 4);
+      await _write(h, clock, [
+        LedgerOperation(EventGuestChange.update(before: g, after: guestEdited)),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['companions'], 4);
+      final guestDeleted = await _write(h, clock, [
+        LedgerOperation(EventGuestChange.delete(guestEdited)),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['deleted_at'], guestDeleted.single.editedAt);
+      await _write(h, clock, [
+        LedgerOperation(
+          EventGuestChange.restore(
+            guestEdited.copyWith(deletedAt: guestDeleted.single.editedAt),
+          ),
+        ),
+      ]);
+      guestDoc = await _doc(h, 'event_guests/${g.id}');
+      expect(guestDoc['deleted_at'], isNull);
+    });
+
+    define('refuses an invalid event or guest (Story 15.1)', () async {
+      final h = await create();
+      final badEvent = event('ev-bad', name: '   ');
+      final badGuest = eventGuest('guest-bad', companions: 100);
+      for (final change in [
+        EventChange.create(badEvent),
+        EventGuestChange.create(badGuest),
+      ]) {
+        expect((await h.writer.write([LedgerOperation(change)])).isErr, isTrue);
+      }
+      expect(await h.serverDoc('events/${badEvent.id}'), isNull);
+      expect(await h.serverDoc('event_guests/${badGuest.id}'), isNull);
+    });
+
+    define(
+      'stores event_id on an income or expense in the shared book and '
+      'in a private fund, and keeps it through an edit (Story 15.1)',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, account('A'));
+        await _addAccount(h, clock, _privateFund(h, 'F'));
+        final sharedId = newId();
+        final shared = expense(sharedId, amount: vnd(5000), eventId: 'ev-1');
+        await _write(h, clock, [_create(shared)]);
+        var doc = await _doc(h, 'transactions/$sharedId');
+        expect(doc['event_id'], 'ev-1');
+        await _write(h, clock, [_update(shared, shared.copyWith(note: 'đổi'))]);
+        doc = await _doc(h, 'transactions/$sharedId');
+        expect(doc['note'], 'đổi');
+        expect(doc['event_id'], 'ev-1');
+
+        final fundId = newId();
+        await _write(h, clock, [
+          _create(
+            income(
+              fundId,
+              amount: vnd(9000),
+              account: owned('F'),
+              eventId: 'ev-1',
+            ),
+          ),
+        ]);
+        final zoneDoc = await _doc(
+          h,
+          'private/${h.membershipId}/transactions/$fundId',
+        );
+        expect(zoneDoc['event_id'], 'ev-1');
+        expect(await h.serverDoc('transactions/$fundId'), isNull);
+      },
+    );
+
+    define('refuses an event_id on a fee (Story 15.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final id = newId();
+      final result = await h.writer.write([
+        LedgerOperation(
+          TransactionChange.create(transfer(id, amount: vnd(1000))),
+          companions: [
+            TransactionChange.create(
+              expense(
+                companionId(id, 'fee'),
+                amount: vnd(10),
+                account: owned('A'),
+                feeOf: id,
+                origin: TransactionOrigin.fee,
+                eventId: 'ev-1',
+              ),
+            ),
+          ],
+        ),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(await h.serverDoc('transactions/$id'), isNull);
+    });
+
     define('writes receipt photos with the transaction in its zone, then '
         'marks one uploaded and removes one (Story 11.4)', () async {
       final h = await create();
@@ -1451,6 +1627,312 @@ void ledgerWriterContract(
       );
       expect((await _doc(h, zonePath))['moved'], isTrue);
     });
+
+    define('records a gold income at the stored price (Story 16.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      // A Household gold type, as the owner saved it.
+      await h.patchServerDoc(
+        'currencies/$code',
+        goldTypeCreateMap(
+          const GoldType(
+            code: code,
+            label: 'SJC',
+            unit: GoldUnit.chi,
+            fxToMain: '7000000',
+            visibility: GoldTypeVisibility.shared(),
+          ),
+          serverUpdatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final batches = await _write(h, clock, [
+        _create(
+          income(id, amount: const Money(1250, code), fxToMain: '7000000'),
+        ),
+      ]);
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['amount'], 1250);
+      expect(doc['currency'], code);
+      expect(doc['fx_to_main'], '7000000');
+      _expectStamped(doc, h, batches.single, WriteOp.create);
+    });
+
+    define('writes a private gold type in the private zone only '
+        '(Story 16.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      final type = GoldType(
+        code: code,
+        label: 'Vàng riêng',
+        unit: GoldUnit.gram,
+        fxToMain: '2000000',
+        visibility: GoldTypeVisibility.private(h.membershipId),
+      );
+      final created = await _write(h, clock, [
+        LedgerOperation(PrivateGoldTypeChange.create(type)),
+      ]);
+      expect(await created.single.confirmed, const Ok<void, Failure>(null));
+      final path = 'private/${h.membershipId}/currencies/$code';
+      final doc = await _doc(h, path);
+      expect(doc['kind'], 'gold');
+      expect(doc['unit'], 'gram');
+      expect(doc['label'], 'Vàng riêng');
+      expect(doc['fx_to_main'], '2000000');
+      expect(doc['rate_source'], 'manual');
+      expect(await h.serverDoc('currencies/$code'), isNull);
+
+      final edited = type.copyWith(label: 'Đổi tên', fxToMain: '2100000');
+      final updated = await _write(h, clock, [
+        LedgerOperation(
+          PrivateGoldTypeChange.update(before: type, after: edited),
+        ),
+      ]);
+      expect(await updated.single.confirmed, const Ok<void, Failure>(null));
+      final after = await _doc(h, path);
+      expect(after['label'], 'Đổi tên');
+      expect(after['fx_to_main'], '2100000');
+      expect(after['unit'], 'gram');
+    });
+
+    define('refuses a private gold type of another member or a bad one '
+        '(Story 16.1)', () async {
+      final h = await create();
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ad';
+      GoldType make({
+        String? membership,
+        String label = 'Riêng',
+        String price = '2000000',
+        GoldUnit unit = GoldUnit.gram,
+      }) => GoldType(
+        code: code,
+        label: label,
+        unit: unit,
+        fxToMain: price,
+        visibility: GoldTypeVisibility.private(membership ?? h.membershipId),
+      );
+      Future<Result<List<LedgerBatch>, Failure>> create0(GoldType type) =>
+          h.writer.write([LedgerOperation(PrivateGoldTypeChange.create(type))]);
+      expect(
+        await create0(make(membership: h.otherMembershipId)),
+        const Err<List<LedgerBatch>, Failure>(PermissionDeniedFailure()),
+      );
+      for (final bad in [
+        make(label: ''),
+        make(label: 'x' * 41),
+        make(price: '0'),
+        make(price: '1,5'),
+        make(unit: GoldUnit.chi),
+      ]) {
+        expect(
+          await create0(bad),
+          const Err<List<LedgerBatch>, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(
+        await h.serverDoc('private/${h.membershipId}/currencies/$code'),
+        isNull,
+      );
+    });
+
+    define('writes a private gold fund and a gold expense in the private '
+        'zone only (Story 16.2)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      await _writeOwnGoldType(h, clock, code);
+      final fund = account(
+        'G',
+        type: AccountType.fund,
+        initialBalance: const Money(300, code),
+        visibility: AccountVisibility.private(h.membershipId),
+      );
+      await _addAccount(h, clock, fund);
+      final stored = await _doc(h, 'private/${h.membershipId}/accounts/G');
+      expect(stored['type'], 'fund');
+      expect(stored['currency'], code);
+      expect(stored['initial_balance'], 300);
+      expect(await h.serverDoc('accounts/G'), isNull);
+
+      final id = newId();
+      final batch = (await _write(h, clock, [
+        _create(
+          expense(
+            id,
+            amount: const Money(50, code),
+            account: owned('G'),
+            fxToMain: '2000000',
+            createdBy: h.uid,
+          ),
+        ),
+      ])).single;
+      final doc = await _doc(h, 'private/${h.membershipId}/transactions/$id');
+      expect(doc['currency'], code);
+      expect(doc['amount'], 50);
+      expect(doc['fx_to_main'], '2000000');
+      _expectStamped(doc, h, batch, WriteOp.create);
+      expect(await h.serverDoc('transactions/$id'), isNull);
+    });
+
+    define('a transfer from a shared account into an own private gold fund '
+        'carries the pf: alias; the gold side lives in the private zone '
+        '(Story 16.2)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      await _writeOwnGoldType(h, clock, code);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(
+        h,
+        clock,
+        account(
+          'G',
+          type: AccountType.fund,
+          initialBalance: const Money(0, code),
+          visibility: AccountVisibility.private(h.membershipId),
+        ),
+      );
+      final id = newId();
+      final batch = (await _write(h, clock, [
+        _create(
+          transfer(
+            id,
+            amount: vnd(4000000),
+            from: owned('A'),
+            to: owned('G'),
+            toAmount: const Money(200, code),
+            toFxToMain: '2000000',
+            createdBy: h.uid,
+          ),
+        ),
+      ])).single;
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['account_id'], 'A');
+      expect(doc['to_account_id'], 'pf:${h.membershipId}');
+      expect(doc['currency'], 'VND');
+      _expectStamped(doc, h, batch, WriteOp.create);
+      // Nothing of the private gold type, the fund or the quantity in the
+      // shared document, in any field.
+      expect(doc['to_amount'], isNull);
+      expect(doc['to_currency'], isNull);
+      expect(doc['to_fx_to_main'], isNull);
+      for (final value in doc.values) {
+        expect('$value', isNot(contains(code)));
+      }
+      final side = await _doc(
+        h,
+        'private/${h.membershipId}/transfer_sides/$id',
+      );
+      expect(side['side'], 'dest');
+      expect(side['fund_id'], 'G');
+      expect(side['to_amount'], 200);
+      expect(side['to_currency'], code);
+      expect(side['to_fx_to_main'], '2000000');
+      _expectStamped(side, h, batch, WriteOp.create);
+    });
+
+    define('editing a transfer into a private gold fund updates the side '
+        'only; an edit that drops the gold clears it (Story 16.2)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      await _writeOwnGoldType(h, clock, code);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(
+        h,
+        clock,
+        account(
+          'G',
+          type: AccountType.fund,
+          initialBalance: const Money(0, code),
+          visibility: AccountVisibility.private(h.membershipId),
+        ),
+      );
+      final id = newId();
+      final created = (await _write(h, clock, [
+        _create(
+          transfer(
+            id,
+            amount: vnd(4000000),
+            from: owned('A'),
+            to: owned('G'),
+            toAmount: const Money(200, code),
+            toFxToMain: '2000000',
+            createdBy: h.uid,
+          ),
+        ),
+      ])).single;
+      final before =
+          (created.changes.single as TransactionChange).after as Transfer;
+
+      final edited = before.copyWith(
+        toAmount: const Money(250, code),
+        toFxToMain: '1600000',
+      );
+      await _write(h, clock, [_update(before, edited)]);
+      final side = await _doc(
+        h,
+        'private/${h.membershipId}/transfer_sides/$id',
+      );
+      expect(side['to_amount'], 250);
+      expect(side['to_currency'], code);
+      expect(side['to_fx_to_main'], '1600000');
+      final shared = await _doc(h, 'transactions/$id');
+      expect(shared['to_amount'], isNull);
+      expect(shared['to_currency'], isNull);
+      expect(shared['to_fx_to_main'], isNull);
+      expect(shared['to_account_id'], 'pf:${h.membershipId}');
+
+      final plain = edited.copyWith(toAmount: null, toFxToMain: null);
+      await _write(h, clock, [_update(edited, plain)]);
+      final cleared = await _doc(
+        h,
+        'private/${h.membershipId}/transfer_sides/$id',
+      );
+      expect(cleared['to_amount'], isNull);
+      expect(cleared['to_currency'], isNull);
+      expect(cleared['to_fx_to_main'], isNull);
+      expect(cleared['fund_id'], 'G');
+      expect((await _doc(h, 'transactions/$id'))['to_amount'], isNull);
+    });
+
+    define('a private gold fund is never the source of a shared-ledger '
+        'transfer (Story 16.2)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      const code = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      await _writeOwnGoldType(h, clock, code);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(
+        h,
+        clock,
+        account(
+          'G',
+          type: AccountType.fund,
+          initialBalance: const Money(300, code),
+          visibility: AccountVisibility.private(h.membershipId),
+        ),
+      );
+      final id = newId();
+      clock.tick();
+      final result = await h.writer.write([
+        _create(
+          transfer(
+            id,
+            amount: const Money(100, code),
+            from: owned('G'),
+            to: AccountRef.privateFundOf(h.otherMembershipId),
+            toAmount: vnd(2000000),
+            createdBy: h.uid,
+          ),
+        ),
+      ]);
+      expect(result, isA<Err<List<LedgerBatch>, Failure>>());
+      expect(await h.serverDoc('transactions/$id'), isNull);
+    });
   });
 }
 
@@ -1482,6 +1964,22 @@ LedgerOperation _create(Transaction transaction) =>
 
 LedgerOperation _update(Transaction before, Transaction after) =>
     LedgerOperation(TransactionChange.update(before: before, after: after));
+
+/// Writes a private gold type of the writer with the code [code].
+Future<void> _writeOwnGoldType(
+  LedgerWriterHarness h,
+  _Clock clock,
+  String code,
+) async {
+  final type = GoldType(
+    code: code,
+    label: 'Vàng riêng',
+    unit: GoldUnit.gram,
+    fxToMain: '2000000',
+    visibility: GoldTypeVisibility.private(h.membershipId),
+  );
+  await _write(h, clock, [LedgerOperation(PrivateGoldTypeChange.create(type))]);
+}
 
 Account _privateFund(LedgerWriterHarness h, String id) => account(
   id,

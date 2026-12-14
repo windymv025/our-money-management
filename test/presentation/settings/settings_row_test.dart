@@ -52,17 +52,17 @@ void main() {
     expect(parsePx(row['minHeight']), settingsRowMinHeight);
     expect(row['minHeight'], '56px');
     expect(parsePx(row['leadingIconSize']), settingsRowIconSize);
-    expect(row['padding'], '{spacing.space-sm} {spacing.space-md}');
+    expect(row['padding'], '{spacing.space-sm-md} {spacing.space-md}');
     expect(row['leadingIconColor'], '{colors.on-surface-variant}');
-    expect(row['titleTypography'], '{typography.body-lg}');
+    expect(row['titleTypography'], '{typography.label-lg}');
     expect(row['titleColor'], '{colors.on-surface}');
     expect(row['valueTypography'], '{typography.body-md}');
     expect(row['valueColor'], '{colors.on-surface-variant}');
     expect(row['trailingIcon'], 'chevron_right');
-    expect(row['groupHeaderTypography'], '{typography.label-lg}');
-    expect(row['groupHeaderColor'], '{colors.primary}');
-    expect(row['groupGap'], '{spacing.space-md}');
-    expect(row['divider'], 'none');
+    expect(row['groupHeaderTypography'], '{typography.group-title}');
+    expect(row['groupHeaderColor'], '{colors.group-title}');
+    expect(row['groupGap'], '{spacing.space-lg}');
+    expect(row['divider'], '{colors.outline-variant}');
   });
 
   testWidgets('a row opens something: name over value, a chevron, one '
@@ -84,13 +84,13 @@ void main() {
       greaterThanOrEqualTo(settingsRowMinHeight),
     );
     expect(find.byIcon(Symbols.chevron_right_rounded), findsOneWidget);
-    // The value is on its own line under the name.
+    // The value ends the line of the name.
     expect(
-      tester.getTopLeft(find.text('Tiếng Việt')).dy,
-      greaterThan(tester.getBottomLeft(find.text('Ngôn ngữ')).dy - 1),
+      tester.getTopLeft(find.text('Tiếng Việt')).dx,
+      greaterThan(tester.getTopRight(find.text('Ngôn ngữ')).dx),
     );
     final style = tester.widget<Text>(find.text('Ngôn ngữ')).style!;
-    expect(style.fontSize, AppTypography.bodyLg.fontSize);
+    expect(style.fontSize, AppTypography.labelLg.fontSize);
     final valueStyle = tester.widget<Text>(find.text('Tiếng Việt')).style!;
     expect(valueStyle.fontSize, AppTypography.bodyMd.fontSize);
     final node = tester.getSemantics(row);
@@ -166,12 +166,45 @@ void main() {
     );
   });
 
-  testWidgets('a group heading is label-lg in primary', (tester) async {
-    await _pump(tester, const SettingsGroupHeading('Hiển thị'));
+  testWidgets('a group title is a heading outside the card, never primary', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const SettingsGroup(
+        title: 'Hiển thị',
+        rows: [SettingsRow(label: 'Ngôn ngữ', value: 'Tiếng Việt')],
+      ),
+    );
     final text = tester.widget<Text>(find.text('Hiển thị'));
     final colors = buildAppTheme(Brightness.light).extension<AppColors>()!;
-    expect(text.style?.color, colors.primary);
-    expect(text.style?.fontSize, AppTypography.labelLg.fontSize);
+    expect(text.style?.color, colors.groupTitle);
+    expect(text.style?.color, isNot(colors.primary));
+    expect(text.style?.fontSize, AppTypography.groupTitle.fontSize);
+    expect(
+      tester.getSemantics(find.text('Hiển thị')),
+      matchesSemantics(label: 'Hiển thị', isHeader: true),
+    );
+    // The title sits above the card, the row inside it.
+    expect(
+      tester.getBottomLeft(find.text('Hiển thị')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('Ngôn ngữ')).dy),
+    );
+  });
+
+  testWidgets('the value is at the end of the name line, and under it from '
+      '130%', (tester) async {
+    const row = SettingsRow(label: 'Ngôn ngữ', value: 'Tiếng Việt');
+    await _pump(tester, row);
+    expect(
+      tester.getTopLeft(find.text('Tiếng Việt')).dy,
+      tester.getTopLeft(find.text('Ngôn ngữ')).dy,
+    );
+    await _pump(tester, row, textScale: 1.3);
+    expect(
+      tester.getTopLeft(find.text('Tiếng Việt')).dy,
+      greaterThan(tester.getTopLeft(find.text('Ngôn ngữ')).dy),
+    );
   });
 
   group('showSettingsChoice', () {

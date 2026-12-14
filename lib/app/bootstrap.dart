@@ -16,14 +16,18 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
+import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
+import 'package:our_money/data/firestore/firestore_gold_type_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
+import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -39,6 +43,7 @@ import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
@@ -204,6 +209,7 @@ void bootstrap(
   HouseholdRepository? households,
   HouseholdSettingsRepository? householdSettings,
   CurrencyRatesRepository? currencyRates,
+  GoldTypeRepository? goldTypes,
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
   LedgerBackend? ledger,
@@ -302,9 +308,24 @@ void bootstrap(
               householdSettings ??
                   FirestoreHouseholdSettingsRepository(reporter: errorReporter),
             ),
+            aiConnectionsRepositoryProvider.overrideWithValue(
+              FirestoreAiConnectionsRepository(
+                reporter: errorReporter,
+                connectivity: connectivityService,
+              ),
+            ),
+            proposalRepositoryProvider.overrideWithValue(
+              FirestoreProposalRepository(reporter: errorReporter),
+            ),
             currencyRatesRepositoryProvider.overrideWithValue(
               currencyRates ??
                   FirestoreCurrencyRatesRepository(reporter: errorReporter),
+            ),
+            goldTypeRepositoryProvider.overrideWithValue(
+              goldTypes ?? FirestoreGoldTypeRepository(reporter: errorReporter),
+            ),
+            marketPricesRepositoryProvider.overrideWithValue(
+              FirestoreMarketPricesRepository(),
             ),
             membersRepositoryProvider.overrideWithValue(
               members ??

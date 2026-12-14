@@ -7,6 +7,8 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart' show LedgerSnapshot;
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -24,13 +26,26 @@ final class ImportBatchSummary {
     required this.firstDay,
     required this.lastDay,
     required this.importedAt,
+    this.guestCount = 0,
+    this.eventId,
   });
 
   /// The `import_batch_id` of its transactions.
   final String batchId;
 
-  /// How many of its transactions are not deleted: what undoing it deletes.
+  /// How many of its records (transactions and guests of an event) are not
+  /// deleted: what undoing it deletes.
   final int liveCount;
+
+  /// How many of the live records are guests of an event (Story 15.6).
+  final int guestCount;
+
+  /// The event the batch was imported into (Story 15.6), or `null` for an
+  /// import of the ledger.
+  final String? eventId;
+
+  /// How many of the live records are transactions.
+  int get transactionCount => liveCount - guestCount;
 
   /// The earliest `occurred_on` among its live transactions.
   final CalendarDay firstDay;
@@ -48,46 +63,88 @@ final class ImportBatchSummary {
       other.liveCount == liveCount &&
       other.firstDay == firstDay &&
       other.lastDay == lastDay &&
-      other.importedAt == importedAt;
+      other.importedAt == importedAt &&
+      other.guestCount == guestCount &&
+      other.eventId == eventId;
 
   @override
-  int get hashCode =>
-      Object.hash(batchId, liveCount, firstDay, lastDay, importedAt);
+  int get hashCode => Object.hash(
+    batchId,
+    liveCount,
+    firstDay,
+    lastDay,
+    importedAt,
+    guestCount,
+    eventId,
+  );
 
   @override
   String toString() => 'ImportBatchSummary($batchId, $liveCount)';
 }
 
-/// The imports that still have live transactions, the newest first.
-List<ImportBatchSummary> importBatchesOf(LedgerSnapshot snapshot) {
+/// The imports that still have live records, the newest first.
+///
+/// Without [eventId] these are the imports of the ledger (Story 9.4): a batch
+/// whose records belong to an event is left out. With it, the imports into
+/// that event (Story 15.6): its guests and the costs linked to it, counted
+/// together.
+List<ImportBatchSummary> importBatchesOf(
+  LedgerSnapshot snapshot, {
+  String? eventId,
+}) {
   final live = <String, List<Transaction>>{};
+  final guests = <String, List<EventGuest>>{};
   for (final transaction in snapshot.transactions) {
     final batchId = transaction.importBatchId;
     if (batchId == null || transaction.deletedAt != null) continue;
     live.putIfAbsent(batchId, () => []).add(transaction);
   }
-  final batches = [
-    for (final MapEntry(:key, :value) in live.entries)
+  for (final guest in snapshot.eventGuests) {
+    final batchId = guest.importBatchId;
+    if (batchId == null || guest.deletedAt != null) continue;
+    guests.putIfAbsent(batchId, () => []).add(guest);
+  }
+  final batches = <ImportBatchSummary>[];
+  for (final batchId in {...live.keys, ...guests.keys}) {
+    final transactions = live[batchId] ?? const <Transaction>[];
+    final batchGuests = guests[batchId] ?? const <EventGuest>[];
+    // A batch belongs to an event when it has guests, or when every one of
+    // its records is linked to the same event; one record linked later does
+    // not take a ledger import away from the ledger.
+    final linked = {
+      for (final transaction in transactions) eventIdOf(transaction),
+    };
+    final owner =
+        batchGuests.firstOrNull?.eventId ??
+        (linked.length == 1 ? linked.first : null);
+    if (owner != eventId) continue;
+    final days = transactions.isNotEmpty
+        ? [for (final transaction in transactions) transaction.occurredOn]
+        : [
+            for (final guest in batchGuests)
+              CalendarDay.localDateOf(guest.editedAt),
+          ];
+    final moments = transactions.isNotEmpty
+        ? [for (final transaction in transactions) transaction.createdAt]
+        : [for (final guest in batchGuests) guest.editedAt];
+    batches.add(
       ImportBatchSummary(
-        batchId: key,
-        liveCount: value.length,
-        firstDay: value
-            .map((transaction) => transaction.occurredOn)
-            .reduce((a, b) => a.isBefore(b) ? a : b),
-        lastDay: value
-            .map((transaction) => transaction.occurredOn)
-            .reduce((a, b) => a.isAfter(b) ? a : b),
-        importedAt: value
-            .map((transaction) => transaction.createdAt)
-            .reduce((a, b) => a.isBefore(b) ? a : b),
+        batchId: batchId,
+        liveCount: transactions.length + batchGuests.length,
+        guestCount: batchGuests.length,
+        eventId: owner,
+        firstDay: days.reduce((a, b) => a.isBefore(b) ? a : b),
+        lastDay: days.reduce((a, b) => a.isAfter(b) ? a : b),
+        importedAt: moments.reduce((a, b) => a.isBefore(b) ? a : b),
       ),
-  ];
+    );
+  }
   return batches..sort((a, b) => b.importedAt.compareTo(a.importedAt));
 }
 
-/// The batch IDs that have deleted transactions and no live one: the
-/// imports that were undone. A row of such a batch comes back when the same
-/// file is imported again.
+/// The batch IDs that have deleted records and no live one: the imports that
+/// were undone. A row of such a batch comes back when the same file is
+/// imported again.
 Set<String> undoneBatchesOf(LedgerSnapshot snapshot) {
   final live = <String>{};
   final deleted = <String>{};
@@ -96,11 +153,17 @@ Set<String> undoneBatchesOf(LedgerSnapshot snapshot) {
     if (batchId == null) continue;
     (transaction.deletedAt == null ? live : deleted).add(batchId);
   }
+  for (final guest in snapshot.eventGuests) {
+    final batchId = guest.importBatchId;
+    if (batchId == null) continue;
+    (guest.deletedAt == null ? live : deleted).add(batchId);
+  }
   return deleted.difference(live);
 }
 
 /// The operations that undo import [batchId]: one delete per live
-/// transaction of it, a transfer with its fee. Empty when there is none.
+/// transaction of it, a transfer with its fee, and one per live guest of an
+/// event (Story 15.6). Empty when there is none.
 List<LedgerOperation> undoImportOperations(
   LedgerSnapshot snapshot,
   String batchId,
@@ -134,6 +197,11 @@ List<LedgerOperation> undoImportOperations(
         transaction.feeOf != null &&
         !taken.contains(transaction.id)) {
       operations.add(LedgerOperation(TransactionChange.delete(transaction)));
+    }
+  }
+  for (final guest in snapshot.eventGuests) {
+    if (guest.importBatchId == batchId && guest.deletedAt == null) {
+      operations.add(LedgerOperation(EventGuestChange.delete(guest)));
     }
   }
   return operations;

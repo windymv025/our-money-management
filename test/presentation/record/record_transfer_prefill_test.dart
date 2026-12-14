@@ -2,11 +2,11 @@
 // the amount from the route, the amount still editable.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 
 import '../../support/record_harness.dart';
 
@@ -54,9 +54,9 @@ void main() {
 
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(recordKind))
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(recordKind))
           .selected,
-      {TransactionKind.transfer},
+      TransactionKind.transfer,
     );
     expect(
       find.descendant(of: find.byKey(recordFrom), matching: find.text('Ví')),

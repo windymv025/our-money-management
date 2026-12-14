@@ -13,10 +13,14 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -25,9 +29,21 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The version of the layout of the JSON export, in its `schema_version`.
-/// Raised when a field changes meaning; [decodeLedgerJson] reads only this
-/// one.
-const int ledgerJsonSchemaVersion = 1;
+/// Raised when the layout grows or a field changes meaning;
+/// [decodeLedgerJson] reads this one and the older ones it can still read
+/// ([ledgerJsonOldestReadableVersion] on).
+///
+/// Version 2 (Story 15.3) adds `events`, `event_guests` and the `event_id` of
+/// an income or expense.
+///
+/// Version 3 (Story 16.1) adds `gold_types` (the Household ones and the
+/// exporter's own private ones) and lets a `currency` be a gold code.
+const int ledgerJsonSchemaVersion = 3;
+
+/// The oldest `schema_version` [decodeLedgerJson] still reads: a file of
+/// version 1 has no events, guests or `event_id`, one of version 2 no gold
+/// types.
+const int ledgerJsonOldestReadableVersion = 1;
 
 /// The value of the `format` field of every JSON export.
 const String ledgerJsonFormat = 'ourmoney-export';
@@ -117,7 +133,9 @@ final class LedgerJson {
     required this.household,
     required Map<String, String?> members,
     required this.snapshot,
-  }) : members = Map.unmodifiable(members);
+    List<GoldType> goldTypes = const [],
+  }) : members = Map.unmodifiable(members),
+       goldTypes = List.unmodifiable(goldTypes);
 
   /// The `schema_version` of the file.
   final int schemaVersion;
@@ -138,6 +156,11 @@ final class LedgerJson {
   /// receiving fund, [LedgerSnapshot.privateZone] is a zone of the reader's
   /// membership naming that fund.
   final LedgerSnapshot snapshot;
+
+  /// The gold types of the file (Story 16.1): the Household ones, and the
+  /// exporter's own private ones as [PrivateGoldType] of the reader's
+  /// membership. Empty for a file made before version 3.
+  final List<GoldType> goldTypes;
 
   // Names, notes and amounts stay out of logs.
   @override
@@ -164,6 +187,7 @@ String encodeLedgerJson(
   required LedgerJsonHousehold household,
   required Map<String, String?> memberNames,
   required DateTime exportedAt,
+  List<GoldType> goldTypes = const [],
 }) {
   final aliases = <String, int>{};
   String side(AccountRef ref) => switch (ref) {
@@ -210,6 +234,10 @@ String encodeLedgerJson(
       'note': value.note,
       'tags': [...value.tags],
       'origin': value.origin.wireName,
+      'event_id': switch (value) {
+        Income(:final eventId) || Expense(:final eventId) => eventId,
+        Transfer() => null,
+      },
       'created_by': value.createdBy,
       'created_at': _moment(value.createdAt),
       'updated_by': value.updatedBy,
@@ -334,6 +362,30 @@ String encodeLedgerJson(
           'deleted_at': _momentOrNull(note.deletedAt),
         },
     ],
+    'events': [
+      for (final event in _byId(snapshot.events, (e) => e.id))
+        _eventJson(event),
+    ],
+    'event_guests': [
+      for (final guest in _byId(snapshot.eventGuests, (g) => g.id))
+        _guestJson(guest),
+    ],
+    'gold_types': [
+      for (final type in _byId(goldTypes, (t) => t.code))
+        {
+          'code': type.code,
+          'label': type.label,
+          'unit': type.unit.name,
+          'zone': switch (type.visibility) {
+            SharedGoldType() => _zoneShared,
+            PrivateGoldType() => _zonePrivate,
+          },
+          'price_key': type.priceKey,
+          'fx_to_main': type.fxToMain,
+          'rate_source': type.rateSource.wireName,
+          'rate_source_at': _momentOrNull(type.rateSourceAt),
+        },
+    ],
     'history': [
       for (final entry in _byId(snapshot.history, (h) => h.id))
         {
@@ -354,6 +406,60 @@ String encodeLedgerJson(
   return const JsonEncoder.withIndent('  ').convert(document);
 }
 
+Map<String, Object?> _eventJson(Event event) {
+  final currency =
+      event.budget?.currency ??
+      (event.budgetItems.isEmpty
+          ? null
+          : event.budgetItems.first.amount.currency);
+  return {
+    'id': event.id,
+    'event_type': event.eventType.wireName,
+    'event_type_label': event.eventTypeLabel,
+    'name': event.name,
+    'starts_on': event.startsOn.iso,
+    'ends_on': event.endsOn?.iso,
+    'venue': event.venue,
+    'vendor_notes': event.vendorNotes,
+    'notes': event.notes,
+    'budget_amount': event.budget?.minor,
+    'currency': currency,
+    'budget_items': [
+      for (final item in event.budgetItems)
+        {
+          'id': item.id,
+          'label': item.label,
+          'category_id': item.categoryId,
+          'amount': item.amount.minor,
+        },
+    ],
+    'status': event.status.wireName,
+    'created_by': event.createdBy,
+    'edited_at': _moment(event.editedAt),
+    'deleted_at': _momentOrNull(event.deletedAt),
+  };
+}
+
+Map<String, Object?> _guestJson(EventGuest guest) => {
+  'id': guest.id,
+  'event_id': guest.eventId,
+  'name': guest.name,
+  'relation': guest.relation,
+  'gift_amount': guest.gift.minor,
+  'gift_currency': guest.gift.currency,
+  'gift_via': guest.giftVia?.wireName,
+  'gift_gold_amount': guest.giftGold?.minor,
+  'gift_gold_currency': guest.giftGold?.currency,
+  'gift_in_kind': guest.giftInKind,
+  'companions': guest.companions,
+  'attendance': guest.attendance.wireName,
+  'note': guest.note,
+  'import_batch_id': guest.importBatchId,
+  'created_by': guest.createdBy,
+  'edited_at': _moment(guest.editedAt),
+  'deleted_at': _momentOrNull(guest.deletedAt),
+};
+
 /// Reads [text], a JSON export, back (Story 5.2): the file's entities with
 /// their original IDs as a [LedgerSnapshot], its household and members.
 ///
@@ -365,10 +471,10 @@ String encodeLedgerJson(
 /// reads back as UTC.
 ///
 /// Returns [InvalidDataFailure], never throws, when [text] is not JSON, is
-/// not an export of this app, has a `schema_version` other than
-/// [ledgerJsonSchemaVersion], misses a field that has no `null`, has a
-/// field of the wrong type, an unknown enum value or day, or a transaction
-/// that [validateTransaction] refuses.
+/// not an export of this app, has a `schema_version` outside
+/// [ledgerJsonOldestReadableVersion] to [ledgerJsonSchemaVersion], misses a
+/// field that has no `null`, has a field of the wrong type, an unknown enum
+/// value or day, or a transaction that [validateTransaction] refuses.
 Result<LedgerJson, Failure> decodeLedgerJson(
   String text, {
   required String membershipId,
@@ -384,8 +490,6 @@ Result<LedgerJson, Failure> decodeLedgerJson(
 
 const String _zoneShared = 'shared';
 const String _zonePrivate = 'private';
-
-final RegExp _currencyFormat = RegExp(r'^[A-Z]{3}$');
 
 List<T> _byId<T>(Iterable<T> values, String Function(T value) id) =>
     values.toList()..sort((a, b) => id(a).compareTo(id(b)));
@@ -415,7 +519,10 @@ final class _Reader {
     final document = _object(root);
     if (document['format'] != ledgerJsonFormat) _invalid();
     final version = _int(document, 'schema_version');
-    if (version != ledgerJsonSchemaVersion) _invalid();
+    if (version < ledgerJsonOldestReadableVersion ||
+        version > ledgerJsonSchemaVersion) {
+      _invalid();
+    }
     final household = _object(document['household']);
     final defaultReceivingFundId = _stringOrNull(
       document,
@@ -427,7 +534,7 @@ final class _Reader {
       household: LedgerJsonHousehold(
         id: _string(household, 'id'),
         name: _string(household, 'name'),
-        mainCurrency: _currency(household, 'main_currency'),
+        mainCurrency: _mainCurrency(household),
         periodStartDay: _int(household, 'period_start_day'),
         weekStartDay: _int(household, 'week_start_day'),
         subcategoriesEnabled: _bool(household, 'subcategories_enabled'),
@@ -436,6 +543,7 @@ final class _Reader {
         for (final member in _list(document, 'members').map(_object))
           _string(member, 'uid'): _stringOrNull(member, 'display_name'),
       },
+      goldTypes: _optionalList(document, 'gold_types').map(_goldType).toList(),
       snapshot: LedgerSnapshot(
         accountGroups: _list(document, 'account_groups').map(_accountGroup),
         accounts: _list(document, 'accounts').map(_account),
@@ -447,6 +555,8 @@ final class _Reader {
           'installment_plans',
         ).map(_installmentPlan),
         dayNotes: _optionalList(document, 'day_notes').map(_dayNote),
+        events: _optionalList(document, 'events').map(_event),
+        eventGuests: _optionalList(document, 'event_guests').map(_guest),
         history: _list(document, 'history').map(_historyEntry),
         privateZone: defaultReceivingFundId == null
             ? null
@@ -456,6 +566,32 @@ final class _Reader {
               ),
       ),
     );
+  }
+
+  GoldType _goldType(Object? value) {
+    final map = _object(value);
+    final code = _string(map, 'code');
+    final private = switch (_string(map, 'zone')) {
+      _zoneShared => false,
+      _zonePrivate => true,
+      _ => _invalid(),
+    };
+    final unit = GoldUnit.fromCodeName(_string(map, 'unit').toUpperCase());
+    final source = RateSource.fromWire(map['rate_source']);
+    if (unit == null || source == null) _invalid();
+    final type = GoldType(
+      code: code,
+      label: _string(map, 'label'),
+      unit: unit,
+      fxToMain: _string(map, 'fx_to_main'),
+      visibility: private
+          ? GoldTypeVisibility.private(membershipId)
+          : const GoldTypeVisibility.shared(),
+      priceKey: _stringOrNull(map, 'price_key'),
+      rateSource: source,
+      rateSourceAt: _momentOrNullOf(map, 'rate_source_at'),
+    );
+    return isWellFormedGoldType(type) ? type : _invalid();
   }
 
   AccountGroup _accountGroup(Object? value) {
@@ -536,6 +672,7 @@ final class _Reader {
     final toAccountId = _stringOrNull(map, 'to_account_id');
     final categoryId = _stringOrNull(map, 'category_id');
     final feeOf = _stringOrNull(map, 'fee_of');
+    final eventId = _stringOrNull(map, 'event_id');
     final toAmountMinor = _intOrNull(map, 'to_amount');
     final toCurrency = map['to_currency'] == null
         ? null
@@ -548,6 +685,7 @@ final class _Reader {
       _invalid();
     }
     if (kind != TransactionKind.expense && feeOf != null) _invalid();
+    if (kind == TransactionKind.transfer && eventId != null) _invalid();
     final transaction = switch (kind) {
       TransactionKind.income => Transaction.income(
         id: id,
@@ -564,6 +702,7 @@ final class _Reader {
         tags: tags,
         origin: origin,
         fxToMain: fxToMain,
+        eventId: eventId,
         deletedAt: deletedAt,
       ),
       TransactionKind.expense => Transaction.expense(
@@ -582,6 +721,7 @@ final class _Reader {
         origin: origin,
         fxToMain: fxToMain,
         feeOf: feeOf,
+        eventId: eventId,
         deletedAt: deletedAt,
       ),
       TransactionKind.transfer =>
@@ -678,6 +818,84 @@ final class _Reader {
     };
   }
 
+  Event _event(Object? value) {
+    final map = _object(value);
+    final budgetAmount = _intOrNull(map, 'budget_amount');
+    final currency = map['currency'] == null
+        ? null
+        : _currency(map, 'currency');
+    if (budgetAmount != null && currency == null) _invalid();
+    final endsOn = _stringOrNull(map, 'ends_on');
+    final event = Event(
+      id: _string(map, 'id'),
+      eventType: EventType.fromWire(map['event_type']) ?? _invalid(),
+      eventTypeLabel: _stringOrNull(map, 'event_type_label'),
+      name: _string(map, 'name'),
+      startsOn: CalendarDay.tryParse(_string(map, 'starts_on')) ?? _invalid(),
+      endsOn: endsOn == null
+          ? null
+          : CalendarDay.tryParse(endsOn) ?? _invalid(),
+      venue: _string(map, 'venue'),
+      vendorNotes: _string(map, 'vendor_notes'),
+      notes: _string(map, 'notes'),
+      budget: budgetAmount == null ? null : Money(budgetAmount, currency!),
+      budgetItems: [
+        for (final raw in _list(map, 'budget_items').map(_object))
+          EventBudgetItem(
+            id: _string(raw, 'id'),
+            label: _string(raw, 'label'),
+            categoryId: _stringOrNull(raw, 'category_id'),
+            amount: Money(_int(raw, 'amount'), currency ?? _invalid()),
+          ),
+      ],
+      status: EventStatus.fromWire(map['status']) ?? _invalid(),
+      createdBy: _string(map, 'created_by'),
+      editedAt: _momentOf(map, 'edited_at'),
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateEvent(event)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
+  EventGuest _guest(Object? value) {
+    final map = _object(value);
+    final via = map['gift_via'];
+    // The gold of a guest (Story 16.5); a file without the two keys has none.
+    final goldAmount = _intOrNull(map, 'gift_gold_amount');
+    final goldCurrency = _stringOrNull(map, 'gift_gold_currency');
+    if ((goldAmount == null) != (goldCurrency == null)) _invalid();
+    if (goldAmount != null &&
+        goldCurrency != null &&
+        (goldAmount <= 0 || !isGoldCode(goldCurrency))) {
+      _invalid();
+    }
+    final guest = EventGuest(
+      id: _string(map, 'id'),
+      eventId: _string(map, 'event_id'),
+      name: _string(map, 'name'),
+      relation: _string(map, 'relation'),
+      gift: Money(_int(map, 'gift_amount'), _currency(map, 'gift_currency')),
+      giftVia: via == null ? null : GiftVia.fromWire(via) ?? _invalid(),
+      giftGold: goldAmount == null || goldCurrency == null
+          ? null
+          : Money(goldAmount, goldCurrency),
+      giftInKind: _stringOrNull(map, 'gift_in_kind'),
+      companions: _int(map, 'companions'),
+      attendance: GuestAttendance.fromWire(map['attendance']) ?? _invalid(),
+      note: _string(map, 'note'),
+      importBatchId: _stringOrNull(map, 'import_batch_id'),
+      createdBy: _string(map, 'created_by'),
+      editedAt: _momentOf(map, 'edited_at'),
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateEventGuest(guest)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
   HistoryEntry _historyEntry(Object? value) {
     final map = _object(value);
     final before = map['before'];
@@ -759,7 +977,13 @@ final class _Reader {
 
   static String _currency(Map<String, Object?> map, String key) {
     final value = _string(map, key);
-    return _currencyFormat.hasMatch(value) ? value : _invalid();
+    return parseCurrencyCode(value).isOk ? value : _invalid();
+  }
+
+  /// The main currency is an ISO code, never gold.
+  static String _mainCurrency(Map<String, Object?> map) {
+    final value = _currency(map, 'main_currency');
+    return isGoldCode(value) ? _invalid() : value;
   }
 
   static DateTime _momentOf(Map<String, Object?> map, String key) =>

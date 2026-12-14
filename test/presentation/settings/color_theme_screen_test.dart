@@ -12,6 +12,8 @@ import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/hero_gradient.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
@@ -156,11 +158,36 @@ void main() {
             .map((d) => d.color)
             .toList();
 
-        expect(swatches, [
-          scheme.primary,
-          scheme.primaryContainer,
-          scheme.surface,
-        ]);
+        // Two round dots (the surface dot is gone: it is the same in every
+        // theme since Calm Layers), then the tiny hero.
+        expect(swatches, [scheme.primary, scheme.primaryContainer]);
+
+        final heroSwatch = find.descendant(
+          of: _tile('bigStone'),
+          matching: find.byType(HeroSwatch),
+        );
+        expect(
+          tester.widget<HeroSwatch>(heroSwatch).scheme,
+          FlexScheme.bigStone,
+        );
+        final decoration =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: heroSwatch,
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(decoration.gradient, heroGradientOf(FlexScheme.bigStone));
+        expect(
+          decoration.borderRadius,
+          const BorderRadius.all(Radius.circular(AppRadius.base)),
+        );
+        expect(decoration.border!.top.width, 1);
       });
     }
 

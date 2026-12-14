@@ -6,6 +6,8 @@ import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -26,8 +28,8 @@ import 'package:our_money/domain/transactions/transaction.dart';
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
   /// [transactions], [history], [templates], [recurringRules],
-  /// [installmentPlans], [budgets], [dayNotes], [privateZone],
-  /// [transferSides] and [movedTransactionIds].
+  /// [installmentPlans], [budgets], [dayNotes], [events], [eventGuests],
+  /// [privateZone], [transferSides] and [movedTransactionIds].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
@@ -39,6 +41,8 @@ final class LedgerSnapshot {
     Iterable<InstallmentPlan> installmentPlans = const [],
     Iterable<Budget> budgets = const [],
     Iterable<DayNote> dayNotes = const [],
+    Iterable<Event> events = const [],
+    Iterable<EventGuest> eventGuests = const [],
     Iterable<Attachment> attachments = const [],
     this.privateZone,
     Map<String, TransferSidePin> transferSides = const {},
@@ -75,6 +79,12 @@ final class LedgerSnapshot {
        _dayNotes = Map.unmodifiable({
          for (final note in dayNotes) note.id: note,
        }),
+       _events = Map.unmodifiable({
+         for (final event in events) event.id: event,
+       }),
+       _eventGuests = Map.unmodifiable({
+         for (final guest in eventGuests) guest.id: guest,
+       }),
        _attachments = Map.unmodifiable({
          for (final attachment in attachments) attachment.id: attachment,
        }),
@@ -95,6 +105,8 @@ final class LedgerSnapshot {
   final Map<String, InstallmentPlan> _installmentPlans;
   final Map<String, Budget> _budgets;
   final Map<String, DayNote> _dayNotes;
+  final Map<String, Event> _events;
+  final Map<String, EventGuest> _eventGuests;
   final Map<String, Attachment> _attachments;
   final Map<String, InstallmentPlan> _planByTransaction;
   final Map<String, HistoryEntry> _history;
@@ -162,6 +174,15 @@ final class LedgerSnapshot {
 
   /// The day note with [id], or `null` when the snapshot does not have it.
   DayNote? dayNote(String id) => _dayNotes[id];
+
+  /// Every event (Story 15.1), deleted ones included, one per ID.
+  Iterable<Event> get events => _events.values;
+
+  /// The event with [id], or `null` when the snapshot does not have it.
+  Event? event(String id) => _events[id];
+
+  /// Every event guest (Story 15.1), deleted ones included, one per ID.
+  Iterable<EventGuest> get eventGuests => _eventGuests.values;
 
   /// Every receipt photo (Story 11.4), deleted ones included, one per ID.
   Iterable<Attachment> get attachments => _attachments.values;

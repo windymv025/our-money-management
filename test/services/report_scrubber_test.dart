@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/events/event_guest.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/report_scrubber.dart';
 
@@ -52,6 +54,51 @@ void main() {
         const ScrubbedError('StateError').hashCode,
         scrubError(StateError('b')).hashCode,
       );
+    });
+  });
+
+  group('guest entities (Story 15.4)', () {
+    final guest = EventGuest(
+      id: 'g1',
+      eventId: 'e1',
+      name: 'Nguyễn Văn An',
+      relation: 'Bạn chú rể',
+      gift: const Money(500000, 'VND'),
+      giftInKind: '1 bộ chén',
+      note: 'Đi cùng vợ',
+      editedAt: DateTime.utc(2026),
+    );
+
+    test('a guest never shows its name, relation, note or gift in a '
+        'string', () {
+      final text = '$guest';
+      for (final secret in ['Nguyễn', 'chú rể', 'chén', 'vợ', '500']) {
+        expect(text, isNot(contains(secret)));
+      }
+    });
+
+    test('an error that carries a guest scrubs to its type name only', () {
+      final scrubbed = scrubError(
+        StateError(
+          'Khách mời ${guest.name} (${guest.relation}) mừng 500.000 ₫',
+        ),
+      );
+
+      expect(scrubbed.toString(), 'StateError');
+    });
+
+    test('the sink drops the guest from the message and the reason', () async {
+      final inner = RecordingErrorSink();
+      await ScrubbingErrorSink(inner).send(
+        StateError('${guest.name} ${guest.note}'),
+        StackTrace.current,
+        fatal: false,
+        reason: 'saving ${guest.name}',
+      );
+
+      final sent = inner.sent.single;
+      expect(sent.error.toString(), 'StateError');
+      expect(sent.reason, isNull);
     });
   });
 

@@ -8,8 +8,8 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_text.dart';
-import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -24,51 +24,64 @@ String accountSectionTitle(AppLocalizations l10n, AccountSection section) =>
       ),
     };
 
-/// How many account cards sit side by side: 1, 2 or 3 on compact, medium
-/// and expanded windows (DESIGN Layout).
-int accountColumnsOf(BuildContext context) => switch (windowClassOf(context)) {
-  WindowClass.compact => 1,
-  WindowClass.medium => 2,
-  WindowClass.expanded => 3,
-};
+/// Where the hairline between two account rows starts: under the name, past
+/// the icon.
+const double accountRowDividerInset =
+    GroupedListTokens.textInset + accountCardIconSize + AppSpacing.spaceSmMd;
 
-/// [cards] in rows of [columns] cards, or of [accountColumnsOf] cards (1, 2
-/// or 3 columns) without it.
-class AccountCardGrid extends StatelessWidget {
-  /// Creates the grid of [cards].
-  const new({super.key, required this.cards, this.columns});
+/// One group of accounts as a grouped list: the [header] (title, total,
+/// chevron) outside the card, then the card with a row per [cards] entry, or
+/// [emptyText] when there is none, unless the group is [collapsed].
+class AccountGroupList extends StatelessWidget {
+  /// Creates the group.
+  const new({
+    super.key,
+    required this.header,
+    required this.cards,
+    required this.collapsed,
+    this.emptyText,
+  });
 
-  /// The cards, in order.
+  /// The group title row.
+  final Widget header;
+
+  /// The [AccountCard] rows.
   final List<Widget> cards;
 
-  /// How many cards sit side by side, or `null` for [accountColumnsOf].
-  final int? columns;
+  /// Whether only the header shows.
+  final bool collapsed;
+
+  /// The line shown in the card when [cards] is empty, or `null` for none.
+  final String? emptyText;
 
   @override
   Widget build(BuildContext context) {
-    final columns = this.columns ?? accountColumnsOf(context);
+    final colors = context.appColors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var start = 0; start < cards.length; start += columns) ...[
-          if (start > 0) const SizedBox(height: AppSpacing.spaceSm),
-          if (columns == 1)
-            cards[start]
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = start; i < start + columns; i++) ...[
-                  if (i > start) const SizedBox(width: AppSpacing.gutterSm),
-                  Expanded(
-                    child: i < cards.length
-                        ? cards[i]
-                        : const SizedBox.shrink(),
+        header,
+        if (!collapsed && (cards.isNotEmpty || emptyText != null))
+          GroupedListSection(
+            dividerInsetStart: accountRowDividerInset,
+            rows: [
+              if (cards.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceMd,
+                    vertical: AppSpacing.spaceSmMd,
                   ),
-                ],
-              ],
-            ),
-        ],
+                  child: Text(
+                    emptyText!,
+                    style: AppTypography.bodySm.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else
+                ...cards,
+            ],
+          ),
       ],
     );
   }
@@ -127,7 +140,7 @@ class AccountTotalLine extends StatelessWidget {
 
 /// The account sections of an [AccountLayout] (S24, Home's "Số dư"): the
 /// "Tổng" line, then each section as an [AccountGroupHeader] over its
-/// [AccountCard]s, in 1, 2 or 3 columns. Each section collapses on its own,
+/// [AccountCard] rows in a grouped list. Each section collapses on its own,
 /// for the signed-in user on this device ([collapsedGroupsProvider]).
 ///
 /// Empty groups show only with [showEmptyGroups] (the owner on S24); the
@@ -169,7 +182,6 @@ class AccountSections extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
     final toggled = ref.watch(collapsedGroupsProvider);
     final hidden = layout.hidden;
     final sections = [
@@ -178,10 +190,10 @@ class AccountSections extends ConsumerWidget {
       if (showHidden && hidden != null) hidden,
     ];
 
-    Widget cards(AccountSection section) {
+    List<Widget> cards(AccountSection section) {
       final isHidden = section.kind == AccountSectionKind.hidden;
       final onTap = onTapAccount;
-      final built = [
+      return [
         for (final entry in section.entries)
           AccountCard(
             key: ValueKey('account-card-${entry.account.id}'),
@@ -191,21 +203,6 @@ class AccountSections extends ConsumerWidget {
             action: isHidden ? hiddenAction?.call(entry) : null,
           ),
       ];
-      if (built.isEmpty) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.spaceXs,
-            vertical: AppSpacing.spaceSm,
-          ),
-          child: Text(
-            l10n.accountSectionEmpty,
-            style: AppTypography.bodySm.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        );
-      }
-      return AccountCardGrid(cards: built);
     }
 
     return Column(
@@ -214,17 +211,22 @@ class AccountSections extends ConsumerWidget {
         AccountTotalLine(total: layout.total, language: language),
         for (final section in sections) ...[
           const SizedBox(height: AppSpacing.spaceSm),
-          AccountGroupHeader(
-            key: ValueKey('account-group-header-${section.key}'),
-            title: accountSectionTitle(l10n, section),
-            total: section.total,
-            language: language,
+          AccountGroupList(
+            header: AccountGroupHeader(
+              key: ValueKey('account-group-header-${section.key}'),
+              title: accountSectionTitle(l10n, section),
+              total: section.total,
+              language: language,
+              collapsed: isSectionCollapsed(section.key, toggled),
+              onToggle: () => ref
+                  .read(collapsedGroupsProvider.notifier)
+                  .toggle(section.key),
+              trailing: sectionTrailing?.call(section),
+            ),
+            cards: cards(section),
             collapsed: isSectionCollapsed(section.key, toggled),
-            onToggle: () =>
-                ref.read(collapsedGroupsProvider.notifier).toggle(section.key),
-            trailing: sectionTrailing?.call(section),
+            emptyText: l10n.accountSectionEmpty,
           ),
-          if (!isSectionCollapsed(section.key, toggled)) cards(section),
         ],
       ],
     );

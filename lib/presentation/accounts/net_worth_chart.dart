@@ -7,13 +7,13 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/reports/category_chart.dart'
     show reportsTextStacked;
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
-import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// Height of the painted lines of the net worth chart.
 const double netWorthChartHeight = 120;
@@ -32,9 +32,9 @@ const int netWorthMinPeriodsForChart = 3;
 /// `summaryRowMinHeight`).
 const double netWorthSummaryRowMinHeight = 56;
 
-/// The `net-worth-chart` of S24 (UX-DR, Story 7.6, Story 4.18): on
-/// `surface-container-lowest`, a one-line summary row "Tài sản ròng X ·
-/// tăng/giảm Y so với Kỳ trước" with a chevron; while [open], under it a text
+/// The `net-worth-chart` of S24 (UX-DR, Story 7.6, Story 4.18, Story 19.5):
+/// a `HeroCard.netWorth` with the figure "Tài sản ròng X"; while [open], under
+/// it, in a white `chart-frame` card, a text
 /// summary (today's net worth and its change from the end of the previous
 /// period), one line per figure over [points] (net worth solid in `primary`,
 /// assets solid and debt dashed in `chart-line`, a 6px point per period, no y
@@ -43,10 +43,10 @@ const double netWorthSummaryRowMinHeight = 56;
 /// holds the same figures, a row per period, each one item for screen
 /// readers.
 ///
-/// It starts collapsed to the summary row; a tap, Enter or Space on the row
-/// calls [onToggle] and the owner of the state passes the new [open]. With
-/// fewer than [netWorthMinPeriodsForChart] points there is only the row, no
-/// chevron, and it says that three periods are needed.
+/// It starts collapsed to the hero; a tap, Enter or Space on it calls
+/// [onToggle] and the owner of the state passes the new [open]. With fewer
+/// than [netWorthMinPeriodsForChart] points there is only the hero, not
+/// tappable, and screen readers hear that three periods are needed.
 ///
 /// [points] are oldest first, at least one.
 class NetWorthChart extends StatefulWidget {
@@ -113,11 +113,6 @@ class _NetWorthChartState extends State<NetWorthChart> {
       _spoken(l10n, today.net),
       _spoken(l10n, (change ?? 0).abs()),
     );
-    final rowSummary = l10n.netWorthRowSummary(
-      trend,
-      _money(today.net),
-      _money((change ?? 0).abs()),
-    );
     final spokenRow = l10n.netWorthRowSummary(
       trend,
       _spoken(l10n, today.net),
@@ -126,87 +121,37 @@ class _NetWorthChartState extends State<NetWorthChart> {
     final needsPeriods = l10n.netWorthNeedsPeriods(netWorthMinPeriodsForChart);
     final canOpen = points.length >= netWorthMinPeriodsForChart;
     final showChart = canOpen && widget.open;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.lg));
-    final rowContent = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: netWorthSummaryRowMinHeight),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceMd,
-          vertical: AppSpacing.spaceSm,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                rowSummary,
-                key: const ValueKey('net-worth-row-summary'),
-                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-              ),
-            ),
-            if (canOpen) ...[
-              const SizedBox(width: AppSpacing.spaceSm),
-              Icon(
-                showChart
-                    ? Symbols.expand_less_rounded
-                    : Symbols.expand_more_rounded,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ],
-        ),
+    final state = !canOpen
+        ? needsPeriods
+        : showChart
+        ? l10n.netWorthChartOpened
+        : l10n.netWorthChartCollapsed;
+    final hero = HeroCard.netWorth(
+      key: const ValueKey('net-worth-row'),
+      eyebrow: l10n.netWorthTitle,
+      figure: HeroFigure(
+        heroFigureText(Money(today.net, widget.currency), widget.language),
+        key: const ValueKey('net-worth-row-summary'),
       ),
+      // A tap, Enter or Space opens the chart; with fewer than three periods
+      // the card is not a button and says why.
+      onTap: canOpen ? widget.onToggle : null,
+      semanticLabel: '$spokenRow, $state',
     );
-    final summaryRow = canOpen
-        ? Semantics(
-            container: true,
-            button: true,
-            label: spokenRow,
-            value: showChart
-                ? l10n.netWorthChartOpened
-                : l10n.netWorthChartCollapsed,
-            excludeSemantics: true,
-            onTap: widget.onToggle,
-            child: Material(
-              type: MaterialType.transparency,
-              child: FocusRing(
-                borderRadius: radius,
-                child: InkWell(
-                  key: const ValueKey('net-worth-row'),
-                  onTap: widget.onToggle,
-                  borderRadius: radius,
-                  child: rowContent,
-                ),
-              ),
-            ),
-          )
-        : Semantics(
-            container: true,
-            label: '$spokenRow, $needsPeriods',
-            excludeSemantics: true,
-            child: KeyedSubtree(
-              key: const ValueKey('net-worth-row'),
-              child: rowContent,
-            ),
-          );
-    return DecoratedBox(
-      key: const ValueKey('net-worth-chart'),
+    final frame = DecoratedBox(
+      key: const ValueKey('net-worth-frame'),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: radius,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        border: Border.all(color: colors.outlineVariant),
         boxShadow: context.appElevation.level1,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          summaryRow,
           if (showChart)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.spaceMd,
-                0,
-                AppSpacing.spaceMd,
-                AppSpacing.spaceMd,
-              ),
+              padding: const EdgeInsets.all(AppSpacing.spaceMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -306,6 +251,14 @@ class _NetWorthChartState extends State<NetWorthChart> {
         ],
       ),
     );
+    return Column(
+      key: const ValueKey('net-worth-chart'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        if (showChart) ...[const SizedBox(height: AppSpacing.spaceSm), frame],
+      ],
+    );
   }
 }
 
@@ -358,12 +311,14 @@ class _Legend extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.spaceSm),
-                  Text(
-                    entry.value,
-                    textAlign: TextAlign.end,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: colors.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: Text(
+                      entry.value,
+                      textAlign: TextAlign.end,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurface,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ],

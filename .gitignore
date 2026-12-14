@@ -159,3 +159,6 @@ service-account*.json
 
 # Real Money Manager exports and other private sample data (never commit)
 /local/
+
+# Local secret values for the Functions Emulator (never commit)
+/functions/.secret.local

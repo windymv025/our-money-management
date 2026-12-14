@@ -152,15 +152,15 @@ void main() {
     expect({for (final file in files) file.mimeType}, {csvMimeType});
     final lines = _csvLines(files.first);
     expect(lines.first, startsWith('Ngày,Giờ,Loại,Số tiền,Tiền tệ'));
-    expect(lines.first, endsWith('Điều chỉnh số dư,Người ghi,ID'));
+    expect(lines.first, endsWith('Điều chỉnh số dư,Người ghi,ID,Đám tiệc'));
     // The expense, the income and the transfer with its fee on its row.
     expect(lines, hasLength(4));
-    expect(lines.where((line) => line.endsWith(',tx-ck-fee')), isEmpty);
-    final transferLine = lines.singleWhere((line) => line.endsWith(',tx-ck'));
+    expect(lines.where((line) => line.endsWith(',tx-ck-fee,')), isEmpty);
+    final transferLine = lines.singleWhere((line) => line.endsWith(',tx-ck,'));
     expect(transferLine, contains('Chuyển khoản nội bộ,2000000,VND'));
     expect(transferLine, contains('Techcombank,MoMo,,,3300'));
     expect(
-      lines.singleWhere((line) => line.endsWith(',tx-chi')),
+      lines.singleWhere((line) => line.endsWith(',tx-chi,')),
       contains('Lan'),
     );
   });

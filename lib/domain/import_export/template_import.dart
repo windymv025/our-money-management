@@ -26,6 +26,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/cross_currency.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -69,6 +70,10 @@ enum ImportRowProblem {
 
   /// The currency is not a 3-letter code.
   badCurrency,
+
+  /// The currency names a gold type (`label (unit)`) that neither the
+  /// household nor the importer has (Story 16.1).
+  unknownGoldType,
 
   /// The account is missing.
   missingAccount,
@@ -340,6 +345,12 @@ int? _templateVersion(Iterable<XlsxSheet> sheets) {
   return null;
 }
 
+/// A currency cell naming a gold type: `label (chi|luong|gram)`.
+final RegExp _goldText = RegExp(
+  r'^.+\s*\((CHI|LUONG|GRAM)\)$',
+  caseSensitive: false,
+);
+
 Map<String, TransactionKind> _kindNames(List<ExportLabels> labels) => {
   for (final kind in TransactionKind.values) kind.wireName: kind,
   for (final language in labels) ...{
@@ -385,7 +396,9 @@ Result<TemplateRow, ImportRowError> _parseRow(
     return fail(ImportRowProblem.badAmount);
   }
   final currency = cell(ExportColumn.currency).value.trim().toUpperCase();
-  if (currency.isNotEmpty && !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+  if (currency.isNotEmpty &&
+      !RegExp(r'^[A-Z]{3}$').hasMatch(currency) &&
+      !_goldText.hasMatch(currency)) {
     return fail(ImportRowProblem.badCurrency);
   }
   final account = cell(ExportColumn.account).value.trim();
@@ -648,6 +661,23 @@ String importCategoryKey(
   String subcategory = '',
 ]) => '${kind.wireName}\u001f${_norm(category)}\u001f${_norm(subcategory)}';
 
+/// The number in [cell] as plain decimal text (`14000`, `12.5`), or `null`
+/// when it is not one: the reading of the amount columns, for the other
+/// imports of the same kind of file (Story 15.6).
+String? readImportDecimal(XlsxCell cell) => _readDecimal(cell);
+
+/// The day in [cell] (a date cell, or text as `yyyy-MM-dd` or `dd/MM/yyyy`),
+/// or `null` when it is not one.
+CalendarDay? readImportDay(XlsxCell cell) => _readDay(cell)?.day;
+
+/// [decimal] (from [readImportDecimal]) in the minor unit of [currency], or
+/// `null` when it has more decimals than the currency or is too large.
+int? importMinorOf(String decimal, String currency) =>
+    _minorOf(decimal, currency);
+
+/// [text] as the import compares names: trimmed and lower case.
+String importNameKey(String text) => _norm(text);
+
 /// How a new account is made when the file does not say (Money Manager).
 @immutable
 final class ImportAccountSetup {
@@ -737,6 +767,8 @@ final class ImportContext {
     this.adjustmentCategoryName = 'Balance adjustment',
     this.accountSetups = const {},
     this.rates = const {},
+    this.goldTypes = const [],
+    this.privateGoldTypes = const [],
     this.subcategoriesEnabled = true,
     this.mapping = ImportMapping.none,
     this.source = importTemplateSource,
@@ -755,6 +787,13 @@ final class ImportContext {
 
   /// The household's current rates by currency (`fx_to_main`).
   final Map<String, String> rates;
+
+  /// The Household gold types, which a `label (unit)` currency matches
+  /// first (Story 16.1).
+  final List<GoldType> goldTypes;
+
+  /// The importer's own private gold types, matched after [goldTypes].
+  final List<GoldType> privateGoldTypes;
 
   /// Whether the household uses subcategories; when not, the subcategory
   /// column is ignored.
@@ -973,9 +1012,19 @@ final class _Planner {
   Result<LedgerOperation, ImportRowProblem> _build(TemplateRow row, String id) {
     // Everything a row creates waits here until the row passes.
     final pending = _Pending();
-    final first = _account(row.account, row.currency, pending);
+    var rowCurrency = row.currency;
+    if (_goldText.hasMatch(rowCurrency)) {
+      final type = goldTypeFromText(
+        rowCurrency,
+        context.goldTypes,
+        context.privateGoldTypes,
+      );
+      if (type == null) return const Err(ImportRowProblem.unknownGoldType);
+      rowCurrency = type.code;
+    }
+    final first = _account(row.account, rowCurrency, pending);
     final currency = first.initialBalance.currency;
-    if (row.currency.isNotEmpty && row.currency != currency) {
+    if (rowCurrency.isNotEmpty && rowCurrency != currency) {
       return const Err(ImportRowProblem.currencyMismatch);
     }
     final minor = _minorOf(row.amount, currency);
@@ -1150,8 +1199,13 @@ final class _Planner {
   /// the household's current one; `null` when there is none.
   String? _rateOf(String currency, String rate) {
     if (currency == context.mainCurrency) return null;
+    final type = lookupGoldType(
+      currency,
+      context.goldTypes,
+      context.privateGoldTypes,
+    );
     return normalizeRateInput(rate) ??
-        normalizeRateInput(context.rates[currency] ?? '');
+        normalizeRateInput(type?.fxToMain ?? context.rates[currency] ?? '');
   }
 
   /// The account for [name]: an existing one, the one the owner mapped it

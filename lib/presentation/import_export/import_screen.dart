@@ -16,6 +16,8 @@ import 'package:our_money/domain/settings/user_settings.dart' show AppLanguage;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
 import 'package:our_money/presentation/import_export/import_history_view.dart';
@@ -60,6 +62,7 @@ String importRowProblemText(AppLocalizations l10n, ImportRowProblem problem) =>
       ImportRowProblem.badKind => l10n.importProblemBadKind,
       ImportRowProblem.badAmount => l10n.importProblemBadAmount,
       ImportRowProblem.badCurrency => l10n.importProblemBadCurrency,
+      ImportRowProblem.unknownGoldType => l10n.importProblemUnknownGoldType,
       ImportRowProblem.missingAccount => l10n.importProblemMissingAccount,
       ImportRowProblem.missingToAccount => l10n.importProblemMissingToAccount,
       ImportRowProblem.sameAccount => l10n.importProblemSameAccount,
@@ -138,22 +141,18 @@ class _ImportBody extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.spaceSm,
                       ),
-                      child: SegmentedButton<ImportSource>(
+                      child: SegmentedControl<ImportSource>(
                         key: const ValueKey('import-source-choice'),
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(
-                            value: ImportSource.template,
-                            label: Text(l10n.importSourceTemplate),
-                          ),
-                          ButtonSegment(
-                            value: ImportSource.moneyManager,
-                            label: Text(l10n.importSourceMoneyManager),
-                          ),
-                        ],
-                        selected: {state.source},
-                        onSelectionChanged: (chosen) =>
-                            controller.selectSource(chosen.first),
+                        label: l10n.importSourceHeading,
+                        keyPrefix: 'import-source-choice',
+                        values: ImportSource.values,
+                        selected: state.source,
+                        labelOf: (source) => switch (source) {
+                          ImportSource.template => l10n.importSourceTemplate,
+                          ImportSource.moneyManager =>
+                            l10n.importSourceMoneyManager,
+                        },
+                        onSelected: controller.selectSource,
                       ),
                     ),
                     _SourceCard(
@@ -228,7 +227,7 @@ class _ImportBody extends ConsumerWidget {
         ),
       ),
     );
-    Widget pick(String label, {Key? key}) => OutlinedButton(
+    Widget pick(String label, {Key? key}) => TonalButton(
       key: key ?? const ValueKey('import-pick'),
       onPressed: () => unawaited(controller.pickFile(l10n)),
       child: Text(label),
@@ -469,7 +468,7 @@ class _ImportBody extends ConsumerWidget {
         ),
       ],
       const SizedBox(height: AppSpacing.spaceSm),
-      OutlinedButton(
+      TonalButton(
         key: const ValueKey('import-choose-another'),
         onPressed: () => unawaited(controller.pickFile(l10n)),
         child: Text(l10n.importChooseAnother),
@@ -533,7 +532,7 @@ class _SourceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.spaceSm),
-          OutlinedButton(
+          TonalButton(
             key: const ValueKey('import-download-template'),
             onPressed: onDownload,
             child: Text(l10n.importDownloadTemplate),

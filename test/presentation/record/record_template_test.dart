@@ -23,6 +23,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -237,9 +238,9 @@ void main() {
     expect(find.text(_vi.recordFromTemplateTitle('Đi chợ')), findsOneWidget);
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(recordKind))
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(recordKind))
           .selected,
-      {TransactionKind.expense},
+      TransactionKind.expense,
     );
     expect(find.text('Ăn uống › Đi chợ'), findsOneWidget);
     expect(
@@ -273,9 +274,9 @@ void main() {
 
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(recordKind))
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(recordKind))
           .selected,
-      {TransactionKind.transfer},
+      TransactionKind.transfer,
     );
     expect(
       find.descendant(
@@ -361,9 +362,9 @@ void main() {
     expect(find.text(_vi.recordFormTitle), findsOneWidget);
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(recordKind))
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(recordKind))
           .selected,
-      {TransactionKind.income},
+      TransactionKind.income,
     );
     expect(find.byKey(recordRestored), findsNothing);
   });

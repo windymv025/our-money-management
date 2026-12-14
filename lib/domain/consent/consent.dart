@@ -14,7 +14,11 @@ enum ConsentPurpose {
 
   /// Sending error reports (Crashlytics on Android, Sentry on web).
   /// Optional.
-  errorReports('error_reports');
+  errorReports('error_reports'),
+
+  /// Letting an AI client the member chooses read the ledger (MCP, FR-58,
+  /// AD-26). Asked on its own, before the first connection code.
+  mcp('mcp');
 
   new(this.wireName);
 
@@ -170,6 +174,7 @@ final class ConsentState {
     this.coreAccepted = false,
     this.analyticsEnabled = false,
     this.errorReportsEnabled = false,
+    this.mcpAccepted = false,
     this.previousChoices = const ConsentChoices(),
   });
 
@@ -186,6 +191,10 @@ final class ConsentState {
   /// Whether error reports may be sent now.
   final bool errorReportsEnabled;
 
+  /// Whether the user consented to AI connections (MCP) under the current
+  /// terms.
+  final bool mcpAccepted;
+
   /// The latest optional choices, whatever their terms version: filled in
   /// when the user consents again.
   final ConsentChoices previousChoices;
@@ -197,6 +206,7 @@ final class ConsentState {
       other.coreAccepted == coreAccepted &&
       other.analyticsEnabled == analyticsEnabled &&
       other.errorReportsEnabled == errorReportsEnabled &&
+      other.mcpAccepted == mcpAccepted &&
       other.previousChoices == previousChoices;
 
   @override
@@ -205,6 +215,7 @@ final class ConsentState {
     coreAccepted,
     analyticsEnabled,
     errorReportsEnabled,
+    mcpAccepted,
     previousChoices,
   );
 
@@ -247,6 +258,7 @@ ConsentState consentStateOf(
     coreAccepted: core,
     analyticsEnabled: core && acceptedNow(ConsentPurpose.analytics),
     errorReportsEnabled: core && acceptedNow(ConsentPurpose.errorReports),
+    mcpAccepted: core && acceptedNow(ConsentPurpose.mcp),
     previousChoices: ConsentChoices(
       analytics: latest[ConsentPurpose.analytics]?.accepted ?? false,
       errorReports: latest[ConsentPurpose.errorReports]?.accepted ?? false,

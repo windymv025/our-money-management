@@ -21,6 +21,7 @@ import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 
@@ -165,11 +166,11 @@ void main() {
       tester.widget<TextField>(find.byKey(recordNote)).controller!.text,
       'Chợ',
     );
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.expense});
-    expect(kind.onSelectionChanged, isNull);
+    expect(kind.selected, TransactionKind.expense);
+    expect(kind.onSelected, isNull);
     expect(find.byKey(_kindLocked), findsOneWidget);
     expect(find.text(vi.recordEditKindLocked), findsOneWidget);
 
@@ -309,10 +310,10 @@ void main() {
   testWidgets('an income is filled as an income', (tester) async {
     final server = bookServer();
     await pumpRecord(tester, server, location: '/transaction/edit/tx-thu');
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.income});
+    expect(kind.selected, TransactionKind.income);
     expect(saveLabel(tester), vi.recordSaveAmount(_vnd(5000000)));
     expect(find.text('Lương'), findsOneWidget);
     expect(find.text('Techcombank'), findsOneWidget);

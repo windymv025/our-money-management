@@ -225,6 +225,57 @@ function newDayNote(id: string, uid: string, extra: Record<string, unknown> = {}
   };
 }
 
+/** An event and a guest the role-table households have (Story 15.1). */
+const EVENT = 'event-1';
+const EVENT_GUEST = 'guest-1';
+
+/** A new event as the app creates it. */
+function newEvent(id: string, uid: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    event_type: 'wedding',
+    event_type_label: null,
+    name: 'Đám cưới An',
+    starts_on: '2026-12-20',
+    ends_on: null,
+    venue: 'Nhà hàng Hoa Sen',
+    vendor_notes: '',
+    notes: '',
+    budget_amount: 50000000,
+    currency: 'VND',
+    budget_items: [{ id: 'bi-1', label: 'Tiệc', category_id: null, amount: 30000000 }],
+    status: 'planned',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
+/** A new event guest as the app creates it. */
+function newEventGuest(id: string, uid: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    event_id: EVENT,
+    name: 'Chú Ba',
+    relation: 'Họ hàng',
+    gift_amount: 1000000,
+    currency: 'VND',
+    companions: 1,
+    attendance: 'yes',
+    gift_via: 'cash',
+    gift_in_kind: null,
+    note: '',
+    import_batch_id: null,
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
 /** A template the role-table households have. */
 const TEMPLATE = 'tpl-1';
 
@@ -423,6 +474,12 @@ describe('ledger role table (Story 3.2)', () => {
     await admin
       .doc(`households/${hid}/day_notes/${DAY_NOTE}`)
       .set({ ...newDayNote(DAY_NOTE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
+    await admin
+      .doc(`households/${hid}/events/${EVENT}`)
+      .set({ ...newEvent(EVENT, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
+    await admin
+      .doc(`households/${hid}/event_guests/${EVENT_GUEST}`)
+      .set({ ...newEventGuest(EVENT_GUEST, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
   };
   /** Seeds a fund and a transaction in every member's private zone, without the zone document. */
   const seedZoneFunds = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -766,6 +823,63 @@ describe('ledger role table (Story 3.2)', () => {
       seed,
     ],
     ['delete-day-note-for-real', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/day_notes/${DAY_NOTE}`).delete(), seed],
+    // Events and their guests (Story 15.1): every member reads; the owner and
+    // unlocked editors write (the seeded ones are another member's).
+    ['get-event', READERS, ({ db, hid }) => db.doc(`households/${hid}/events/${EVENT}`).get(), seed],
+    ['list-events', READERS, ({ db, hid }) => db.collection(`households/${hid}/events`).get(), seed],
+    [
+      'create-event',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/events/event-new`).set(newEvent('event-new', uid)),
+      seed,
+    ],
+    [
+      'update-event',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/events/${EVENT}`).set({ name: 'Đổi tên', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-event',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/events/${EVENT}`).set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    ['delete-event-for-real', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/events/${EVENT}`).delete(), seed],
+    ['get-event-guest', READERS, ({ db, hid }) => db.doc(`households/${hid}/event_guests/${EVENT_GUEST}`).get(), seed],
+    ['list-event-guests', READERS, ({ db, hid }) => db.collection(`households/${hid}/event_guests`).get(), seed],
+    [
+      'create-event-guest',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/event_guests/guest-new`).set(newEventGuest('guest-new', uid)),
+      seed,
+    ],
+    [
+      'update-event-guest',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/event_guests/${EVENT_GUEST}`)
+          .set({ companions: 2, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-event-guest',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/event_guests/${EVENT_GUEST}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-event-guest-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/event_guests/${EVENT_GUEST}`).delete(),
+      seed,
+    ],
     // Transaction templates (Story 3.14), written like transactions; the
     // seeded template is another member's, so any recorder edits any one.
     ['get-template', READERS, ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).get(), seed],
@@ -3954,6 +4068,24 @@ describe('origin and fee (epic 3 retro)', () => {
     await assertSucceeds(db.doc(txPath(hid, FEE)).set({ amount: 5500, ...stamp('update', OWNER) }, { merge: true }));
   });
 
+  it('origin ai (a confirmed AI proposal) is accepted in the shared book and in a private zone', async () => {
+    const hid = await household('origin-ai', async (admin, id) => {
+      const zone = zoneOf(id, OWNER);
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, OWNER), ...stored('create', OWNER) });
+      await admin.doc(zone).set({ ...storedZoneDocument(membershipIdOf(OWNER), OWNER, FUND) });
+    });
+    const db = dbOf(OWNER);
+    const aiExpense = (id: string, account = ACCOUNT_A): Record<string, unknown> => ({
+      ...newExpense(id, OWNER, account),
+      origin: 'ai',
+      proposal_id: 'proposal-1',
+    });
+    await assertSucceeds(db.doc(txPath(hid, 'ai-shared')).set(aiExpense('ai-shared')));
+    await assertSucceeds(db.doc(`${zoneOf(hid, OWNER)}/transactions/ai-private`).set(aiExpense('ai-private', FUND)));
+    await assertFails(db.doc(txPath(hid, 'ai-bad')).set({ ...aiExpense('ai-bad'), origin: 'robot' }));
+    await assertFails(db.doc(txPath(hid, 'ai-shared')).set({ origin: 'normal', ...stamp('update', OWNER) }, { merge: true }));
+  });
+
   it('only a fee has fee_of, and a fee has one', async () => {
     const hid = await household('fee-shape', seedTransfer);
     const db = dbOf(OWNER);
@@ -4498,6 +4630,305 @@ describe('day notes (Story 11.3)', () => {
     const hid = await household('note-zone');
     const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
     await assertFails(dbOf(OWNER).doc(`${zone}/day_notes/n-new`).set(newDayNote('n-new', OWNER)));
+  });
+});
+
+describe('events and guests (Story 15.1)', () => {
+  const eventPath = (hid: string, id = EVENT): string => `households/${hid}/events/${id}`;
+  const guestPath = (hid: string, id = EVENT_GUEST): string => `households/${hid}/event_guests/${id}`;
+  const txPath = (hid: string, id: string): string => `households/${hid}/transactions/${id}`;
+  const zoneOf = (hid: string, uid: string): string => `households/${hid}/private/${membershipIdOf(uid)}`;
+  const seedBoth = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(eventPath(hid)).set({ ...newEvent(EVENT, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
+    await admin
+      .doc(guestPath(hid))
+      .set({ ...newEventGuest(EVENT_GUEST, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
+  };
+  const manyItems = (count: number): Record<string, unknown>[] =>
+    Array.from({ length: count }, (_, i) => ({ id: `b${i}`, label: 'x', category_id: null, amount: 1 }));
+
+  it('the owner and an unlocked editor create an event and a guest; a viewer, a locked editor and an outsider cannot', async () => {
+    const hid = await household('event-create');
+    await assertSucceeds(dbOf(OWNER).doc(eventPath(hid, 'e-owner')).set(newEvent('e-owner', OWNER)));
+    await assertSucceeds(dbOf(EDITOR).doc(eventPath(hid, 'e-editor')).set(newEvent('e-editor', EDITOR)));
+    await assertSucceeds(dbOf(OWNER).doc(guestPath(hid, 'g-owner')).set(newEventGuest('g-owner', OWNER)));
+    await assertSucceeds(dbOf(EDITOR).doc(guestPath(hid, 'g-editor')).set(newEventGuest('g-editor', EDITOR)));
+    for (const uid of [ROLE_UIDS.viewer, ROLE_UIDS.locked_editor, ROLE_UIDS.outsider, ROLE_UIDS.removed]) {
+      await assertFails(dbOf(uid).doc(eventPath(hid, `e-${uid}`)).set(newEvent(`e-${uid}`, uid)));
+      await assertFails(dbOf(uid).doc(guestPath(hid, `g-${uid}`)).set(newEventGuest(`g-${uid}`, uid)));
+    }
+  });
+
+  it('every active member reads events and guests; an outsider and a removed member do not', async () => {
+    const hid = await household('event-read', seedBoth);
+    for (const uid of [OWNER, EDITOR, VIEWER]) {
+      await assertSucceeds(dbOf(uid).doc(eventPath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/events`).get());
+      await assertSucceeds(dbOf(uid).doc(guestPath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/event_guests`).get());
+    }
+    for (const uid of [OUTSIDER, ROLE_UIDS.removed]) {
+      await assertFails(dbOf(uid).doc(eventPath(hid)).get());
+      await assertFails(dbOf(uid).collection(`households/${hid}/event_guests`).get());
+    }
+  });
+
+  it('refuses an event with a bad type, label, name, day, text, budget, items or status', async () => {
+    const hid = await household('event-shape');
+    const db = dbOf(OWNER);
+    let count = 0;
+    const attempt = (extra: Record<string, unknown>) => {
+      const id = `e-${count++}`;
+      return db.doc(eventPath(hid, id)).set(newEvent(id, OWNER, extra));
+    };
+    await assertFails(attempt({ event_type: 'party' }));
+    await assertFails(attempt({ event_type: null }));
+    await assertFails(attempt({ event_type_label: 'Thôi nôi' }));
+    await assertFails(attempt({ event_type: 'other', event_type_label: 'x'.repeat(41) }));
+    await assertFails(attempt({ event_type: 'other', event_type_label: 5 }));
+    await assertFails(attempt({ name: '' }));
+    await assertFails(attempt({ name: '   ' }));
+    await assertFails(attempt({ name: 'a'.repeat(81) }));
+    await assertFails(attempt({ name: 5 }));
+    await assertFails(attempt({ starts_on: '2026-13-01' }));
+    await assertFails(attempt({ starts_on: '2026-12' }));
+    await assertFails(attempt({ starts_on: null }));
+    await assertFails(attempt({ ends_on: '2026-12-19' }));
+    await assertFails(attempt({ ends_on: '20261221' }));
+    await assertFails(attempt({ venue: 'a'.repeat(201) }));
+    await assertFails(attempt({ venue: 5 }));
+    await assertFails(attempt({ vendor_notes: 'a'.repeat(1001) }));
+    await assertFails(attempt({ notes: 'a'.repeat(1001) }));
+    await assertFails(attempt({ budget_amount: 1.5 }));
+    await assertFails(attempt({ budget_amount: -1 }));
+    await assertFails(attempt({ budget_amount: '5' }));
+    await assertFails(attempt({ budget_amount: 100, currency: null }));
+    await assertFails(attempt({ currency: 'vnd' }));
+    await assertFails(attempt({ budget_items: 'many' }));
+    await assertFails(attempt({ budget_items: manyItems(51) }));
+    await assertFails(attempt({ budget_amount: null, currency: null }));
+    await assertFails(attempt({ status: 'cancelled' }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(attempt({ event_type: 'other', event_type_label: 'x'.repeat(40) }));
+    await assertSucceeds(attempt({ name: 'a'.repeat(80), venue: 'a'.repeat(200), notes: 'a'.repeat(1000) }));
+    await assertSucceeds(attempt({ ends_on: '2026-12-20' }));
+    await assertSucceeds(attempt({ ends_on: '2026-12-22', status: 'done' }));
+    await assertSucceeds(attempt({ budget_amount: 0 }));
+    await assertSucceeds(attempt({ budget_amount: null, currency: null, budget_items: [] }));
+    await assertSucceeds(attempt({ budget_items: manyItems(50) }));
+    await assertSucceeds(attempt({ unknown_field: 'kept' }));
+  });
+
+  it('refuses a guest with a bad event, name, text, gift, companions, attendance or in-kind gift', async () => {
+    const hid = await household('guest-shape');
+    const db = dbOf(OWNER);
+    let count = 0;
+    const attempt = (extra: Record<string, unknown>) => {
+      const id = `g-${count++}`;
+      return db.doc(guestPath(hid, id)).set(newEventGuest(id, OWNER, extra));
+    };
+    await assertFails(attempt({ event_id: '' }));
+    await assertFails(attempt({ event_id: 'e'.repeat(37) }));
+    await assertFails(attempt({ event_id: 5 }));
+    await assertFails(attempt({ event_id: null }));
+    await assertFails(attempt({ name: '' }));
+    await assertFails(attempt({ name: ' ' }));
+    await assertFails(attempt({ name: 'a'.repeat(101) }));
+    await assertFails(attempt({ name: 5 }));
+    await assertFails(attempt({ relation: 'a'.repeat(41) }));
+    await assertFails(attempt({ relation: 5 }));
+    await assertFails(attempt({ gift_amount: 1.5 }));
+    await assertFails(attempt({ gift_amount: -1 }));
+    await assertFails(attempt({ gift_amount: '100' }));
+    await assertFails(attempt({ gift_amount: null }));
+    await assertFails(attempt({ currency: 'vnd' }));
+    await assertFails(attempt({ currency: null }));
+    await assertFails(attempt({ companions: -1 }));
+    await assertFails(attempt({ companions: 100 }));
+    await assertFails(attempt({ companions: 1.5 }));
+    await assertFails(attempt({ attendance: 'maybe' }));
+    await assertFails(attempt({ attendance: null }));
+    await assertFails(attempt({ gift_via: 'gold' }));
+    await assertFails(attempt({ gift_in_kind: 'a'.repeat(201) }));
+    await assertFails(attempt({ gift_in_kind: 5 }));
+    await assertFails(attempt({ note: 'a'.repeat(501) }));
+    await assertFails(attempt({ import_batch_id: 5 }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(attempt({ event_id: 'e'.repeat(36), name: 'a'.repeat(100) }));
+    await assertSucceeds(attempt({ gift_amount: 0, companions: 0, attendance: 'no', gift_via: null }));
+    await assertSucceeds(attempt({ companions: 99, attendance: 'unknown', gift_via: 'transfer' }));
+    await assertSucceeds(attempt({ gift_in_kind: 'a'.repeat(200), note: 'a'.repeat(500) }));
+    await assertSucceeds(attempt({ gift_in_kind: null, import_batch_id: 'batch-1' }));
+    await assertSucceeds(attempt({ unknown_field: 'kept' }));
+  });
+
+  it('a guest of an event that does not exist is taken: no rule looks the event up', async () => {
+    const hid = await household('guest-no-event');
+    await assertSucceeds(
+      dbOf(OWNER).doc(guestPath(hid, 'g-orphan')).set(newEventGuest('g-orphan', OWNER, { event_id: 'no-such-event' })),
+    );
+  });
+
+  it('an editor edits an event and a guest with a later edit; an older edit, a bad value and a viewer are refused', async () => {
+    const hid = await household('event-update', seedBoth);
+    await assertSucceeds(
+      dbOf(EDITOR)
+        .doc(eventPath(hid))
+        .set({ name: 'Đổi tên', budget_amount: null, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(EDITOR)
+        .doc(eventPath(hid))
+        .set({ name: 'Cũ', ...stamp('update', EDITOR, { editedAt: ago(DAY) }) }, { merge: true }),
+    );
+    await assertFails(dbOf(EDITOR).doc(eventPath(hid)).set({ status: 'x', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(dbOf(VIEWER).doc(eventPath(hid)).set({ name: 'Đổi', ...stamp('update', VIEWER) }, { merge: true }));
+    await assertSucceeds(
+      dbOf(EDITOR)
+        .doc(guestPath(hid))
+        .set({ gift_amount: 2000000, companions: 3, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(EDITOR).doc(guestPath(hid)).set({ companions: 100, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(EDITOR)
+        .doc(guestPath(hid))
+        .set({ note: 'Cũ', ...stamp('update', EDITOR, { editedAt: ago(DAY) }) }, { merge: true }),
+    );
+    await assertFails(dbOf(VIEWER).doc(guestPath(hid)).set({ note: 'x', ...stamp('update', VIEWER) }, { merge: true }));
+  });
+
+  it('a recorder soft-deletes and restores an event and a guest; nobody deletes one for real', async () => {
+    const hid = await household('event-delete', seedBoth);
+    for (const path of [eventPath(hid), guestPath(hid)]) {
+      await assertFails(dbOf(OWNER).doc(path).delete());
+      await assertFails(dbOf(VIEWER).doc(path).set({ deleted_at: ago(0), ...stamp('delete', VIEWER) }, { merge: true }));
+      await assertSucceeds(dbOf(EDITOR).doc(path).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+      await assertFails(dbOf(OWNER).doc(path).set({ note: 'Sau xoá', ...stamp('update', OWNER) }, { merge: true }));
+      await assertSucceeds(dbOf(OWNER).doc(path).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+    }
+  });
+
+  it('deleting an event is one document: its transactions stay writable as they were', async () => {
+    const hid = await household('event-delete-one', async (admin, id) => {
+      await seedBoth(admin, id);
+      await admin.doc(txPath(id, TX)).set({ ...expenseContent(TX, OWNER), event_id: EVENT, ...stored('create', OWNER) });
+    });
+    const db = dbOf(OWNER);
+    await assertSucceeds(db.doc(eventPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(txPath(hid, TX)).set({ note: 'vẫn sửa được', ...stamp('update', OWNER) }, { merge: true }));
+  });
+
+  it('events and guests live in the shared book only: no private zone path takes one', async () => {
+    const hid = await household('event-zone');
+    const zone = zoneOf(hid, OWNER);
+    await assertFails(dbOf(OWNER).doc(`${zone}/events/e-new`).set(newEvent('e-new', OWNER)));
+    await assertFails(dbOf(OWNER).doc(`${zone}/event_guests/g-new`).set(newEventGuest('g-new', OWNER)));
+  });
+
+  describe('event_id on a transaction', () => {
+    const seedFund =
+      (uid: string) =>
+      async (admin: AdminDb, hid: string): Promise<void> => {
+        await admin
+          .doc(`${zoneOf(hid, uid)}/accounts/${FUND}`)
+          .set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+      };
+
+    it('an income or an expense carries an event_id of 1 to 36 characters, or null, in the shared book', async () => {
+      const hid = await household('txevent-shared');
+      const db = dbOf(OWNER);
+      await assertSucceeds(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), event_id: EVENT }));
+      await assertSucceeds(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), event_id: null }));
+      await assertSucceeds(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), event_id: 'e'.repeat(36) }));
+      await assertSucceeds(db.doc(txPath(hid, 'd')).set({ ...newExpense('d', OWNER), kind: 'income', event_id: EVENT }));
+      await assertSucceeds(db.doc(txPath(hid, 'no-event')).set(newExpense('no-event', OWNER)));
+      await assertFails(db.doc(txPath(hid, 'e')).set({ ...newExpense('e', OWNER), event_id: 'e'.repeat(37) }));
+      await assertFails(db.doc(txPath(hid, 'f')).set({ ...newExpense('f', OWNER), event_id: '' }));
+      await assertFails(db.doc(txPath(hid, 'g')).set({ ...newExpense('g', OWNER), event_id: 5 }));
+      await assertFails(db.doc(txPath(hid, 'h')).set({ ...newExpense('h', OWNER), event_id: { id: EVENT } }));
+    });
+
+    it('an income or an expense carries an event_id in the private zone of its own member', async () => {
+      const hid = await household('txevent-private', seedFund(OWNER));
+      const db = dbOf(OWNER);
+      const zone = zoneOf(hid, OWNER);
+      await assertSucceeds(db.doc(`${zone}/transactions/a`).set({ ...newExpense('a', OWNER, FUND), event_id: EVENT }));
+      await assertSucceeds(db.doc(`${zone}/transactions/b`).set({ ...newExpense('b', OWNER, FUND), event_id: null }));
+      await assertFails(
+        db.doc(`${zone}/transactions/c`).set({ ...newExpense('c', OWNER, FUND), event_id: 'e'.repeat(37) }),
+      );
+      await assertFails(db.doc(`${zone}/transactions/d`).set({ ...newExpense('d', OWNER, FUND), event_id: 5 }));
+      await assertFails(
+        dbOf(EDITOR).doc(`${zone}/transactions/e`).set({ ...newExpense('e', EDITOR, FUND), event_id: EVENT }),
+      );
+    });
+
+    it('a transfer never carries an event_id', async () => {
+      const hid = await household('txevent-transfer');
+      const db = dbOf(OWNER);
+      const transfer = (id: string, extra: Record<string, unknown>): Promise<void> =>
+        db.doc(txPath(hid, id)).set({
+          ...transferContent(id, OWNER, ACCOUNT_A, ACCOUNT_B),
+          ...stamp('create', OWNER),
+          ...extra,
+        });
+      await assertSucceeds(transfer('a', { event_id: null }));
+      await assertSucceeds(transfer('b', {}));
+      await assertFails(transfer('c', { event_id: EVENT }));
+    });
+
+    it('a fee never carries an event_id', async () => {
+      const hid = await household('txevent-fee', async (admin, id) => {
+        await admin.doc(txPath(id, 'tr-1')).set({
+          ...transferContent('tr-1', OWNER, ACCOUNT_A, ACCOUNT_B),
+          ...stored('create', OWNER),
+        });
+      });
+      const db = dbOf(OWNER);
+      const fee = (id: string, extra: Record<string, unknown>): Promise<void> =>
+        db.doc(txPath(hid, id)).set({
+          ...expenseContent(id, OWNER),
+          origin: 'fee',
+          fee_of: 'tr-1',
+          ...stamp('create', OWNER),
+          ...extra,
+        });
+      await assertSucceeds(fee('fee-ok', { event_id: null }));
+      await assertFails(fee('fee-ev', { event_id: EVENT }));
+    });
+
+    it('an update keeps the event_id, changes it or clears it, and refuses a bad one', async () => {
+      const hid = await household('txevent-update', async (admin, id) => {
+        await seedFund(OWNER)(admin, id);
+        await admin.doc(txPath(id, TX)).set({ ...expenseContent(TX, OWNER), event_id: EVENT, ...stored('create', OWNER) });
+        await admin
+          .doc(`${zoneOf(id, OWNER)}/transactions/${TX}`)
+          .set({ ...expenseContent(TX, OWNER, FUND), event_id: EVENT, ...stored('create', OWNER) });
+      });
+      const db = dbOf(OWNER);
+      for (const path of [txPath(hid, TX), `${zoneOf(hid, OWNER)}/transactions/${TX}`]) {
+        await assertSucceeds(db.doc(path).set({ note: 'giữ', ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ event_id: 'e'.repeat(37), ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ event_id: 5, ...stamp('update', OWNER) }, { merge: true }));
+        await assertSucceeds(db.doc(path).set({ event_id: 'event-2', ...stamp('update', OWNER) }, { merge: true }));
+        await assertSucceeds(db.doc(path).set({ event_id: null, ...stamp('update', OWNER) }, { merge: true }));
+      }
+    });
+
+    it('a delete and a restore of a transaction with an event_id keep it', async () => {
+      const hid = await household('txevent-delete', async (admin, id) => {
+        await admin.doc(txPath(id, TX)).set({ ...expenseContent(TX, OWNER), event_id: EVENT, ...stored('create', OWNER) });
+      });
+      const db = dbOf(OWNER);
+      await assertSucceeds(db.doc(txPath(hid, TX)).set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }));
+      await assertSucceeds(db.doc(txPath(hid, TX)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+    });
   });
 });
 

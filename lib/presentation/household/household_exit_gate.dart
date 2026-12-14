@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -243,7 +244,7 @@ class _Notice extends ConsumerWidget {
           runSpacing: AppSpacing.spaceSm,
           children: [
             if (householdId != null && (waiting > 0 || refused > 0))
-              OutlinedButton(
+              TonalButton(
                 key: const ValueKey('household-exit-export'),
                 onPressed: () => unawaited(_export(context, ref, householdId)),
                 child: Text(l10n.exportToFile, textAlign: TextAlign.center),

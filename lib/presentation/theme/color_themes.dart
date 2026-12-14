@@ -1,5 +1,7 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/theme/contrast.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// One colour theme the user can choose (FR-25, DESIGN "Chủ đề màu").
 @immutable
@@ -62,40 +64,65 @@ FlexScheme resolveColorTheme(String? stored, {required bool paidUnlocked}) {
 }
 
 /// The one place for the `flex_color_scheme` parameters shared by every
-/// theme (DESIGN "Chủ đề màu"); see the Design Notes of Story 1.11 for how
-/// they were chosen from the contrast measurements.
+/// theme (DESIGN "Chủ đề màu", Calm Layers); see the Design Notes of Story 1.11
+/// and Story 19.1.
 ///
-/// - `levelSurfacesLowScaffold` with blend 4 keeps the surfaces close to
-///   neutral (a little of the theme colour).
+/// - `blendLevel` stays at its default 0: the library adds no theme colour
+///   to any surface. Every surface, text and outline role is then
+///   overwritten with the fixed DESIGN token (see [colorSchemeFor]), so a
+///   theme changes the accent roles only.
 /// - `blendOnLevel` 0: text on a colour stays black or white.
 /// - Key colours on: the tonal palette makes the dark `on-primary` and
 ///   `primary` pairs reach 4.5:1, which the plain scheme colours of
 ///   deepBlue and bigStone do not.
-const FlexSurfaceMode _surfaceMode = FlexSurfaceMode.levelSurfacesLowScaffold;
-const int _blendLevel = 4;
+/// - `keepPrimary` in light mode when the theme seed reaches
+///   [_minPrimaryOnCard] on a white card (DESIGN O-13: deepBlue keeps
+///   its seed); otherwise the tone 40 of the key colours is used.
 const FlexSubThemesData _subThemes = FlexSubThemesData(blendOnLevel: 0);
-const FlexKeyColors _keyColors = FlexKeyColors();
+const double _minPrimaryOnCard = 4.5;
 
 final Map<(FlexScheme, Brightness), ColorScheme> _cache = {};
 
-/// The Material [ColorScheme] of [scheme] for [brightness], made with the
-/// shared parameters.
+/// The Material [ColorScheme] of [scheme] for [brightness]: accent roles from
+/// `flex_color_scheme`, every surface, text and outline role from the DESIGN
+/// tokens (the same for every theme).
 ColorScheme colorSchemeFor(FlexScheme scheme, Brightness brightness) =>
     _cache.putIfAbsent((scheme, brightness), () {
-      return (brightness == Brightness.dark
-              ? FlexColorScheme.dark(
-                  scheme: scheme,
-                  surfaceMode: _surfaceMode,
-                  blendLevel: _blendLevel,
-                  subThemesData: _subThemes,
-                  keyColors: _keyColors,
-                )
-              : FlexColorScheme.light(
-                  scheme: scheme,
-                  surfaceMode: _surfaceMode,
-                  blendLevel: _blendLevel,
-                  subThemesData: _subThemes,
-                  keyColors: _keyColors,
-                ))
-          .toScheme;
+      final dark = brightness == Brightness.dark;
+      final seed = scheme.data.light.primary;
+      final keepPrimary =
+          !dark &&
+          contrastRatio(seed, lightColorTokens['surface-container-lowest']!) >=
+              _minPrimaryOnCard;
+      final keyColors = FlexKeyColors(keepPrimary: keepPrimary);
+      final accent =
+          (dark
+                  ? FlexColorScheme.dark(
+                      scheme: scheme,
+                      subThemesData: _subThemes,
+                      keyColors: keyColors,
+                    )
+                  : FlexColorScheme.light(
+                      scheme: scheme,
+                      subThemesData: _subThemes,
+                      keyColors: keyColors,
+                    ))
+              .toScheme;
+      Color token(String key) => dark
+          ? darkColorTokens['$key$darkTokenSuffix']!
+          : lightColorTokens[key]!;
+      return accent.copyWith(
+        surface: token('surface'),
+        surfaceContainerLowest: token('surface-container-lowest'),
+        surfaceContainerLow: token('surface-container-low'),
+        surfaceContainer: token('surface-container'),
+        surfaceContainerHigh: token('surface-container-high'),
+        surfaceContainerHighest: token('surface-container-highest'),
+        onSurface: token('on-surface'),
+        onSurfaceVariant: token('on-surface-variant'),
+        outline: token('outline'),
+        outlineVariant: token('outline-variant'),
+        inverseSurface: token('inverse-surface'),
+        onInverseSurface: token('inverse-on-surface'),
+      );
     });

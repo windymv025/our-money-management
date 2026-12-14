@@ -18,6 +18,7 @@ import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/reports/category_chart.dart'
     show reportsTextStacked;
+import 'package:our_money/presentation/reports/reports_event_scope.dart';
 import 'package:our_money/presentation/reports/trend_providers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -197,6 +198,7 @@ class _TrendTabState extends ConsumerState<TrendTab> {
         ),
         const SizedBox(height: AppSpacing.spaceXs),
         ScopeNote(adjustmentsExcluded: view.excludeAdjustments),
+        const EventScopeNote(showCount: false),
         if (categoryName != null) ...[
           const SizedBox(height: AppSpacing.spaceMd),
           Align(
@@ -213,6 +215,7 @@ class _TrendTabState extends ConsumerState<TrendTab> {
           decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
             borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+            border: Border.all(color: colors.outlineVariant),
             boxShadow: context.appElevation.level1,
           ),
           child: Padding(

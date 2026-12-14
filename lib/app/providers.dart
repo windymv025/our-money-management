@@ -29,6 +29,8 @@ import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
+import 'package:our_money/domain/events/event_use_cases.dart';
+import 'package:our_money/domain/events/guest_use_cases.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
@@ -37,11 +39,21 @@ import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/installments/installment_use_cases.dart';
+import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/gold_type_repository.dart';
+import 'package:our_money/domain/money/gold_type_use_cases.dart';
+import 'package:our_money/domain/money/market_prices_repository.dart';
+import 'package:our_money/domain/money/market_rates.dart' as market;
+import 'package:our_money/domain/money/market_snapshot.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/proposals/ai_proposal.dart';
+import 'package:our_money/domain/proposals/confirm_proposal.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
@@ -171,6 +183,20 @@ HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
       'householdSettingsRepositoryProvider must be overridden.',
     );
 
+/// The app's single [AiConnectionsRepository] (S41, Story 14.1).
+/// Overridden in `bootstrap` with the Firebase adapter.
+@Riverpod(keepAlive: true)
+AiConnectionsRepository aiConnectionsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'aiConnectionsRepositoryProvider must be overridden.',
+    );
+
+/// The app's single [ProposalRepository] (S42, Story 14.4). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it has no
+/// proposals.
+@Riverpod(keepAlive: true)
+ProposalRepository proposalRepository(Ref ref) => const NoProposalRepository();
+
 /// The app's single [CurrencyRatesRepository] (S23, Story 7.8). Overridden
 /// in `bootstrap` with the Firestore adapter; without an override it has no
 /// rates and saves nothing.
@@ -178,15 +204,230 @@ HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
 CurrencyRatesRepository currencyRatesRepository(Ref ref) =>
     const UnavailableCurrencyRates();
 
-/// The current rates of the secondary currencies of the open household, by
-/// currency code (empty when it has none or none is open), on every change.
+/// The stored documents of the secondary currencies of the open household
+/// (the owner's rates, untouched by auto-apply), by currency code; empty when
+/// it has none or none is open. The editors read these (Story 16.4).
 @riverpod
-Stream<Map<String, String>> currencyRates(Ref ref) {
+Stream<Map<String, CurrencyRateDoc>> currencyRateDocs(Ref ref) {
   final householdId = ref.watch(
     currentHouseholdProvider.select((household) => household.value?.id),
   );
   if (householdId == null) return Stream.value(const {});
-  return ref.watch(currencyRatesRepositoryProvider).watchRates(householdId);
+  return ref.watch(currencyRatesRepositoryProvider).watchRateDocs(householdId);
+}
+
+/// Whether the owner switched on auto-apply of market prices
+/// (`settings/currency.auto_apply_market_prices`); off by default and while
+/// loading.
+@riverpod
+Stream<bool> autoApplyMarketPrices(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return Stream.value(false);
+  return ref.watch(currencyRatesRepositoryProvider).watchAutoApply(householdId);
+}
+
+/// The current rates of the secondary currencies of the open household, by
+/// currency code (empty when it has none or none is open), on every change.
+/// Each is the rate in force ([market.effectiveRate]): the stored rate, or
+/// the market price when auto-apply is on and the snapshot is newer
+/// (Story 16.4). Valuations and pre-fills read this one.
+@riverpod
+Future<Map<String, String>> currencyRates(Ref ref) async {
+  final docs = await ref.watch(currencyRateDocsProvider.future);
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  if (main == null) {
+    return {for (final MapEntry(:key, :value) in docs.entries) key: value.rate};
+  }
+  final snapshot = ref.watch(
+    marketSnapshotProvider.select((snapshot) => snapshot.value),
+  );
+  final autoApply = ref.watch(autoApplyMarketPricesProvider).value ?? false;
+  final now = ref.watch(appClockProvider)();
+  return market.effectiveRates(
+    docs,
+    snapshot: snapshot ?? const MarketSnapshot(),
+    mainCurrency: main,
+    now: now,
+    autoApply: autoApply,
+  );
+}
+
+/// The app's single [GoldTypeRepository] (Story 16.1). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it has no
+/// gold types and saves nothing.
+@Riverpod(keepAlive: true)
+GoldTypeRepository goldTypeRepository(Ref ref) => const UnavailableGoldTypes();
+
+/// The Household gold types of the open household (empty when it has none
+/// or none is open), on every change.
+@Riverpod(keepAlive: true)
+Stream<List<GoldType>> householdGoldTypes(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return Stream.value(const []);
+  return ref.watch(goldTypeRepositoryProvider).watchHouseholdTypes(householdId);
+}
+
+/// The private gold types of the signed-in member in the open household
+/// (empty when none), on every change. Only the member reads them.
+@Riverpod(keepAlive: true)
+Stream<List<GoldType>> privateGoldTypes(Ref ref) {
+  final householdId = ref.watch(
+    ledgerScopeProvider.select((scope) => scope?.householdId),
+  );
+  final membershipId = ref.watch(
+    ledgerScopeProvider.select((scope) => scope?.membershipId),
+  );
+  if (householdId == null || membershipId == null) {
+    return Stream.value(const []);
+  }
+  return ref
+      .watch(goldTypeRepositoryProvider)
+      .watchPrivateTypes(householdId, membershipId);
+}
+
+/// The app's single [MarketPricesRepository] (Story 16.3). Overridden in
+/// `bootstrap` with the Firestore adapter; without an override it never has
+/// a price.
+@Riverpod(keepAlive: true)
+MarketPricesRepository marketPricesRepository(Ref ref) =>
+    const UnavailableMarketPrices();
+
+/// The shared price snapshot, through one listener outside the `LedgerStore`
+/// (AD-31). Only a signed-in user may read it, so a signed-out app shows an
+/// empty one. Offline it is the cached snapshot.
+@Riverpod(keepAlive: true)
+Stream<MarketSnapshot> marketSnapshot(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(const MarketSnapshot());
+  return ref.watch(marketPricesRepositoryProvider).watch();
+}
+
+/// Every gold type the signed-in member can use, by code: the Household
+/// ones first, then their private ones (a Household type wins on a clash,
+/// [lookupGoldType]). Empty while either list is loading.
+@Riverpod(keepAlive: true)
+Map<String, GoldType> goldTypesByCode(Ref ref) {
+  var shared = ref.watch(householdGoldTypesProvider).value ?? const [];
+  final private = ref.watch(privateGoldTypesProvider).value ?? const [];
+  // The price of a Household type is the rate in force (Story 16.4); a
+  // private type keeps the price of its document.
+  final autoApply = ref.watch(autoApplyMarketPricesProvider).value ?? false;
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  if (autoApply && main != null && shared.isNotEmpty) {
+    shared = market.effectiveGoldTypes(
+      shared,
+      snapshot:
+          ref.watch(marketSnapshotProvider).value ?? const MarketSnapshot(),
+      mainCurrency: main,
+      vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+      now: ref.watch(appClockProvider)(),
+      autoApply: true,
+    );
+  }
+  return {
+    for (final type in private) type.code: type,
+    for (final type in shared) type.code: type,
+  };
+}
+
+/// The market quote for [code] (an ISO currency or a gold type of the
+/// signed-in member): the rate the snapshot suggests and when it was
+/// fetched; `null` when the item follows no price, the snapshot has none for
+/// it, or none is open (Story 16.4).
+@riverpod
+market.MarketQuote? marketQuote(Ref ref, String code) {
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  final snapshot = ref.watch(marketSnapshotProvider).value;
+  if (main == null || snapshot == null) return null;
+  if (!isGoldCode(code)) {
+    return market.marketRateToMain(snapshot, mainCurrency: main, code: code);
+  }
+  final type = ref.watch(goldTypesByCodeProvider.select((t) => t[code]));
+  if (type == null) return null;
+  return market.goldMarketQuote(
+    type,
+    snapshot,
+    mainCurrency: main,
+    vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+  );
+}
+
+/// Whether the signed-in user is the owner of the open household.
+@riverpod
+bool currentUserIsOwner(Ref ref) => ref.watch(
+  currentHouseholdProvider.select(
+    (household) => household.value?.role == HouseholdRole.owner,
+  ),
+);
+
+/// The rows of the price update sheet (S53), and the count of the S24 strip:
+/// what the owner could apply now (Story 16.4). Empty for everyone else, for
+/// a snapshot that never had a price, and never lists a private gold type.
+@riverpod
+List<market.PriceSuggestion> priceSuggestions(Ref ref) {
+  if (!ref.watch(currentUserIsOwnerProvider)) return const [];
+  final main = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  final snapshot = ref.watch(marketSnapshotProvider).value;
+  if (main == null || snapshot == null) return const [];
+  return market.priceSuggestions(
+    docs: ref.watch(currencyRateDocsProvider).value ?? const {},
+    goldTypes: ref.watch(householdGoldTypesProvider).value ?? const [],
+    snapshot: snapshot,
+    mainCurrency: main,
+    now: ref.watch(appClockProvider)(),
+    vndRate: ref.watch(currencyRatesProvider).value?['VND'],
+  );
+}
+
+/// The snapshot time the owner dismissed the S24 strip for ("Để sau"); the
+/// strip comes back with a newer snapshot. Kept in memory only.
+@Riverpod(keepAlive: true)
+class PriceStripDismissed extends _$PriceStripDismissed {
+  @override
+  DateTime? build() => null;
+
+  /// Hides the strip until a snapshot newer than [updatedAt] arrives.
+  // ignore: use_setters_to_change_properties
+  void dismiss(DateTime? updatedAt) => state = updatedAt;
+}
+
+/// How many items the S24 strip announces: the rows the owner can apply
+/// now. Zero (no strip) while auto-apply is on, when nothing can be applied
+/// or when the owner dismissed it for this snapshot.
+@riverpod
+int priceStripCount(Ref ref) {
+  if (ref.watch(autoApplyMarketPricesProvider).value ?? false) return 0;
+  final updatedAt = ref.watch(
+    marketSnapshotProvider.select((snapshot) => snapshot.value?.updatedAt),
+  );
+  if (updatedAt != null &&
+      ref.watch(priceStripDismissedProvider) == updatedAt) {
+    return 0;
+  }
+  return ref
+      .watch(priceSuggestionsProvider)
+      .where((row) => row.selectable)
+      .length;
 }
 
 /// Every household membership of the signed-in user, whatever its status:
@@ -219,6 +460,26 @@ class PendingInviteCode extends _$PendingInviteCode {
   }
 
   /// Forgets the code.
+  void clear() {
+    if (state != null) state = null;
+  }
+}
+
+/// The ID of the OAuth request of a `/connect-ai?request=<id>` link (S43)
+/// the user opened before signing in, kept in memory only so S43 opens once
+/// sign-in and consent are done. The router keeps it; S43 clears it when it
+/// opens.
+@Riverpod(keepAlive: true)
+class PendingMcpRequest extends _$PendingMcpRequest {
+  @override
+  String? build() => null;
+
+  /// Keeps [requestId].
+  void set(String requestId) {
+    if (state != requestId) state = requestId;
+  }
+
+  /// Forgets the request.
   void clear() {
     if (state != null) state = null;
   }
@@ -1075,6 +1336,21 @@ AccountUseCases? accountUseCases(Ref ref) {
   );
 }
 
+/// The gold type use cases (Story 16.1) on the [goldTypeRepositoryProvider]
+/// and the [ledgerWriterProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+GoldTypeUseCases? goldTypeUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (writer == null || scope == null) return null;
+  return GoldTypeUseCases(
+    repository: ref.watch(goldTypeRepositoryProvider),
+    writer: writer,
+    householdId: scope.householdId,
+    membershipId: scope.membershipId,
+  );
+}
+
 /// The category use cases (Story 3.6) on the [ledgerWriterProvider]:
 /// `null` while there is no writer.
 @Riverpod(keepAlive: true)
@@ -1102,6 +1378,23 @@ TransactionUseCases? transactionUseCases(Ref ref) {
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
     uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
+}
+
+/// The use case that confirms a proposal from an AI (Story 14.4) on the
+/// transaction use cases and the [proposalRepositoryProvider]: `null` while
+/// there is no writer.
+@Riverpod(keepAlive: true)
+ConfirmProposal? confirmProposal(Ref ref) {
+  final useCases = ref.watch(transactionUseCasesProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (useCases == null || scope == null) return null;
+  return ConfirmProposal(
+    useCases,
+    ref.watch(proposalRepositoryProvider),
+    householdId: scope.householdId,
+    membershipId: scope.membershipId,
+    uid: scope.uid,
   );
 }
 
@@ -1139,6 +1432,22 @@ BudgetUseCases? budgetUseCases(Ref ref) {
 DayNoteUseCases? dayNoteUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : DayNoteUseCases(writer);
+}
+
+/// The event use cases (Story 15.2) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+EventUseCases? eventUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : EventUseCases(writer);
+}
+
+/// The guest use cases (Story 15.4) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+EventGuestUseCases? eventGuestUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : EventGuestUseCases(writer);
 }
 
 /// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:

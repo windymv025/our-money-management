@@ -116,6 +116,47 @@ void main() {
     expect(find.text(vi.editHistoryNotKept), findsNothing);
   });
 
+  testWidgets('a change confirmed from an AI proposal reads "(qua AI)"; the '
+      'creation of an AI transaction too (Story 14.4)', (tester) async {
+    final byAi = (bookExpense as Expense).copyWith(
+      origin: TransactionOrigin.ai,
+      proposalId: 'p1',
+    );
+    final edited = byAi.copyWith(
+      note: 'Qua AI',
+      updatedBy: 'test-uid',
+      editedAt: localAt(bookToday, 20, 10),
+    );
+    await pumpHistory(
+      tester,
+      ledger: _ledger(
+        transactions: [edited],
+        history: [
+          historyEntry(
+            'h-ai',
+            before: byAi,
+            after: edited,
+            by: 'test-uid',
+            at: localAt(bookToday, 20, 10),
+            via: 'ai',
+          ),
+        ],
+      ),
+    );
+    expect(
+      find.text(
+        '${vi.editHistoryViaAi(vi.editHistoryUpdate)} · Minh · 24/11/2026, 20:10',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '${vi.editHistoryViaAi(vi.editHistoryCreate)} · Lan · 24/11/2026, 20:06',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a move into a private fund (Story 6.5): "Đổi nơi ghi" with '
       'the account before → after; a move into the shared book reads as '
       '"Tạo" with what it holds', (tester) async {

@@ -8,6 +8,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -89,10 +90,15 @@ enum ExportColumn {
 
   /// Danh mục cha.
   parent,
+
+  /// Đám tiệc: the event a transaction is linked to (Story 15.3).
+  event,
 }
 
 /// The columns of the transactions table, in order: the 13 of FR-57 (date
-/// to note), then tags, balance adjustment, creator and ID.
+/// to note), then tags, balance adjustment, creator and ID, and last the
+/// event (Story 15.3). The import template reads the first 14 and ignores
+/// the rest.
 const List<ExportColumn> transactionColumns = [
   ExportColumn.date,
   ExportColumn.time,
@@ -111,6 +117,7 @@ const List<ExportColumn> transactionColumns = [
   ExportColumn.adjustment,
   ExportColumn.createdBy,
   ExportColumn.id,
+  ExportColumn.event,
 ];
 
 /// The columns of the accounts table, in order.
@@ -165,6 +172,7 @@ final class ExportLabels {
     required this.yes,
     required this.memberName,
     this.deletedCategorySuffix = '',
+    this.deletedEventSuffix = '',
   });
 
   /// The name of each column.
@@ -205,6 +213,10 @@ final class ExportLabels {
   /// category took over (Story 3.18).
   final String deletedCategorySuffix;
 
+  /// " (đã xoá)": after the name of a deleted event in the column "Đám
+  /// tiệc" (Story 15.3).
+  final String deletedEventSuffix;
+
   /// "Có": a yes in a column such as "Ẩn".
   final String yes;
 
@@ -233,6 +245,7 @@ List<ExportTable> ledgerExportTables(
   required ExportLabels labels,
   DayRange? range,
   DateTime Function(DateTime moment)? toLocal,
+  Map<String, GoldType> goldTypes = const {},
 }) {
   final fees = shownFeesOf(snapshot);
   final shown = [
@@ -246,7 +259,12 @@ List<ExportTable> ledgerExportTables(
       if (transaction is Transfer) transaction.id,
   };
   final rows = <List<ExportCell>>[];
-  final cells = _TransactionCells(snapshot, labels, toLocal ?? _deviceTime);
+  final cells = _TransactionCells(
+    snapshot,
+    labels,
+    toLocal ?? _deviceTime,
+    goldTypes,
+  );
   for (final transaction in shown) {
     if (transaction case Expense(:final feeOf?)) {
       // The fee on its transfer's row.
@@ -264,7 +282,7 @@ List<ExportTable> ledgerExportTables(
       headers: [for (final column in transactionColumns) labels.column(column)],
       rows: rows,
     ),
-    _accountsTable(snapshot, labels),
+    _accountsTable(snapshot, labels, goldTypes),
     _categoriesTable(snapshot, labels),
   ];
 }
@@ -310,11 +328,17 @@ ExportCell _yesOrEmpty(bool yes, ExportLabels labels) =>
 
 /// Builds the cells of a transaction row, in [transactionColumns] order.
 final class _TransactionCells {
-  const new(this.snapshot, this.labels, this.toLocal);
+  const new(
+    this.snapshot,
+    this.labels,
+    this.toLocal, [
+    this.goldTypes = const {},
+  ]);
 
   final LedgerSnapshot snapshot;
   final ExportLabels labels;
   final DateTime Function(DateTime moment) toLocal;
+  final Map<String, GoldType> goldTypes;
 
   List<ExportCell> of(Transaction transaction, {Expense? fee}) {
     final local = toLocal(transaction.occurredAt);
@@ -334,7 +358,7 @@ final class _TransactionCells {
         Transfer() => labels.transfer,
       }),
       ExportNumber.money(transaction.amount),
-      _text(transaction.amount.currency),
+      _text(currencyText(transaction.amount.currency, goldTypes)),
       switch (transaction) {
         Income(:final account) || Expense(:final account) => _side(account),
         Transfer(:final from) => _side(from),
@@ -359,7 +383,25 @@ final class _TransactionCells {
       _yesOrEmpty(transaction.origin == TransactionOrigin.adjustment, labels),
       _text(labels.memberName(transaction.createdBy)),
       _text(transaction.id),
+      _eventCell(transaction),
     ];
+  }
+
+  /// The name of the event of [transaction], "… (đã xoá)" when it is
+  /// deleted; the ID of one the snapshot does not have; empty without one.
+  ExportCell _eventCell(Transaction transaction) {
+    final id = switch (transaction) {
+      Income(:final eventId) || Expense(:final eventId) => eventId,
+      Transfer() => null,
+    };
+    if (id == null) return _empty;
+    final event = snapshot.event(id);
+    if (event == null) return _text(id);
+    return _text(
+      event.deletedAt == null
+          ? event.name
+          : '${event.name}${labels.deletedEventSuffix}',
+    );
   }
 
   /// The name of [side]; "Quỹ riêng" for the private fund of another
@@ -400,7 +442,11 @@ final class _TransactionCells {
   }
 }
 
-ExportTable _accountsTable(LedgerSnapshot snapshot, ExportLabels labels) {
+ExportTable _accountsTable(
+  LedgerSnapshot snapshot,
+  ExportLabels labels,
+  Map<String, GoldType> goldTypes,
+) {
   String groupName(Account account) {
     final groupId = account.groupId;
     final group = groupId == null ? null : snapshot.accountGroup(groupId);
@@ -422,7 +468,7 @@ ExportTable _accountsTable(LedgerSnapshot snapshot, ExportLabels labels) {
                 : labels.accountType(account.type),
           ),
           _text(groupName(account)),
-          _text(account.currency),
+          _text(currencyText(account.currency, goldTypes)),
           ExportNumber.money(account.initialBalance),
           _yesOrEmpty(account.includeInTotal, labels),
           _yesOrEmpty(account.hidden, labels),

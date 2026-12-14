@@ -184,7 +184,14 @@ void main() {
 
       expect(
         tester.getSemantics(_tab(ReportsTab.account)),
-        isSemantics(label: vi.reportsBreakdownAccount, isSelected: true),
+        isSemantics(
+          label: vi.segmentedControlSelectedSpoken(
+            vi.reportsBreakdownAccount,
+            2,
+            4,
+          ),
+          isSelected: true,
+        ),
       );
       // Only figures on this tab (Story 4.16).
       expect(_kindSwitch, findsNothing);

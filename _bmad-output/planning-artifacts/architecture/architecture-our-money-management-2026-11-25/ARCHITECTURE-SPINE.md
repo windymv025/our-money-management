@@ -7,8 +7,8 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-12-11'
-binds: [FR-1..FR-68, NFR-1..NFR-12, CR-1..CR-10]
+updated: '2026-12-13'
+binds: [FR-1..FR-68, FR-72..FR-79, NFR-1..NFR-12, CR-1..CR-10, CR-12]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -107,7 +107,7 @@ flowchart LR
 
 ### AD-5 — Command phía máy chủ cho thao tác vượt ranh giới tin cậy
 
-- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), FR-61 (web), FR-68, CR-1, CR-8, CR-10
+- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), FR-61 (web), FR-68, FR-72, CR-1, CR-8, CR-10, CR-12
 - **Prevents:** nghiệp vụ lọt vào Rules hoặc trigger; tự phong Chủ hộ; hai Chủ hộ khi hai máy offline cùng chuyển quyền; xoá cứng mà máy khác không bao giờ biết.
 - **Rule:**
   - Command là callable hoặc scheduled Cloud Function viết bằng **TypeScript**, tên động từ camelCase, **cần mạng**; giao diện báo "Cần mạng".
@@ -119,6 +119,7 @@ flowchart LR
     - `sendDueReminders` (chạy theo lịch, Web Push);
     - `setAnnouncementTopic` (đăng ký/huỷ token Web Push của thiết bị vào topic thông báo chung, AD-29; thêm 08/12/2026).
     - `refreshMarketPrices` (chạy theo lịch, lấy giá vàng và tỷ giá vào `market_prices/latest`; không đọc, không ghi dữ liệu Hộ; AD-31).
+    - `purgeNutritionProfile` (xoá hẳn một hồ sơ ăn uống cùng thực đơn và nhật ký cân của nó; AD-35; thêm 13/12/2026).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
   - Ngoại lệ: endpoint MCP là HTTP function, không phải callable; nó không ghi sổ, chỉ ghi đề xuất, token, trạng thái OAuth (AD-26).
@@ -143,8 +144,8 @@ flowchart LR
     - `audit_log`, `consents`, `config/app`, document job;
     - `market_prices/*` (ảnh chụp giá vàng và tỷ giá, AD-31);
     - `mcp_tokens`, `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes`, `mcp_oauth_grants`; tạo đề xuất trong `private/{membership_id}/proposals` (chủ vùng riêng chỉ đổi `status`, `resolved_at`) (AD-26).
-  - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations}`, do Chủ hộ ghi.
-  - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25, AD-27.
+  - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations|nutrition}`, do Chủ hộ ghi (`nutrition`: AD-35).
+  - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25, AD-27, AD-35.
   - Bật App Check cho Firestore, Functions, Storage, trừ HTTP function `mcp` (AD-26). Mỗi rule có test trên Emulator, chạy trong CI.
 
 ### AD-7 — Định danh
@@ -157,6 +158,7 @@ flowchart LR
     - lần lặp định kỳ: `(rule_id, ngày lặp)`;
     - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`; với file sao lưu Money Manager (`.mmbak`, Story 9.5) dấu vân tay là `(bảng, uid của Money Manager)`, Chuyển khoản lấy `txUidTrans` chung của hai dòng, nên nhập lại một bản sao lưu mới hơn ra cùng ID;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
+    - dấu "Đã mua" của Ăn uống: `(hid, "nutrition:tick:" + range_key + ":" + food_id)`; món tạo từ đề xuất AI: `(proposal_id, chỉ số món)` (AD-35, AD-36);
     - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa; thay đổi bị từ chối dùng `vai_trò` là `rejected:{write_id}`;
     - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document.
 
@@ -211,6 +213,7 @@ flowchart LR
 - **Prevents:** số dư lưu cứng lệch Giao dịch; bật/tắt cài đặt phải ghi lại sổ; ba màn dùng ba cách lọc khác nhau.
 - **Rule:**
   - Số dư, tổng, dư nợ, số phải trả, tài sản ròng, "chép Ngân sách Kỳ trước" luôn được tính.
+  - Ăn uống: mục tiêu kcal, tổng ngày, thâm hụt, bảng tuần, cân kế hoạch, danh sách đi chợ luôn được tính bằng hàm thuần của `domain/nutrition/` (AD-35).
   - Giá trị quy đổi của Tài khoản vàng và Quỹ riêng bằng vàng (FR-67) = Số dư theo đơn vị vàng × tỷ giá hiện hành hiệu lực lúc xem (AD-10, AD-31); không lưu, và đổi giá không ghi vào Giao dịch. Quỹ riêng bằng vàng chỉ vào tổng, tài sản ròng của chủ Quỹ, như mọi Quỹ riêng (AD-3).
   - Các cài đặt lúc tính báo cáo (FR-50, FR-54, Kỳ, ngày đầu tuần, Danh mục con, loại trừ Điều chỉnh) và việc xoá Tài khoản tiền **không bao giờ ghi vào Giao dịch**.
   - Việc Giao dịch có hiện hay không, và nó góp gì vào số dư, do **một** cặp hàm domain quyết định (`ledgerVisibility`, `balanceContribution`). Mọi tính năng dùng cặp hàm này.
@@ -269,7 +272,7 @@ flowchart LR
 - **Rule:**
   - File xuất và nhập (Excel, CSV, JSON, PDF, file sao lưu Money Manager `.mmbak`), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
   - File `.mmbak` (SQLite) chỉ được mở **chỉ-đọc** trên máy: Android mở bản sao tạm trong thư mục cache của app và xoá ngay khi đọc xong (kể cả khi lỗi); web mở từ byte trong bộ nhớ. File không bao giờ được tải lên Storage, Functions hay dịch vụ nào; đường dẫn, tên file, nội dung không vào log, báo lỗi hay Analytics (chỉ số đếm và mã lỗi).
-  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-30).
+  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-30), dữ liệu Ăn uống (tên món, lượng, kcal, cân nặng, chỉ số cơ thể, ghi chú, tên hồ sơ; AD-35).
   - Android:
     - `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app;
     - `FLAG_SECURE` khi bật khoá app.
@@ -389,13 +392,13 @@ flowchart LR
 - **Prevents:** bằng chứng đồng ý sửa được từ app nên mất giá trị; thao tác quản trị không truy vết được.
 - **Rule:**
   - Đồng ý ghi qua Command `recordConsent` vào `consents/{id}` (collection gốc, chỉ máy chủ ghi). Nội dung: `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng và phiên bản app.
-  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2).
+  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2), MCP, dữ liệu sức khoẻ Ăn uống (`nutrition`, `nutrition_profile`; AD-35, CR-12).
   - Rút lại đồng ý là một bản ghi mới. Phiên bản điều khoản tăng thì use case chặn ghi cho tới khi người dùng đồng ý lại.
   - `audit_log` theo AD-5.
 
 ### AD-25 — Nhập file và thao tác hàng loạt
 
-- **Binds:** FR-30, FR-52, FR-57, FR-65
+- **Binds:** FR-30, FR-52, FR-57, FR-65, FR-78
 - **Prevents:** nhập lại tạo trùng; nhập dở không biết dừng ở đâu; vượt giới hạn batch; hàng đợi ghi khổng lồ offline.
 - **Rule:**
   - Nhập file và sửa hàng loạt trên 100 Giao dịch đều **cần mạng**.
@@ -414,7 +417,7 @@ flowchart LR
   - **Xác thực giai đoạn 1:** `Authorization: Bearer om_pat_<256 bit ngẫu nhiên, base64url>`. Lưu ở `mcp_tokens/{token_id}` (chỉ máy chủ): HMAC-SHA256 của token với `MCP_TOKEN_PEPPER` (Secret Manager), `uid`, `hid`, `membership_id`, `label`, `client_name`, `created_at`, `expires_at`, `last_used_at`, `revoked_at`. So sánh thời gian hằng. Token chỉ hiện một lần; không bao giờ nằm trong URL, log hay `audit_log`.
   - **Xác thực giai đoạn 2:** OAuth 2.1 theo đặc tả MCP bằng `mcpAuthRouter` của SDK (metadata RFC 8414 và RFC 9728, đăng ký client tự động RFC 7591, `/authorize`, `/token`, `/revoke`, PKCE S256 bắt buộc) với một `OAuthServerProvider` tự viết lưu ở Firestore: `mcp_oauth_clients`, `mcp_oauth_requests` (yêu cầu cho phép đang chờ, 10 phút), `mcp_oauth_codes` (băm, 10 phút, dùng một lần), `mcp_oauth_grants` (chỉ máy chủ). `/authorize` chuyển trình duyệt sang S43 (route của bản web) với ID yêu cầu; người dùng đăng nhập Firebase Auth, chọn Hộ, bấm Cho phép → Command `approveMcpAuthorization` (callable, App Check như thường) tạo code và trả URL chuyển về `redirect_uri` đã đăng ký (khớp chính xác). Access token và refresh token là chuỗi ngẫu nhiên **mờ** (không JWT, không khoá ký), lưu dạng HMAC như token cá nhân: access 1 giờ, refresh 30 ngày, xoay vòng mỗi lần dùng; refresh token cũ bị dùng lại → thu hồi cả grant. Scope `ledger:read`, `ledger:propose`. Một grant gắn với một lần làm Thành viên như token; mỗi request đi qua cùng phần kiểm Thành viên. Endpoint dùng URL `*.run.app` của function gen2 (function giữ cả origin, nên đặt được `/.well-known/…` ở gốc) `[ASSUMPTION: kiểm ở Story 14.5]`.
   - **Mỗi request** kiểm lại từ đầu: token/grant còn hạn, chưa thu hồi; `members/{uid}` của Hộ còn `active` và đúng `membership_id`; Hộ chưa xoá; `users/{uid}` không có xác ghi xoá; `settings/integrations.mcp_enabled` của Hộ và `config/app.mcp_enabled` đang bật. Vai trò đọc lại mỗi lần, không lưu trong token.
-  - **Công cụ:** `list_accounts`, `list_categories`, `list_transactions(from, to, cursor, filter)`, `propose_transaction`, `propose_edit`, `propose_delete`. Người xem và Người ghi tạm khoá chỉ có ba công cụ đầu.
+  - **Công cụ:** `list_accounts`, `list_categories`, `list_transactions(from, to, cursor, filter)`, `propose_transaction`, `propose_edit`, `propose_delete`. Người xem và Người ghi tạm khoá chỉ có ba công cụ đầu. Công cụ Ăn uống (`list_foods`, `list_meal_profiles`, `list_meal_plan`, `propose_meal_plan`) theo AD-36.
   - **Đọc** bằng Admin SDK: sổ chung của Hộ và **chỉ** vùng riêng `private/{membership_id}` của chính kết nối. Phía Chuyển khoản mang bí danh `pf:` của người khác trả về nhãn "Quỹ riêng của <tên Thành viên>" (AD-4), không bao giờ đọc vùng riêng người khác. Bỏ bản ghi có `deleted_at`, mục Lịch sử sửa, bản ghi hệ thống. Không tính Số dư hay tổng (AD-11). Tiền trả dạng số nguyên đơn vị nhỏ + mã ISO 4217 (AD-10); ngày theo `occurred_on` (AD-9).
   - **Ghi:** công cụ `propose_*` **chỉ** tạo document đề xuất ở `households/{hid}/private/{membership_id}/proposals/{id}` (ID UUID v7, AD-7): `action` (`create|edit|delete`), `target_id`, `base_edited_at`, `payload` (tập con hình dạng AD-8), `client_name`, `token_id`, `created_at`, `expires_at`, `status` (`pending|confirmed|dismissed|expired`), `resolved_at`. Máy chủ kiểm trước khi tạo: ID tham chiếu tồn tại và Thành viên được dùng, số tiền là số nguyên khác 0, tiền tệ của Tài khoản tiền, Danh mục đúng loại Thu/Chi, Chuyển khoản không có Danh mục, Giao dịch đích sửa/xoá được theo FR-5/FR-13. Máy chủ **không bao giờ** ghi vào `transactions` hay vùng riêng ngoài `proposals`.
   - **Áp dụng:** chỉ app, qua use case xác nhận → `LedgerWriter` (AD-20), đúng quyền của người xác nhận. Thêm mới mang `origin: ai` (AD-8) và `proposal_id`; sửa/xoá ghi `via: ai` vào mục Lịch sử sửa. `base_edited_at` khác `edited_at` hiện tại → app bắt xem lại trước khi xác nhận. App chỉ được đổi `status`, `resolved_at` của đề xuất (Rules).
@@ -513,11 +516,48 @@ flowchart LR
   - **Nhập, xuất, MCP:** file Excel/CSV ghi cột tiền tệ của dòng vàng là "<tên Loại vàng> (<đơn vị>)" và nhập lại khớp theo đúng chuỗi đó (không phân biệt hoa thường); JSON ghi mã vàng và danh sách Loại vàng. MCP (AD-26): `list_accounts` trả mã vàng kèm `currency_label`, `unit`; `propose_*` chưa nhận mã vàng ở P1.
   - **Test:** adapter nguồn test bằng file mẫu ghi lại trong `functions/test/fixtures/market-prices/` và `fetch` giả; handler chạy trên Firestore Emulator; **không test nào gọi nguồn thật**. `domain/money/` có unit test cho đổi đơn vị, Tiền chính khác VND, tỷ giá chéo, làm tròn half-even, `effectiveRate` theo thời điểm và độ tuổi của giá.
 
+### AD-35 — Ăn uống: dữ liệu ngoài sổ, kho và cổng ghi riêng, công thức là hàm thuần
+
+- **Binds:** FR-72, FR-73, FR-74, FR-75, FR-76, FR-77, FR-78; FR-4, FR-5, FR-20, FR-31, NFR-2, NFR-8, CR-12
+- **Prevents:** dữ liệu Ăn uống lọt vào `LedgerStore`, Số dư, Báo cáo hay `LedgerWriter`; mỗi màn tự tính BMR, mục tiêu, tổng kcal theo một cách; mục tiêu, tổng, thâm hụt, cân kế hoạch bị lưu cứng rồi lệch khi sửa hồ sơ; dấu "Đã mua" chỉ nằm trên một máy; nhập lại file Excel tạo trùng; tên người thật bị cố định trong code; dữ liệu sức khoẻ đi vào Analytics, log hay `audit_log`; hệ thống mời, vai trò thứ hai.
+- **Rule:**
+  - **Không phải dữ liệu sổ.** Năm collection mới ở **phần chung của Hộ** (mọi Thành viên còn hiệu lực đọc, Vuong 13/12), không có vùng riêng, không đi qua `LedgerStore`, `LedgerWriter`, `ledgerVisibility` hay `balanceContribution`:
+    - `households/{hid}/nutrition_foods/{id}` (UUID v7; UUID v5 khi nhập): `name` (≤ 80), `short_name?` (≤ 40), `unit` (≤ 20), `grams_per_unit` (số > 0, ≤ 5000), `kcal_per_100g` (0–900), `protein_per_100g`, `carb_per_100g`, `fat_per_100g` (0–100), `group` (≤ 40), `portion_g?` (> 0, ≤ 5000), `favorite` (bool), `sort_order?` (số nguyên), `shopping` (`cook | ready_made`), `note?` (≤ 500), `import_batch_id?`.
+    - `households/{hid}/nutrition_profiles/{id}` (UUID v7; UUID v5 khi nhập): `display_name` (≤ 40), `membership_id?` (≤ 36; null = người không dùng app), `sex` (`male | female`), `age` (10–100), `height_cm` (100–250), `start_weight_kg` (20–300), `activity` (`sedentary | light | moderate | active | very_active`), `plan_start_on` (`YYYY-MM-DD`), `goal_weight_kg` (20–300), `plan_weeks` (1–104), `min_kcal_override?` (800–3000), `tolerance_pct` (0–50), `protein_g_per_kg` (0,5–3), `fat_pct` (10–50), `consent_id` (≤ 36), `import_batch_id?`. Mọi ngưỡng là `[ASSUMPTION]`.
+    - `households/{hid}/nutrition_plan_items/{id}` (UUID v7; UUID v5 khi nhập hoặc áp dụng đề xuất): `profile_id`, `occurred_on` (`YYYY-MM-DD`), `meal` (`breakfast | lunch | snack | dinner`; thứ tự trong ngày breakfast, lunch, snack, dinner như file Excel), `food_id`, `quantity` (số > 0, ≤ 10000, theo `unit` của Thực phẩm), `status` (`open | eaten | skipped`), `unplanned` (bool; `true` thì `status` là `eaten`), `cooking?` (≤ 80), `note?` (≤ 500), `sort_order?`, `origin` (`manual | import | ai`), `proposal_id?`, `import_batch_id?`.
+    - `households/{hid}/nutrition_weights/{id}` (UUID v7; UUID v5 khi nhập): `profile_id`, `occurred_on`, `weight_kg` (20–300), `note?` (≤ 200), `import_batch_id?`.
+    - `households/{hid}/nutrition_shopping_ticks/{id}`: ID = **UUID v5 `(hid, "nutrition:tick:" + range_key + ":" + food_id)`** (thêm vào danh sách AD-7), `range_key` = `<mã bữa đầu>-<mã bữa cuối>` với mã bữa `YYYYMMDD` + số bữa (1 sáng, 2 trưa, 3 phụ, 4 tối), `food_id`, `bought` (bool). Hai máy cùng đánh dấu một dòng ghi cùng một document; "Bỏ hết dấu" đặt `bought: false`, không xoá.
+    - Số là `double` chỉ ở đây (gram, kcal, kg không phải tiền; quy tắc Money của AD-10 không áp dụng); làm tròn chỉ khi hiển thị.
+  - **Cài đặt:** `households/{hid}/settings/nutrition` (Chủ hộ ghi, như AD-6): `enabled` (bool, mặc định không có document = tắt), `consent_id` (bằng chứng của lần bật, bắt buộc khi `enabled: true`), `ai_enabled` (bool, mặc định tắt, AD-36). Tắt module chỉ ẩn lối vào; không xoá, không ghi gì vào dữ liệu.
+  - **Cổng ghi riêng `NutritionWriter`** (port ở `domain/nutrition/`, adapter duy nhất dựng DTO ở `data/firestore/nutrition/`, mỗi collection một DTO giữ trường lạ như AD-20): đặt đủ trường AD-12 (`write_op ∈ {create, update, delete, restore}`, `edited_at`, `updated_by`, `schema_version`, `write_id`, `created_by`, `created_at`, `server_updated_at`), xoá mềm, khôi phục trong 30 ngày, bản sửa `edited_at` muộn hơn thắng, chia batch theo AD-12. **Không** có outbox riêng, Lịch sử sửa hay bản ghi đi kèm: Firestore SDK gửi lại lần ghi chờ; lần ghi bị từ chối khi app đang mở hiện snackbar "Không lưu được"; mất cache trước khi gửi thì mất thay đổi chưa gửi `[ASSUMPTION: chấp nhận vì không phải dữ liệu tiền]`. Trạng thái "Đang chờ" của một dòng lấy từ `hasPendingWrites` của snapshot.
+  - **Kho riêng `NutritionStore`** (một mỗi Hộ, `@Riverpod(keepAlive: true)`, chỉ dựng khi `settings/nutrition.enabled`): listener delta theo AD-21 cho năm collection (mốc riêng mỗi collection, đối soát định kỳ, nhận bản lạc quan), tải **toàn bộ** dữ liệu Ăn uống của Hộ, không cửa sổ thời gian `[ASSUMPTION: xem lại khi một Hộ vượt 20.000 món]`. Màn đọc qua provider dẫn xuất có `.select` (docs/riverpod-guide.md), không tự query Firestore. Tắt module hoặc rời Hộ huỷ listener; dọn cache theo AD-15.
+  - **Giá trị suy ra không lưu (AD-11):** mức tối thiểu, BMR, TDEE, BMI, ★ mục tiêu ngày/tuần, thâm hụt, số tuần, macro, đánh giá kế hoạch, gram và dinh dưỡng của món, tổng ngày, trạng thái ngày, bảng tuần, cân kế hoạch, danh sách đi chợ đều là **hàm Dart thuần** trong `lib/domain/nutrition/` (`energyPlan`, `itemNutrients`, `dayTotals`, `dayStatus`, `weekTable`, `planWeightOn`, `mealRange`, `shoppingList`), không I/O, trả giá trị hoặc `Result`. Công thức đúng như PRD FR-73, FR-75, FR-77 (khớp file Excel); bộ vector test dùng chung `test/fixtures/nutrition/energy_plan_vectors.json` (dữ liệu bịa) cho Dart và bản TypeScript của AD-36.
+  - **Quyền (Rules, có test cho từng điều kiện, AD-6):** đọc: Thành viên còn hiệu lực; tạo, sửa, xoá, khôi phục năm collection: Chủ hộ và Người ghi không tạm khoá; **ngoại lệ tự ghi** (Vuong chốt 13/12/2026, PRD Q-NUT-2) cho Người xem và Người ghi tạm khoá, chỉ khi `get(nutrition_profiles/{profile_id}).data.membership_id == get(members/{auth.uid}).data.membership_id` (hồ sơ gắn với chính người ghi; một `get` hồ sơ, `members/{uid}` đã đọc để lấy vai trò): `nutrition_plan_items` — `update` chỉ đổi `status`, `quantity` và các trường AD-12 (`diff().affectedKeys()` nằm trong tập đó), `create` chỉ món `unplanned == true`, `status == 'eaten'`, `origin == 'manual'`, `delete`/`restore` chỉ món `unplanned == true` `[ASSUMPTION]`; `nutrition_weights` — `create`, `update`, `delete`, `restore`; mọi thứ khác (món của người khác, đổi `profile_id`/`food_id`/ngày/bữa, `nutrition_profiles` kể cả của mình `[ASSUMPTION]`, `nutrition_foods`, `nutrition_shopping_ticks` `[ASSUMPTION]`, `settings/nutrition`) bị từ chối; `profile_id` bất biến trên món và lần cân; kiểm kiểu, enum, độ dài, khoảng số của từng trường như trên, `unplanned == true` ⇒ `status == 'eaten'`, `profile_id`/`food_id` là chuỗi ≤ 36 (với Chủ hộ, Người ghi **không** tra document được trỏ tới, không tốn `get`; món trỏ tới hồ sơ hay Thực phẩm đã xoá được giải khi đọc: hồ sơ đã xoá ẩn món, Thực phẩm đã xoá hiện "(đã xoá)"); `nutrition_profiles` khi tạo phải có `consent_id` trỏ tới `consents/{consent_id}` tồn tại (một `exists`); mỗi `membership_id` tối đa một hồ sơ được kiểm ở use case, không ở Rules. `settings/nutrition`: Chủ hộ ghi; `enabled: true` cần `consent_id` tồn tại. Rules **không** đọc `settings/nutrition.enabled` để chặn ghi (bật/tắt là việc của app).
+  - **Đồng ý (CR-12, AD-24):** `recordConsent` thêm hai mục đích: `nutrition` (Chủ hộ bật module) và `nutrition_profile` (người lập hồ sơ xác nhận đồng ý của người được lập; trường thêm `subject_profile_id`, `subject_is_self`). Cả hai cần mạng; app gọi trước rồi mới ghi `settings/nutrition` hay hồ sơ mang `consent_id` trả về.
+  - **Xoá hẳn:** Command mới `purgeNutritionProfile(hid, profile_id)` (Chủ hộ, hoặc Thành viên có `membership_id` của hồ sơ): ghi xác ghi rồi xoá cứng hồ sơ, mọi món và lần cân có `profile_id` đó (AD-5). `removeMember`, `leaveHousehold`, `deleteAccount` gọi cùng phần lõi cho hồ sơ gắn `membership_id` của người đi (Vuong chốt 13/12/2026, PRD Q-NUT-6). `deleteHousehold` đã `recursiveDelete` cả cây Hộ (thêm assert vào test sẵn có). Dọn xoá mềm quá 30 ngày đi cùng job dọn sẵn có.
+  - **Nhập Excel (AD-25):** đọc `.xlsx` trên máy bằng `xlsx_reader` sẵn có (AD-15), cần mạng, chỉ-cho-tạo, `import_batch_id`, hoàn tác bằng xoá mềm. ID UUID v5: Thực phẩm `(hid, "nutrition:food", tên chuẩn hoá)`; món `(hid, "nutrition:plan:" + profile_id, ngày + bữa + food_id + thứ tự trong cùng khoá)`; lần cân `(hid, "nutrition:weight:" + profile_id, ngày + thứ tự)`; hồ sơ mới `(hid, "nutrition:profile", tên sheet chuẩn hoá)`. Sheet người tìm theo mẫu tên, **không** cố định tên người trong code; ánh xạ người do người nhập chọn. "Cập nhật Thực phẩm theo file" là `update` thường qua `NutritionWriter`, không hoàn tác.
+  - **Dữ liệu đi ra (AD-15):** Analytics, log, báo cáo lỗi, `audit_log`, thông báo không chứa tên Thực phẩm, tên món, cách nấu, số lượng, kcal, dinh dưỡng, cân nặng, chiều cao, tuổi, giới tính, ghi chú hay `display_name`. Sự kiện Analytics chỉ mang loại thao tác và số đếm. File JSON xuất (FR-31) gồm năm collection và `settings/nutrition`. Chữ "Gửi danh sách" tạo trên máy, đi qua bảng chia sẻ của hệ thống (`share_plus`) hoặc Web Share API / clipboard; không SDK Zalo, không gửi qua máy chủ.
+  - **Test:** chỉ Emulator hoặc bản nhớ; mọi hàm thuần có unit test với vector bịa; file Excel thật của gia đình không bao giờ vào repo, fixture hay log — fixture `.xlsx` sinh bằng script với tên "Người A", "Người B" và số bịa.
+
+### AD-36 — Thực đơn từ AI qua MCP: công cụ Ăn uống và đề xuất `meal_plan`
+
+- **Binds:** FR-79; FR-58, FR-59, FR-60, FR-73, FR-75
+- **Prevents:** AI ghi thẳng thực đơn; app phải gọi mô hình AI hay giữ API key; AI đọc dữ liệu sức khoẻ khi Chủ hộ chưa cho; Người xem áp dụng đề xuất (kể cả cho hồ sơ của mình); công thức mục tiêu ở máy chủ lệch app.
+- **Rule:**
+  - Dùng nguyên máy chủ MCP của AD-26 (HTTP function `mcp`, token, OAuth, kiểm lại mỗi request, giới hạn tần suất, quan sát, thu hồi). Không Function mới, không secret mới, không gọi mô hình AI nào từ app hay máy chủ.
+  - **Cổng thêm:** công cụ Ăn uống chỉ được đăng ký cho request khi `settings/nutrition.enabled` và `settings/nutrition.ai_enabled` của Hộ đều bật (cùng các cổng của AD-26); gọi khi tắt trả lỗi "Ăn uống chưa bật cho AI". Phạm vi OAuth dùng lại `ledger:read` (công cụ đọc) và `ledger:propose` (đề xuất) `[ASSUMPTION]`.
+  - **Công cụ đọc** (mọi vai trò): `list_foods` (mọi Thực phẩm còn sống: id, tên, tên ngắn, đơn vị, gram mỗi đơn vị, dinh dưỡng trên 100 g, nhóm, ⭐, cách mua); `list_meal_profiles` (hồ sơ còn sống: id, tên hiển thị, các trường nhập và **mục tiêu đã tính**: mức tối thiểu, TDEE, ★ ngày, mục tiêu tuần, protein, chất béo, carb, ngày dự kiến đạt, đánh giá); `list_meal_plan(profile_id?, from, to)` (≤ 31 ngày, ≤ 2.000 món). Mục tiêu tính bằng bản TypeScript `functions/src/nutrition/energy_plan.ts` của `energyPlan`, kiểm bằng cùng file vector với Dart (AD-35).
+  - **Đề xuất** (Chủ hộ, Người ghi không tạm khoá): `propose_meal_plan(profile_id, mode: add | replace, items[{occurred_on, meal, food_id, quantity, cooking?, note?}], note?)`; 1–7 ngày khác nhau, mỗi ngày từ hôm nay (giờ Việt Nam) tới hôm nay + 30, tối đa 60 món `[ASSUMPTION]`; `food_id` và `profile_id` phải là document còn sống; `quantity` > 0. Tạo đúng một document ở `private/{membership_id}/proposals/{id}` như AD-26 với `action: meal_plan`, `target_id = profile_id`, `payload = {mode, items, note}`; tính vào giới hạn 100 đề xuất chờ; hết hạn sau 7 ngày bằng `expireProposals`.
+  - **Áp dụng chỉ trong app** bằng use case qua `NutritionWriter` (AD-35), đúng quyền người xác nhận: món mới ID UUID v5 `(proposal_id, chỉ số món)` (thêm vào AD-7), `origin: ai`, `proposal_id`, `status: open`; `replace` xoá mềm các món `status: open`, `unplanned: false` của hồ sơ đó trong đúng các cặp (ngày, bữa) có trong đề xuất, cùng batch. Thực phẩm hay hồ sơ đã bị xoá sau khi đề xuất → màn xem trước báo và chặn Áp dụng. Rồi đổi `status` đề xuất sang `confirmed` (Rules AD-26 sẵn có).
+  - Bản app chưa biết `action: meal_plan` bỏ qua đề xuất đó ở S42 (không lỗi); bản có Epic 23 hiện thẻ mở màn xem trước.
+  - **Quan sát:** log và `audit_log` mỗi đề xuất ghi `token_id`, công cụ, số ngày, số món, kết quả; không tên món, số lượng, kcal hay cân nặng (AD-35).
+  - **Test:** handler trên Emulator qua client của SDK (như Epic 14): cổng tắt, Người xem, ngày ngoài khoảng, Thực phẩm không có, vượt giới hạn, hồ sơ đã xoá; vector chung cho bản TypeScript.
+
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `events`, `market_prices`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `events`, `nutrition`, `market_prices`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
 | Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
 | Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
 | Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
@@ -605,7 +645,7 @@ users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc t
 users/{uid}/note_suggestions/{id}
 households/{hid}                            tên, owner_uid (bản sao do Command ghi), deleted_at
 households/{hid}/server/plan                Gói (chỉ máy chủ ghi)
-households/{hid}/settings/{period|display|currency|integrations}   Chủ hộ ghi (integrations: mcp_enabled; currency: auto_apply_market_prices)
+households/{hid}/settings/{period|display|currency|integrations|nutrition}   Chủ hộ ghi (integrations: mcp_enabled; currency: auto_apply_market_prices; nutrition: enabled, consent_id, ai_enabled — AD-35)
 households/{hid}/members/{uid}              AD-23
 households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; Rules tra pf:{m})
 households/{hid}/invites/{id}
@@ -623,10 +663,15 @@ households/{hid}/budgets/{id}               ID = UUID v5 (category_id, nhãn K�
 households/{hid}/day_notes/{id}
 households/{hid}/events/{id}                Đám tiệc (AD-30)
 households/{hid}/event_guests/{id}          Khách mời của Đám tiệc, có event_id (AD-30)
+households/{hid}/nutrition_foods/{id}       Thực phẩm của Hộ (AD-35)
+households/{hid}/nutrition_profiles/{id}    Hồ sơ ăn uống, membership_id? (AD-35)
+households/{hid}/nutrition_plan_items/{id}  món trong Thực đơn: profile_id, occurred_on, meal, food_id (AD-35)
+households/{hid}/nutrition_weights/{id}     nhật ký cân: profile_id, occurred_on (AD-35)
+households/{hid}/nutrition_shopping_ticks/{id}   dấu "Đã mua", ID UUID v5 (range_key, food_id) (AD-35)
 households/{hid}/private/{membership_id}    default_receiving_fund_id
 households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
 households/{hid}/private/{membership_id}/currencies/{code}   Loại vàng riêng (mã vàng; chỉ chủ vùng; AD-31)
-households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26)
+households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26; action meal_plan: AD-36)
 ```
 
 ### Thực thể chính
@@ -659,6 +704,13 @@ erDiagram
   HOUSEHOLD ||--o{ CURRENCY : "Tiền tệ phụ, Loại vàng"
   CURRENCY ||--o{ ACCOUNT : "currency (mã ISO hoặc mã vàng)"
   MARKET_PRICES ||..o{ CURRENCY : "gợi ý giá (price_key, mã ISO)"
+  HOUSEHOLD ||--o{ NUTRITION_FOOD : "Thực phẩm"
+  HOUSEHOLD ||--o{ NUTRITION_PROFILE : "Hồ sơ ăn uống"
+  MEMBER ||--o| NUTRITION_PROFILE : "membership_id (tuỳ chọn)"
+  NUTRITION_PROFILE ||--o{ NUTRITION_PLAN_ITEM : "profile_id"
+  NUTRITION_FOOD ||--o{ NUTRITION_PLAN_ITEM : "food_id"
+  NUTRITION_PROFILE ||--o{ NUTRITION_WEIGHT : "profile_id"
+  NUTRITION_FOOD ||--o{ NUTRITION_SHOPPING_TICK : "food_id + range_key"
 ```
 
 ### Cây mã nguồn khởi đầu
@@ -669,6 +721,7 @@ lib/
   presentation/   <feature>/ màn hình, widget, provider
   domain/         <feature>/ entities, usecases, ports
                   money/ (AD-10), period/ (AD-9), reports/ (hàm thuần AD-2, AD-11), ledger/ (port LedgerWriter, LedgerStore)
+                  nutrition/ (hàm thuần công thức, port NutritionWriter, NutritionRepository; AD-35)
   data/
     firestore/    ledger_writer/ + outbox/ (AD-20), sync/ (AD-21), <feature>/ DTO, mapper, repository
     memory/       adapter cho test
@@ -679,7 +732,8 @@ web/              service worker (vỏ app + Web Push: nhắc, thông báo chung
 functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
                   leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders,
                   setAnnouncementTopic, createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26),
-                  src/market-prices/ (refreshMarketPrices; sources/ mỗi nguồn một adapter; AD-31)
+                  src/market-prices/ (refreshMarketPrices; sources/ mỗi nguồn một adapter; AD-31),
+                  src/nutrition/ (energy_plan.ts bản TS của công thức; purgeNutritionProfile; AD-35, AD-36)
 firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 ```
 
@@ -710,6 +764,8 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Đám tiệc, Khách mời, Tiền mừng, tổng kết, nhập/xuất Excel của Đám tiệc (FR-62..FR-65) | `events`; `LedgerWriter`; `domain/events/` (hàm thuần); `import_export` | AD-2, AD-3, AD-11, AD-15, AD-20, AD-25, AD-30 |
 | Tài khoản vàng, Loại vàng, giá quy đổi, giá thị trường tự động (FR-66..FR-68) | `accounts`, `market_prices`; `domain/money/` (`marketRateToMain`, `effectiveRate`, đổi đơn vị); `refreshMarketPrices` | AD-5, AD-6, AD-10, AD-11, AD-15, AD-31 |
+| Ăn uống: hồ sơ, Thực phẩm, Thực đơn, Hôm nay, Đi chợ, cân nặng, bảng tuần, nhập Excel (FR-72..FR-78) | `nutrition`; `NutritionStore`, `NutritionWriter`; `domain/nutrition/` (hàm thuần); `import_export` (xlsx_reader); `recordConsent`, `purgeNutritionProfile` | AD-5, AD-6, AD-7, AD-11, AD-12, AD-15, AD-21, AD-24, AD-25, AD-35 |
+| Thực đơn từ AI qua MCP (FR-79) | `src/mcp/` công cụ Ăn uống + `src/nutrition/energy_plan.ts`; use case áp dụng qua `NutritionWriter` | AD-26, AD-35, AD-36 |
 | Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 
@@ -723,6 +779,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
 | Phiên bản `sqlite3` và cách nạp WASM trên web (file `sqlite3.wasm` trong `web/`, kích thước tải thêm) | Story 9.5; AD-15, AD-25 đã chốt nơi đọc và quy tắc chỉ-đọc trên máy. Chỉ tải WASM khi người dùng chọn nguồn `.mmbak` |
 | ~~Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động)~~ | Đã chốt 08/12/2026 ở AD-31: hàm máy chủ lấy giá vào ảnh chụp chung, Chủ hộ áp dụng. Nguồn đã chọn (Vuong xác nhận 08/12, PRD Q-GOLD-1): Vietcombank + ExchangeRate-API dự phòng; SJC + một nơi bán dự phòng; Story 16.3 kiểm điều khoản từng nguồn trước khi bật trên `prod` |
+| Ăn uống: cửa sổ tải dữ liệu, outbox riêng, Lịch sử sửa, đồng bộ Health Connect/thiết bị đeo, cơ sở dữ liệu thực phẩm có sẵn | Ngoài P1 (AD-35 tải toàn bộ, không outbox); xem lại khi một Hộ vượt 20.000 món hoặc có yêu cầu |
 | Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
 | App iOS, Sign in with Apple, widget iOS | P3 |
 | Đọc thông báo ngân hàng, Casso/SePay | Backlog; Giao dịch tự động vào hàng chờ, đi qua Command |

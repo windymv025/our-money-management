@@ -9,6 +9,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/auth_page.dart';
 import 'package:our_money/presentation/auth/sign_in_controller.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -65,7 +66,8 @@ class SignInScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.spaceSmMd),
-        OutlinedButton(
+        TonalButton(
+          expand: true,
           onPressed: busy ? null : () => open(AppRoutes.signInEmail),
           child: ButtonLabel(l10n.authSignInWithEmail),
         ),

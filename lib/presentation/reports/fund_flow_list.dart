@@ -4,6 +4,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart'
@@ -61,21 +62,12 @@ class FundFlowList extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final stacked = reportsTextStacked(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          container: true,
-          header: true,
-          child: Text(
-            heading,
-            style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
+    return GroupedListSection(
+      title: heading,
+      rows: [
         if (funds.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
             child: Text(
               l10n.reportsFundEmpty,
               key: const ValueKey('reports-fund-empty'),
@@ -85,37 +77,15 @@ class FundFlowList extends StatelessWidget {
             ),
           )
         else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLowest,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(AppRadius.md),
-              ),
+          for (final fund in funds)
+            _FundRow(
+              key: ValueKey('reports-fund-${fund.accountId}'),
+              fund: fund,
+              name: nameOf(fund.accountId),
+              currency: currency,
+              language: language,
+              stacked: stacked,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceXs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, fund) in funds.indexed) ...[
-                    if (index > 0)
-                      Divider(height: 1, color: colors.outlineVariant),
-                    _FundRow(
-                      key: ValueKey('reports-fund-${fund.accountId}'),
-                      fund: fund,
-                      name: nameOf(fund.accountId),
-                      currency: currency,
-                      language: language,
-                      stacked: stacked,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -251,7 +221,10 @@ class _FundRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceSm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.spaceMd,
+            vertical: AppSpacing.spaceSm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

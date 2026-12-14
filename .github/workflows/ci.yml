@@ -27,8 +27,50 @@ env:
   WRANGLER_VERSION: 4.159.0
 
 jobs:
+  # A push to main whose tree is exactly the head of a pull request that
+  # already passed this workflow (a squash merge of an up-to-date branch)
+  # skips the test and build jobs: they would test the same files again. Any
+  # other push, or a PR run that did not succeed, runs everything.
+  pr-verified:
+    name: Same tree as a passed pull request
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        # Any API error leaves verified=false: the full run is the safe side.
+        run: |
+          set +e
+          verified=false
+          pr_head=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '[.[] | select(.merged_at != null)][0].head.sha' || true)
+          if [ -n "$pr_head" ] && [ "$pr_head" != null ]; then
+            main_tree=$(gh api "repos/$REPO/commits/$SHA" -q .commit.tree.sha)
+            pr_tree=$(gh api "repos/$REPO/commits/$pr_head" -q .commit.tree.sha)
+            [ -n "$main_tree" ] || main_tree=unknown-main
+            passed=$(gh api "repos/$REPO/actions/runs?head_sha=$pr_head&event=pull_request&status=success" \
+              -q '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")] | length')
+            echo "PR head $pr_head: tree $pr_tree (main $main_tree), passed CI runs: $passed"
+            if [ "$main_tree" = "$pr_tree" ] && [ "${passed:-0}" -gt 0 ]; then
+              verified=true
+            fi
+          fi
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+          echo "verified=$verified"
+
   check:
     name: Format, analyze, imports, tests
+    needs: pr-verified
+    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,6 +107,8 @@ jobs:
 
   osv-scanner:
     name: Dependency vulnerabilities
+    needs: pr-verified
+    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -78,7 +122,8 @@ jobs:
 
   build-android:
     name: Android AAB (${{ matrix.flavor }})
-    needs: check
+    needs: pr-verified
+    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -122,7 +167,8 @@ jobs:
 
   build-web:
     name: Web (${{ matrix.flavor }})
-    needs: check
+    needs: pr-verified
+    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -165,7 +211,8 @@ jobs:
   # Android run happens locally before the PR is opened (see AGENTS.md).
   e2e-web:
     name: Automation tests (web, screenshots)
-    needs: check
+    needs: pr-verified
+    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -242,9 +289,11 @@ jobs:
   web-preview:
     name: Web preview (dev, Cloudflare)
     needs: [check, e2e-web]
+    # Runs after check and e2e-web pass, or when pr-verified skipped them.
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      !cancelled() && !failure() &&
+      (github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

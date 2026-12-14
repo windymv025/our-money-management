@@ -31,13 +31,14 @@ class DayGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.lg));
     final header = this.header;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: dayGroupBackground(context),
         borderRadius: radius,
-        boxShadow: context.appElevation.level1Row,
+        border: Border.all(color: context.appColors.outlineVariant),
+        boxShadow: context.appElevation.level1,
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -57,32 +58,21 @@ class DayGroup extends StatelessWidget {
   }
 }
 
-/// The background of a [DayGroup]: `surface-container-lowest` in light mode,
-/// `surface-container` in dark mode (DESIGN `day-group` `backgroundDark`).
-Color dayGroupBackground(BuildContext context) {
-  final colors = context.appColors;
-  return Theme.of(context).brightness == Brightness.dark
-      ? colors.surfaceContainer
-      : colors.surfaceContainerLowest;
-}
+/// The background of a [DayGroup]: `surface-container-lowest`, the card
+/// layer, in both modes (DESIGN `day-group` `background` and
+/// `backgroundDark`; Calm Layers).
+Color dayGroupBackground(BuildContext context) =>
+    context.appColors.surfaceContainerLowest;
 
 /// The background of a selected row of a [DayGroup]: `surface-container` in
-/// light mode, `surface-container-high` in dark mode.
-Color dayGroupSelectedBackground(BuildContext context) {
-  final colors = context.appColors;
-  return Theme.of(context).brightness == Brightness.dark
-      ? colors.surfaceContainerHigh
-      : colors.surfaceContainer;
-}
+/// both modes (DESIGN `transaction-row` `selectedBackground`).
+Color dayGroupSelectedBackground(BuildContext context) =>
+    context.appColors.surfaceContainer;
 
 /// The hover and pressed layer of a day heading: `surface-container-low` in
-/// light mode, `surface-container-high` in dark mode.
-Color dayGroupHeaderStateBackground(BuildContext context) {
-  final colors = context.appColors;
-  return Theme.of(context).brightness == Brightness.dark
-      ? colors.surfaceContainerHigh
-      : colors.surfaceContainerLow;
-}
+/// both modes (DESIGN `day-group-header` `hoverBackground`).
+Color dayGroupHeaderStateBackground(BuildContext context) =>
+    context.appColors.surfaceContainerLow;
 
 /// The hairline between two rows of a [DayGroup]: decoration, never read.
 class DayGroupDivider extends StatelessWidget {

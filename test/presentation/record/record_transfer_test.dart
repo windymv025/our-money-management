@@ -22,6 +22,7 @@ import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
@@ -137,11 +138,11 @@ void main() {
     await tapQuickRecord(tester, quickTransfer);
 
     expect(currentPath(router), '/transaction/new/transfer');
-    final kind = tester.widget<SegmentedButton<TransactionKind>>(
+    final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
-    expect(kind.selected, {TransactionKind.transfer});
-    expect(kind.segments.map((segment) => segment.value), [
+    expect(kind.selected, TransactionKind.transfer);
+    expect(kind.values, [
       TransactionKind.expense,
       TransactionKind.income,
       TransactionKind.transfer,
@@ -939,10 +940,10 @@ void main() {
       final router = await pumpRecord(tester, server, drafts: drafts);
       expect(currentPath(router), '/transaction/new/transfer');
       expect(find.byKey(recordRestored), findsOneWidget);
-      final kind = tester.widget<SegmentedButton<TransactionKind>>(
+      final kind = tester.widget<SegmentedControl<TransactionKind>>(
         find.byKey(recordKind),
       );
-      expect(kind.selected, {TransactionKind.transfer});
+      expect(kind.selected, TransactionKind.transfer);
       expect(saveLabel(tester), vi.recordSaveAmount(_vnd(2000000)));
       expect(_fieldValue(tester, recordFrom), 'Techcombank');
       expect(_fieldValue(tester, recordTo), 'MoMo');

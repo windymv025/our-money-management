@@ -12,6 +12,7 @@ import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/redo_checklist.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart' show LedgerSnapshot;
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
@@ -167,7 +168,14 @@ final class ImportState {
 @riverpod
 class ImportController extends _$ImportController {
   @override
-  ImportState build() => const ImportState();
+  ImportState build() {
+    // Keeps the gold types streaming (a provider nobody listens to pauses),
+    // so a file is read with their first answer.
+    ref
+      ..listen(householdGoldTypesProvider, (_, _) {})
+      ..listen(privateGoldTypesProvider, (_, _) {});
+    return const ImportState();
+  }
 
   /// Shares or downloads the template file, in the language of [l10n].
   Future<void> downloadTemplate(AppLocalizations l10n) async {
@@ -199,6 +207,13 @@ class ImportController extends _$ImportController {
     }
     final file = await ref.read(importFilePickerProvider).pickSpreadsheet();
     if (file == null || !ref.mounted) return;
+    try {
+      await ref.read(householdGoldTypesProvider.future);
+      await ref.read(privateGoldTypesProvider.future);
+    } on Object {
+      // A failed stream must not leave the work stuck: use the types known.
+    }
+    if (!ref.mounted) return;
     final source = state.source;
     state = ImportState(source: source, phase: ImportPhase.reading);
     // Reading runs a frame later, so "Đang đọc file…" shows first.
@@ -420,6 +435,16 @@ class ImportController extends _$ImportController {
         snapshot: snapshot,
         mainCurrency: household.mainCurrency,
         rates: rates,
+        goldTypes: ref
+            .read(goldTypesByCodeProvider)
+            .values
+            .where((type) => type.visibility is SharedGoldType)
+            .toList(),
+        privateGoldTypes: ref
+            .read(goldTypesByCodeProvider)
+            .values
+            .where((type) => type.visibility is PrivateGoldType)
+            .toList(),
         subcategoriesEnabled: household.subcategoriesEnabled,
         batchId: batchId,
         feeCategoryName: l10n.importFeeCategoryName,

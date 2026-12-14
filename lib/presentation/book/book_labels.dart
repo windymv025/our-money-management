@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/book_days.dart';
@@ -10,6 +11,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/events/event_chip.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 
 /// How the parts of the screen reader sentence of a row are joined.
@@ -203,6 +205,12 @@ final class BookLabels {
       l10n.bookAdjustmentTag,
   ];
 
+  /// The event [transaction] is linked to as its `event-chip` names it
+  /// (Story 15.3), or `null` when it has none. The name comes from the
+  /// snapshot, a deleted event included.
+  EventLabel? eventOf(Transaction transaction) =>
+      eventLabelOf(snapshot, transaction);
+
   /// What a screen reader says for the tags of [rowTagsOf].
   List<String> spokenTagsOf(Transaction transaction) => [
     if (transaction is Transfer &&
@@ -250,6 +258,8 @@ final class BookLabels {
       ?memberName(transaction.createdBy),
       moment,
       ...spokenTagsOf(transaction),
+      if (eventOf(transaction) case final event?)
+        eventChipSpokenText(l10n, event),
       if (pending) l10n.bookPendingSpoken,
       ?notice,
     ].join(bookSpokenSeparator);

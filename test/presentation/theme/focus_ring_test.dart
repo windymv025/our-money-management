@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
@@ -26,7 +27,7 @@ Widget _page() => Scaffold(
         const SizedBox(height: 24),
         TextButton(onPressed: () {}, child: const Text('Huỷ')),
         const SizedBox(height: 24),
-        OutlinedButton(onPressed: () {}, child: const Text('Sửa')),
+        TonalButton(onPressed: () {}, child: const Text('Sửa')),
         const SizedBox(height: 24),
         ElevatedButton(onPressed: () {}, child: const Text('Xem')),
         const SizedBox(height: 24),
@@ -68,8 +69,8 @@ void main() {
         // Inner ring: 0-2px outside, outer ring: 2-4px outside.
         expect(inner.outerRect, local.inflate(1));
         expect(outer.outerRect, local.inflate(3));
-        // Outer edge radius = button radius (rounded.lg) + 4.
-        expect(outer.tlRadiusX + focusRingWidth / 2, AppRadius.lg + 4);
+        // Outer edge radius = button radius (rounded.md) + 4.
+        expect(outer.tlRadiusX + focusRingWidth / 2, AppRadius.md + 4);
         expect(
           _ring,
           paints
@@ -102,10 +103,10 @@ void main() {
         final button = tester.getRect(_buttonMaterial(TextButton));
         expect(tester.getRect(_ring), button);
         final (_, outer) = _painter(tester).ringsFor(button.size);
-        // rounded.full is drawn as a stadium: radius = half the height.
+        // button-text uses rounded.md since Calm Layers.
         expect(
           outer.tlRadiusX + focusRingWidth / 2,
-          closeTo(button.height / 2 + focusRingOutset, 1e-9),
+          closeTo(AppRadius.md + focusRingOutset, 1e-9),
         );
       });
 
@@ -117,10 +118,10 @@ void main() {
 
         // Tab order and DESIGN radius of each theme button.
         const buttons = [
-          (FilledButton, AppRadius.lg),
-          (TextButton, AppRadius.full),
-          (OutlinedButton, AppRadius.lg),
-          (ElevatedButton, AppRadius.lg),
+          (FilledButton, AppRadius.md),
+          (TextButton, AppRadius.md),
+          (TonalButton, AppRadius.md),
+          (ElevatedButton, AppRadius.md),
           (IconButton, AppRadius.full),
         ];
         for (final (type, radius) in buttons) {

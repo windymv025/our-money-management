@@ -1,7 +1,6 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -12,6 +11,7 @@ import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/net_worth_chart.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:yaml/yaml.dart';
 
@@ -78,9 +78,8 @@ void main() {
       _text(tester, 'net-worth-summary').data,
       vi.netWorthSummary('up', _money(9000000), _money(2000000)),
     );
-    // The title and the legend of the net worth line.
-    // The legend's name of the net worth line.
-    expect(find.text(vi.netWorthLegendNet), findsOneWidget);
+    // The eyebrow of the hero and the legend's name of the net worth line.
+    expect(find.text(vi.netWorthTitle), findsNWidgets(2));
     expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
     expect(find.text(vi.netWorthScopeNote), findsOneWidget);
   });
@@ -173,7 +172,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('it starts as one summary row with a chevron; a tap opens it', (
+  testWidgets('it starts as the net worth hero; a tap opens the chart', (
     tester,
   ) async {
     final points = [
@@ -183,12 +182,17 @@ void main() {
     ];
     await _pump(tester, points, open: false);
     expect(
-      _text(tester, 'net-worth-row-summary').data,
-      vi.netWorthRowSummary('up', _money(9000000), _money(2000000)),
+      tester
+          .widget<HeroFigure>(
+            find.byKey(const ValueKey('net-worth-row-summary')),
+          )
+          .text,
+      heroFigureText(const Money(9000000, 'VND'), AppLanguage.vi),
     );
+    expect(find.text(vi.netWorthTitle), findsOneWidget);
+    expect(find.byType(HeroCard), findsOneWidget);
     expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
     expect(find.byKey(const ValueKey('net-worth-scope')), findsNothing);
-    expect(find.byIcon(Symbols.expand_more_rounded), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('net-worth-row'))).height,
       greaterThanOrEqualTo(netWorthSummaryRowMinHeight),
@@ -197,7 +201,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('net-worth-row')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
-    expect(find.byIcon(Symbols.expand_less_rounded), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('net-worth-row')));
     await tester.pumpAndSettle();
@@ -233,24 +236,22 @@ void main() {
       _point(11, 300, 0),
     ], open: false);
     var node = tester.getSemantics(find.byKey(const ValueKey('net-worth-row')));
-    expect(node.value, vi.netWorthChartCollapsed);
+    expect(node.label, contains(vi.netWorthChartCollapsed));
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     await tester.tap(find.byKey(const ValueKey('net-worth-row')));
     await tester.pumpAndSettle();
     node = tester.getSemantics(find.byKey(const ValueKey('net-worth-row')));
-    expect(node.value, vi.netWorthChartOpened);
+    expect(node.label, contains(vi.netWorthChartOpened));
     handle.dispose();
   });
 
-  testWidgets('fewer than 3 periods: only the row, no chevron, says why', (
+  testWidgets('fewer than 3 periods: only the hero, not a button, says why', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, [_point(10, 200, 0), _point(11, 300, 0)]);
     expect(find.byKey(const ValueKey('net-worth-row-summary')), findsOneWidget);
     expect(find.byKey(const ValueKey('net-worth-lines')), findsNothing);
-    expect(find.byIcon(Symbols.expand_more_rounded), findsNothing);
-    expect(find.byIcon(Symbols.expand_less_rounded), findsNothing);
     expect(find.byType(InkWell), findsNothing);
     final node = tester.getSemantics(
       find.byKey(const ValueKey('net-worth-row')),
@@ -262,8 +263,12 @@ void main() {
   testWidgets('a single period says the net worth only', (tester) async {
     await _pump(tester, [_point(11, 5000000, 0)], open: false);
     expect(
-      _text(tester, 'net-worth-row-summary').data,
-      vi.netWorthRowSummary('none', _money(5000000), _money(0)),
+      tester
+          .widget<HeroFigure>(
+            find.byKey(const ValueKey('net-worth-row-summary')),
+          )
+          .text,
+      heroFigureText(const Money(5000000, 'VND'), AppLanguage.vi),
     );
   });
 

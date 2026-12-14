@@ -26,6 +26,7 @@ Map<String, Object?> recordDraftToJson(RecordDraft draft) => {
   'to_account_id': draft.toAccountId,
   'fee_text': draft.feeText,
   'fee_category_id': draft.feeCategoryId,
+  'event_id': draft.eventId,
 };
 
 /// The draft kept as [json], or `null` when it is not one (any field
@@ -45,11 +46,12 @@ RecordDraft? recordDraftFromJson(Object? json) {
   final toAccountId = json['to_account_id'];
   final feeText = json['fee_text'] ?? '';
   final feeCategoryId = json['fee_category_id'];
+  final eventId = json['event_id'];
   if (kind == null) return null;
   if (expression is! String || note is! String) return null;
   if (categoryId is! String? || accountId is! String?) return null;
   if (toAccountId is! String? || feeCategoryId is! String?) return null;
-  if (feeText is! String) return null;
+  if (feeText is! String || eventId is! String?) return null;
   final day = occurredOn is String ? CalendarDay.tryParse(occurredOn) : null;
   if (day == null) return null;
   if (minuteOfDay is! int || minuteOfDay < 0 || minuteOfDay >= 24 * 60) {
@@ -70,6 +72,7 @@ RecordDraft? recordDraftFromJson(Object? json) {
     toAccountId: toAccountId,
     feeText: feeText,
     feeCategoryId: feeCategoryId,
+    eventId: eventId,
   );
 }
 

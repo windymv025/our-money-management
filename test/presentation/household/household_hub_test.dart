@@ -37,6 +37,7 @@ void main() {
     expect(householdHubItems, [
       AppDestination.householdMembers,
       AppDestination.householdSettings,
+      AppDestination.events,
       AppDestination.categories,
       AppDestination.templates,
       AppDestination.recurring,
@@ -45,54 +46,59 @@ void main() {
     ]);
   });
 
-  testWidgets('compact: "Thành viên & Lời mời", "Cài đặt Hộ", "Danh mục", '
-      '"Mẫu giao dịch", "Giao dịch định kỳ", "Thùng rác", "Cài đặt", full '
-      'screen without the bottom bar', (tester) async {
-    await pumpShell(tester, location: '/household');
+  testWidgets(
+    'compact: "Thành viên & Lời mời", "Cài đặt Hộ", "Đám tiệc", "Danh mục", '
+    '"Mẫu giao dịch", "Giao dịch định kỳ", "Thùng rác", "Cài đặt", full '
+    'screen without the bottom bar',
+    (tester) async {
+      await pumpShell(tester, location: '/household');
 
-    expect(find.byType(HouseholdHub), findsOneWidget);
-    expect(find.byType(EmptyState), findsNothing);
-    expect(rowLabels(tester), [
-      vi.membersAndInvitesTitle,
-      vi.navHouseholdSettings,
-      vi.navCategories,
-      vi.navTemplates,
-      vi.navRecurring,
-      vi.navTrash,
-      vi.navSettings,
-    ]);
-    expect(find.byType(AppBottomNav), findsNothing);
-    expect(find.byType(FabRecord), findsNothing);
-    expect(find.byType(BackButton), findsOneWidget);
-    expect(find.byKey(const ValueKey('hub-button')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(AppTopBar),
-        matching: find.text(vi.navHouseholdAndSettings),
-      ),
-      findsOneWidget,
-    );
-    final tops = [
-      for (final label in [
+      expect(find.byType(HouseholdHub), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(rowLabels(tester), [
         vi.membersAndInvitesTitle,
         vi.navHouseholdSettings,
+        vi.navEvents,
         vi.navCategories,
         vi.navTemplates,
+        vi.navRecurring,
         vi.navTrash,
         vi.navSettings,
-      ])
-        tester.getTopLeft(find.text(label)).dy,
-    ];
-    for (var i = 1; i < tops.length; i++) {
-      expect(tops[i - 1], lessThan(tops[i]));
-    }
-    for (final row in tester.widgetList(find.byType(SettingsRow))) {
+      ]);
+      expect(find.byType(AppBottomNav), findsNothing);
+      expect(find.byType(FabRecord), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byKey(const ValueKey('hub-button')), findsNothing);
       expect(
-        tester.getSize(find.byWidget(row)).height,
-        greaterThanOrEqualTo(settingsRowMinHeight),
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.text(vi.navHouseholdAndSettings),
+        ),
+        findsOneWidget,
       );
-    }
-  });
+      final tops = [
+        for (final label in [
+          vi.membersAndInvitesTitle,
+          vi.navHouseholdSettings,
+          vi.navEvents,
+          vi.navCategories,
+          vi.navTemplates,
+          vi.navTrash,
+          vi.navSettings,
+        ])
+          tester.getTopLeft(find.text(label)).dy,
+      ];
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i - 1], lessThan(tops[i]));
+      }
+      for (final row in tester.widgetList(find.byType(SettingsRow))) {
+        expect(
+          tester.getSize(find.byWidget(row)).height,
+          greaterThanOrEqualTo(settingsRowMinHeight),
+        );
+      }
+    },
+  );
 
   testWidgets('each row opens its screen, with a way back to the hub', (
     tester,

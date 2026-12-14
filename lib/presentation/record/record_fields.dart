@@ -871,7 +871,12 @@ class RecordRateField extends StatelessWidget {
     required this.onChanged,
     required this.errorText,
     this.enabled = true,
+    this.label,
   });
+
+  /// The name of the field, or `null` for "Tỷ giá" ("Giá quy đổi" on an
+  /// account in gold).
+  final String? label;
 
   /// Whether the rate field shows.
   final bool expanded;
@@ -899,7 +904,7 @@ class RecordRateField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
-    final label = l10n.recordRateLabel;
+    final label = this.label ?? l10n.recordRateLabel;
     final header = Semantics(
       button: true,
       enabled: onToggle != null,
@@ -1005,7 +1010,26 @@ class RecordCrossCurrencyFields extends StatelessWidget {
     required this.rateError,
     required this.toAmountError,
     this.enabled = true,
+    this.fromName,
+    this.toName,
+    this.rateLabel,
+    this.toAmountLabel,
   });
+
+  /// How the source currency is named in a label, or `null` for its code
+  /// (a gold type has its own name).
+  final String? fromName;
+
+  /// How the destination currency is named in a label, or `null` for its
+  /// code.
+  final String? toName;
+
+  /// The label of the rate instead of "Tỷ giá (a → b)" ("Giá …" in a gold
+  /// trade), or `null`.
+  final String? rateLabel;
+
+  /// The label of the destination amount, or `null` for the usual one.
+  final String? toAmountLabel;
 
   /// The ISO 4217 code of the source.
   final String fromCurrency;
@@ -1062,7 +1086,11 @@ class RecordCrossCurrencyFields extends StatelessWidget {
           onChanged: onRateChanged,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: recordFieldDecoration(
-            l10n.recordCrossRateLabel(fromCurrency, toCurrency),
+            rateLabel ??
+                l10n.recordCrossRateLabel(
+                  fromName ?? fromCurrency,
+                  toName ?? toCurrency,
+                ),
           ).copyWith(errorText: rateError),
         ),
         if (recalculatedRate)
@@ -1081,7 +1109,7 @@ class RecordCrossCurrencyFields extends StatelessWidget {
           ),
           decoration:
               recordFieldDecoration(
-                l10n.recordToAmountLabel(toCurrency),
+                toAmountLabel ?? l10n.recordToAmountLabel(toName ?? toCurrency),
                 alwaysFloating: true,
               ).copyWith(
                 suffixText: currencySymbolOf(toCurrency),

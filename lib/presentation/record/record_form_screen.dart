@@ -17,6 +17,8 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart' as ids;
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/household/private_fund_targets.dart';
@@ -27,6 +29,8 @@ import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/cross_currency.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -53,10 +57,13 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
+import 'package:our_money/presentation/record/record_event_picker.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
+import 'package:our_money/presentation/record/record_market_price_chip.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
@@ -161,7 +168,18 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.accountId,
     this.copyOfId,
     this.copyKeepDate = false,
+    this.eventId,
+    this.eventPrefill,
   });
+
+  /// The event (Đám tiệc, Story 15.3) a new income or expense starts linked
+  /// to, while it is not deleted; or `null`. Ignored when editing, copying or
+  /// from a template.
+  final String? eventId;
+
+  /// What S49 "Ghi vào sổ" fills in for a new transaction of [eventId]: the
+  /// note, category and amount of a planned cost; or `null`.
+  final EventCostPrefill? eventPrefill;
 
   /// The saved transaction a new one is copied from (Story 11.1), or
   /// `null`; ignored when editing.
@@ -200,6 +218,37 @@ class RecordFormScreen extends ConsumerStatefulWidget {
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
 }
 
+/// What a new transaction of an event starts with when S11 opens from a
+/// planned cost of S49 (Story 15.3): the name as the note, the category and an
+/// amount in minor units of the account's currency. Each stays editable; one
+/// that cannot be used is left out.
+@immutable
+final class EventCostPrefill {
+  /// Creates the prefill.
+  const new({
+    this.note = '',
+    this.categoryId,
+    this.amountMinor,
+    this.accountId,
+  });
+
+  /// The note, the name of the planned cost.
+  final String note;
+
+  /// The category of the planned cost, or `null`.
+  final String? categoryId;
+
+  /// The planned amount in minor units, or `null`. It is in the currency of
+  /// [accountId] when that is given and usable, otherwise in the main
+  /// currency.
+  final int? amountMinor;
+
+  /// The account the form starts with (the gold account of the gold
+  /// difference of S49, Story 16.5), or `null` for the one used last. Left
+  /// out when a new transaction may not use it.
+  final String? accountId;
+}
+
 /// What a new transfer starts with when S11 opens to pay a credit card
 /// (Story 7.2): the paying account, the card and an amount in minor units
 /// that stays editable. A side or amount that cannot be used is left out.
@@ -230,6 +279,7 @@ typedef _Values = ({
   String? toMemberFund,
   String feeText,
   String? feeCategoryId,
+  String? eventId,
 });
 
 /// The two editable fields of a transfer across currencies.
@@ -290,6 +340,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   bool _installmentExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
+
+  /// The event (Đám tiệc) the income or expense is linked to, or `null`.
+  String? _eventId;
 
   /// The receipt photos added in this form (Story 11.4), compressed.
   List<NewPhoto> _photos = const [];
@@ -548,6 +601,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     toMemberFund: _toMemberFund,
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
+    eventId: _eventId,
   );
 
   /// The other members whose private funds a new transfer may go to
@@ -592,6 +646,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeFromTransferPrefill(snapshot, household, transferPrefill);
       return;
     }
+    final linkedEvent = widget.eventId;
+    if (linkedEvent != null && _liveEvent(snapshot, linkedEvent) != null) {
+      _initializeFromEvent(snapshot, household, scope, linkedEvent);
+      return;
+    }
     final prefillAccount = widget.accountId;
     if (widget.date != null ||
         (prefillAccount != null &&
@@ -609,6 +668,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     String? toAccountId;
     String? toMemberFund;
     String? feeCategoryId;
+    String? eventId;
     DateTime when;
     if (draft != null) {
       _kind = draft.kind;
@@ -662,6 +722,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           )) {
         feeCategoryId = draftFeeCategory;
       }
+      if (_kind != TransactionKind.transfer &&
+          _liveEvent(snapshot, draft.eventId) != null) {
+        eventId = draft.eventId;
+      }
       expression = draft.expression;
       note = draft.note;
       tags = [...draft.tags];
@@ -697,12 +761,21 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeExpanded = feeText.isNotEmpty;
     _when = when;
     _tags = tags;
+    _eventId = eventId;
     _note.text = note;
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
     _syncFx();
     _initial = _values;
+  }
+
+  /// The live event [id] of [snapshot], or `null` when [id] is `null`, the
+  /// event is gone or deleted.
+  Event? _liveEvent(LedgerSnapshot snapshot, String? id) {
+    if (id == null) return null;
+    final event = snapshot.event(id);
+    return event == null || event.deletedAt != null ? null : event;
   }
 
   /// The saved transaction [RecordFormScreen.copyOfId] of [snapshot] that may
@@ -800,6 +873,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _when = ref.read(appClockProvider)();
     }
     _tags = List.unmodifiable(source.tags);
+    // A copy keeps the event while it is not deleted (Story 15.3).
+    _eventId = _liveEvent(snapshot, eventIdOf(source)) == null
+        ? null
+        : eventIdOf(source);
     _note.text = source.note;
     _note.addListener(_textChanged);
     _fee.text = feeText;
@@ -901,6 +978,68 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = day == null
         ? now
         : DateTime(day.year, day.month, day.day, now.hour, now.minute);
+    _note.addListener(_textChanged);
+    _fee.addListener(_textChanged);
+    _syncFx();
+    _initial = _values;
+  }
+
+  /// Fills the form as a new income or expense of event [eventId] (Story
+  /// 15.3, S49), once: the tab of [RecordFormScreen.kind] (an expense for a
+  /// transfer), the event chosen, the account used last, and what
+  /// [RecordFormScreen.eventPrefill] holds (note, category, amount), each only
+  /// while a new transaction may use it. A draft on the device is not opened
+  /// (this form's draft replaces it). With an amount, nothing takes the focus
+  /// and the keypad stays closed.
+  void _initializeFromEvent(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    LedgerScope scope,
+    String eventId,
+  ) {
+    final prefill = widget.eventPrefill;
+    _kind = widget.kind == TransactionKind.transfer
+        ? TransactionKind.expense
+        : widget.kind;
+    final prefillAccountId = prefill?.accountId;
+    final prefillAccount = prefillAccountId == null
+        ? null
+        : pickableAccount(snapshot, prefillAccountId);
+    final id = prefillAccount?.id ?? lastUsedAccountId(snapshot, scope.uid);
+    final used = id == null ? null : snapshot.account(id);
+    final currency = used?.currency ?? household.mainCurrency;
+    final minor = prefill?.amountMinor;
+    _amount = AmountInputController(
+      currency: currency,
+      initial:
+          minor != null &&
+              minor > 0 &&
+              (prefillAccountId != null
+                  ? prefillAccount != null
+                  : currency == household.mainCurrency)
+          ? Money(minor, currency)
+          : null,
+    )..addListener(_amountChanged);
+    _focusAmount = _amount!.expression.isEmpty;
+    _keypadOpen = _focusAmount;
+    final category = prefill?.categoryId;
+    if (category != null &&
+        offersCategory(
+          snapshot,
+          category,
+          _kind,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        )) {
+      _categoryId = category;
+    }
+    _accountId = id;
+    _eventId = eventId;
+    _feeCategoryId = defaultFeeCategoryId(
+      snapshot,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _when = ref.read(appClockProvider)();
+    _note.text = prefill?.note ?? '';
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
     _syncFx();
@@ -1018,6 +1157,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeExpanded = feeText.isNotEmpty;
     _when = when;
     _tags = List.unmodifiable(tx?.tags ?? const <String>[]);
+    // An edit keeps the event, even one deleted since (Story 15.3).
+    _eventId = tx == null ? null : eventIdOf(tx);
     _note.text = tx?.note ?? '';
     _note.addListener(_textChanged);
     _fee.text = feeText;
@@ -1040,8 +1181,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// The household's current rates by currency code.
-  Map<String, String> get _rates =>
-      ref.read(currencyRatesProvider).value ?? const {};
+  /// With the conversion price of every gold type the member can use (Story
+  /// 16.2).
+  Map<String, String> get _rates => {
+    ...(ref.read(currencyRatesProvider).value ?? const {}),
+    for (final type in ref.read(goldTypesByCodeProvider).values)
+      type.code: goldRateOf(type),
+  };
 
   /// The two accounts of a transfer across currencies, or `null` when it is
   /// not one: another kind, a side missing or another member's private funds,
@@ -1113,6 +1259,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       return;
     }
     final (source, destination) = sides;
+    final view = goldPriceViewOf(
+      source: source.currency,
+      destination: destination.currency,
+      main: main,
+    );
+    final buying = view == GoldPriceView.buy;
     final pair = '${source.currency}>${destination.currency}';
     if (_fxPair != pair) {
       _fxPair = pair;
@@ -1121,8 +1273,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _setText(
         _fxRate,
         pairRateFromCurrent(
-              from: source.currency,
-              to: destination.currency,
+              from: buying ? destination.currency : source.currency,
+              to: buying ? source.currency : destination.currency,
               main: main,
               rates: _rates,
             ) ??
@@ -1132,25 +1284,91 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final money = _money;
     if (_fxLast == _FxField.rate) {
       final rate = _rateValue;
-      final converted = money == null || rate == null
-          ? null
-          : convertMoney(money, rate: rate, toCurrency: destination.currency);
-      _setText(_toAmountText, switch (converted) {
-        Ok(:final value) when value.minor > 0 => formatMoneyNumber(
-          value,
-          language,
-        ),
-        _ => '',
-      });
+      final Money? converted;
+      if (money == null || rate == null) {
+        converted = null;
+      } else if (buying) {
+        // The rate is the price of a unit of gold: the quantity is the
+        // amount divided by it.
+        converted = goldQuantityFor(money, rate, destination.currency);
+      } else {
+        converted = switch (convertMoney(
+          money,
+          rate: rate,
+          toCurrency: destination.currency,
+        )) {
+          Ok(:final value) => value,
+          _ => null,
+        };
+      }
+      _setText(
+        _toAmountText,
+        converted != null && converted.minor > 0
+            ? formatMoneyNumber(converted, language)
+            : '',
+      );
     } else {
       final received = _toMoney(destination.currency, language);
       _setText(
         _fxRate,
         money == null || received == null
             ? ''
-            : derivedPairRate(money, received) ?? '',
+            : (buying
+                      ? derivedPairRate(received, money)
+                      : derivedPairRate(money, received)) ??
+                  '',
       );
     }
+  }
+
+  /// The name of [currency] in a label: the label of its gold type, or the
+  /// code.
+  String _currencyName(String currency) =>
+      ref.read(goldTypesByCodeProvider)[currency]?.label ?? currency;
+
+  /// "Giá cho 1 chỉ (₫)" for a gold trade against the main currency, else
+  /// `null`.
+  String? _goldPriceLabel(
+    AppLocalizations l10n,
+    AppLanguage language,
+    (Account, Account) sides,
+    String main,
+  ) {
+    final view = goldPriceViewOf(
+      source: sides.$1.currency,
+      destination: sides.$2.currency,
+      main: main,
+    );
+    final gold = view == GoldPriceView.buy
+        ? sides.$2.currency
+        : sides.$1.currency;
+    final unit = goldUnitOfCode(gold);
+    if (view == GoldPriceView.none || unit == null) return null;
+    return l10n.recordGoldPriceLabel(
+      goldUnitSymbol(unit, language),
+      currencySymbolOf(main),
+    );
+  }
+
+  /// "Số lượng nhận (chỉ)" for buying gold with the main currency, else
+  /// `null`.
+  String? _goldQuantityLabel(
+    AppLocalizations l10n,
+    (Account, Account) sides,
+    String main,
+  ) {
+    final buying =
+        goldPriceViewOf(
+          source: sides.$1.currency,
+          destination: sides.$2.currency,
+          main: main,
+        ) ==
+        GoldPriceView.buy;
+    final unit = goldUnitOfCode(sides.$2.currency);
+    if (!buying || unit == null) return null;
+    return l10n.recordGoldQuantityToLabel(
+      goldUnitSymbol(unit, ref.read(appLanguageProvider)),
+    );
   }
 
   void _rateTyped() {
@@ -1207,6 +1425,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     },
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
+    eventId: _eventId,
   );
 
   void _enqueue(Future<void> Function() step) {
@@ -1299,8 +1518,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
     // Not a field used: the category picker may still open by itself.
     final touched = _touchedOtherField;
+    // A transfer never belongs to an event (Story 15.3): the link goes, and
+    // a line says so.
+    final dropsEvent = kind == TransactionKind.transfer && _eventId != null;
     _update(() {
       _kind = kind;
+      if (dropsEvent) _eventId = null;
       final categoryId = _categoryId;
       if (categoryId != null &&
           snapshot?.category(categoryId)?.kind != categoryKindOf(kind)) {
@@ -1309,6 +1532,29 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     });
     _touchedOtherField = touched;
     _syncFx();
+    if (dropsEvent) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey('record-event-dropped'),
+            content: Text(AppLocalizations.of(context).recordEventDropped),
+          ),
+        );
+    }
+  }
+
+  Future<void> _pickEvent(LedgerSnapshot snapshot, AppLanguage language) async {
+    _touchedOtherField = true;
+    final choice = await showRecordEventSheet(
+      context,
+      snapshot: snapshot,
+      today: ref.read(appTodayProvider),
+      language: language,
+      selectedId: _eventId,
+    );
+    if (!mounted || choice == null) return;
+    _update(() => _eventId = choice.id);
   }
 
   /// Chooses account [id] (the source of a transfer); a destination that
@@ -1627,6 +1873,17 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _update(() => _tags = List.unmodifiable(tags));
   }
 
+  /// The name the event chip shows: the event's name ("… (đã xoá)" when it is
+  /// deleted), or `null` with no event (or one the ledger does not have).
+  String? _eventChipName(LedgerSnapshot snapshot) {
+    final id = _eventId;
+    final event = id == null ? null : snapshot.event(id);
+    if (event == null) return null;
+    return event.deletedAt == null
+        ? event.name
+        : AppLocalizations.of(context).recordEventDeletedName(event.name);
+  }
+
   /// The amount worked out, or `null` while it is not one.
   Money? get _money => switch (_amount?.evaluation) {
     Ok(:final value) => value.money,
@@ -1892,6 +2149,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         fxToMain: _rateValue,
         origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
         attachments: attachments,
+        eventId: _eventId,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1969,6 +2227,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     ref.watch(householdMembersProvider);
     // The current rates may load after the form opens (Story 7.9).
     ref.listen(currencyRatesProvider, (_, _) {
+      _syncFx();
+      _rebuild();
+    });
+    // A gold price that loads late fills an empty price field only; one the
+    // person typed (or an earlier fill) stays.
+    ref.listen(goldTypesByCodeProvider, (_, _) {
+      if (_fxRate.text.trim().isNotEmpty) return;
+      _fxPair = null;
       _syncFx();
       _rebuild();
     });
@@ -2227,33 +2493,24 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             const SizedBox(height: AppSpacing.spaceSm),
           ],
           // As wide as the form, so long labels wrap instead of overflowing.
-          SegmentedButton<TransactionKind>(
+          SegmentedControl<TransactionKind>(
             key: const ValueKey('record-form-kind'),
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: colors.primary,
-              selectedForegroundColor: colors.onPrimary,
-              textStyle: AppTypography.labelMd,
-            ),
-            segments: [
-              for (final kind in const [
-                TransactionKind.expense,
-                TransactionKind.income,
-                TransactionKind.transfer,
-              ])
-                ButtonSegment(
-                  value: kind,
-                  label: Text(
-                    transactionKindLabel(l10n, kind),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            label: l10n.transactionDetailKind,
+            keyPrefix: 'record-form-kind',
+            values: const [
+              TransactionKind.expense,
+              TransactionKind.income,
+              TransactionKind.transfer,
             ],
-            selected: {_kind},
+            selected: _kind,
+            labelOf: (kind) => transactionKindLabel(l10n, kind),
+            selectedColorOf: (kind) => switch (kind) {
+              TransactionKind.expense => colors.expenseText,
+              TransactionKind.income => colors.incomeText,
+              TransactionKind.transfer => null,
+            },
             // The kind of a saved transaction never changes (AD-12).
-            onSelectionChanged: enabled && !_editing
-                ? (selected) => _setKind(selected.first)
-                : null,
+            onSelected: enabled && !_editing ? _setKind : null,
           ),
           if (_editing) ...[
             const SizedBox(height: AppSpacing.spaceXs),
@@ -2266,250 +2523,296 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             ),
           ],
           const SizedBox(height: AppSpacing.spaceMd),
-          AmountInput(
-            key: const ValueKey('record-form-amount'),
-            controller: amount,
-            language: language,
-            tone: tone,
-            focusNode: _amountFocus,
-            autofocus: _focusAmount,
-            onTap: () {
-              if (!_keypadOpen) setState(() => _keypadOpen = true);
-            },
-            // Enter opens the category picker once the amount is typed, and
-            // saves otherwise.
-            onSubmitted: () {
-              if (!_amountDone()) unawaited(_save());
-            },
-            // The focus moves on as usual; the picker opens after it did.
-            onTab: () => WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _amountDone();
-            }),
-          ),
-          if (approx != null) ...[
-            const SizedBox(height: AppSpacing.spaceXs),
-            Text(
-              l10n.recordRateApprox(approx),
-              key: const ValueKey('record-form-rate-approx'),
-              style: AppTypography.bodySm.copyWith(
-                color: colors.onSurfaceVariant,
+          _RecordFieldsCard(
+            children: [
+              AmountInput(
+                key: const ValueKey('record-form-amount'),
+                controller: amount,
+                language: language,
+                tone: tone,
+                focusNode: _amountFocus,
+                autofocus: _focusAmount,
+                onTap: () {
+                  if (!_keypadOpen) setState(() => _keypadOpen = true);
+                },
+                // Enter opens the category picker once the amount is typed, and
+                // saves otherwise.
+                onSubmitted: () {
+                  if (!_amountDone()) unawaited(_save());
+                },
+                // The focus moves on as usual; the picker opens after it did.
+                onTab: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _amountDone();
+                }),
               ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.spaceMd),
-          if (transfer) ...[
-            RecordPickerField(
-              key: const ValueKey('record-form-from'),
-              label: l10n.recordFromLabel,
-              value: sourceName,
-              placeholder: l10n.recordPickFrom,
-              onTap: enabled
-                  ? () => unawaited(_pickAccount(snapshot, household, language))
-                  : null,
-            ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            RecordSwapButton(
-              key: const ValueKey('record-form-swap'),
-              onPressed: enabled && swapOn
-                  ? () => _swap(snapshot, household)
-                  : null,
-              tooltip: toMemberFund != null
-                  ? l10n.recordSwapMemberFund
-                  : swapTaken
-                  ? null
-                  : l10n.recordSwapKeepsZone,
-            ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            RecordPickerField(
-              key: const ValueKey('record-form-to'),
-              label: l10n.recordToLabel,
-              value: toName,
-              placeholder: l10n.recordPickTo,
-              locked: toMemberFund != null,
-              hint: toLocked ? l10n.recordToMemberFundLocked : null,
-              onTap: enabled && !toLocked
-                  ? () =>
-                        unawaited(_pickToAccount(snapshot, household, language))
-                  : null,
-            ),
-          ] else ...[
-            RecordPickerField(
-              key: const ValueKey('record-form-category'),
-              focusNode: _categoryFocus,
-              label: l10n.recordCategoryLabel,
-              value: categoryId == null
-                  ? null
-                  : categoryLabel(snapshot, categoryId) ??
-                        _adjustmentLabel(l10n, snapshot, categoryId),
-              placeholder: l10n.recordPickCategory,
-              onTap: enabled
-                  ? () => unawaited(_pickCategory(snapshot, household))
-                  : null,
-            ),
-            const SizedBox(height: AppSpacing.spaceMd),
-            RecordPickerField(
-              key: const ValueKey('record-form-account'),
-              focusNode: _accountFocus,
-              label: l10n.recordAccountLabel,
-              value: sourceName,
-              placeholder: l10n.recordPickAccount,
-              onTap: enabled
-                  ? () => unawaited(_pickAccount(snapshot, household, language))
-                  : null,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.spaceMd),
-          NoteSuggestionField(
-            controller: _note,
-            focusNode: _noteFocus,
-            enabled: enabled,
-            suggestions:
-                ref.watch(noteSuggestionsProvider).value ??
-                const <NoteSuggestion>[],
-            decoration: recordFieldDecoration(l10n.recordNoteLabel),
-          ),
-          const SizedBox(height: AppSpacing.spaceSm),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: AppSpacing.spaceSm,
-              runSpacing: AppSpacing.spaceXs,
-              children: [
-                RecordTagChip(
-                  key: const ValueKey('record-form-tags'),
-                  count: _tags.length,
-                  onPressed: enabled
-                      ? () => unawaited(_editTags(snapshot))
-                      : null,
-                ),
-                RecordPhotoChip(
-                  key: const ValueKey('record-form-photos'),
-                  count: _storedPhotos(snapshot).length + _photos.length,
-                  onPressed: enabled ? () => unawaited(_addPhotos()) : null,
+              if (approx != null) ...[
+                const SizedBox(height: AppSpacing.spaceXs),
+                Text(
+                  l10n.recordRateApprox(approx),
+                  key: const ValueKey('record-form-rate-approx'),
+                  style: AppTypography.bodySm.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
-            ),
-          ),
-          if (_storedPhotos(snapshot).isNotEmpty || _photos.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            RecordPhotoRow(
-              key: const ValueKey('record-form-photo-row'),
-              stored: _storedPhotos(snapshot),
-              added: _photos,
-              onRemoveStored: enabled
-                  ? (photo) => setState(
-                      () => _removedPhotos = {..._removedPhotos, photo.id},
-                    )
-                  : null,
-              onRemoveAdded: enabled
-                  ? (photo) => setState(
-                      () => _photos = [
-                        for (final other in _photos)
-                          if (other.id != photo.id) other,
-                      ],
-                    )
-                  : null,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.spaceMd),
-          RecordDateTimeField(
-            text: recordDateTimeText(
-              l10n,
-              language,
-              value: _when,
-              today: ref.read(appClockProvider)(),
-              time: MaterialLocalizations.of(context).formatTimeOfDay(
-                TimeOfDay.fromDateTime(_when),
-                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
-                  context,
+              const SizedBox(height: AppSpacing.spaceMd),
+              if (transfer) ...[
+                RecordPickerField(
+                  key: const ValueKey('record-form-from'),
+                  label: l10n.recordFromLabel,
+                  value: sourceName,
+                  placeholder: l10n.recordPickFrom,
+                  onTap: enabled
+                      ? () => unawaited(
+                          _pickAccount(snapshot, household, language),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.spaceXs),
+                RecordSwapButton(
+                  key: const ValueKey('record-form-swap'),
+                  onPressed: enabled && swapOn
+                      ? () => _swap(snapshot, household)
+                      : null,
+                  tooltip: toMemberFund != null
+                      ? l10n.recordSwapMemberFund
+                      : swapTaken
+                      ? null
+                      : l10n.recordSwapKeepsZone,
+                ),
+                const SizedBox(height: AppSpacing.spaceXs),
+                RecordPickerField(
+                  key: const ValueKey('record-form-to'),
+                  label: l10n.recordToLabel,
+                  value: toName,
+                  placeholder: l10n.recordPickTo,
+                  locked: toMemberFund != null,
+                  hint: toLocked ? l10n.recordToMemberFundLocked : null,
+                  onTap: enabled && !toLocked
+                      ? () => unawaited(
+                          _pickToAccount(snapshot, household, language),
+                        )
+                      : null,
+                ),
+              ] else ...[
+                RecordPickerField(
+                  key: const ValueKey('record-form-category'),
+                  focusNode: _categoryFocus,
+                  label: l10n.recordCategoryLabel,
+                  value: categoryId == null
+                      ? null
+                      : categoryLabel(snapshot, categoryId) ??
+                            _adjustmentLabel(l10n, snapshot, categoryId),
+                  placeholder: l10n.recordPickCategory,
+                  onTap: enabled
+                      ? () => unawaited(_pickCategory(snapshot, household))
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.spaceMd),
+                RecordPickerField(
+                  key: const ValueKey('record-form-account'),
+                  focusNode: _accountFocus,
+                  label: l10n.recordAccountLabel,
+                  value: sourceName,
+                  placeholder: l10n.recordPickAccount,
+                  onTap: enabled
+                      ? () => unawaited(
+                          _pickAccount(snapshot, household, language),
+                        )
+                      : null,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.spaceMd),
+              NoteSuggestionField(
+                controller: _note,
+                focusNode: _noteFocus,
+                enabled: enabled,
+                suggestions:
+                    ref.watch(noteSuggestionsProvider).value ??
+                    const <NoteSuggestion>[],
+                decoration: recordFieldDecoration(l10n.recordNoteLabel),
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: AppSpacing.spaceSm,
+                  runSpacing: AppSpacing.spaceXs,
+                  children: [
+                    RecordTagChip(
+                      key: const ValueKey('record-form-tags'),
+                      count: _tags.length,
+                      onPressed: enabled
+                          ? () => unawaited(_editTags(snapshot))
+                          : null,
+                    ),
+                    if (_kind != TransactionKind.transfer)
+                      RecordEventChip(
+                        key: const ValueKey('record-form-event'),
+                        name: _eventChipName(snapshot),
+                        onPressed: enabled
+                            ? () => unawaited(_pickEvent(snapshot, language))
+                            : null,
+                      ),
+                    RecordPhotoChip(
+                      key: const ValueKey('record-form-photos'),
+                      count: _storedPhotos(snapshot).length + _photos.length,
+                      onPressed: enabled ? () => unawaited(_addPhotos()) : null,
+                    ),
+                  ],
                 ),
               ),
-            ),
-            onPrevious: enabled ? () => _moveDay(-1) : null,
-            onNext: enabled ? () => _moveDay(1) : null,
-            onPick: enabled ? () => unawaited(_pickDateTime()) : null,
-          ),
-          if (foreign) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            RecordRateField(
-              expanded: _rateExpanded,
-              summary: l10n.recordRateSummary(
-                fromAccount.currency,
-                entryRate ?? _fxRate.text.trim(),
-                currencySymbolOf(mainCurrency),
+              if (_storedPhotos(snapshot).isNotEmpty || _photos.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                RecordPhotoRow(
+                  key: const ValueKey('record-form-photo-row'),
+                  stored: _storedPhotos(snapshot),
+                  added: _photos,
+                  onRemoveStored: enabled
+                      ? (photo) => setState(
+                          () => _removedPhotos = {..._removedPhotos, photo.id},
+                        )
+                      : null,
+                  onRemoveAdded: enabled
+                      ? (photo) => setState(
+                          () => _photos = [
+                            for (final other in _photos)
+                              if (other.id != photo.id) other,
+                          ],
+                        )
+                      : null,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.spaceMd),
+              RecordDateTimeField(
+                text: recordDateTimeText(
+                  l10n,
+                  language,
+                  value: _when,
+                  today: ref.read(appClockProvider)(),
+                  time: MaterialLocalizations.of(context).formatTimeOfDay(
+                    TimeOfDay.fromDateTime(_when),
+                    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                      context,
+                    ),
+                  ),
+                ),
+                onPrevious: enabled ? () => _moveDay(-1) : null,
+                onNext: enabled ? () => _moveDay(1) : null,
+                onPick: enabled ? () => unawaited(_pickDateTime()) : null,
               ),
-              onToggle: enabled
-                  ? () => setState(() => _rateExpanded = !_rateExpanded)
-                  : null,
-              controller: _fxRate,
-              onChanged: (_) => _rateTyped(),
-              errorText: _fxRate.text.trim().isNotEmpty && entryRate == null
-                  ? l10n.recordRateInvalid
-                  : null,
-              enabled: enabled,
-            ),
-          ],
-          if (_installmentCard(snapshot) != null) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            RecordInstallmentField(
-              expanded: _installmentExpanded,
-              summary: _installmentSummary(l10n),
-              onToggle: enabled
-                  ? () => setState(
-                      () => _installmentExpanded = !_installmentExpanded,
-                    )
-                  : null,
-              monthsController: _installments,
-              preview: _installmentPreview(l10n, language, money),
-              enabled: enabled,
-            ),
-          ],
-          if (transfer) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            RecordFeeField(
-              expanded: _feeExpanded,
-              summary: _feeSummary(l10n, snapshot, language),
-              onToggle: enabled
-                  ? () => setState(() => _feeExpanded = !_feeExpanded)
-                  : null,
-              feeController: _fee,
-              feeFocusNode: _feeFocus,
-              currency: amount.currency,
-              categoryValue: _feeCategoryId == null
-                  ? null
-                  : categoryLabel(snapshot, _feeCategoryId!),
-              categoryPlaceholder: l10n.recordPickFeeCategory,
-              onPickCategory: enabled
-                  ? () => unawaited(_pickFeeCategory(snapshot, household))
-                  : null,
-              caption: sourceName == null
-                  ? l10n.recordFeeCaptionNoSource
-                  : l10n.recordFeeCaption(sourceName),
-              enabled: enabled,
-            ),
-          ],
-          if (cross != null) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            RecordCrossCurrencyFields(
-              fromCurrency: cross.$1.currency,
-              toCurrency: cross.$2.currency,
-              rateController: _fxRate,
-              toAmountController: _toAmountText,
-              onRateChanged: (_) => _rateTyped(),
-              onToAmountChanged: (_) => _toAmountTyped(),
-              recalculatedRate: _recalculated == _FxField.rate,
-              recalculatedToAmount: _recalculated == _FxField.toAmount,
-              rateError: _fxRate.text.trim().isNotEmpty && entryRate == null
-                  ? l10n.recordRateInvalid
-                  : null,
-              toAmountError:
-                  _toAmountText.text.trim().isNotEmpty &&
-                      _toMoney(cross.$2.currency, language) == null
-                  ? l10n.recordToAmountInvalid
-                  : null,
-              enabled: enabled,
-            ),
-          ],
+              if (foreign) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                RecordRateField(
+                  expanded: _rateExpanded,
+                  label: goldUnitOfCode(fromAccount.currency) == null
+                      ? null
+                      : l10n.recordGoldRateLabel,
+                  summary: switch (goldUnitOfCode(fromAccount.currency)) {
+                    final unit? => l10n.recordGoldRateSummary(
+                      goldUnitSymbol(unit, language),
+                      entryRate ?? _fxRate.text.trim(),
+                      currencySymbolOf(mainCurrency),
+                    ),
+                    null => l10n.recordRateSummary(
+                      fromAccount.currency,
+                      entryRate ?? _fxRate.text.trim(),
+                      currencySymbolOf(mainCurrency),
+                    ),
+                  },
+                  onToggle: enabled
+                      ? () => setState(() => _rateExpanded = !_rateExpanded)
+                      : null,
+                  controller: _fxRate,
+                  onChanged: (_) => _rateTyped(),
+                  errorText: _fxRate.text.trim().isNotEmpty && entryRate == null
+                      ? l10n.recordRateInvalid
+                      : null,
+                  enabled: enabled,
+                ),
+                RecordMarketPriceChip(
+                  currency: fromAccount.currency,
+                  currentRate: entryRate,
+                  onUse: enabled
+                      ? (rate) {
+                          _fxRate.text = rate;
+                          _rateTyped();
+                        }
+                      : null,
+                ),
+              ],
+              if (_installmentCard(snapshot) != null) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                RecordInstallmentField(
+                  expanded: _installmentExpanded,
+                  summary: _installmentSummary(l10n),
+                  onToggle: enabled
+                      ? () => setState(
+                          () => _installmentExpanded = !_installmentExpanded,
+                        )
+                      : null,
+                  monthsController: _installments,
+                  preview: _installmentPreview(l10n, language, money),
+                  enabled: enabled,
+                ),
+              ],
+              if (transfer) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                RecordFeeField(
+                  expanded: _feeExpanded,
+                  summary: _feeSummary(l10n, snapshot, language),
+                  onToggle: enabled
+                      ? () => setState(() => _feeExpanded = !_feeExpanded)
+                      : null,
+                  feeController: _fee,
+                  feeFocusNode: _feeFocus,
+                  currency: amount.currency,
+                  categoryValue: _feeCategoryId == null
+                      ? null
+                      : categoryLabel(snapshot, _feeCategoryId!),
+                  categoryPlaceholder: l10n.recordPickFeeCategory,
+                  onPickCategory: enabled
+                      ? () => unawaited(_pickFeeCategory(snapshot, household))
+                      : null,
+                  caption: sourceName == null
+                      ? l10n.recordFeeCaptionNoSource
+                      : l10n.recordFeeCaption(sourceName),
+                  enabled: enabled,
+                ),
+              ],
+              if (cross != null) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                RecordCrossCurrencyFields(
+                  fromCurrency: cross.$1.currency,
+                  toCurrency: cross.$2.currency,
+                  fromName: _currencyName(cross.$1.currency),
+                  toName: _currencyName(cross.$2.currency),
+                  rateLabel: _goldPriceLabel(
+                    l10n,
+                    language,
+                    cross,
+                    mainCurrency,
+                  ),
+                  toAmountLabel: _goldQuantityLabel(l10n, cross, mainCurrency),
+                  rateController: _fxRate,
+                  toAmountController: _toAmountText,
+                  onRateChanged: (_) => _rateTyped(),
+                  onToAmountChanged: (_) => _toAmountTyped(),
+                  recalculatedRate: _recalculated == _FxField.rate,
+                  recalculatedToAmount: _recalculated == _FxField.toAmount,
+                  rateError: _fxRate.text.trim().isNotEmpty && entryRate == null
+                      ? l10n.recordRateInvalid
+                      : null,
+                  toAmountError:
+                      _toAmountText.text.trim().isNotEmpty &&
+                          _toMoney(cross.$2.currency, language) == null
+                      ? l10n.recordToAmountInvalid
+                      : null,
+                  enabled: enabled,
+                ),
+              ],
+            ],
+          ),
           if (failure != null) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             Semantics(
@@ -2617,6 +2920,33 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           : null,
     );
   }
+}
+
+/// The card of S11 that holds the amount and the recessed fields (Calm
+/// Layers, UX-DR494): `surface-container-lowest`, `rounded.lg`, a hairline
+/// and the `level-1` shadow. The field order inside it does not change.
+class _RecordFieldsCard extends StatelessWidget {
+  const new({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const ValueKey('record-form-fields-card'),
+    decoration: BoxDecoration(
+      color: context.appColors.surfaceContainerLowest,
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+      border: Border.all(color: context.appColors.outlineVariant),
+      boxShadow: context.appElevation.level1,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
 }
 
 /// The inside of the `record-form-panel` dialog: the [title]

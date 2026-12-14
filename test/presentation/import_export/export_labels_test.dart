@@ -55,6 +55,7 @@ void main() {
         'Điều chỉnh số dư',
         'Người ghi',
         'ID',
+        'Đám tiệc',
       ]);
       expect(headers(en, transactionColumns), [
         'Date',
@@ -74,6 +75,7 @@ void main() {
         'Balance adjustment',
         'Recorded by',
         'ID',
+        'Event',
       ]);
     });
 

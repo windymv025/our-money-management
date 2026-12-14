@@ -15,7 +15,10 @@ import 'package:xml/xml.dart';
 const int maxXlsxBytes = 30 * 1024 * 1024;
 
 /// The most one unzipped part of a file may hold, against a zip bomb.
-const int maxXlsxPartBytes = 200 * 1024 * 1024;
+const int maxXlsxPartBytes = 100 * 1024 * 1024;
+
+/// The most all parts of a workbook may hold once unpacked, in bytes.
+const int maxXlsxTotalBytes = 150 * 1024 * 1024;
 
 /// The most rows of a sheet [readXlsx] reads.
 const int maxXlsxRows = 200000;
@@ -111,13 +114,21 @@ List<XlsxSheet> readXlsx(Uint8List bytes) {
 
 List<XlsxSheet> _read(Uint8List bytes) {
   final archive = ZipDecoder().decodeBytes(bytes);
+  var unpacked = 0;
   XmlDocument? part(String name) {
     final file = archive.findFile(name);
     if (file == null) return null;
     if (file.size > maxXlsxPartBytes) {
       throw const FormatException('The file is too large');
     }
-    return XmlDocument.parse(utf8.decode(file.readBytes()!));
+    final content = file.readBytes()!;
+    // The size in the zip header can understate the real one, and a part
+    // may be named by many sheets: count what was really unpacked.
+    unpacked += content.length;
+    if (content.length > maxXlsxPartBytes || unpacked > maxXlsxTotalBytes) {
+      throw const FormatException('The file is too large');
+    }
+    return XmlDocument.parse(utf8.decode(content));
   }
 
   final workbook = part('xl/workbook.xml');

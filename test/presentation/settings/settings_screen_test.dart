@@ -928,12 +928,15 @@ void main() {
       expect(find.text(en.settingsSignedInEmail), findsOneWidget);
       expect(find.text(testUser.email!), findsOneWidget);
       expect(find.text(en.signOutAction), findsOneWidget);
-      expect(find.text(en.deleteUserAccountAction), findsOneWidget);
+      // The danger zone: the title and the button carry the action name.
+      expect(find.text(en.deleteUserAccountAction), findsNWidgets(2));
+      expect(find.text(en.dangerZoneTitle), findsOneWidget);
       expect(find.text(en.settingsAboutHeading), findsOneWidget);
     });
 
-    testWidgets('"Xoá tài khoản" comes last, under "Đăng xuất", in the '
-        'error colour, and opens step 1 of S37 (Story 5.4)', (tester) async {
+    testWidgets('"Xoá tài khoản" is the last group "Vùng nguy hiểm", under '
+        '"Đăng xuất", with its consequence, and opens step 1 of S37 (Story '
+        '5.4)', (tester) async {
       await _pumpSettings(tester, settings: FakeUserSettingsRepository());
       final row = find.byKey(const ValueKey('settings-delete-account'));
 
@@ -943,16 +946,11 @@ void main() {
         tester.getTopLeft(row).dy,
         greaterThan(tester.getTopLeft(signOutRow()).dy),
       );
-      expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
-      final text = tester.widget<Text>(
-        find.descendant(
-          of: row,
-          matching: find.text(vi.deleteUserAccountAction),
-        ),
-      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      expect(find.text(vi.dangerZoneDeleteAccountConsequence), findsOneWidget);
       expect(
-        text.style!.color,
-        Theme.of(tester.element(row)).colorScheme.error,
+        tester.getTopLeft(find.text(vi.dangerZoneTitle)).dy,
+        greaterThan(tester.getTopLeft(signOutRow()).dy),
       );
 
       await tester.tap(row);

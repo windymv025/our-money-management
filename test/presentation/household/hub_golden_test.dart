@@ -22,7 +22,9 @@ void main() {
 
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/${Platform.operatingSystem}/hub_compact.png'),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/household_hub_compact.png',
+      ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
 

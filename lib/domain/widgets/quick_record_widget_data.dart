@@ -113,7 +113,8 @@ final class QuickRecordWidgetPalette {
   /// `on-primary`: the text on it.
   final int onPrimary;
 
-  /// `outline`: the border of the other buttons.
+  /// `outline`: no longer drawn (the other buttons are tonal); kept in the
+  /// store so older widget builds read it.
   final int outline;
 
   /// `surface`: the background of the widget and of the other buttons.
@@ -223,10 +224,10 @@ final class QuickRecordWidgetData {
   /// The expense button (primary).
   final QuickRecordWidgetButton? expense;
 
-  /// The income button (outlined).
+  /// The income button (tonal).
   final QuickRecordWidgetButton? income;
 
-  /// The transfer button (outlined).
+  /// The transfer button (tonal).
   final QuickRecordWidgetButton? transfer;
 
   /// The Mẫu buttons, at most [quickRecordWidgetMaxTemplates].

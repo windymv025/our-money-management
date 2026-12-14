@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
@@ -20,6 +21,8 @@ import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/events/event_chip.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -72,7 +75,8 @@ class RowTag extends StatelessWidget {
 }
 
 /// The tags of the row of [transaction]: the `transfer-tag` of a transfer,
-/// the `row-tag`s of [BookLabels.rowTagsOf], then the `pending-pill` "Chờ
+/// the `row-tag`s of [BookLabels.rowTagsOf], the `event-chip` of the event it
+/// is linked to (Story 15.3), then the `pending-pill` "Chờ
 /// đồng bộ" when [pending] (a static icon, gone without animation once
 /// synced).
 List<Widget> transactionTags(
@@ -84,13 +88,19 @@ List<Widget> transactionTags(
   if (transaction is Transfer) RowTag(l10n.bookTransferTag),
   if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
   for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
+  if (labels.eventOf(transaction) case final event?) EventChip(event),
   if (pending) PendingSyncPill(l10n.bookPendingSync),
 ];
 
+bool _isGoldEntry(Transaction transaction) =>
+    transaction is! Transfer && isGoldCode(transaction.amount.currency);
+
 /// The amount of a book row with, for a transfer with a fee, the line
 /// "Phí −3.300 ₫" under it (`body-sm`, `expense-text`), aligned to
-/// [alignment] (the end by default).
-class BookAmount extends StatelessWidget {
+/// [alignment] (the end by default). An income or expense in gold (Story
+/// 16.2) has a line under the quantity: the gold type and what it was worth
+/// at the price stored with it ("SJC miếng · ≈ 17.040.000 ₫").
+class BookAmount extends ConsumerWidget {
   /// Creates the amount of [entry] in the [style] of its place.
   const new({
     super.key,
@@ -113,7 +123,7 @@ class BookAmount extends StatelessWidget {
   final CrossAxisAlignment alignment;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final transaction = entry.transaction;
@@ -121,6 +131,23 @@ class BookAmount extends StatelessWidget {
     final textAlign = alignment == CrossAxisAlignment.end
         ? TextAlign.end
         : TextAlign.start;
+    final goldLine = _isGoldEntry(transaction)
+        ? goldTransactionLine(
+            l10n,
+            language,
+            transaction,
+            ref.watch(
+              goldTypesByCodeProvider.select(
+                (types) => types[transaction.amount.currency],
+              ),
+            ),
+            ref.watch(
+              currentHouseholdProvider.select(
+                (state) => state.value?.mainCurrency,
+              ),
+            ),
+          )
+        : null;
     return Column(
       crossAxisAlignment: alignment,
       mainAxisSize: MainAxisSize.min,
@@ -132,6 +159,15 @@ class BookAmount extends StatelessWidget {
           style: style,
           textAlign: textAlign,
         ),
+        if (goldLine != null)
+          Text(
+            goldLine,
+            key: const ValueKey('book-row-gold-line'),
+            textAlign: textAlign,
+            style: AppTypography.bodySm.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
         if (fee != null)
           Text(
             l10n.bookRowFee(
@@ -469,6 +505,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         );
       },
     );
+    final event = labels.eventOf(transaction);
     final spoken = labels.spokenSentence(
       entry,
       moment: dayAndTime,
@@ -488,6 +525,9 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         customSemanticsActions: {
           CustomSemanticsAction(label: l10n.bookSelectMultiple):
               ?startSelecting,
+          if (event != null && !event.deleted && !selecting)
+            CustomSemanticsAction(label: l10n.eventChipOpen(event.name)): () =>
+                openEventDetail(context, event.id),
         },
         excludeSemantics: true,
         child: _RejectedEdge(

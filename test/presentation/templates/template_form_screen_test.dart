@@ -12,6 +12,7 @@ import 'package:our_money/domain/templates/template.dart'
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/templates/template_form_screen.dart';
 
@@ -282,8 +283,8 @@ void main() {
     expect(find.text(_vi.recordEditKindLocked), findsOneWidget);
     expect(
       tester
-          .widget<SegmentedButton<TransactionKind>>(find.byKey(_kind))
-          .onSelectionChanged,
+          .widget<SegmentedControl<TransactionKind>>(find.byKey(_kind))
+          .onSelected,
       isNull,
     );
     expect(find.text('Đi lại'), findsOneWidget);
