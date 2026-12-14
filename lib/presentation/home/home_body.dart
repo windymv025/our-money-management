@@ -25,6 +25,7 @@ import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/nutrition/meals_today_card.dart';
 import 'package:our_money/presentation/proposals/proposal_banner.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -202,6 +203,8 @@ class HomeBody extends ConsumerWidget {
         income: totals.income,
         expense: totals.expense,
       ),
+      // "Hôm nay ăn gì" while Ăn uống is on and has a profile (Story 21.7).
+      const MealsTodayCard(),
       // Below the Period card: the proposals waiting (Story 14.4), then the
       // announcement, above "Ghi nhanh" (Story 12.9, UX-DR448).
       const ProposalBanner(),

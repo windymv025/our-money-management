@@ -1,14 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart' show AppRoutes;
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/data/memory/memory_nutrition.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
@@ -1889,11 +1893,11 @@ void main() {
           });
         }
 
-        testWidgets('the hub has eight rows and no bottom bar '
+        testWidgets('the hub has nine rows and no bottom bar '
             '(Story 4.19)', (tester) async {
           await pumpAt(tester, location: '/household');
           expect(find.byType(AppBottomNav), findsNothing);
-          expect(find.byType(HubLinkRow), findsNWidgets(8));
+          expect(find.byType(HubLinkRow), findsNWidgets(9));
         });
       });
     }
@@ -2163,6 +2167,78 @@ void main() {
               find.byKey(const ValueKey('net-worth-lines')),
               findsOneWidget,
             );
+          },
+        );
+      }
+    }
+  });
+
+  group('Ăn uống: S70, the consent screen and the frame (Story 21.3)', () {
+    Future<void> pumpMeals(
+      WidgetTester tester, {
+      required String location,
+      required Size size,
+      required Locale locale,
+      required double textScale,
+      bool enabled = false,
+    }) async {
+      final backend = MemoryNutritionBackend(MemoryNutritionServer());
+      await pumpShell(
+        tester,
+        location: location,
+        size: size,
+        locale: locale,
+        textScale: textScale,
+        overrides: [
+          nutritionBackendProvider.overrideWithValue(backend),
+          ledgerScopeProvider.overrideWithValue(
+            const LedgerScope(
+              householdId: testHouseholdId,
+              uid: 'u1',
+              membershipId: 'm1',
+            ),
+          ),
+          consentStateProvider.overrideWith(
+            (ref) => Stream.value(acceptedConsent()),
+          ),
+        ],
+      );
+      backend.setSettings(
+        NutritionSettings(
+          editedAt: DateTime.utc(2026, 12, 14),
+          enabled: enabled,
+          consentId: enabled ? 'c1' : null,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final (size, textScale) in [
+        (const Size(320, 640), 2.0),
+        (const Size(360, 800), 2.0),
+        (const Size(673, 841), 1.0),
+        (const Size(1280, 800), 1.0),
+      ]) {
+        testWidgets(
+          '$locale, ${size.width.toInt()} wide, ${(textScale * 100).toInt()}% '
+          'text: nothing overflows',
+          (tester) async {
+            for (final (location, enabled) in [
+              ('/household/meals', false),
+              (AppRoutes.mealsConsent, false),
+              ('/household/meals', true),
+            ]) {
+              await pumpMeals(
+                tester,
+                location: location,
+                size: size,
+                locale: locale,
+                textScale: textScale,
+                enabled: enabled,
+              );
+            }
           },
         );
       }

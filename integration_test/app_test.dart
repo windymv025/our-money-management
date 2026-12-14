@@ -42,6 +42,7 @@ import 'package:our_money/data/firestore/firestore_private_receiving_publisher.d
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
@@ -81,6 +82,9 @@ import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/nutrition_writer.dart'
+    show NutritionBatch, PlanItemChange;
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
@@ -174,6 +178,56 @@ import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meal_add_sheet.dart'
+    show mealsAddButtonKey, mealsAddFoodKey, mealsAddSubmitKey;
+import 'package:our_money/presentation/nutrition/meal_food_picker.dart'
+    show mealsPickerFoodKey;
+import 'package:our_money/presentation/nutrition/meal_item_sheet.dart'
+    show mealsItemSheetKey, mealsStatusKey;
+import 'package:our_money/presentation/nutrition/meals_screen.dart'
+    show mealsEmptyKey;
+import 'package:our_money/presentation/nutrition/meals_today_card.dart'
+    show mealsTodayCardKey;
+import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
+    show mealsConsentAcceptKey;
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart'
+    show mealsFoodFieldKey, mealsFoodSaveKey;
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart'
+    show NutritionFoodsBody, mealsFoodRowKey, mealsFoodsSearchKey;
+import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart'
+    show
+        mealsImportBackKey,
+        mealsImportBatchUndoKey,
+        mealsImportConsentKey,
+        mealsImportDoneKey,
+        mealsImportExistingKey,
+        mealsImportFinishKey,
+        mealsImportIssueKey,
+        mealsImportNextKey,
+        mealsImportPersonKey,
+        mealsImportPickKey,
+        mealsImportRunKey,
+        mealsImportUndoConfirmKey;
+import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
+    show
+        mealsProfileConsentKey,
+        mealsProfileFieldKey,
+        mealsProfileSaveKey,
+        mealsProfileSexKey;
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
+    show
+        liveFoodsProvider,
+        liveProfilesProvider,
+        mealItemProvider,
+        nutritionEnabledProvider,
+        nutritionImportsProvider,
+        nutritionStateProvider;
+import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
+    show mealsSwitchKey;
+import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
+    show mealsTargetsDailyKey;
+import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
+    show mealsDayNextKey, mealsIntakeKey, mealsRowKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -237,6 +291,7 @@ import 'support/fake_quick_notification.dart';
 import 'support/fake_quick_record_surface.dart';
 import 'support/fake_reminder_scheduler.dart';
 import 'support/firestore_rest.dart';
+import 'support/nutrition_workbook.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
 import 'support/web_update_stub.dart';
@@ -445,6 +500,13 @@ void main() {
           ),
           proposalRepositoryProvider.overrideWithValue(
             FirestoreProposalRepository(reporter: reporter),
+          ),
+          nutritionBackendProvider.overrideWithValue(
+            FirestoreNutritionBackend(
+              marks: syncMarks,
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
           ),
           currencyRatesRepositoryProvider.overrideWithValue(
             FirestoreCurrencyRatesRepository(reporter: reporter),
@@ -1206,6 +1268,49 @@ void main() {
     // Story 14.1: S41 turns AI connections on, creates a connection code and
     // revokes it; it ends on the hub.
     await _aiConnections(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.3: the owner turns Ăn uống on through the consent screen; the
+    // module opens on an empty Hôm nay; `settings/nutrition` holds the
+    // switch and the consent ID that every member's device reads; it ends
+    // on the hub.
+    await _mealsEnable(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.4: the owner adds a person on S66 with the consent box; the
+    // `nutrition_profile` consent is recorded and the profile saved with its
+    // ID; Cá nhân shows the ★ target; it ends on the hub.
+    await _mealsProfile(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.5: the owner adds a Food on the form, finds it by a search
+    // without diacritics on S64, and the server holds it; it ends on the hub.
+    await _mealsFoods(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.6: the owner imports a made-up workbook: the errors file shows
+    // its bad rows, the sample file maps "Người A" to the profile of the
+    // earlier step and "Người B" to a new unlinked profile; a second import
+    // writes nothing, and the import is undone; it ends on the hub.
+    await _mealsImport(
+      tester,
+      binding,
+      l10n,
+      importPicker,
+      householdId: householdId,
+    );
+    _expectHub(tester, l10n);
+
+    // Story 21.7: Home shows "Hôm nay ăn gì" once the module has a person; the
+    // card opens S61 on Cả nhà, the next day shows the plan, and one person
+    // can be picked; it ends on the hub.
+    await _mealsToday(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.8: on S61 one dish is marked eaten with the status icon, its
+    // quantity is raised on S62, and a dish outside the plan is added on S63;
+    // the store holds each change; it ends on the hub.
+    await _mealsMark(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -2881,8 +2986,9 @@ Future<void> _openTab(
 }
 
 /// Expects the household and settings hub (S20): "Thành viên & Lời mời",
-/// "Cài đặt Hộ", "Đám tiệc", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ",
-/// "Thùng rác", then "Cài đặt".
+/// "Cài đặt Hộ", "Đám tiệc", "Ăn uống" (always there for the owner, Story
+/// 21.3), "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng rác", then
+/// "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.householdHub);
@@ -2896,6 +3002,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
       l10n.navEvents,
+      l10n.navMeals,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
@@ -11642,6 +11749,537 @@ Future<void> _aiConnections(
   await takeScreenshot(binding, tester, '29g-ai-connections-revoked');
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.3: Ăn uống. The hub has "Ăn uống" for the owner while it is off;
+/// S70's switch opens the consent screen; "Đồng ý và bật" records the
+/// `nutrition` consent (the `recordConsent` Command) and writes
+/// `settings/nutrition`, and the module opens on an empty Hôm nay. A second
+/// device reads the same document, so what it must show (the hub row for
+/// every member) follows from it; the widget tests cover the roles.
+Future<void> _mealsEnable(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // 1. The hub has "Ăn uống" for the owner; S70 shows the switch.
+  // ignore: cascade_invocations
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  expect(find.text(l10n.navMeals), findsOneWidget);
+  await _tap(tester, find.text(l10n.navMeals));
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) {
+    router.go(AppRoutes.household);
+    await _pumpUntilFound(tester, find.byType(HubLinkRow));
+    return;
+  }
+
+  // 2. The switch opens the consent screen; "Đồng ý và bật" turns it on.
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  await _pumpUntilFound(tester, find.byKey(mealsConsentAcceptKey));
+  expect(find.text(l10n.mealsConsentTitle), findsOneWidget);
+  await _pumpUntil(
+    tester,
+    () =>
+        tester.widget<FilledButton>(find.byKey(mealsConsentAcceptKey)).enabled,
+  );
+  await takeScreenshot(binding, tester, 'meals_consent');
+  await _tap(tester, find.byKey(mealsConsentAcceptKey));
+
+  // 3. The module opens on Hôm nay, empty.
+  await _pumpUntilFound(tester, find.byKey(mealsEmptyKey));
+  expect(find.text(l10n.mealsEmptyTitle), findsOneWidget);
+  await takeScreenshot(binding, tester, 'meals_empty');
+
+  // 4. What every device reads: the switch and the consent that proves it.
+  final settings = await FirestoreRest(_emulator.emulatorHost!)
+      .get('$householdsCollection/$householdId/settings/nutrition');
+  expect(settings?['enabled'], isTrue);
+  expect(settings?['consent_id'], isA<String>());
+
+  // 5. Turning it off hides the module, and nothing else changes.
+  router.go(AppRoutes.mealsSettings);
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final settingsPath = '$householdsCollection/$householdId/settings/nutrition';
+  var stillOn = true;
+  for (var i = 0; i < 50 && stillOn; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    stillOn = (await rest.get(settingsPath))?['enabled'] != false;
+  }
+  expect(stillOn, isFalse);
+  // Turning off keeps the consent.
+  expect((await rest.get(settingsPath))?['consent_id'], isA<String>());
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.4: S66. The module is turned on again (the consent is kept, so
+/// no consent screen); "Thêm người" opens the form, which fills in a made-up
+/// person, ticks the consent and saves. The `recordConsent` Command records
+/// the `nutrition_profile` consent first; the profile on the server carries
+/// its `consent_id`, and Cá nhân shows the ★ target.
+Future<void> _mealsProfile(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
+  // 1. Turn the module on again; the kept consent is reused.
+  router.go(AppRoutes.mealsSettings);
+  await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+  await _tap(tester, find.byKey(mealsSwitchKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionEnabledProvider),
+    timeout: const Duration(seconds: 30),
+  );
+
+  // 2. The form, filled with made-up numbers.
+  router.go(AppRoutes.mealsNewPerson);
+  await _pumpUntilFound(tester, find.byKey(mealsProfileFieldKey('name')));
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('name')), 'Người A');
+  await _tap(tester, find.byKey(mealsProfileSexKey('female')));
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('age')), '30');
+  await _enterText(tester, find.byKey(mealsProfileFieldKey('height')), '160');
+  await _enterText(
+    tester,
+    find.byKey(mealsProfileFieldKey('start-weight')),
+    '65',
+  );
+  await _enterText(
+    tester,
+    find.byKey(mealsProfileFieldKey('goal-weight')),
+    '60',
+  );
+  await _tap(tester, find.byKey(mealsProfileConsentKey));
+  await takeScreenshot(binding, tester, 'meals_profile_form');
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsProfileSaveKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsProfileSaveKey));
+
+  // 3. Cá nhân shows the ★ target.
+  await _pumpUntilFound(tester, find.byKey(mealsTargetsDailyKey));
+  await takeScreenshot(binding, tester, 'meals_targets');
+
+  // 4. The server holds the profile with the consent that proves it.
+  final profiles = container.read(liveProfilesProvider);
+  expect(profiles, hasLength(1));
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final path =
+      '$householdsCollection/$householdId/nutrition_profiles/${profiles.single.id}';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['consent_id'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(path);
+  }
+  expect(doc?['consent_id'], isA<String>());
+  expect(doc?['membership_id'], isNull);
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.5: S64 and the Food form. The module is turned on (it is off when
+/// the profile step could not run); a Food is added with made-up numbers, the
+/// list shows its summary line and finds it as "ca phe" without diacritics,
+/// and the server holds the Food.
+Future<void> _mealsFoods(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there and the module stays off: the rest runs where it is.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
+  if (!container.read(nutritionEnabledProvider)) {
+    router.go(AppRoutes.mealsSettings);
+    await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+    await _tap(tester, find.byKey(mealsSwitchKey));
+    await _pumpUntil(
+      tester,
+      () => container.read(nutritionEnabledProvider),
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  // 1. The form, filled with made-up numbers.
+  router.go(AppRoutes.mealsNewFood);
+  await _pumpUntilFound(tester, find.byKey(mealsFoodFieldKey('name')));
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('name')), 'Cà phê sữa');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('unit')), 'ly');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('grams')), '200');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('kcal')), '60');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('protein')), '2');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('carb')), '9');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('fat')), '2');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('group')), 'Đồ uống');
+  await takeScreenshot(binding, tester, 'meals_food_form');
+  await _tap(tester, find.byKey(mealsFoodSaveKey));
+
+  // 2. S64 shows it; a search without diacritics finds it.
+  router.go(AppRoutes.mealsFoods);
+  await _pumpUntilFound(tester, find.byType(NutritionFoodsBody));
+  await _enterText(tester, find.byKey(mealsFoodsSearchKey), 'ca phe');
+  await _pumpUntil(
+    tester,
+    () => container.read(liveFoodsProvider).length == 1,
+    timeout: const Duration(seconds: 30),
+  );
+  final foods = container.read(liveFoodsProvider);
+  await _pumpUntilFound(tester, find.byKey(mealsFoodRowKey(foods.single.id)));
+  await takeScreenshot(binding, tester, 'meals_foods');
+
+  // 3. The server holds the Food.
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final path =
+      '$householdsCollection/$householdId/nutrition_foods/${foods.single.id}';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['name'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(path);
+  }
+  expect(doc?['name'], 'Cà phê sữa');
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.7: S61 and the Home card. Items for today and tomorrow are
+/// written for the first profile and the first Food of the earlier steps; the
+/// Home card opens the Today tab on Cả nhà, "next day" shows the plan (the
+/// "Kế hoạch" tag), and a person is picked when the household has several.
+Future<void> _mealsToday(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  // The earlier steps make a profile and a Food where `recordConsent` is
+  // loaded; the store may still be reading after the last step.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  // The hub listens to nothing from the store, so a one-off read would
+  // start it again each time: keep it open while the step waits and runs.
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
+
+  final today = container.read(appTodayProvider);
+  MealPlanItem item(CalendarDay day, {ItemStatus status = ItemStatus.open}) =>
+      MealPlanItem(
+        id: newId(),
+        profileId: profile.id,
+        occurredOn: day,
+        meal: MealType.lunch,
+        foodId: food.id,
+        quantity: 1,
+        editedAt: DateTime.now().toUtc(),
+        status: status,
+      );
+  final written = await container.read(nutritionWriterProvider)!.write([
+    PlanItemChange.create(item(today, status: ItemStatus.eaten)),
+    PlanItemChange.create(item(today.addDays(1))),
+  ]);
+  expect(written, isA<Ok<List<NutritionBatch>, Failure>>());
+
+  router.go('/home');
+  await _pumpUntilFound(tester, find.byKey(mealsTodayCardKey));
+  await takeScreenshot(binding, tester, 'meals_home_card');
+
+  await _tap(tester, find.byKey(mealsTodayCardKey));
+  await _pumpUntilFound(tester, find.byKey(mealsIntakeKey(profile.id)));
+  await takeScreenshot(binding, tester, 'meals_today_family');
+
+  await _tap(tester, find.byKey(mealsDayNextKey));
+  await _pumpUntilFound(tester, find.text(l10n.mealsIntakePlanned).first);
+
+  final person = find.byKey(ValueKey('meals-view-${profile.id}'));
+  if (person.evaluate().isNotEmpty) await _tap(tester, person);
+  await takeScreenshot(binding, tester, 'meals_today_person');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.8: S61 marks an open dish eaten with its status icon, S62 raises
+/// the quantity by one step and saves it when the sheet closes, and S63 adds
+/// an unplanned dish (always eaten). Each change shows in the store at once.
+Future<void> _mealsMark(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  // CI web does not build functions/, so the earlier steps made nothing
+  // there; where they ran, a missing profile or Food must fail the step.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  // The hub listens to nothing from the store, so a one-off read would
+  // start it again each time: keep it open while the step waits and runs.
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
+
+  final today = container.read(appTodayProvider);
+  final item = MealPlanItem(
+    id: newId(),
+    profileId: profile.id,
+    occurredOn: today,
+    meal: MealType.dinner,
+    foodId: food.id,
+    quantity: 1,
+    editedAt: DateTime.now().toUtc(),
+  );
+  final written = await container.read(nutritionWriterProvider)!.write([
+    PlanItemChange.create(item),
+  ]);
+  expect(written, isA<Ok<List<NutritionBatch>, Failure>>());
+
+  router.go(AppRoutes.meals);
+  await _pumpUntilFound(tester, find.byKey(mealsIntakeKey(profile.id)));
+  final person = find.byKey(ValueKey('meals-view-${profile.id}'));
+  if (person.evaluate().isNotEmpty) await _tap(tester, person);
+
+  ItemStatus? statusOf() => container.read(mealItemProvider(item.id))?.status;
+  await _pumpUntilFound(tester, find.byKey(mealsStatusKey(item.id)));
+  await _tap(tester, find.byKey(mealsStatusKey(item.id)));
+  await _pumpUntil(tester, () => statusOf() == ItemStatus.eaten);
+  await takeScreenshot(binding, tester, 'meals_mark_eaten');
+
+  await _tap(tester, find.byKey(mealsRowKey(item.id)));
+  await _pumpUntilFound(tester, find.byKey(mealsItemSheetKey));
+  await _tap(tester, find.byKey(const ValueKey('meals-item-quantity-more')));
+  await takeScreenshot(binding, tester, 'meals_item_sheet');
+  await _tap(tester, find.byTooltip(l10n.mealsItemSheetClose).last);
+  await _pumpUntil(
+    tester,
+    () => container.read(mealItemProvider(item.id))?.quantity == 1.5,
+  );
+
+  final before = container.read(nutritionStateProvider).value?.items.length;
+  await _tap(tester, find.byKey(mealsAddButtonKey));
+  await _tap(tester, find.byKey(mealsAddFoodKey));
+  await _pumpUntilFound(tester, find.byKey(mealsPickerFoodKey(food.id)).first);
+  await _tap(tester, find.byKey(mealsPickerFoodKey(food.id)).first);
+  await _tap(tester, find.byKey(mealsAddSubmitKey));
+  await _pumpUntil(tester, () {
+    final items = container.read(nutritionStateProvider).value?.items;
+    return items != null &&
+        items.length == (before ?? 0) + 1 &&
+        items.values.any(
+          (stored) => stored.unplanned && stored.status == ItemStatus.eaten,
+        );
+  });
+  await takeScreenshot(binding, tester, 'meals_unplanned');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.6: S69. A made-up workbook (built in memory) is imported. The
+/// errors file shows its bad rows on the preview. The file without errors maps
+/// "Người A" to the profile the earlier step made and "Người B" to a new
+/// profile with no member (its consent is recorded by `recordConsent`);
+/// importing writes the records with one `import_batch_id`. Importing the
+/// same file again plans nothing, and "Hoàn tác lần nhập" soft-deletes the
+/// records on the server.
+Future<void> _mealsImport(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptPicker picker, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
+  if (!container.read(nutritionEnabledProvider)) {
+    router.go(AppRoutes.mealsSettings);
+    await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+    await _tap(tester, find.byKey(mealsSwitchKey));
+    await _pumpUntil(
+      tester,
+      () => container.read(nutritionEnabledProvider),
+      timeout: const Duration(seconds: 30),
+    );
+  }
+  final own = container.read(liveProfilesProvider).firstOrNull;
+
+  Future<void> choose(String personKey, String label) async {
+    await _tap(tester, find.byKey(mealsImportPersonKey(personKey)));
+    await _pumpUntilFound(tester, find.text(label).last);
+    await _tap(tester, find.text(label).last);
+  }
+
+  Future<void> pickFile({required bool withErrors}) async {
+    router.go(AppRoutes.mealsImport);
+    await _pumpUntilFound(tester, find.byKey(mealsImportPickKey));
+    picker.file = PickedFile(
+      name: 'nutrition.xlsx',
+      bytes: nutritionWorkbookBytes(withErrors: withErrors),
+    );
+    await _tap(tester, find.byKey(mealsImportPickKey));
+    await _pumpUntilFound(tester, find.byKey(mealsImportNextKey));
+  }
+
+  Future<void> mapPeople() async {
+    if (own != null) {
+      await choose('nguoi a', l10n.mealsImportPersonExisting(own.displayName));
+    }
+    await choose('nguoi b', l10n.mealsImportPersonNew);
+    await _tap(tester, find.byKey(mealsImportConsentKey('nguoi b')));
+  }
+
+  // 1. The errors file: the preview lists each bad row.
+  await pickFile(withErrors: true);
+  await mapPeople();
+  await takeScreenshot(binding, tester, 'meals_import_mapping');
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsImportNextKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportIssueKey(0)));
+  expect(find.textContaining(l10n.mealsImportReasonUnknownMeal), findsWidgets);
+  expect(find.textContaining(l10n.mealsImportReasonUnknownDish), findsWidgets);
+  await takeScreenshot(binding, tester, 'meals_import_preview');
+
+  // 2. The file without errors, imported. The screen is still on the
+  // preview: two steps back reach the file picker again.
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await pickFile(withErrors: false);
+  await mapPeople();
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsImportNextKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportRunKey));
+  await _tap(tester, find.byKey(mealsImportRunKey));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(mealsImportDoneKey),
+    timeout: const Duration(seconds: 90),
+  );
+  await takeScreenshot(binding, tester, 'meals_import_done');
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionImportsProvider).length == 1,
+    timeout: const Duration(seconds: 30),
+  );
+  final batch = container.read(nutritionImportsProvider).single;
+  final nutrition = container.read(nutritionStateProvider).value!;
+  final itemId = nutrition.items.values
+      .firstWhere((item) => item.importBatchId == batch.batchId)
+      .id;
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final itemPath =
+      '$householdsCollection/$householdId/nutrition_plan_items/$itemId';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['import_batch_id'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(itemPath);
+  }
+  expect(doc?['import_batch_id'], batch.batchId);
+  expect(doc?['origin'], 'import');
+  final itemsBefore = nutrition.items.length;
+
+  // 3. The same file again writes nothing.
+  await _tap(tester, find.byKey(mealsImportFinishKey));
+  await pickFile(withErrors: false);
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportExistingKey));
+  expect(
+    tester.widget<FilledButton>(find.byKey(mealsImportRunKey)).enabled,
+    isFalse,
+  );
+  expect(
+    container.read(nutritionStateProvider).value!.items.length,
+    itemsBefore,
+  );
+
+  // 4. Undo from the list of imports: the records are soft-deleted.
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(mealsImportBatchUndoKey(batch.batchId)),
+  );
+  await _tap(tester, find.byKey(mealsImportBatchUndoKey(batch.batchId)));
+  await _pumpUntilFound(tester, find.byKey(mealsImportUndoConfirmKey));
+  await _tap(tester, find.byKey(mealsImportUndoConfirmKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionImportsProvider).isEmpty,
+    timeout: const Duration(seconds: 60),
+  );
+  for (var i = 0; i < 50 && doc?['deleted_at'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(itemPath);
+  }
+  expect(doc?['deleted_at'], isNotNull);
+
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

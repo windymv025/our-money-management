@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-13-2026 16:23
+last_updated: 12-14-2026 18:49
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -216,15 +216,15 @@ development_status:
   19-5-báo-cáo-tài-khoản-bản-web-và-rà-chế-độ-tối: done
   epic-19-retrospective: optional
 
-  epic-21: backlog
-  21-1-lõi-dữ-liệu-và-công-thức-ăn-uống: backlog
-  21-2-kho-ăn-uống-đồng-bộ-và-rules: backlog
-  21-3-bật-ăn-uống-cho-hộ-đồng-ý-và-lối-vào: backlog
-  21-4-hồ-sơ-ăn-uống-và-mục-tiêu: backlog
-  21-5-danh-mục-thực-phẩm: backlog
-  21-6-nhập-file-excel-của-gia-đình: backlog
-  21-7-hôm-nay-thực-đơn-cả-nhà-và-từng-người: backlog
-  21-8-đánh-dấu-đã-ăn-đổi-lượng-và-thêm-món: backlog
+  epic-21: in-progress
+  21-1-lõi-dữ-liệu-và-công-thức-ăn-uống: done
+  21-2-kho-ăn-uống-đồng-bộ-và-rules: done
+  21-3-bật-ăn-uống-cho-hộ-đồng-ý-và-lối-vào: done
+  21-4-hồ-sơ-ăn-uống-và-mục-tiêu: done
+  21-5-danh-mục-thực-phẩm: done
+  21-6-nhập-file-excel-của-gia-đình: done
+  21-7-hôm-nay-thực-đơn-cả-nhà-và-từng-người: done
+  21-8-đánh-dấu-đã-ăn-đổi-lượng-và-thêm-món: done
   epic-21-retrospective: optional
 
   epic-22: backlog

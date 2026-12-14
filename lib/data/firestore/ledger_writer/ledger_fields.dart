@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 
 /// The `schema_version` every document written by this app carries. Raise
 /// it only together with `config/app.min_write_schema` (AD-12).
@@ -261,6 +262,27 @@ final class FieldReader {
     final int value => value,
     _ => _fail(null),
   };
+
+  /// A required number, whole or not (Firestore may return a whole double
+  /// as an `int`).
+  double number(String key) => switch (_map[key]) {
+    final num value => value.toDouble(),
+    _ => _fail(0),
+  };
+
+  /// A number, or `null` when absent or `null`.
+  double? optionalNumber(String key) => switch (_map[key]) {
+    null => null,
+    final num value => value.toDouble(),
+    _ => _fail(null),
+  };
+
+  /// A required day written `YYYY-MM-DD`.
+  CalendarDay day(String key) {
+    final value = _map[key];
+    final parsed = value is String ? CalendarDay.tryParse(value) : null;
+    return parsed ?? _fail(CalendarDay(1970, 1, 1));
+  }
 
   /// A required bool.
   bool boolean(String key) => switch (_map[key]) {

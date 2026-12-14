@@ -13,6 +13,7 @@ import { v7 as uuidv7, validate as uuidValidate, version as uuidVersion } from '
 
 import { AUDIT_LOG_COLLECTION } from '../src/command/audit_log.ts';
 import { commandLog } from '../src/command/logger.ts';
+import { seedHousehold, type SeededHousehold } from './support/members.ts';
 import {
   CONSENTS_COLLECTION,
   currentPolicyVersion,
@@ -285,6 +286,161 @@ describe('recordConsent', () => {
         await assert.rejects(callRecordConsent(request(bad, uid)), { code: 'invalid-argument' });
       }
       assert.deepEqual(await consentsOf(uid), []);
+    });
+  });
+
+  describe('the nutrition purposes (Story 21.2, AD-35)', () => {
+    let family: SeededHousehold;
+
+    before(async () => {
+      family = await seedHousehold({
+        owner: { role: 'owner' },
+        editor: { role: 'editor' },
+        locked: { role: 'editor', writeLocked: true },
+        viewer: { role: 'viewer' },
+        left: { role: 'editor', status: 'left' },
+      });
+    });
+
+    function nutritionPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      return {
+        policy_version: 1,
+        locale: 'vi',
+        platform: 'android',
+        app_version: '0.1.0+1',
+        purpose: 'nutrition',
+        household_id: family.hid,
+        ...overrides,
+      };
+    }
+
+    function profilePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      return nutritionPayload({
+        purpose: 'nutrition_profile',
+        subject_profile_id: uuidv7(),
+        subject_is_self: true,
+        ...overrides,
+      });
+    }
+
+    it('the owner records the nutrition consent and gets its ID', async () => {
+      const uid = family.uids.owner!;
+
+      const response = (await callRecordConsent(request(nutritionPayload(), uid))) as {
+        consent_ids: string[];
+        consent_id: string;
+      };
+
+      assert.equal(response.consent_ids.length, 1);
+      assert.equal(response.consent_id, response.consent_ids[0]);
+      const stored = await getFirestore().collection(CONSENTS_COLLECTION).doc(response.consent_id).get();
+      assert.equal(stored.get('purpose'), 'nutrition');
+      assert.equal(stored.get('accepted'), true);
+      assert.equal(stored.get('uid'), uid);
+      assert.equal(stored.get('household_id'), family.hid);
+      assert.equal(stored.exists, true);
+      assert.equal(stored.get('subject_profile_id'), undefined);
+      assert.equal(stored.get('subject_is_self'), undefined);
+    });
+
+    it('an owner or an editor records a profile consent with its subject', async () => {
+      for (const name of ['owner', 'editor']) {
+        const uid = family.uids[name]!;
+        const subject = uuidv7();
+
+        const response = (await callRecordConsent(
+          request(profilePayload({ subject_profile_id: subject, subject_is_self: name === 'editor' }), uid),
+        )) as { consent_id: string };
+
+        const stored = await getFirestore().collection(CONSENTS_COLLECTION).doc(response.consent_id).get();
+        assert.equal(stored.get('purpose'), 'nutrition_profile');
+        assert.equal(stored.get('subject_profile_id'), subject);
+        assert.equal(stored.get('subject_is_self'), name === 'editor');
+        assert.equal(stored.get('household_id'), family.hid);
+      }
+    });
+
+    it('audits only IDs: no household name, profile id or subject flag', async () => {
+      const uid = family.uids.owner!;
+      const subject = uuidv7();
+      const response = (await callRecordConsent(
+        request(profilePayload({ subject_profile_id: subject, subject_is_self: true }), uid),
+      )) as { consent_id: string };
+
+      const rows = (await auditRowsOf(uid)).filter((row) => row.household_id === family.hid);
+      assert.ok(rows.length > 0);
+      const mine = rows.filter((row) => (row.target_ids as string[]).includes(response.consent_id));
+      assert.equal(mine.length, 1);
+      for (const row of rows) {
+        const text = JSON.stringify(row);
+        assert.ok(!text.includes(subject), `profile id in audit row: ${text}`);
+        assert.ok(!text.includes('Nhà Minh'), text);
+        assert.ok(!('subject_profile_id' in row) && !('subject_is_self' in row), text);
+        assert.ok(!text.includes('subject_'), text);
+      }
+    });
+
+    it('refuses the nutrition consent to everyone but the owner', async () => {
+      for (const name of ['editor', 'locked', 'viewer', 'left']) {
+        const uid = family.uids[name]!;
+        const before = (await consentsOf(uid)).length;
+        await assert.rejects(callRecordConsent(request(nutritionPayload(), uid)), { code: 'permission-denied' });
+        assert.equal((await consentsOf(uid)).length, before);
+      }
+    });
+
+    it('refuses the profile consent to a locked editor, a viewer and a former member', async () => {
+      for (const name of ['locked', 'viewer', 'left']) {
+        const uid = family.uids[name]!;
+        await assert.rejects(callRecordConsent(request(profilePayload(), uid)), { code: 'permission-denied' });
+        assert.deepEqual(await consentsOf(uid), []);
+      }
+    });
+
+    it('refuses a stranger and a household that does not exist', async () => {
+      const stranger = newUid();
+      await assert.rejects(callRecordConsent(request(nutritionPayload(), stranger)), { code: 'permission-denied' });
+      await assert.rejects(
+        callRecordConsent(request(nutritionPayload({ household_id: uuidv7() }), family.uids.owner)),
+        { code: 'permission-denied' },
+      );
+    });
+
+    it('refuses a missing or wrong field with invalid-argument', async () => {
+      const uid = family.uids.owner!;
+      const before = (await consentsOf(uid)).length;
+      const withoutHousehold = nutritionPayload();
+      delete withoutHousehold.household_id;
+      const withoutSubject = profilePayload();
+      delete withoutSubject.subject_profile_id;
+      const withoutSelf = profilePayload();
+      delete withoutSelf.subject_is_self;
+      for (const bad of [
+        withoutHousehold,
+        withoutSubject,
+        withoutSelf,
+        nutritionPayload({ household_id: 'not-a-uuid' }),
+        nutritionPayload({ subject_profile_id: uuidv7() }),
+        nutritionPayload({ extra: 1 }),
+        profilePayload({ subject_is_self: 'yes' }),
+        profilePayload({ subject_profile_id: '' }),
+        profilePayload({ subject_profile_id: 'a/b' }),
+        profilePayload({ subject_profile_id: 'x'.repeat(37) }),
+        profilePayload({ locale: 'fr' }),
+        profilePayload({ extra: 1 }),
+      ]) {
+        await assert.rejects(callRecordConsent(request(bad, uid)), { code: 'invalid-argument' });
+      }
+      assert.equal((await consentsOf(uid)).length, before);
+    });
+
+    it('refuses another terms version', async () => {
+      const uid = family.uids.owner!;
+      const before = (await consentsOf(uid)).length;
+      await assert.rejects(callRecordConsent(request(nutritionPayload({ policy_version: 2 }), uid)), {
+        code: 'failed-precondition',
+      });
+      assert.equal((await consentsOf(uid)).length, before);
     });
   });
 

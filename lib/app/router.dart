@@ -51,6 +51,14 @@ import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meals_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
+import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/proposals/proposals_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -578,6 +586,67 @@ abstract final class AppRoutes {
   static String eventImport(String id) =>
       '/events/import/${Uri.encodeComponent(id)}';
 
+  /// Ăn uống (S70, Story 21.3), under the household: the Hôm nay tab.
+  static final String meals = AppDestination.meals.path;
+
+  /// The segment below [meals] of the Đi chợ tab.
+  static const String mealsShoppingSegment = 'shopping';
+
+  /// The segment below [meals] of the Cá nhân tab.
+  static const String mealsMeSegment = 'me';
+
+  /// The segment below [meals] of "Cài đặt Ăn uống" (S70).
+  static const String mealsSettingsSegment = 'settings';
+
+  /// The segment below [meals] of "Thực phẩm" (Story 21.5).
+  static const String mealsFoodsSegment = 'foods';
+
+  /// The segment below [meals] of "Thêm Thực phẩm" (Story 21.5).
+  static const String mealsNewFoodSegment = 'foods/new';
+
+  /// The segment below [meals] before the ID of a food (Story 21.5).
+  static const String mealsFoodSegment = 'foods';
+
+  /// The path parameter that holds the ID of a food.
+  static const String mealsFoodIdParameter = 'foodId';
+
+  /// The segment below [meals] of "Nhập từ Excel" (Story 21.6).
+  static const String mealsImportSegment = 'import';
+
+  /// The segment below [meals] of "Thêm người" (Story 21.4).
+  static const String mealsNewPersonSegment = 'people/new';
+
+  /// The segment below [meals] before the ID of a profile (S66, Story 21.4).
+  static const String mealsPersonSegment = 'people';
+
+  /// The path parameter that holds the ID of a profile.
+  static const String mealsProfileIdParameter = 'profileId';
+
+  /// The Đi chợ tab.
+  static final String mealsShopping = '$meals/$mealsShoppingSegment';
+
+  /// The Cá nhân tab.
+  static final String mealsMe = '$meals/$mealsMeSegment';
+
+  /// "Cài đặt Ăn uống" (S70).
+  static final String mealsSettings = '$meals/$mealsSettingsSegment';
+
+  /// "Thực phẩm".
+  static final String mealsFoods = '$meals/$mealsFoodsSegment';
+
+  /// "Thêm Thực phẩm".
+  static final String mealsNewFood = '$meals/$mealsNewFoodSegment';
+
+  /// "Nhập từ Excel".
+  static final String mealsImport = '$meals/$mealsImportSegment';
+
+  /// "Thêm người".
+  static final String mealsNewPerson = '$meals/$mealsNewPersonSegment';
+
+  /// The consent screen "Dữ liệu sức khoẻ của gia đình" (UX-DR525): a root
+  /// route, outside the shell.
+  static const String mealsConsent = '/meals/consent';
+
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
   /// and the edits it did not keep. A root route, outside the shell: Home
   /// opens it on every window size.
@@ -774,6 +843,10 @@ List<RouteBase> appRoutes() => [
   ),
   GoRoute(path: AppRoutes.newEvent, builder: (_, _) => const EventFormScreen()),
   GoRoute(
+    path: AppRoutes.mealsConsent,
+    builder: (_, _) => const NutritionConsentScreen(),
+  ),
+  GoRoute(
     path: AppRoutes.deletedEvents,
     builder: (_, _) => const DeletedEventsScreen(),
   ),
@@ -934,6 +1007,9 @@ List<RouteBase> appRoutes() => [
                     body: eventsBody,
                     actions: const [EventsMoreMenu()],
                   ),
+                  AppDestination.meals => const MealsScreen(
+                    tab: MealsTab.today,
+                  ),
                   AppDestination.recurring => DestinationPage(
                     destination: child,
                     body: recurringBody,
@@ -976,6 +1052,56 @@ List<RouteBase> appRoutes() => [
                             .queryParameters[AppRoutes.eventGuestParameter],
                       ),
                     ),
+                  if (child == AppDestination.meals) ...[
+                    GoRoute(
+                      path: AppRoutes.mealsShoppingSegment,
+                      builder: (_, _) =>
+                          const MealsScreen(tab: MealsTab.shopping),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsMeSegment,
+                      builder: (_, _) => const MealsScreen(tab: MealsTab.me),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsSettingsSegment,
+                      builder: (_, _) => const NutritionSettingsScreen(),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsFoodsSegment,
+                      builder: (_, _) => const NutritionFoodsScreen(),
+                    ),
+                    // `foods/new` comes before `foods/:foodId`.
+                    GoRoute(
+                      path: AppRoutes.mealsNewFoodSegment,
+                      builder: (_, _) => const NutritionFoodFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsFoodSegment}/'
+                          ':${AppRoutes.mealsFoodIdParameter}',
+                      builder: (_, state) => NutritionFoodFormScreen(
+                        foodId: state
+                            .pathParameters[AppRoutes.mealsFoodIdParameter],
+                      ),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsImportSegment,
+                      builder: (_, _) => const NutritionImportScreen(),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsNewPersonSegment,
+                      builder: (_, _) => const NutritionProfileFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsPersonSegment}/'
+                          ':${AppRoutes.mealsProfileIdParameter}',
+                      builder: (_, state) => NutritionProfileFormScreen(
+                        profileId: state
+                            .pathParameters[AppRoutes.mealsProfileIdParameter],
+                      ),
+                    ),
+                  ],
                   if (child == AppDestination.householdMembers)
                     GoRoute(
                       path: ':${AppRoutes.memberUidParameter}',
