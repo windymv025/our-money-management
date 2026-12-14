@@ -6,6 +6,9 @@ import 'package:our_money/data/memory/memory_nutrition_seen_store.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/nutrition/energy_plan.dart';
+import 'package:our_money/domain/nutrition/food_rules.dart';
+import 'package:our_money/domain/nutrition/food_use_cases.dart';
+import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart'
     show NutritionState;
@@ -213,6 +216,127 @@ NutritionProfileUseCases? nutritionProfileUseCases(Ref ref) {
     writer: writer,
     scope: scope,
   );
+}
+
+/// The live foods, sorted by `sort_order`, then name, then ID. Derived once
+/// here, so no row filters the whole state.
+@riverpod
+List<NutritionFood> liveFoods(Ref ref) {
+  final foods = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.foods),
+  );
+  if (foods == null) return const [];
+  return sortFoods([
+    for (final food in foods.values)
+      if (food.deletedAt == null) food,
+  ], FoodSort.order);
+}
+
+/// The food [id], deleted or not, or `null` when there is none.
+@riverpod
+NutritionFood? nutritionFood(Ref ref, String id) => ref.watch(
+  nutritionStateProvider.select((state) => readyNutrition(state)?.foods[id]),
+);
+
+/// Whether the write of the document [id] waits for the server ("Đang chờ").
+@riverpod
+bool nutritionPending(Ref ref, String id) => ref.watch(
+  nutritionStateProvider.select(
+    (state) => readyNutrition(state)?.isPending(id) ?? false,
+  ),
+);
+
+/// What the list of foods shows: the search text, one group or all, the
+/// favorites only, and the order.
+typedef FoodsQuery = ({
+  String query,
+  String? group,
+  bool favoritesOnly,
+  FoodSort sort,
+  bool ascending,
+});
+
+/// The default query: everything, by `sort_order` then name.
+const FoodsQuery allFoodsQuery = (
+  query: '',
+  group: null,
+  favoritesOnly: false,
+  sort: FoodSort.order,
+  ascending: true,
+);
+
+/// The foods the list shows for [query] (S64).
+@riverpod
+List<NutritionFood> foodsView(Ref ref, FoodsQuery query) {
+  final found = searchFoods(
+    ref.watch(liveFoodsProvider),
+    query: query.query,
+    group: query.group,
+    favoritesOnly: query.favoritesOnly,
+  );
+  if (query.sort == FoodSort.order && query.ascending) return found;
+  return sortFoods(found, query.sort, ascending: query.ascending);
+}
+
+/// The foods of one group, for a section of the compact list; the group is
+/// empty for the foods that have none.
+typedef FoodSection = ({String group, List<NutritionFood> foods});
+
+/// [foodsViewProvider] split by group, the groups by name and the foods
+/// without a group last.
+@riverpod
+List<FoodSection> foodSections(Ref ref, FoodsQuery query) {
+  final byGroup = <String, List<NutritionFood>>{};
+  for (final food in ref.watch(foodsViewProvider(query))) {
+    byGroup.putIfAbsent(food.group.trim(), () => []).add(food);
+  }
+  final groups = byGroup.keys.toList()
+    ..sort((a, b) {
+      if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+      return normalizeFoodName(a).compareTo(normalizeFoodName(b));
+    });
+  return [for (final group in groups) (group: group, foods: byGroup[group]!)];
+}
+
+/// The groups of the live foods, the most used first.
+@riverpod
+List<String> foodGroups(Ref ref) =>
+    foodGroupSuggestions(ref.watch(liveFoodsProvider));
+
+/// The units of the live foods, the most used first.
+@riverpod
+List<String> foodUnits(Ref ref) =>
+    foodUnitSuggestions(ref.watch(liveFoodsProvider));
+
+/// A deleted food that can still be restored, with the whole days left.
+typedef RestorableFood = ({NutritionFood food, int daysLeft});
+
+/// Deleted foods that can still be restored (within 30 days), newest deleted
+/// first.
+@riverpod
+List<RestorableFood> restorableFoods(Ref ref) {
+  final foods = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.foods),
+  );
+  if (foods == null) return const [];
+  final now = ref.read(appClockProvider)().toUtc();
+  final found = <RestorableFood>[];
+  for (final food in foods.values) {
+    final deletedAt = food.deletedAt;
+    if (deletedAt == null) continue;
+    final left = nutritionRestoreWindow - now.difference(deletedAt.toUtc());
+    if (left.isNegative) continue;
+    found.add((food: food, daysLeft: (left.inHours / 24).ceil()));
+  }
+  return found..sort((a, b) => b.food.deletedAt!.compareTo(a.food.deletedAt!));
+}
+
+/// The food use cases, or `null` while there is no writer.
+@riverpod
+NutritionFoodUseCases? nutritionFoodUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  if (writer == null) return null;
+  return NutritionFoodUseCases(writer: writer);
 }
 
 /// Where this device remembers which profiles it told the member about:

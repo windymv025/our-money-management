@@ -179,6 +179,10 @@ import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey;
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
     show mealsConsentAcceptKey;
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart'
+    show mealsFoodFieldKey, mealsFoodSaveKey;
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart'
+    show NutritionFoodsBody, mealsFoodRowKey, mealsFoodsSearchKey;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
     show
         mealsProfileConsentKey,
@@ -186,7 +190,7 @@ import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.d
         mealsProfileSaveKey,
         mealsProfileSexKey;
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
-    show liveProfilesProvider, nutritionEnabledProvider;
+    show liveFoodsProvider, liveProfilesProvider, nutritionEnabledProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
@@ -1243,6 +1247,11 @@ void main() {
     // `nutrition_profile` consent is recorded and the profile saved with its
     // ID; Cá nhân shows the ★ target; it ends on the hub.
     await _mealsProfile(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.5: the owner adds a Food on the form, finds it by a search
+    // without diacritics on S64, and the server holds it; it ends on the hub.
+    await _mealsFoods(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -11829,6 +11838,74 @@ Future<void> _mealsProfile(
   }
   expect(doc?['consent_id'], isA<String>());
   expect(doc?['membership_id'], isNull);
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.5: S64 and the Food form. The module is turned on (it is off when
+/// the profile step could not run); a Food is added with made-up numbers, the
+/// list shows its summary line and finds it as "ca phe" without diacritics,
+/// and the server holds the Food.
+Future<void> _mealsFoods(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  if (!container.read(nutritionEnabledProvider)) {
+    router.go(AppRoutes.mealsSettings);
+    await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+    await _tap(tester, find.byKey(mealsSwitchKey));
+    await _pumpUntil(
+      tester,
+      () => container.read(nutritionEnabledProvider),
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  // 1. The form, filled with made-up numbers.
+  router.go(AppRoutes.mealsNewFood);
+  await _pumpUntilFound(tester, find.byKey(mealsFoodFieldKey('name')));
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('name')), 'Cà phê sữa');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('unit')), 'ly');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('grams')), '200');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('kcal')), '60');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('protein')), '2');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('carb')), '9');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('fat')), '2');
+  await _enterText(tester, find.byKey(mealsFoodFieldKey('group')), 'Đồ uống');
+  await takeScreenshot(binding, tester, 'meals_food_form');
+  await _tap(tester, find.byKey(mealsFoodSaveKey));
+
+  // 2. S64 shows it; a search without diacritics finds it.
+  router.go(AppRoutes.mealsFoods);
+  await _pumpUntilFound(tester, find.byType(NutritionFoodsBody));
+  await _enterText(tester, find.byKey(mealsFoodsSearchKey), 'ca phe');
+  await _pumpUntil(
+    tester,
+    () => container.read(liveFoodsProvider).length == 1,
+    timeout: const Duration(seconds: 30),
+  );
+  final foods = container.read(liveFoodsProvider);
+  await _pumpUntilFound(tester, find.byKey(mealsFoodRowKey(foods.single.id)));
+  await takeScreenshot(binding, tester, 'meals_foods');
+
+  // 3. The server holds the Food.
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final path =
+      '$householdsCollection/$householdId/nutrition_foods/${foods.single.id}';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['name'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(path);
+  }
+  expect(doc?['name'], 'Cà phê sữa');
 
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

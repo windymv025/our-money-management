@@ -54,6 +54,8 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
@@ -599,6 +601,15 @@ abstract final class AppRoutes {
   /// The segment below [meals] of "Thực phẩm" (Story 21.5).
   static const String mealsFoodsSegment = 'foods';
 
+  /// The segment below [meals] of "Thêm Thực phẩm" (Story 21.5).
+  static const String mealsNewFoodSegment = 'foods/new';
+
+  /// The segment below [meals] before the ID of a food (Story 21.5).
+  static const String mealsFoodSegment = 'foods';
+
+  /// The path parameter that holds the ID of a food.
+  static const String mealsFoodIdParameter = 'foodId';
+
   /// The segment below [meals] of "Nhập từ Excel" (Story 21.6).
   static const String mealsImportSegment = 'import';
 
@@ -622,6 +633,9 @@ abstract final class AppRoutes {
 
   /// "Thực phẩm".
   static final String mealsFoods = '$meals/$mealsFoodsSegment';
+
+  /// "Thêm Thực phẩm".
+  static final String mealsNewFood = '$meals/$mealsNewFoodSegment';
 
   /// "Nhập từ Excel".
   static final String mealsImport = '$meals/$mealsImportSegment';
@@ -1054,8 +1068,20 @@ List<RouteBase> appRoutes() => [
                     ),
                     GoRoute(
                       path: AppRoutes.mealsFoodsSegment,
-                      builder: (context, _) => MealsComingSoonScreen(
-                        title: AppLocalizations.of(context).mealsMenuFoods,
+                      builder: (_, _) => const NutritionFoodsScreen(),
+                    ),
+                    // `foods/new` comes before `foods/:foodId`.
+                    GoRoute(
+                      path: AppRoutes.mealsNewFoodSegment,
+                      builder: (_, _) => const NutritionFoodFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsFoodSegment}/'
+                          ':${AppRoutes.mealsFoodIdParameter}',
+                      builder: (_, state) => NutritionFoodFormScreen(
+                        foodId: state
+                            .pathParameters[AppRoutes.mealsFoodIdParameter],
                       ),
                     ),
                     GoRoute(

@@ -6,10 +6,13 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_nutrition.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart'
     show NutritionScope;
 import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
@@ -32,6 +35,7 @@ Future<void> _pump(
   Brightness brightness = Brightness.light,
   bool enabled = false,
   bool withProfile = false,
+  bool withFoods = false,
 }) async {
   final backend = MemoryNutritionBackend(MemoryNutritionServer());
   if (withProfile) {
@@ -40,6 +44,11 @@ Future<void> _pump(
         .write([
           ProfileChange.create(fixtures.profile().copyWith(membershipId: 'm1')),
         ]);
+  }
+  if (withFoods) {
+    await backend
+        .writer(const NutritionScope(householdId: testHouseholdId, uid: 'u1'))
+        .write([for (final food in _sampleFoods) FoodChange.create(food)]);
   }
   await pumpShell(
     tester,
@@ -65,13 +74,47 @@ Future<void> _pump(
   backend.setSettings(
     NutritionSettings(
       editedAt: DateTime.utc(2026, 12, 14),
-      enabled: enabled || withProfile,
-      consentId: enabled || withProfile ? 'c1' : null,
+      enabled: enabled || withProfile || withFoods,
+      consentId: enabled || withProfile || withFoods ? 'c1' : null,
     ),
   );
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull);
 }
+
+/// Made-up foods; one favorite, three groups.
+final List<NutritionFood> _sampleFoods = [
+  fixtures.food().copyWith(
+    name: 'Cơm trắng',
+    kcalPer100g: 130,
+    proteinPer100g: 2.7,
+    favorite: true,
+  ),
+  fixtures
+      .food(id: 'f2', unit: 'quả', gramsPerUnit: 60)
+      .copyWith(
+        name: 'Trứng gà luộc',
+        kcalPer100g: 155,
+        proteinPer100g: 13,
+        group: 'Đạm',
+      ),
+  fixtures
+      .food(id: 'f3', unit: 'g', gramsPerUnit: 1)
+      .copyWith(
+        name: 'Rau muống xào tỏi',
+        kcalPer100g: 70,
+        proteinPer100g: 3,
+        group: 'Rau',
+      ),
+  fixtures
+      .food(id: 'f4', unit: 'ly', gramsPerUnit: 200)
+      .copyWith(
+        name: 'Cà phê sữa đá',
+        kcalPer100g: 60,
+        proteinPer100g: 2,
+        group: 'Đồ uống',
+      ),
+];
 
 Future<void> _expectGolden(String name) => expectLater(
   find.byType(MaterialApp),
@@ -150,6 +193,43 @@ void main() {
     );
     expect(find.byKey(mealsTargetsCardKey), findsOneWidget);
     await _expectGolden('nutrition_targets_expanded');
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  const foodVariants = <({String suffix, Brightness brightness, double scale})>[
+    (suffix: '', brightness: Brightness.light, scale: 1),
+    (suffix: '_dark', brightness: Brightness.dark, scale: 1),
+    (suffix: '_200', brightness: Brightness.light, scale: 2),
+  ];
+
+  for (final variant in foodVariants) {
+    testWidgets('S64 compact${variant.suffix}', (tester) async {
+      await _pump(
+        tester,
+        AppRoutes.mealsFoods,
+        textScale: variant.scale,
+        brightness: variant.brightness,
+        withFoods: true,
+      );
+      expect(find.byKey(mealsFoodRowKey('f1')), findsOneWidget);
+      await _expectGolden('nutrition_foods_compact${variant.suffix}');
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+  }
+
+  testWidgets('S64 expanded', (tester) async {
+    await _pump(
+      tester,
+      AppRoutes.mealsFoods,
+      size: expandedSize,
+      withFoods: true,
+    );
+    expect(find.byKey(mealsFoodsTableKey), findsOneWidget);
+    await _expectGolden('nutrition_foods_expanded');
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('food form compact', (tester) async {
+    await _pump(tester, AppRoutes.mealsNewFood, withFoods: true);
+    expect(find.byKey(mealsFoodFieldKey('name')), findsOneWidget);
+    await _expectGolden('nutrition_food_form_compact');
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
   testWidgets('the module frame expanded', (tester) async {
