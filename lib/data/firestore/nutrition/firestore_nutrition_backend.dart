@@ -180,12 +180,20 @@ final class FirestoreNutritionBackend implements NutritionBackend {
       return const Err(NetworkRequiredFailure());
     }
     try {
-      await _firestore()
+      final write = _firestore()
           .doc(nutritionSettingsPath(scope.householdId))
           .set(
             nutritionSettingsData(enabled: enabled, consentId: consentId),
             SetOptions(merge: true),
           );
+      if (enabled) {
+        await write;
+      } else {
+        // Offline the write is queued but its future waits for the server.
+        await write.timeout(const Duration(seconds: 5));
+      }
+      return const Ok(null);
+    } on TimeoutException {
       return const Ok(null);
     } on FirebaseException catch (error) {
       return Err(
