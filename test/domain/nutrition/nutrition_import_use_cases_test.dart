@@ -8,11 +8,11 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/import_runner.dart'
     show ImportRunResult, ImportRunStatus;
-import 'package:our_money/domain/import_export/nutrition_workbook.dart';
 import 'package:our_money/domain/nutrition/nutrition_import.dart';
 import 'package:our_money/domain/nutrition/nutrition_import_use_cases.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart';
 import 'package:our_money/domain/nutrition/nutrition_store.dart';
+import 'package:our_money/domain/nutrition/nutrition_workbook.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 
 const _scope = NutritionScope(householdId: 'h1', uid: 'u1');

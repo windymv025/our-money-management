@@ -11,8 +11,8 @@ import 'package:our_money/domain/household/household.dart' show MemberStatus;
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/import_export/import_runner.dart'
     show ImportRunStatus;
-import 'package:our_money/domain/import_export/nutrition_workbook.dart';
 import 'package:our_money/domain/nutrition/nutrition_import.dart';
+import 'package:our_money/domain/nutrition/nutrition_workbook.dart';
 import 'package:our_money/domain/nutrition/profile_use_cases.dart'
     show memberHasProfile;
 import 'package:our_money/l10n/gen/app_localizations.dart';

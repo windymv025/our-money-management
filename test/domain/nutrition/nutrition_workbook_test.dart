@@ -4,11 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
-import 'package:our_money/domain/import_export/nutrition_workbook.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
+import 'package:our_money/domain/nutrition/nutrition_workbook.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 
 import '../../../integration_test/support/nutrition_workbook.dart';

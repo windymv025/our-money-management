@@ -7,11 +7,11 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/import_runner.dart'
     show ImportRunResult, ImportRunStatus;
-import 'package:our_money/domain/import_export/nutrition_workbook.dart';
 import 'package:our_money/domain/nutrition/nutrition_import.dart';
 import 'package:our_money/domain/nutrition/nutrition_import_use_cases.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart'
     show NutritionState;
+import 'package:our_money/domain/nutrition/nutrition_workbook.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/services/import_file_picker.dart' show PickedFile;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
