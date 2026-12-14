@@ -2121,8 +2121,7 @@ service cloud.firestore {
               && data.consent_id.size() >= 1 && data.consent_id.size() <= 36))
           && (data.enabled != true
             || (data.get('consent_id', null) is string
-              && data.consent_id.matches('^[^/]+$')
-              && exists(/databases/$(database)/documents/consents/$(data.consent_id))))
+              && nutritionConsentOk(hid, 'nutrition', data.consent_id)))
           && (data.get('ai_enabled', null) == null || data.ai_enabled is bool);
       }
 
@@ -2211,12 +2210,21 @@ service cloud.firestore {
           && nutritionOptionalString(data.get('import_batch_id', null), 36);
       }
 
-      // A new profile cites a consent record that exists (`recordConsent`).
+      // A consent record that `recordConsent` wrote for this household and
+      // purpose, and that was accepted.
+      function nutritionConsentOk(hid, purpose, consentId) {
+        return consentId.matches('^[^/]+$')
+          && exists(/databases/$(database)/documents/consents/$(consentId))
+          && get(/databases/$(database)/documents/consents/$(consentId)).data.get('purpose', null) == purpose
+          && get(/databases/$(database)/documents/consents/$(consentId)).data.get('household_id', null) == hid
+          && get(/databases/$(database)/documents/consents/$(consentId)).data.get('accepted', null) == true;
+      }
+
+      // A new profile cites such a consent record.
       function nutritionConsentExists() {
         let data = request.resource.data;
         return data.get('consent_id', null) is string
-          && data.consent_id.matches('^[^/]+$')
-          && exists(/databases/$(database)/documents/consents/$(data.consent_id));
+          && nutritionConsentOk(hid, 'nutrition_profile', data.consent_id);
       }
 
       // An item keeps its profile (`isNew` false: compared with the stored
@@ -2305,7 +2313,8 @@ service cloud.firestore {
           && nutritionConsentExists();
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
-          && validNutritionProfileContent();
+          && validNutritionProfileContent()
+          && request.resource.data.get('consent_id', null) == resource.data.get('consent_id', null);
         allow delete: if false;
       }
 

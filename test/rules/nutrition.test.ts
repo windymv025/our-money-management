@@ -57,6 +57,9 @@ const WEIGHT_VIEWER = 'weight-viewer';
 const WEIGHT_OTHERS = 'weight-others';
 const TICK = 'tick-1';
 const CONSENT = 'consent-1';
+/** The module consent the settings document cites, and one of another household and purpose. */
+const MODULE_CONSENT = 'consent-module';
+const OTHER_CONSENT = 'consent-other';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -198,7 +201,12 @@ function newDoc(content: Record<string, unknown>, uid: string): Record<string, u
 
 /** Seeds the documents every household of a test has. */
 async function seedBase(admin: AdminDb, hid: string): Promise<void> {
-  await admin.doc(`consents/${CONSENT}`).set({ id: CONSENT, uid: OWNER, purpose: 'nutrition_profile', accepted: true });
+  const consent = { uid: OWNER, accepted: true, household_id: hid };
+  await admin.doc(`consents/${CONSENT}`).set({ ...consent, id: CONSENT, purpose: 'nutrition_profile' });
+  await admin.doc(`consents/${MODULE_CONSENT}`).set({ ...consent, id: MODULE_CONSENT, purpose: 'nutrition' });
+  await admin
+    .doc(`consents/${OTHER_CONSENT}`)
+    .set({ ...consent, id: OTHER_CONSENT, purpose: 'nutrition', household_id: 'another-household' });
   await admin.doc(foodPath(hid)).set({ ...foodContent(FOOD, OWNER), ...stored('create', OWNER) });
   const profiles: [string, string | null][] = [
     [PROFILE_VIEWER, membershipIdOf(VIEWER)],
@@ -268,7 +276,6 @@ function restore(db: RoleDb, docPath: string, uid: string): Promise<void> {
 async function seedAppDocuments(): Promise<void> {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await db.doc(`consents/${CONSENT}`).set({ id: CONSENT, uid: OWNER, accepted: true });
     await db.doc('config/app').set({ min_write_schema: 1 }, { merge: true });
   });
 }
@@ -398,14 +405,14 @@ describe('nutrition role table (Story 21.2)', () => {
       allowed: OWNER_ONLY,
       seed: seedBase,
       attempt: ({ db, hid }) =>
-        db.doc(settings(hid)).set({ enabled: true, consent_id: CONSENT, server_updated_at: serverTimestamp() }),
+        db.doc(settings(hid)).set({ enabled: true, consent_id: MODULE_CONSENT, server_updated_at: serverTimestamp() }),
     });
     await expectRoleAccess(testEnv, {
       prefix: 'nut-settings-read',
       allowed: READERS,
       seed: async (admin, hid) => {
         await seedBase(admin, hid);
-        await admin.doc(settings(hid)).set({ enabled: true, consent_id: CONSENT, server_updated_at: ago(MINUTE) });
+        await admin.doc(settings(hid)).set({ enabled: true, consent_id: MODULE_CONSENT, server_updated_at: ago(MINUTE) });
       },
       attempt: ({ db, hid }) => db.doc(settings(hid)).get(),
     });
@@ -765,10 +772,17 @@ describe('nutrition content checks', () => {
         .doc(profilePath(hid, 'p-a'))
         .set(newDoc(profileContent('p-a', OWNER, null, { consent_id: 'consent-missing' }), OWNER)),
     );
+    // A consent of another purpose is no consent for a profile.
+    await assertFails(
+      dbOf(OWNER)
+        .doc(profilePath(hid, 'p-a'))
+        .set(newDoc(profileContent('p-a', OWNER, null, { consent_id: MODULE_CONSENT }), OWNER)),
+    );
     await assertSucceeds(
       dbOf(OWNER).doc(profilePath(hid, 'p-a')).set(newDoc(profileContent('p-a', OWNER, null), OWNER)),
     );
     await assertSucceeds(change(dbOf(OWNER), profilePath(hid, 'p-a'), OWNER, { age: 31 }));
+    await assertFails(change(dbOf(OWNER), profilePath(hid, 'p-a'), OWNER, { consent_id: MODULE_CONSENT }));
   });
 });
 
@@ -779,7 +793,7 @@ describe('nutrition settings document', () => {
     const hid = await household('settings-on');
     const db = dbOf(OWNER);
     await assertSucceeds(
-      db.doc(settingsPath(hid)).set({ enabled: true, consent_id: CONSENT, server_updated_at: serverTimestamp() }),
+      db.doc(settingsPath(hid)).set({ enabled: true, consent_id: MODULE_CONSENT, server_updated_at: serverTimestamp() }),
     );
     await assertSucceeds(
       db.doc(settingsPath(hid)).set({ enabled: false, server_updated_at: serverTimestamp() }, { merge: true }),
@@ -800,7 +814,10 @@ describe('nutrition settings document', () => {
     await assertFails(
       db.doc(settingsPath(hid)).set({ enabled: true, consent_id: 'consent-missing', server_updated_at: at }),
     );
-    await assertFails(db.doc(settingsPath(hid)).set({ enabled: 'yes', consent_id: CONSENT, server_updated_at: at }));
+    // A consent of another purpose, or of another household.
+    await assertFails(db.doc(settingsPath(hid)).set({ enabled: true, consent_id: CONSENT, server_updated_at: at }));
+    await assertFails(db.doc(settingsPath(hid)).set({ enabled: true, consent_id: OTHER_CONSENT, server_updated_at: at }));
+    await assertFails(db.doc(settingsPath(hid)).set({ enabled: 'yes', consent_id: MODULE_CONSENT, server_updated_at: at }));
     await assertFails(
       db.doc(settingsPath(hid)).set({ enabled: false, ai_enabled: 'no', server_updated_at: at }),
     );
