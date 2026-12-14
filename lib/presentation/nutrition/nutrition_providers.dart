@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/providers.dart';
@@ -473,7 +475,17 @@ HomeMeals? homeMeals(Ref ref) {
   final profiles = ref.watch(liveProfilesProvider);
   if (profiles.isEmpty) return null;
   final today = ref.watch(appTodayProvider);
-  final meal = nextMealAt(ref.read(appClockProvider)().toLocal().hour);
+  final now = ref.watch(appClockProvider)().toLocal();
+  final meal = nextMealAt(now.hour);
+  // Work out again when the next meal changes (10:00, 14:00, 17:00).
+  final change = const [10, 14, 17].where((hour) => hour > now.hour);
+  if (change.isNotEmpty) {
+    final timer = Timer(
+      DateTime(now.year, now.month, now.day, change.first).difference(now),
+      ref.invalidateSelf,
+    );
+    ref.onDispose(timer.cancel);
+  }
   final groups = ref.watch(mealGroupsForProvider(null, today));
   final intakes = [
     for (final profile in profiles)
