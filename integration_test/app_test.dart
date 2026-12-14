@@ -187,7 +187,7 @@ import 'package:our_money/presentation/nutrition/meal_food_picker.dart'
 import 'package:our_money/presentation/nutrition/meal_item_sheet.dart'
     show mealsItemSheetKey, mealsStatusKey;
 import 'package:our_money/presentation/nutrition/meals_screen.dart'
-    show mealsEmptyKey;
+    show mealsEmptyKey, mealsMenuKey, mealsMoreKey;
 import 'package:our_money/presentation/nutrition/meals_today_card.dart'
     show mealsTodayCardKey;
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
@@ -224,12 +224,17 @@ import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
         nutritionEnabledProvider,
         nutritionImportsProvider,
         nutritionStateProvider,
+        shoppingBoughtIdsProvider,
         shoppingListForProvider,
         shoppingRangeChoiceProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
 import 'package:our_money/presentation/nutrition/nutrition_shopping_tab.dart'
-    show mealsShoppingPresetKey, mealsShoppingRangeKey;
+    show
+        mealsShoppingClearConfirmKey,
+        mealsShoppingPresetKey,
+        mealsShoppingRangeKey,
+        mealsShoppingShareKey;
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
@@ -12179,6 +12184,51 @@ Future<void> _mealsShopping(
     () =>
         container.read(shoppingRangeChoiceProvider).preset ==
         MealRangePreset.weekend,
+  );
+
+  // Story 22.2 (UJ-8 steps 4 and 5): tick two rows, see them in the shared
+  // state, send the list, then clear every mark.
+  await _tap(
+    tester,
+    find.byKey(mealsShoppingPresetKey(MealRangePreset.tonightAndTomorrow)),
+  );
+  await _pumpUntil(
+    tester,
+    () => container.read(shoppingListForProvider)?.isEmpty == false,
+  );
+  final rows = container
+      .read(shoppingListForProvider)!
+      .sections
+      .expand((section) => section.rows)
+      .take(2)
+      .map((row) => row.foodId)
+      .toList();
+  for (final foodId in rows) {
+    await _tap(
+      tester,
+      find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'meals-shopping-box-',
+            ) &&
+            (widget.key! as ValueKey<String>).value.endsWith(foodId),
+      ),
+    );
+  }
+  await _pumpUntil(
+    tester,
+    () => container.read(shoppingBoughtIdsProvider).length == rows.length,
+  );
+  await takeScreenshot(binding, tester, 'meals_shopping_ticked');
+  await _tap(tester, find.byKey(mealsShoppingShareKey));
+  await tester.pump(const Duration(milliseconds: 500));
+  await _tap(tester, find.byKey(mealsMoreKey));
+  await _tap(tester, find.byKey(mealsMenuKey('clear-ticks')));
+  await _tap(tester, find.byKey(mealsShoppingClearConfirmKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(shoppingBoughtIdsProvider).isEmpty,
   );
 
   keepStore.close();

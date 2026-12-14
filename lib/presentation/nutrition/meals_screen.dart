@@ -49,7 +49,7 @@ class MealsScreen extends ConsumerWidget {
     final enabled = ref.watch(nutritionEnabledProvider);
     return DestinationPage(
       destination: AppDestination.meals,
-      actions: enabled ? const [MealsMoreMenu()] : null,
+      actions: enabled ? [MealsMoreMenu(tab: tab)] : null,
       body: (context, padding) => enabled
           ? MealsFrame(tab: tab, padding: padding)
           : NutritionSettingsBody(padding: padding),
@@ -150,13 +150,17 @@ class MealsFrame extends ConsumerWidget {
   }
 }
 
-enum _MealsMenuAction { foods, import, settings }
+enum _MealsMenuAction { foods, import, settings, clearTicks }
 
-/// The ⋮ menu of the frame: Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống.
+/// The ⋮ menu of the frame: Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống, and
+/// on Đi chợ "Bỏ hết dấu đã mua".
 /// A viewer and a locked recorder have no "Nhập từ Excel".
 class MealsMoreMenu extends ConsumerWidget {
   /// Creates the menu.
-  const new({super.key});
+  const new({super.key, this.tab = MealsTab.today});
+
+  /// The tab shown: "Bỏ hết dấu đã mua" is on Đi chợ only.
+  final MealsTab tab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -166,14 +170,21 @@ class MealsMoreMenu extends ConsumerWidget {
       key: mealsMoreKey,
       tooltip: l10n.mealsMoreTooltip,
       icon: const Icon(Symbols.more_vert_rounded),
-      onSelected: (action) => unawaited(
-        context.push(switch (action) {
+      onSelected: (action) => unawaited(switch (action) {
+        _MealsMenuAction.clearTicks => clearShoppingTicks(context, ref),
+        _ => context.push(switch (action) {
           _MealsMenuAction.foods => AppRoutes.mealsFoods,
           _MealsMenuAction.import => AppRoutes.mealsImport,
-          _MealsMenuAction.settings => AppRoutes.mealsSettings,
+          _ => AppRoutes.mealsSettings,
         }),
-      ),
+      }),
       itemBuilder: (_) => [
+        if (canEdit && tab == MealsTab.shopping)
+          PopupMenuItem(
+            key: mealsMenuKey('clear-ticks'),
+            value: _MealsMenuAction.clearTicks,
+            child: Text(l10n.mealsShoppingMenuClear),
+          ),
         PopupMenuItem(
           key: mealsMenuKey('foods'),
           value: _MealsMenuAction.foods,

@@ -24,6 +24,9 @@ import 'package:our_money/domain/nutrition/nutrition_writer.dart'
 import 'package:our_money/domain/nutrition/profile_use_cases.dart';
 import 'package:our_money/domain/nutrition/shopping_list.dart';
 import 'package:our_money/domain/nutrition/shopping_range.dart';
+import 'package:our_money/domain/nutrition/shopping_tick.dart';
+import 'package:our_money/domain/nutrition/shopping_tick_use_cases.dart';
+import 'package:our_money/domain/nutrition/shopping_ticks.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -649,4 +652,42 @@ ShoppingList? shoppingListFor(Ref ref) {
     foods: ref.watch(mealsFoodsByIdProvider),
     profiles: ref.watch(liveProfilesProvider),
   );
+}
+
+/// The tick use cases, or `null` while there is no writer or household.
+@riverpod
+NutritionTickUseCases? nutritionTickUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  final scope = ref.watch(nutritionScopeProvider);
+  if (writer == null || scope == null) return null;
+  return NutritionTickUseCases(writer: writer, householdId: scope.householdId);
+}
+
+/// The live ticks of the range of the Đi chợ tab, by food ID (bought or not).
+@riverpod
+Map<String, ShoppingTick> shoppingTicksOfRange(Ref ref) {
+  final key = ref.watch(shoppingRangeProvider.select((r) => r?.rangeKey));
+  final ticks = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.ticks),
+  );
+  if (key == null || ticks == null) return const {};
+  return {
+    for (final tick in ticks.values)
+      if (tick.rangeKey == key && tick.deletedAt == null) tick.foodId: tick,
+  };
+}
+
+/// The foods ticked as bought in the range of the Đi chợ tab.
+@riverpod
+Set<String> shoppingBoughtIds(Ref ref) => {
+  for (final tick in ref.watch(shoppingTicksOfRangeProvider).values)
+    if (tick.bought) tick.foodId,
+};
+
+/// "Đã mua n/m" of the range of the Đi chợ tab.
+@riverpod
+ShoppingProgress shoppingProgressFor(Ref ref) {
+  final list = ref.watch(shoppingListForProvider);
+  if (list == null) return const ShoppingProgress(bought: 0, total: 0);
+  return shoppingProgress(list, ref.watch(shoppingBoughtIdsProvider));
 }

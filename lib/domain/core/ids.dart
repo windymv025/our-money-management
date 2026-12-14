@@ -138,3 +138,9 @@ String nutritionWeightImportId(
 /// normalized name of the sheet.
 String nutritionProfileImportId(String hid, String normalizedSheetName) =>
     _deterministicId('nutrition_profile', [hid, normalizedSheetName]);
+
+/// ID of the shopping tick ("Đã mua") of [foodId] in the shopping range
+/// [rangeKey] (Story 22.2, AD-7): the household, the range and the food, so
+/// two devices that tick the same row write the same document.
+String nutritionTickId(String hid, String rangeKey, String foodId) =>
+    _deterministicId('nutrition_tick', [hid, rangeKey, foodId]);

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,8 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_nutrition.dart';
+import 'package:our_money/domain/core/ids.dart' show nutritionTickId;
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
@@ -15,15 +18,21 @@ import 'package:our_money/domain/nutrition/nutrition_repository.dart'
 import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/nutrition/shopping_range.dart';
+import 'package:our_money/domain/nutrition/shopping_tick.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/nutrition/meals_screen.dart'
+    show mealsMenuKey, mealsMoreKey;
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_shopping_tab.dart';
 import 'package:our_money/presentation/nutrition/shopping_range_sheet.dart';
 
 import '../../domain/nutrition/nutrition_fixtures.dart' as fixtures;
+import '../../support/fake_analytics_service.dart';
 import '../../support/fake_consent_repository.dart';
-import '../../support/fake_household_repository.dart' show testHouseholdId;
+import '../../support/fake_household_repository.dart'
+    show FakeHouseholdRepository, testHousehold, testHouseholdId;
+import '../../support/fake_members_repository.dart' show FakeTextSharer;
 import '../../support/shell_harness.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
@@ -75,6 +84,10 @@ Future<void> _pump(
   double textScale = 1,
   Brightness brightness = Brightness.light,
   bool withItems = true,
+  HouseholdRole role = HouseholdRole.owner,
+  FakeTextSharer? sharer,
+  FakeAnalyticsService? analytics,
+  Iterable<ShoppingTick> ticks = const [],
 }) async {
   final backend = MemoryNutritionBackend(MemoryNutritionServer());
   final tomorrow = _today.addDays(1);
@@ -90,6 +103,7 @@ Future<void> _pump(
           .copyWith(displayName: 'Người B'),
     ),
     for (final food in _foods()) FoodChange.create(food),
+    for (final tick in ticks) TickChange.create(tick),
     if (withItems) ...[
       PlanItemChange.create(_item('i1', 'p1', MealType.dinner, 'f1', 2)),
       PlanItemChange.create(_item('i2', 'p2', MealType.dinner, 'f1', 1)),
@@ -128,7 +142,12 @@ Future<void> _pump(
     textScale: textScale,
     brightness: brightness,
     clock: () => _now,
+    households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+    sharer: (sharer ?? FakeTextSharer()).call,
     overrides: [
+      analyticsServiceProvider.overrideWithValue(
+        analytics ?? FakeAnalyticsService(),
+      ),
       nutritionBackendProvider.overrideWithValue(backend),
       ledgerScopeProvider.overrideWithValue(
         const LedgerScope(
@@ -289,6 +308,159 @@ void main() {
       expect(find.text(vi.mealsShoppingRangeInvalid), findsOneWidget);
       expect(find.byKey(mealsShoppingEmptyKey), findsOneWidget);
     });
+  });
+
+  group('Đã mua', () {
+    final range = ShoppingRange(
+      MealCode(_today, MealType.dinner),
+      MealCode(_today.addDays(1), MealType.snack),
+    );
+
+    ShoppingTick tick(String foodId, {bool bought = true}) => ShoppingTick(
+      id: nutritionTickId(testHouseholdId, range.rangeKey, foodId),
+      rangeKey: range.rangeKey,
+      foodId: foodId,
+      bought: bought,
+      editedAt: _now,
+    );
+
+    Finder box(String foodId) => find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'meals-shopping-box-group',
+          ) &&
+          (widget.key! as ValueKey<String>).value.endsWith(foodId),
+    );
+
+    testWidgets('a tap ticks the row, counts it and moves it down', (
+      tester,
+    ) async {
+      await _pump(tester, size: const Size(360, 1600));
+      expect(find.text(vi.mealsShoppingProgress(0, 3)), findsOneWidget);
+      await tester.tap(box('f2'));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.mealsShoppingProgress(1, 3)), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MealsShoppingTab)),
+      );
+      expect(container.read(shoppingBoughtIdsProvider), {'f2'});
+      // Tapping again unticks it: the same document, not a new one.
+      await tester.tap(box('f2'));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.mealsShoppingProgress(0, 3)), findsOneWidget);
+      expect(container.read(shoppingBoughtIdsProvider), isEmpty);
+      expect(container.read(shoppingTicksOfRangeProvider), hasLength(1));
+    });
+
+    testWidgets('a ready-made row has no box', (tester) async {
+      await _pump(tester, size: const Size(360, 1600));
+      expect(box('f4'), findsNothing);
+    });
+
+    testWidgets('a tick of another range does not show here', (tester) async {
+      final other = ShoppingTick(
+        id: 'other',
+        rangeKey: '202612141-202612142',
+        foodId: 'f1',
+        bought: true,
+        editedAt: _now,
+      );
+      await _pump(tester, size: const Size(360, 1600), ticks: [other]);
+      expect(find.text(vi.mealsShoppingProgress(0, 3)), findsOneWidget);
+    });
+
+    testWidgets('a viewer sees the boxes off and cannot clear', (tester) async {
+      await _pump(
+        tester,
+        size: const Size(360, 1600),
+        role: HouseholdRole.viewer,
+        ticks: [tick('f1')],
+      );
+      expect(find.text(vi.mealsShoppingViewOnly), findsOneWidget);
+      expect(tester.widget<Checkbox>(box('f1')).onChanged, isNull);
+      await tester.tap(find.byKey(mealsMoreKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(mealsMenuKey('clear-ticks')), findsNothing);
+    });
+
+    testWidgets('Bỏ hết dấu đã mua keeps the documents, bought false', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        size: const Size(360, 1600),
+        ticks: [tick('f1'), tick('f2')],
+      );
+      expect(find.text(vi.mealsShoppingProgress(2, 3)), findsOneWidget);
+      await tester.tap(find.byKey(mealsMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(mealsMenuKey('clear-ticks')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(mealsShoppingClearConfirmKey));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.mealsShoppingProgress(0, 3)), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MealsShoppingTab)),
+      );
+      expect(container.read(shoppingTicksOfRangeProvider), hasLength(2));
+    });
+
+    testWidgets('Gửi danh sách shares the text and logs a count only', (
+      tester,
+    ) async {
+      final sharer = FakeTextSharer();
+      final analytics = FakeAnalyticsService();
+      await _pump(
+        tester,
+        size: const Size(360, 1600),
+        sharer: sharer,
+        analytics: analytics,
+        ticks: [tick('f2')],
+      );
+      await tester.tap(find.byKey(mealsShoppingShareKey));
+      await tester.pumpAndSettle();
+      final text = sharer.texts.single;
+      expect(text, startsWith('🛒 Đi chợ: Tối T2 14/12 → Phụ T3 15/12'));
+      expect(text, contains('☑ Trứng gà luộc: 3 quả · 180 g'));
+      expect(text, contains('☐ Cơm: 4,5 bát · 675 g'));
+      expect(text, contains('• Cà phê: 1 ly'));
+      expect(text, endsWith('— Gửi từ OurMoney'));
+      expect(analytics.shoppingShares, [4]);
+    });
+
+    testWidgets('Gửi danh sách copies it when no share sheet opens', (
+      tester,
+    ) async {
+      final sharer = FakeTextSharer()..opens = false;
+      final clipboard = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await _pump(tester, size: const Size(360, 1600), sharer: sharer);
+      await tester.tap(find.byKey(mealsShoppingShareKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(vi.mealsShoppingCopied), findsOneWidget);
+      expect(clipboard.single, sharer.texts.single);
+    });
+
+    testWidgets('golden: one row bought', (tester) async {
+      await _pump(tester, ticks: [tick('f2')]);
+      await _expectGolden('meals_shopping_ticked_compact');
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
   });
 
   group('goldens', () {

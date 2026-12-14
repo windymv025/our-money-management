@@ -749,6 +749,16 @@ describe('nutrition content checks', () => {
     ]);
   });
 
+  it('ticks: any ID shape is accepted, and unmarking sets bought to false without deleting', async () => {
+    const hid = await household('tick-ids');
+    // The ID is a UUID v5 the app computes; the rules do not check its shape.
+    for (const id of ['3b0c6c0e-5e0a-5a4e-9d3c-2f6f0a1b9c11', 'not-a-uuid']) {
+      await assertSucceeds(dbOf(OWNER).doc(tickPath(hid, id)).set(newDoc(tickContent(id, OWNER), OWNER)));
+    }
+    await assertSucceeds(change(dbOf(OWNER), tickPath(hid), OWNER, { bought: false }));
+    await assertFails(dbOf(OWNER).doc(tickPath(hid)).delete());
+  });
+
   it('an item keeps its profile and a weight keeps its profile', async () => {
     const hid = await household('immutable-profile');
     await assertFails(change(dbOf(OWNER), itemPath(hid), OWNER, { profile_id: PROFILE_OTHER }));
