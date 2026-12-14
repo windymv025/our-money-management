@@ -1,12 +1,10 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/nutrition/energy_plan.dart';
+import 'package:our_money/domain/nutrition/food_rules.dart' show isGramUnit;
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-
-/// The unit name whose gram per unit is always 1 (FR-75).
-const String gramUnit = 'g';
 
 /// Weight, energy and macros of one item or a sum of items.
 @immutable
@@ -67,9 +65,7 @@ final class Nutrients {
 /// quantity times the grams per unit (1 for the unit g); the rest is the
 /// value per 100 g times grams over 100.
 Nutrients itemNutrients(MealPlanItem item, NutritionFood food) {
-  final perUnit = food.unit.trim().toLowerCase() == gramUnit
-      ? 1.0
-      : food.gramsPerUnit;
+  final perUnit = isGramUnit(food.unit) ? 1.0 : food.gramsPerUnit;
   final grams = item.quantity * perUnit;
   return Nutrients(
     grams: grams,
