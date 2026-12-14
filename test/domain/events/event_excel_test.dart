@@ -22,6 +22,9 @@ import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -208,6 +211,7 @@ void main() {
       relations: ['Họ hàng', 'Bạn bè'],
       categories: ['Ăn uống', 'Thuê nhà hàng'],
       accounts: ['Ví', 'Ngân hàng'],
+      goldTypes: ['SJC miếng'],
     );
 
     test('has the guide with its version, Khách mời and Chi phí, and a '
@@ -233,6 +237,8 @@ void main() {
         'Hình thức nhận',
         'Quà hiện vật',
         'Ghi chú',
+        'Vàng (số lượng)',
+        'Loại vàng',
       ]);
       expect(sheets[2].rows.single.map((c) => c.value), [
         'Ngày',
@@ -251,6 +257,7 @@ void main() {
         'Hình thức nhận',
         'Danh mục',
         'Tài khoản tiền',
+        'Loại vàng',
       ]);
       expect(listRows[1].map((c) => c.value), [
         'Họ hàng',
@@ -258,6 +265,7 @@ void main() {
         'Tiền mặt',
         'Ăn uống',
         'Ví',
+        'SJC miếng',
       ]);
       expect(listRows[2].map((c) => c.value), [
         'Bạn bè',
@@ -265,6 +273,7 @@ void main() {
         'Chuyển khoản',
         'Thuê nhà hàng',
         'Ngân hàng',
+        '',
       ]);
       expect(listRows[3][1].value, 'Chưa rõ');
       expect(listRows[3][0].kind, XlsxCellKind.empty);
@@ -1001,6 +1010,8 @@ void main() {
         'Tiền mặt',
         'Bộ chén',
         'bàn 3',
+        '',
+        '',
       ]);
       // Costs: this event's visible expenses only.
       expect(sheets[2].rows.skip(1).map((r) => r[1].value), ['Cọc', 'Cơm']);
@@ -1184,6 +1195,8 @@ void main() {
     });
   });
 
+  _goldTests();
+
   group('fixture and edge cases (Story 15.6)', () {
     test('reads the filled sample file: counts of rows and problems', () {
       final bytes = File('test/fixtures/events/event_filled_sample.xlsx')
@@ -1294,6 +1307,295 @@ void main() {
       final cost =
           (plan.plan.operations.single.primary as TransactionChange).after;
       expect(cost.note, 'Thuê nhà hàng');
+    });
+  });
+}
+
+const String _sjcCode = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+const String _luongCode = 'XAU-LUONG-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+const String _privateCode = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ae';
+
+final List<GoldType> _goldTypes = [
+  const GoldType(
+    code: _sjcCode,
+    label: 'SJC miếng',
+    unit: GoldUnit.chi,
+    fxToMain: '7000000',
+    visibility: GoldTypeVisibility.shared(),
+  ),
+  const GoldType(
+    code: _luongCode,
+    label: 'Nhẫn',
+    unit: GoldUnit.luong,
+    fxToMain: '70000000',
+    visibility: GoldTypeVisibility.shared(),
+  ),
+  const GoldType(
+    code: _privateCode,
+    label: 'Riêng',
+    unit: GoldUnit.gram,
+    fxToMain: '2000000',
+    visibility: GoldTypeVisibility.private('m1'),
+  ),
+];
+
+List<ExportCell> _goldGuest(
+  String name, {
+  ExportCell quantity = _e,
+  String type = '',
+}) => [..._guest(name), quantity, if (type.isEmpty) _e else _t(type)];
+
+EventImportPlan _planGold(
+  ParsedEventWorkbook parsed, {
+  List<GoldType>? types,
+}) => planEventImport(
+  parsed,
+  EventImportContext(
+    householdId: _hid,
+    event: _event(),
+    snapshot: _book(),
+    mainCurrency: 'VND',
+    batchId: _batch,
+    goldTypes: types ?? _goldTypes,
+  ),
+);
+
+void _goldTests() {
+  group('gift gold (Story 16.5)', () {
+    test('the template is version 2 with the two columns appended, and a '
+        'drop-down of the Household gold types only', () {
+      expect(eventTemplateVersion, 2);
+      final lists = eventTemplateListsOf(_book(), goldTypes: _goldTypes);
+      expect(lists.goldTypes, ['SJC miếng', 'Nhẫn']);
+      final file = eventTemplateFile(viEventLabels, lists: lists);
+      final sheets = readXlsx(file.bytes);
+      expect(sheets[1].rows.single.map((c) => c.value).skip(8), [
+        'Vàng (số lượng)',
+        'Loại vàng',
+      ]);
+      final listRows = sheets[3].rows;
+      expect(listRows[0][5].value, 'Loại vàng');
+      expect(listRows[1][5].value, 'SJC miếng');
+      expect(listRows[2][5].value, 'Nhẫn');
+    });
+
+    test('reads the quantity in the unit of the type and the type name, '
+        'with the column names of either language', () {
+      for (final labels in _both) {
+        final parsed = _parse(
+          _workbook(
+            labels: labels,
+            guests: [
+              _goldGuest('Có vàng', quantity: _t('2'), type: 'SJC miếng'),
+              _goldGuest('Chữ thường', quantity: _t('0.5'), type: 'sjc MIẾNG'),
+              _guest('Không vàng'),
+            ],
+          ),
+        );
+        expect(parsed.errors, isEmpty);
+        expect(parsed.guests.map((g) => (g.goldQuantity, g.goldType)), [
+          ('2', 'SJC miếng'),
+          ('0.5', 'sjc MIẾNG'),
+          ('', ''),
+        ]);
+        final plan = _planGold(parsed);
+        final guests = [
+          for (final op in plan.plan.operations)
+            if (op.primary case EventGuestChange(:final after)) after,
+        ];
+        expect(plan.errors, isEmpty);
+        expect(guests[0].giftGold, const Money(200, _sjcCode));
+        expect(guests[1].giftGold, const Money(50, _sjcCode));
+        expect(guests[2].giftGold, isNull);
+      }
+    });
+
+    test('digits come from the unit: luong has three', () {
+      final parsed = _parse(
+        _workbook(
+          guests: [
+            _goldGuest(
+              'An',
+              quantity: const ExportNumber(1234, 3),
+              type: 'Nhẫn',
+            ),
+          ],
+        ),
+      );
+      final plan = _planGold(parsed);
+      final guest =
+          (plan.plan.operations.single.primary as EventGuestChange).after;
+      expect(guest.giftGold, const Money(1234, _luongCode));
+    });
+
+    test('a row error for a quantity with no type, a type with no quantity, '
+        'a quantity that is not above zero and one with too many decimals, '
+        'an unknown type and a private type', () {
+      final parsed = _parse(
+        _workbook(
+          guests: [
+            _goldGuest('Ok', quantity: _t('1'), type: 'SJC miếng'),
+            _goldGuest('Thiếu loại', quantity: _t('1')),
+            _goldGuest('Thiếu số', type: 'SJC miếng'),
+            _goldGuest('Không', quantity: _t('0'), type: 'SJC miếng'),
+            _goldGuest('Âm', quantity: _t('-1'), type: 'SJC miếng'),
+            _goldGuest('Chữ', quantity: _t('hai'), type: 'SJC miếng'),
+            _goldGuest(
+              'Lẻ',
+              quantity: const ExportNumber(1234, 3),
+              type: 'SJC miếng',
+            ),
+            _goldGuest('Lạ', quantity: _t('1'), type: 'Vàng lạ'),
+            _goldGuest('Riêng', quantity: _t('1'), type: 'Riêng'),
+          ],
+        ),
+      );
+      final plan = _planGold(parsed);
+      expect(plan.guestCount, 1);
+      expect(
+        [for (final e in plan.errors) (e.row, e.problem)],
+        [
+          (3, EventImportProblem.missingGold),
+          (4, EventImportProblem.missingGold),
+          (5, EventImportProblem.badGoldQuantity),
+          (6, EventImportProblem.badGoldQuantity),
+          (7, EventImportProblem.badGoldQuantity),
+          (8, EventImportProblem.badGoldQuantity),
+          (9, EventImportProblem.unknownGoldType),
+          (10, EventImportProblem.unknownGoldType),
+        ],
+      );
+    });
+
+    test('two types with one label need the unit in the cell', () {
+      final twin = [
+        ..._goldTypes,
+        const GoldType(
+          code: 'XAU-LUONG-0190b1c2-0000-7000-8000-000000000009',
+          label: 'SJC miếng',
+          unit: GoldUnit.luong,
+          fxToMain: '70000000',
+          visibility: GoldTypeVisibility.shared(),
+        ),
+      ];
+      final parsed = _parse(
+        _workbook(
+          guests: [
+            _goldGuest('Mơ hồ', quantity: _t('1'), type: 'SJC miếng'),
+            _goldGuest('Rõ', quantity: _t('1'), type: 'SJC miếng (luong)'),
+          ],
+        ),
+      );
+      final plan = _planGold(parsed, types: twin);
+      expect(plan.guestCount, 1);
+      expect(plan.errors.single.problem, EventImportProblem.unknownGoldType);
+    });
+
+    test('a household with no gold type reads every gold row as unknown', () {
+      final parsed = _parse(
+        _workbook(
+          guests: [_goldGuest('An', quantity: _t('1'), type: 'SJC miếng')],
+        ),
+      );
+      final plan = _planGold(parsed, types: const []);
+      expect(plan.errors.single.problem, EventImportProblem.unknownGoldType);
+    });
+
+    test('an old template without the two columns, version 1, imports as '
+        'before', () {
+      final bytes = encodeXlsx([
+        ExportTable(
+          key: 'guide',
+          title: 'Hướng dẫn',
+          headers: const ['Hướng dẫn'],
+          rows: [
+            [_t('Phiên bản mẫu'), const ExportNumber(1, 0)],
+          ],
+        ),
+        ExportTable(
+          key: 'guests',
+          title: 'Khách mời',
+          headers: const [
+            'Họ tên',
+            'Quan hệ',
+            'Tiền mừng',
+            'Số người đi cùng',
+            'Có đến',
+            'Hình thức nhận',
+            'Quà hiện vật',
+            'Ghi chú',
+          ],
+          rows: [_guest('An', gift: const ExportNumber(500000, 0))],
+        ),
+      ]);
+      final parsed = _parse(bytes);
+      expect(parsed.errors, isEmpty);
+      final plan = _planGold(parsed);
+      final guest =
+          (plan.plan.operations.single.primary as EventGuestChange).after;
+      expect(guest.gift, vnd(500000));
+      expect(guest.giftGold, isNull);
+    });
+
+    test('a file without gold keeps the same row IDs as before', () {
+      final withoutColumns = _parse(
+        _workbook(guests: [_guest('An', gift: const ExportNumber(5, 0))]),
+      );
+      expect(withoutColumns.guests.single.fingerprint.split('\u001f'), [
+        'an',
+        '',
+        '5',
+        '0',
+      ]);
+    });
+
+    test('export writes the quantity in the unit and the type name, and the '
+        'file imports back to the same gold', () {
+      final snapshot = LedgerSnapshot(
+        accounts: _book().accounts,
+        categories: _book().categories,
+        events: [_event()],
+        eventGuests: [
+          eventGuest(
+            'g1',
+            eventId: 'E1',
+            name: 'An',
+            giftGold: const Money(250, _sjcCode),
+          ),
+          eventGuest('g2', eventId: 'E1', name: 'Bình'),
+          eventGuest(
+            'g3',
+            eventId: 'E1',
+            name: 'Cường',
+            giftGold: const Money(1500, _luongCode),
+          ),
+        ],
+      );
+      final file = eventExportFile(
+        _event(),
+        snapshot,
+        mainCurrency: 'VND',
+        labels: viEventLabels,
+        goldTypes: _goldTypes,
+      );
+      final rows = readXlsx(file.bytes)[1].rows;
+      expect(rows[1].map((c) => c.value).skip(8), ['2.50', 'SJC miếng']);
+      expect(rows[2].map((c) => c.value).skip(8), ['', '']);
+      expect(rows[3].map((c) => c.value).skip(8), ['1.500', 'Nhẫn']);
+      final parsed = _parse(file.bytes);
+      expect(parsed.errors, isEmpty);
+      final plan = _planGold(parsed);
+      expect(plan.errors, isEmpty);
+      final gold = [
+        for (final op in plan.plan.operations)
+          if (op.primary case EventGuestChange(:final after))
+            (after.name, after.giftGold),
+      ];
+      expect(gold, [
+        ('An', const Money(250, _sjcCode)),
+        ('Bình', null),
+        ('Cường', const Money(1500, _luongCode)),
+      ]);
     });
   });
 }

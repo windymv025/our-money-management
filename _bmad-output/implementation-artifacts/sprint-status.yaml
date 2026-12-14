@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-13-2026 10:36
+last_updated: 12-13-2026 16:23
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -200,12 +200,12 @@ development_status:
   15-6-nhập-và-xuất-excel-cho-đám-tiệc: done
   epic-15-retrospective: optional
 
-  epic-16: backlog
-  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: backlog
-  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: backlog
-  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: backlog
-  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: backlog
-  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: backlog
+  epic-16: in-progress
+  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: done
+  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: done
+  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: done
+  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: done
+  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: done
   epic-16-retrospective: optional
 
   epic-19: in-progress
@@ -222,6 +222,31 @@ development_status:
   20-3-sổ-trang-chủ-tài-khoản-dòng-nhẹ-số-liệu-tính-sẵn: backlog
   20-4-danh-sách-dài-dựng-lười-danh-mục-bảng-chọn-báo-cáo-bảng-sổ: backlog
   epic-20-retrospective: optional
+  epic-21: backlog
+  21-1-lõi-dữ-liệu-và-công-thức-ăn-uống: backlog
+  21-2-kho-ăn-uống-đồng-bộ-và-rules: backlog
+  21-3-bật-ăn-uống-cho-hộ-đồng-ý-và-lối-vào: backlog
+  21-4-hồ-sơ-ăn-uống-và-mục-tiêu: backlog
+  21-5-danh-mục-thực-phẩm: backlog
+  21-6-nhập-file-excel-của-gia-đình: backlog
+  21-7-hôm-nay-thực-đơn-cả-nhà-và-từng-người: backlog
+  21-8-đánh-dấu-đã-ăn-đổi-lượng-và-thêm-món: backlog
+  epic-21-retrospective: optional
+
+  epic-22: backlog
+  22-1-danh-sách-đi-chợ-theo-khoảng-bữa: backlog
+  22-2-dấu-đã-mua-dùng-chung-và-gửi-qua-zalo: backlog
+  22-3-nhật-ký-cân-nặng-và-biểu-đồ: backlog
+  22-4-thâm-hụt-calo-và-bảng-7-tuần: backlog
+  epic-22-retrospective: optional
+
+  epic-23: backlog
+  23-1-công-cụ-mcp-đọc-dữ-liệu-ăn-uống: backlog
+  23-2-đề-xuất-thực-đơn-từ-ai-qua-mcp: backlog
+  23-3-xem-trước-và-áp-dụng-thực-đơn-ai: backlog
+  23-4-quyền-với-dữ-liệu-sức-khoẻ-ăn-uống: backlog
+  23-5-responsive-hiệu-năng-và-automation-cả-module: backlog
+  epic-23-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2

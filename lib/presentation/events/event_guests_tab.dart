@@ -73,12 +73,14 @@ class EventGuestsSlivers extends ConsumerWidget {
       );
     }
     final guests = view.guests;
+    final goldNames = ref.watch(householdGoldNamesProvider);
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: _SummaryCard(
             summary: view.summary,
             language: language,
+            goldNames: goldNames,
             action: addButton,
           ),
         ),
@@ -100,6 +102,7 @@ class EventGuestsSlivers extends ConsumerWidget {
               language: language,
               canWrite: canWrite,
               table: table,
+              goldName: _goldNameOf(guests[index], goldNames),
             ),
           ),
         ],
@@ -108,15 +111,22 @@ class EventGuestsSlivers extends ConsumerWidget {
   }
 }
 
+String? _goldNameOf(EventGuest guest, Map<String, String> names) {
+  final gold = guest.giftGold;
+  return gold == null ? null : names[gold.currency];
+}
+
 class _SummaryCard extends StatelessWidget {
   const new({
     required this.summary,
     required this.language,
+    required this.goldNames,
     required this.action,
   });
 
   final GuestSummary summary;
   final AppLanguage language;
+  final Map<String, String> goldNames;
   final Widget? action;
 
   @override
@@ -149,6 +159,36 @@ class _SummaryCard extends StatelessWidget {
                 style: AppTypography.labelLg.copyWith(color: colors.onSurface),
               ),
             ),
+            for (final gold in summary.goldTotals)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+                child: Semantics(
+                  container: true,
+                  label: l10n.eventsGuestsSummaryGold(
+                    guestGoldSpoken(
+                      l10n,
+                      language,
+                      gold,
+                      goldNames[gold.currency],
+                    ),
+                  ),
+                  excludeSemantics: true,
+                  child: Text(
+                    l10n.eventsGuestsSummaryGold(
+                      guestGoldText(
+                        l10n,
+                        language,
+                        gold,
+                        goldNames[gold.currency],
+                      ),
+                    ),
+                    key: ValueKey('event-guests-summary-gold-${gold.currency}'),
+                    style: AppTypography.bodyMd.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
             if (action != null) ...[
               const SizedBox(height: AppSpacing.spaceMd),
               Align(alignment: AlignmentDirectional.centerStart, child: action),
@@ -468,6 +508,7 @@ class GuestRow extends StatelessWidget {
     required this.language,
     required this.canWrite,
     this.table = false,
+    this.goldName,
   });
 
   /// The guest shown.
@@ -481,6 +522,10 @@ class GuestRow extends StatelessWidget {
 
   /// Whether the row is a line of the table of an expanded window.
   final bool table;
+
+  /// The name of the gold type of the guest's gold, or `null` when the guest
+  /// gave none or the type is not known.
+  final String? goldName;
 
   void _edit(BuildContext context) =>
       unawaited(showGuestSheet(context, eventId: guest.eventId, guest: guest));
@@ -518,10 +563,12 @@ class GuestRow extends StatelessWidget {
     final via = guest.giftVia;
     final inKind = guest.giftInKind;
     final money = formatMoney(guest.gift, language);
+    final gold = guest.giftGold;
     final detail = [
       if (guest.relation.isNotEmpty) guest.relation,
       attendance,
       if (via != null) giftViaLabel(l10n, via),
+      if (gold != null) guestGoldText(l10n, language, gold, goldName),
     ].join(' · ');
     final spoken = [
       l10n.eventsGuestRowSpoken(
@@ -531,6 +578,7 @@ class GuestRow extends StatelessWidget {
         attendance,
       ),
       if (guest.companions > 0) l10n.eventsGuestCompanions(guest.companions),
+      if (gold != null) guestGoldSpoken(l10n, language, gold, goldName),
       if (inKind != null && inKind.isNotEmpty)
         l10n.eventsGuestInKindRow(inKind),
     ].join(', ');

@@ -289,6 +289,76 @@ describe('mcp endpoint', () => {
       assert.equal(result.accounts.find((a) => a.id === 'fund-mine')?.scope, 'private');
     });
 
+    it('gold accounts and transactions carry currency_label and unit; private gold types only for their owner (Story 16.1)', async () => {
+      const { seeded, tokens } = await seedReady();
+      const house = householdDoc(seeded.hid);
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      const mine = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      const theirs = 'XAU-LUONG-018f1b6e-7c3a-7d2b-9a4e-0123456789ad';
+      const gold = (label: string, unit: string) => ({
+        kind: 'gold',
+        label,
+        unit,
+        fx_to_main: '7000000',
+        rate_source: 'manual',
+        server_updated_at: Timestamp.now(),
+      });
+      await house.collection('currencies').doc(sjc).set(gold('SJC', 'chi'));
+      await house.collection('currencies').doc('USD').set({ fx_to_main: '25000' });
+      const zone = (name: string) => house.collection('private').doc(seeded.membershipIds[name]!);
+      await zone('editor').collection('currencies').doc(mine).set(gold('Vàng riêng', 'gram'));
+      await zone('owner').collection('currencies').doc(theirs).set(gold('Của chủ hộ', 'luong'));
+      await house.collection('accounts').doc('acc-gold').set({ name: 'Vàng', type: 'gold', currency: sjc });
+      await house.collection('accounts').doc('acc-1').set({ name: 'Ví', type: 'cash', currency: 'VND' });
+      await zone('editor').collection('accounts').doc('fund-gold').set({ name: 'Quỹ vàng', type: 'fund', currency: mine });
+      await house
+        .collection('transactions')
+        .doc('t-gold')
+        .set(transactionData({ amount: 125, currency: sjc, account_id: 'acc-gold', fx_to_main: '7000000' }));
+      await house
+        .collection('transactions')
+        .doc('t-buy')
+        .set(
+          transactionData({
+            kind: 'transfer',
+            amount: 7000000,
+            account_id: 'acc-1',
+            to_account_id: 'acc-gold',
+            to_amount: 100,
+            to_currency: sjc,
+            category_id: null,
+          }),
+        );
+
+      const accounts = (await call(tokens.editor!.token, 'list_accounts')) as { accounts: Record<string, unknown>[] };
+      const byId = (id: string) => accounts.accounts.find((a) => a.id === id);
+      assert.equal(byId('acc-gold')?.currency, sjc);
+      assert.equal(byId('acc-gold')?.currency_label, 'SJC');
+      assert.equal(byId('acc-gold')?.unit, 'chi');
+      assert.equal(byId('fund-gold')?.currency_label, 'Vàng riêng');
+      assert.equal(byId('fund-gold')?.unit, 'gram');
+      assert.equal(byId('acc-1')?.currency_label, null);
+      assert.equal(byId('acc-1')?.unit, null);
+
+      const list = (await call(tokens.editor!.token, 'list_transactions', { from: '2026-12-01', to: '2026-12-31' })) as {
+        transactions: Record<string, unknown>[];
+      };
+      const gt = list.transactions.find((t) => t.id === 't-gold');
+      assert.equal(gt?.currency_label, 'SJC');
+      assert.equal(gt?.unit, 'chi');
+      assert.equal(gt?.amount, 125);
+      const buy = list.transactions.find((t) => t.id === 't-buy');
+      assert.equal(buy?.to_currency_label, 'SJC');
+      assert.equal(buy?.to_unit, 'chi');
+
+      // The owner never sees the editor's private gold type, nor the editor the owner's.
+      const owner = (await call(tokens.owner!.token, 'list_accounts')) as { accounts: Record<string, unknown>[] };
+      assert.equal(owner.accounts.some((a) => a.id === 'fund-gold'), false);
+      await zone('owner').collection('accounts').doc('fund-owner-gold').set({ name: 'Q', type: 'fund', currency: mine });
+      const again = (await call(tokens.owner!.token, 'list_accounts')) as { accounts: Record<string, unknown>[] };
+      assert.equal(again.accounts.find((a) => a.id === 'fund-owner-gold')?.currency_label, null);
+    });
+
     it('list_categories gives live, visible categories with parents', async () => {
       const { seeded, tokens } = await seedReady();
       const categories = householdDoc(seeded.hid).collection('categories');
@@ -666,6 +736,22 @@ describe('mcp endpoint', () => {
       await call(tokens.editor!.token, 'propose_transaction', { ...expense, account_id: 'fund-mine', category_id: undefined });
       assert.equal((await proposalsOf(book, 'owner')).length, 1);
       assert.equal((await proposalsOf(book, 'editor')).length, 2);
+    });
+
+    it('refuses a proposal that carries gold (Story 16.1)', async () => {
+      const book = await seedBook();
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      await book.house.collection('accounts').doc('acc-gold').set({ name: 'Vàng', type: 'gold', currency: sjc });
+      const token = book.ready.tokens.editor!.token;
+      const cases: [Record<string, unknown>, RegExp][] = [
+        [{ ...expense, account_id: 'acc-gold' }, /proposals cannot carry gold/],
+        [
+          { kind: 'transfer', amount: 1, account_id: 'acc-1', to_account_id: 'acc-gold', occurred_on: '2026-12-01' },
+          /proposals cannot carry gold/,
+        ],
+      ];
+      await refusedAll(token, 'propose_transaction', cases);
+      assert.equal((await proposalsOf(book, 'editor')).length, 0);
     });
 
     it('refuses what the app would not save, and stores nothing', async () => {

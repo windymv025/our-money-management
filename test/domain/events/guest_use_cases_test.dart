@@ -118,6 +118,55 @@ void main() {
       expect(env.snapshot.eventGuests.single.name, 'Nguyễn Văn An');
     });
 
+    test('stores the gift gold as two fields and keeps it on an update, '
+        'and a change to none clears it', () async {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      final guest = _created(
+        await env.guests.create(
+          snapshot: env.snapshot,
+          eventId: eventId,
+          draft: const GuestDraft(
+            name: 'An',
+            gift: Money(0, 'VND'),
+            giftGold: Money(200, sjc),
+          ),
+        ),
+      );
+      expect(guest.giftGold, const Money(200, sjc));
+      final path = 'households/h1/event_guests/${guest.id}';
+      expect(env.server.document(path)!['gift_gold_amount'], 200);
+      expect(env.server.document(path)!['gift_gold_currency'], sjc);
+      expect(GuestDraft.fromGuest(guest).giftGold, const Money(200, sjc));
+      await env.guests.update(
+        snapshot: env.snapshot,
+        id: guest.id,
+        draft: const GuestDraft(name: 'An', gift: Money(0, 'VND')),
+      );
+      expect(env.server.document(path)!['gift_gold_amount'], isNull);
+      expect(env.server.document(path)!['gift_gold_currency'], isNull);
+    });
+
+    test('refuses gift gold in an ISO currency or with no quantity', () async {
+      for (final gold in const [
+        Money(5, 'USD'),
+        Money(0, 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab'),
+      ]) {
+        expect(
+          await env.guests.create(
+            snapshot: env.snapshot,
+            eventId: eventId,
+            draft: GuestDraft(
+              name: 'An',
+              gift: const Money(0, 'VND'),
+              giftGold: gold,
+            ),
+          ),
+          const Err<EventGuest, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(env.guestPaths, isEmpty);
+    });
+
     test('a blank gift in kind is stored as none', () async {
       final guest = _created(
         await env.guests.create(

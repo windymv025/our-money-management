@@ -216,6 +216,8 @@ void main() {
         'companions': 2,
         'attendance': 'yes',
         'gift_via': 'transfer',
+        'gift_gold_amount': null,
+        'gift_gold_currency': null,
         'gift_in_kind': 'Nhẫn vàng 1 chỉ',
         'note': 'Đến sớm',
         'import_batch_id': 'batch-1',
@@ -237,7 +239,13 @@ void main() {
         eventGuest('G'),
         stamp: _stamp(),
       ).toMap();
-      for (final key in ['gift_via', 'gift_in_kind', 'import_batch_id']) {
+      for (final key in [
+        'gift_via',
+        'gift_gold_amount',
+        'gift_gold_currency',
+        'gift_in_kind',
+        'import_batch_id',
+      ]) {
         expect(map.containsKey(key), isTrue, reason: key);
         expect(map[key], isNull, reason: key);
       }
@@ -251,12 +259,64 @@ void main() {
           createdBy: 'u1',
           createdAt: _edited,
         ).toMap(),
-        'gift_gold_amount': 5,
+        'future_field': 5,
       };
       final read = _ok(EventGuestDto.fromMap(map));
-      expect(read.extra, {'gift_gold_amount': 5});
+      expect(read.extra, {'future_field': 5});
       expect(read.toMap(), map);
       expect(read.toGuest(), guest);
+    });
+
+    group('gift gold (Story 16.5)', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      final withGold = guest.copyWith(giftGold: const Money(200, sjc));
+
+      test('round trips as gift_gold_amount and gift_gold_currency', () {
+        final map = EventGuestDto.fromGuest(withGold, stamp: _stamp()).toMap();
+        expect(map['gift_gold_amount'], 200);
+        expect(map['gift_gold_currency'], sjc);
+        final read = _ok(EventGuestDto.fromMap(map));
+        expect(read.toGuest().giftGold, const Money(200, sjc));
+        expect(read.toMap(), map);
+      });
+
+      test('an update without gold writes both as null to clear them', () {
+        final map = EventGuestDto.fromGuest(
+          withGold.copyWith(giftGold: null),
+          stamp: _stamp(op: WriteOp.update),
+        ).toMap();
+        expect(map['gift_gold_amount'], isNull);
+        expect(map['gift_gold_currency'], isNull);
+        expect(map.containsKey('gift_gold_amount'), isTrue);
+      });
+
+      test('a document without the fields reads as no gold', () {
+        final map = EventGuestDto.fromGuest(guest, stamp: _stamp()).toMap()
+          ..remove('gift_gold_amount')
+          ..remove('gift_gold_currency');
+        expect(_ok(EventGuestDto.fromMap(map)).toGuest().giftGold, isNull);
+      });
+
+      test('refuses one field without the other, a bad quantity and a '
+          'currency that is not a gold code', () {
+        final map = EventGuestDto.fromGuest(withGold, stamp: _stamp()).toMap();
+        for (final broken in [
+          {...map, 'gift_gold_amount': null},
+          {...map, 'gift_gold_currency': null},
+          {...map, 'gift_gold_amount': 0},
+          {...map, 'gift_gold_amount': -1},
+          {...map, 'gift_gold_amount': 1.5},
+          {...map, 'gift_gold_amount': '2'},
+          {...map, 'gift_gold_currency': 'USD'},
+          {...map, 'gift_gold_currency': 7},
+        ]) {
+          expect(
+            EventGuestDto.fromMap(broken).isErr,
+            isTrue,
+            reason: '$broken',
+          );
+        }
+      });
     });
 
     test('refuses a missing or wrong field and an invalid guest', () {

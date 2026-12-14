@@ -48,12 +48,54 @@ function isLive(data: DocumentData): boolean {
   return data.deleted_at === undefined || data.deleted_at === null;
 }
 
+/** The format of a gold code, `XAU-<CHI|LUONG|GRAM>-<uuid v7>` (AD-31); the same as the Rules. */
+export const GOLD_CODE = /^XAU-(CHI|LUONG|GRAM)-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** The name and unit of a gold type, for a gold `currency`. */
+export interface GoldLabel {
+  readonly label: string;
+  readonly unit: string;
+}
+
+/**
+ * The gold types the caller can see by code: the Household ones, then the
+ * caller's own private ones (never another member's, AD-31). A Household
+ * type wins on a clash.
+ */
+export async function goldLabels(db: Firestore, ctx: McpContext): Promise<Map<string, GoldLabel>> {
+  const read = async (ref: DocumentReference): Promise<[string, GoldLabel][]> => {
+    const snapshot = await ref.collection('currencies').get();
+    const found: [string, GoldLabel][] = [];
+    for (const doc of snapshot.docs) {
+      const data = doc.data();
+      if (!GOLD_CODE.test(doc.id) || data.kind !== 'gold') continue;
+      found.push([doc.id, { label: String(data.label ?? ''), unit: String(data.unit ?? '') }]);
+    }
+    return found;
+  };
+  const [shared, own] = await Promise.all([read(householdRef(db, ctx)), read(privateZoneRef(db, ctx))]);
+  return new Map([...own, ...shared]);
+}
+
+/** `currency_label` and `unit` of [currency]: only a gold code has them. */
+function goldInfo(
+  currency: string | null,
+  labels: Map<string, GoldLabel>,
+): { currency_label: string | null; unit: string | null } {
+  const gold = currency === null ? undefined : labels.get(currency);
+  return { currency_label: gold?.label ?? null, unit: gold?.unit ?? null };
+}
+
 /** One money account or fund. */
 export interface McpAccount {
   readonly id: string;
   readonly name: string;
   readonly type: string;
   readonly currency: string;
+  /** The name of the gold type when `currency` is a gold code, else `null`. */
+  readonly currency_label: string | null;
+  /** The unit of the gold type (`chi`, `luong` or `gram`), else `null`. */
+  readonly unit: string | null;
   readonly hidden: boolean;
   /** `shared`: the shared book; `private`: the caller's own private fund. */
   readonly scope: 'shared' | 'private';
@@ -61,6 +103,7 @@ export interface McpAccount {
 
 /** The caller's accounts: the shared book's and their own private funds. */
 export async function listAccounts(db: Firestore, ctx: McpContext): Promise<McpAccount[]> {
+  const gold = await goldLabels(db, ctx);
   const read = async (ref: DocumentReference, scope: McpAccount['scope']): Promise<McpAccount[]> => {
     const snapshot = await ref.collection('accounts').get();
     return snapshot.docs
@@ -71,6 +114,7 @@ export async function listAccounts(db: Firestore, ctx: McpContext): Promise<McpA
         name: String(data.name ?? ''),
         type: String(data.type ?? ''),
         currency: String(data.currency ?? ''),
+        ...goldInfo(String(data.currency ?? ''), gold),
         hidden: data.hidden === true,
         scope,
       }));
@@ -126,6 +170,10 @@ export interface McpTransaction {
   readonly kind: string;
   readonly amount: number;
   readonly currency: string;
+  /** The name of the gold type when `currency` is a gold code, else `null`. */
+  readonly currency_label: string | null;
+  /** The unit of the gold type (`chi`, `luong` or `gram`), else `null`. */
+  readonly unit: string | null;
   readonly occurred_on: string;
   readonly occurred_at: string | null;
   readonly account_id: string | null;
@@ -134,6 +182,8 @@ export interface McpTransaction {
   readonly to_account_label: string | null;
   readonly to_amount: number | null;
   readonly to_currency: string | null;
+  readonly to_currency_label: string | null;
+  readonly to_unit: string | null;
   readonly category_id: string | null;
   readonly note: string;
   readonly tags: string[];
@@ -336,6 +386,7 @@ export async function listTransactions(
   const page = matched.slice(0, MAX_PAGE_ROWS);
   const last = page[page.length - 1];
   const labels = new AliasLabels(db, ctx);
+  const gold = await goldLabels(db, ctx);
   const transactions: McpTransaction[] = [];
   for (const row of page) {
     const data = row.data;
@@ -345,6 +396,7 @@ export async function listTransactions(
       kind: String(data.kind ?? ''),
       amount: numberOrNull(data.amount) ?? 0,
       currency: String(data.currency ?? ''),
+      ...goldInfo(String(data.currency ?? ''), gold),
       occurred_on: row.occurredOn,
       occurred_at: isoOf(data.occurred_at),
       account_id: stringOrNull(data.account_id),
@@ -353,6 +405,8 @@ export async function listTransactions(
       to_account_label: await labels.labelOf(data.to_account_id),
       to_amount: numberOrNull(data.to_amount),
       to_currency: stringOrNull(data.to_currency),
+      to_currency_label: goldInfo(stringOrNull(data.to_currency), gold).currency_label,
+      to_unit: goldInfo(stringOrNull(data.to_currency), gold).unit,
       category_id: stringOrNull(data.category_id),
       note: typeof data.note === 'string' ? data.note : '',
       tags: Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === 'string') : [],

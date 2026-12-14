@@ -12,6 +12,8 @@ import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -338,6 +340,100 @@ void main() {
       expect(read.transaction('t-out'), original.transaction('t-out'));
     });
 
+    test('gold types and gold codes round-trip (Story 16.1)', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      const mine = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      final types = [
+        GoldType(
+          code: sjc,
+          label: 'SJC',
+          unit: GoldUnit.chi,
+          fxToMain: '7000000',
+          visibility: const GoldTypeVisibility.shared(),
+          priceKey: 'sjc',
+          rateSource: RateSource.market,
+          rateSourceAt: DateTime.utc(2026, 12, 3, 4, 5),
+        ),
+        const GoldType(
+          code: mine,
+          label: 'Riêng',
+          unit: GoldUnit.gram,
+          fxToMain: '2000000.5',
+          visibility: GoldTypeVisibility.private(_me),
+        ),
+      ];
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account(
+            'G',
+            type: AccountType.gold,
+            initialBalance: const Money(1250, sjc),
+          ),
+        ],
+        transactions: [
+          income(
+            'g1',
+            amount: const Money(250, sjc),
+            account: owned('G'),
+            fxToMain: '7000000',
+          ),
+        ],
+      );
+      final text = encodeLedgerJson(
+        snapshot,
+        household: _household,
+        memberNames: _members,
+        exportedAt: _exportedAt,
+        goldTypes: types,
+      );
+      final read = switch (decodeLedgerJson(text, membershipId: _me)) {
+        Ok(:final value) => value,
+        Err(:final error) => fail('could not read the file back: $error'),
+      };
+      expect(read.goldTypes.toSet(), types.toSet());
+      expect(
+        read.snapshot.accounts.single.initialBalance,
+        const Money(1250, sjc),
+      );
+      expect(read.snapshot.transaction('g1')?.amount, const Money(250, sjc));
+      expect(accountBalances(read.snapshot)['G'], const Money(1500, sjc));
+    });
+
+    test('a gold code is not a main currency, a bad gold type is refused', () {
+      final document = _document(_encode(LedgerSnapshot()));
+      (document['household']! as Map<String, Object?>)['main_currency'] =
+          'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me).isErr,
+        isTrue,
+      );
+      final broken = _document(_encode(LedgerSnapshot()))
+        ..['gold_types'] = [
+          {
+            'code': 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab',
+            'label': 'SJC',
+            'unit': 'luong',
+            'zone': 'shared',
+            'price_key': null,
+            'fx_to_main': '7000000',
+            'rate_source': 'manual',
+            'rate_source_at': null,
+          },
+        ];
+      expect(
+        decodeLedgerJson(jsonEncode(broken), membershipId: _me).isErr,
+        isTrue,
+      );
+    });
+
+    test('a file of version 2, without gold types, still reads', () {
+      final document = _document(_encode(LedgerSnapshot()))
+        ..['schema_version'] = 2
+        ..remove('gold_types');
+      final read = _decode(jsonEncode(document));
+      expect(read.goldTypes, isEmpty);
+    });
+
     test('a file of version 1, without events, still reads', () {
       final document = _document(_encode(_eventLedger()))
         ..['schema_version'] = 1
@@ -361,6 +457,48 @@ void main() {
             Transfer() => true,
           },
         ),
+        isTrue,
+      );
+    });
+
+    test('a guest with gift gold writes both fields and reads them back; a '
+        'file without them has no gold; one field alone is refused', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      final original = _eventLedger();
+      final withGold = LedgerSnapshot(
+        accountGroups: original.accountGroups,
+        accounts: original.accounts,
+        categories: original.categories,
+        transactions: original.transactions,
+        events: original.events,
+        eventGuests: [
+          eventGuest(
+            'g-gold',
+            eventId: 'ev-1',
+            giftGold: const Money(250, sjc),
+          ),
+        ],
+      );
+      final document = _document(_encode(withGold));
+      final stored = _byId(document, 'event_guests', 'g-gold');
+      expect(stored['gift_gold_amount'], 250);
+      expect(stored['gift_gold_currency'], sjc);
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        const Money(250, sjc),
+      );
+
+      stored
+        ..remove('gift_gold_amount')
+        ..remove('gift_gold_currency');
+      expect(
+        _decode(jsonEncode(document)).snapshot.eventGuests.single.giftGold,
+        isNull,
+      );
+
+      stored['gift_gold_amount'] = 250;
+      expect(
+        decodeLedgerJson(jsonEncode(document), membershipId: _me).isErr,
         isTrue,
       );
     });
@@ -451,7 +589,7 @@ void main() {
   });
 
   group('layout', () {
-    test('the root keys, in order, with the format and schema version 2', () {
+    test('the root keys, in order, with the format and schema version 3', () {
       final document = _document(_encode(_fullLedger()));
 
       expect(document.keys.toList(), [
@@ -470,11 +608,12 @@ void main() {
         'day_notes',
         'events',
         'event_guests',
+        'gold_types',
         'history',
       ]);
       expect(document['format'], 'ourmoney-export');
-      expect(document['schema_version'], 2);
-      expect(ledgerJsonSchemaVersion, 2);
+      expect(document['schema_version'], 3);
+      expect(ledgerJsonSchemaVersion, 3);
       expect(document['exported_at'], '2026-12-04T08:15:30.123Z');
     });
 
@@ -933,7 +1072,7 @@ void main() {
       'a JSON array': '[]',
       'JSON null': 'null',
       'another format': edited((d) => d['format'] = 'money-manager'),
-      'schema_version 3': edited((d) => d['schema_version'] = 3),
+      'schema_version 4': edited((d) => d['schema_version'] = 4),
       'schema_version 0': edited((d) => d['schema_version'] = 0),
       'no schema_version': edited((d) => d.remove('schema_version')),
       'schema_version as text': edited((d) => d['schema_version'] = '1'),
@@ -965,7 +1104,7 @@ void main() {
         (d) => _array(d, 'accounts').first['zone'] = 'family',
       ),
       'an unknown account type': edited(
-        (d) => _array(d, 'accounts').first['type'] = 'gold',
+        (d) => _array(d, 'accounts').first['type'] = 'platinum',
       ),
       'a bad currency': edited(
         (d) => _array(d, 'accounts').first['currency'] = 'dong',

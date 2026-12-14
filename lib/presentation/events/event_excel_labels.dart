@@ -7,6 +7,7 @@ import 'package:our_money/domain/events/event_suggestions.dart';
 import 'package:our_money/domain/events/guest_list.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/events/event_labels.dart';
 import 'package:our_money/presentation/events/guest_labels.dart';
@@ -23,6 +24,8 @@ EventExcelLabels eventExcelLabelsOf(AppLocalizations l10n) => EventExcelLabels(
     EventGuestColumn.giftVia => l10n.eventsExcelColGiftVia,
     EventGuestColumn.giftInKind => l10n.eventsExcelColGiftInKind,
     EventGuestColumn.note => l10n.eventsExcelColNote,
+    EventGuestColumn.goldQuantity => l10n.eventsExcelColGoldQuantity,
+    EventGuestColumn.goldType => l10n.eventsExcelColGoldType,
   },
   costColumn: (column) => switch (column) {
     EventCostColumn.date => l10n.eventsExcelColDate,
@@ -90,10 +93,12 @@ ExportFile eventTemplateFileFor(
   LedgerSnapshot snapshot,
   AppLocalizations l10n, {
   EventType? type,
+  Iterable<GoldType> goldTypes = const [],
 }) => eventTemplateFile(
   eventExcelLabelsOf(l10n),
   lists: eventTemplateListsOf(
     snapshot,
+    goldTypes: goldTypes,
     relations: guestRelationSuggestions(
       snapshot,
       fixed: [
@@ -121,6 +126,9 @@ String eventImportProblemText(
   EventImportProblem.badAttendance => l10n.eventsExcelProblemBadAttendance,
   EventImportProblem.badGiftVia => l10n.eventsExcelProblemBadGiftVia,
   EventImportProblem.badNote => l10n.eventsExcelProblemBadNote,
+  EventImportProblem.badGoldQuantity => l10n.eventsExcelProblemBadGoldQuantity,
+  EventImportProblem.missingGold => l10n.eventsExcelProblemMissingGold,
+  EventImportProblem.unknownGoldType => l10n.eventsExcelProblemUnknownGoldType,
   EventImportProblem.missingRate => l10n.eventsExcelProblemMissingRate,
   EventImportProblem.invalid => l10n.eventsExcelProblemInvalid,
 };

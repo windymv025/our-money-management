@@ -162,7 +162,11 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
         : canManageShared;
     final layout = current == null || state == null
         ? null
-        : fundLayout(state.snapshot, current.mainCurrency);
+        : fundLayout(
+            state.snapshot,
+            current.mainCurrency,
+            goldTypes: ref.watch(goldTypesByCodeProvider),
+          );
     // The count is what S28 lists, shared accounts included.
     final deleted = canManagePrivate && state != null
         ? deletedAccounts(state.snapshot)

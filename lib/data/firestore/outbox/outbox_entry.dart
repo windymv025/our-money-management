@@ -1,4 +1,6 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart'
+    show currenciesCollection;
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
@@ -485,6 +487,8 @@ final class OutboxEntry {
           AttachmentChange() => attachmentsCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,
+          // A private gold type (Story 16.1).
+          PrivateGoldTypeChange() => currenciesCollection,
           // A pin or repin of a transfer side (Story 6.3): a create is on
           // the server once the side exists, a repin once it carries the
           // batch's `write_id`.

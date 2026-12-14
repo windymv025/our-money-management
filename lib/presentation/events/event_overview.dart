@@ -2,11 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/events/event_summary.dart';
+import 'package:our_money/domain/events/event_totals.dart' show EventGoldRow;
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -18,6 +23,7 @@ import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/events/events_providers.dart';
 import 'package:our_money/presentation/events/grouped_rows_sliver.dart';
+import 'package:our_money/presentation/gold/gold_labels.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart'
     show EventCostPrefill;
@@ -59,7 +65,9 @@ class EventOverviewSlivers extends ConsumerWidget {
         SliverToBoxAdapter(
           child: EventSummaryCard(event: event, view: view, language: language),
         ),
-        if (totals.guestGiftTotal.minor > 0 || totals.income.minor > 0) ...[
+        if (totals.guestGiftTotal.minor > 0 ||
+            totals.cashIncome.minor > 0 ||
+            view.goldRows.isNotEmpty) ...[
           gap,
           SliverToBoxAdapter(
             child: EventReconcileStrip(
@@ -361,9 +369,11 @@ class EventReconcileStrip extends ConsumerWidget {
     final totals = view.totals;
     final difference = totals.giftDifference;
     final canWrite = ref.watch(canWriteEventsProvider);
+    final showCash =
+        totals.guestGiftTotal.minor > 0 || totals.cashIncome.minor > 0;
     final line = l10n.eventsReconcileLine(
       formatMoney(totals.guestGiftTotal, language),
-      formatMoney(totals.income, language),
+      formatMoney(totals.cashIncome, language),
     );
     final differenceText = difference.minor > 0
         ? l10n.eventsReconcileDifference(formatMoney(difference, language))
@@ -383,31 +393,44 @@ class EventReconcileStrip extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              line,
-              key: const ValueKey('event-reconcile-line'),
-              style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
-            ),
-            const SizedBox(height: AppSpacing.spaceXs),
-            Text(
-              differenceText,
-              key: const ValueKey('event-reconcile-difference'),
-              style: AppTypography.labelLg.copyWith(
-                color: difference.minor > 0
-                    ? colors.onSurface
-                    : colors.onSurfaceVariant,
+            if (showCash) ...[
+              Text(
+                line,
+                key: const ValueKey('event-reconcile-line'),
+                style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
               ),
-            ),
-            if (difference.minor > 0 && canWrite) ...[
-              const SizedBox(height: AppSpacing.spaceMd),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TonalButton.icon(
-                  key: const ValueKey('event-reconcile-record'),
-                  onPressed: () => unawaited(_record(context)),
-                  icon: const Icon(Symbols.add_rounded),
-                  label: Text(l10n.eventsReconcileRecord),
+              const SizedBox(height: AppSpacing.spaceXs),
+              Text(
+                differenceText,
+                key: const ValueKey('event-reconcile-difference'),
+                style: AppTypography.labelLg.copyWith(
+                  color: difference.minor > 0
+                      ? colors.onSurface
+                      : colors.onSurfaceVariant,
                 ),
+              ),
+              if (difference.minor > 0 && canWrite) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TonalButton.icon(
+                    key: const ValueKey('event-reconcile-record'),
+                    onPressed: () => unawaited(_record(context)),
+                    icon: const Icon(Symbols.add_rounded),
+                    label: Text(l10n.eventsReconcileRecord),
+                  ),
+                ),
+              ],
+            ],
+            for (final (index, row) in view.goldRows.indexed) ...[
+              if (showCash || index > 0)
+                const SizedBox(height: AppSpacing.spaceMd),
+              _GoldReconcile(
+                eventId: eventId,
+                row: row,
+                accounts: view.goldAccounts[row.code] ?? const [],
+                categoryId: view.lastGiftCategoryId,
+                language: language,
               ),
             ],
           ],
@@ -438,6 +461,244 @@ class EventReconcileStrip extends ConsumerWidget {
       eventPrefill: EventCostPrefill(
         categoryId: view.lastGiftCategoryId,
         amountMinor: amount.minor,
+      ),
+    );
+  }
+}
+
+/// The reconcile lines of one gold type (Story 16.5): "Vàng theo danh sách:
+/// 5 chỉ · Đã ghi vào Tài khoản vàng: 3 chỉ", the difference, and, for those
+/// who may record, "Ghi phần vàng chênh vào sổ". It opens the Thu form on a
+/// gold account of that type with the difference as the quantity, the event
+/// and the category used last; nothing is saved before the user saves.
+/// With no gold account of the type, the owner may create one and a recorder
+/// is told to ask the owner. The widget watches only the name of its own
+/// gold type.
+class _GoldReconcile extends ConsumerWidget {
+  const new({
+    required this.eventId,
+    required this.row,
+    required this.accounts,
+    required this.categoryId,
+    required this.language,
+  });
+
+  final String eventId;
+  final EventGoldRow row;
+  final List<Account> accounts;
+  final String? categoryId;
+  final AppLanguage language;
+
+  Future<void> _record(BuildContext context) async {
+    final account = accounts.length == 1
+        ? accounts.first
+        : await showAppModalBottomSheet<Account>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            showDragHandle: true,
+            builder: (_) => _GoldAccountSheet(accounts: accounts),
+          );
+    if (account == null || !context.mounted) return;
+    await openRecordForm(
+      context,
+      kind: TransactionKind.income,
+      eventId: eventId,
+      eventPrefill: EventCostPrefill(
+        categoryId: categoryId,
+        amountMinor: row.difference.minor,
+        accountId: account.id,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final typeName = ref.watch(
+      householdGoldNamesProvider.select((names) => names[row.code]),
+    );
+    final canWrite = ref.watch(canWriteEventsProvider);
+    final isOwner = ref.watch(
+      currentHouseholdProvider.select(
+        (state) => state.value?.role == HouseholdRole.owner,
+      ),
+    );
+    final difference = row.difference;
+    final absolute = Money(difference.minor.abs(), difference.currency);
+    final line = l10n.eventsReconcileGoldLine(
+      goldQuantityLine(row.listed, language),
+      goldQuantityLine(row.recorded, language),
+    );
+    final spokenLine = l10n.eventsReconcileGoldLine(
+      spokenGoldQuantity(l10n, language, row.listed),
+      spokenGoldQuantity(l10n, language, row.recorded),
+    );
+    final differenceText = difference.minor > 0
+        ? l10n.eventsReconcileGoldDifference(
+            goldQuantityLine(absolute, language),
+          )
+        : difference.minor < 0
+        ? l10n.eventsReconcileGoldBookedMore(
+            goldQuantityLine(absolute, language),
+          )
+        : l10n.eventsReconcileGoldMatch;
+    final spokenDifference = difference.minor > 0
+        ? l10n.eventsReconcileGoldDifference(
+            spokenGoldQuantity(l10n, language, absolute),
+          )
+        : difference.minor < 0
+        ? l10n.eventsReconcileGoldBookedMore(
+            spokenGoldQuantity(l10n, language, absolute),
+          )
+        : differenceText;
+    final id = row.code;
+    Widget? action;
+    if (difference.minor > 0 && canWrite) {
+      if (accounts.isNotEmpty) {
+        action = TonalButton.icon(
+          key: ValueKey('event-reconcile-gold-record-$id'),
+          onPressed: () => unawaited(_record(context)),
+          icon: const Icon(Symbols.add_rounded),
+          label: Text(l10n.eventsReconcileGoldRecord),
+        );
+      } else if (isOwner) {
+        action = TonalButton.icon(
+          key: ValueKey('event-reconcile-gold-create-$id'),
+          onPressed: () =>
+              unawaited(context.push<void>(AppRoutes.newMoneyAccount)),
+          icon: const Icon(Symbols.add_rounded),
+          label: Text(l10n.eventsReconcileGoldCreate),
+        );
+      } else {
+        action = Text(
+          l10n.eventsReconcileGoldAsk,
+          key: ValueKey('event-reconcile-gold-ask-$id'),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        );
+      }
+    }
+    return Column(
+      key: ValueKey('event-reconcile-gold-$id'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (typeName != null) ...[
+          Text(
+            l10n.eventsReconcileGoldHeading(typeName),
+            style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: AppSpacing.spaceXs),
+        ],
+        Semantics(
+          container: true,
+          label: spokenLine,
+          excludeSemantics: true,
+          child: Text(
+            line,
+            key: ValueKey('event-reconcile-gold-line-$id'),
+            style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceXs),
+        Semantics(
+          container: true,
+          label: spokenDifference,
+          excludeSemantics: true,
+          child: Text(
+            differenceText,
+            key: ValueKey('event-reconcile-gold-difference-$id'),
+            style: AppTypography.labelLg.copyWith(
+              color: difference.minor > 0
+                  ? colors.onSurface
+                  : colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        if (action != null) ...[
+          const SizedBox(height: AppSpacing.spaceMd),
+          Align(alignment: AlignmentDirectional.centerStart, child: action),
+        ],
+      ],
+    );
+  }
+}
+
+/// The sheet that picks the account of a gold income when the household has
+/// several of the type (a gold account, or the own private gold fund of it
+/// for the member). A tap closes it with that account.
+class _GoldAccountSheet extends StatelessWidget {
+  const new({required this.accounts});
+
+  final List<Account> accounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return SingleChildScrollView(
+      key: const ValueKey('event-reconcile-gold-sheet'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.spaceMd,
+        0,
+        AppSpacing.spaceMd,
+        AppSpacing.spaceLg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.eventsReconcileGoldPickTitle,
+              style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(
+            l10n.eventsReconcileGoldPickBody,
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          for (final account in accounts)
+            Semantics(
+              button: true,
+              label: account.name,
+              excludeSemantics: true,
+              onTap: () => Navigator.of(context).pop(account),
+              child: FocusRing(
+                borderRadius: radius,
+                child: InkWell(
+                  key: ValueKey('event-reconcile-gold-account-${account.id}'),
+                  borderRadius: radius,
+                  onTap: () => Navigator.of(context).pop(account),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.minTouchTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.spaceMd,
+                        vertical: AppSpacing.spaceSm,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          account.name,
+                          style: AppTypography.bodyLg.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

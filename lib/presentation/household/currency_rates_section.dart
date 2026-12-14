@@ -1,17 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/gold_quantity.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/market_rates.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/gold/price_freshness.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart'
     show currencyChoiceLabel;
+import 'package:our_money/presentation/household/price_update_sheet.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -93,9 +100,16 @@ class CurrencyRatesSection extends ConsumerWidget {
       ),
     );
     if (saved == null) return;
+    // Unchanged rows stay as they are: saving them would turn a market
+    // rate into a manual one and stop auto-apply for it.
+    final changed = {
+      for (final MapEntry(:key, :value) in saved.entries)
+        if (current[key] != value) key: value,
+    };
+    if (changed.isEmpty) return;
     final result = await ref
         .read(currencyRatesRepositoryProvider)
-        .saveRates(householdId, saved);
+        .saveRates(householdId, changed);
     if (result case Err(:final error)) {
       messenger
         ?..hideCurrentSnackBar()
@@ -107,7 +121,16 @@ class CurrencyRatesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    // What the rows show is the rate in force; the editors start from the
+    // stored documents (Story 16.4).
     final rates = ref.watch(currencyRatesProvider).value ?? const {};
+    final docs = ref.watch(currencyRateDocsProvider).value ?? const {};
+    final stored = {
+      for (final MapEntry(:key, :value) in docs.entries) key: value.rate,
+    };
+    final language = ref.watch(appLanguageProvider);
+    final goldTypes = ref.watch(householdGoldTypesProvider).value ?? const [];
+    final inForce = ref.watch(goldTypesByCodeProvider);
     final codes = [
       for (final code in secondaryCurrencyChoices)
         if (rates.containsKey(code)) code,
@@ -122,6 +145,7 @@ class CurrencyRatesSection extends ConsumerWidget {
       Key? valueKey,
       VoidCallback? onTap,
       String? helper,
+      Widget? footer,
     }) => SettingsRow(
       key: key,
       label: label,
@@ -129,6 +153,7 @@ class CurrencyRatesSection extends ConsumerWidget {
       valueKey: valueKey,
       onTap: onTap,
       helper: helper,
+      footer: footer,
     );
 
     return SettingsGroup(
@@ -139,6 +164,16 @@ class CurrencyRatesSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                TonalButton.icon(
+                  key: const ValueKey('household-settings-gold-add'),
+                  expand: true,
+                  onPressed: () => unawaited(
+                    context.push<String>(AppRoutes.newGoldTypeLocation()),
+                  ),
+                  icon: const Icon(Symbols.add_rounded),
+                  label: Text(l10n.householdSettingsAddGoldType),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
                 if (addable.isNotEmpty)
                   TonalButton.icon(
                     key: const ValueKey('household-settings-currency-add'),
@@ -147,7 +182,7 @@ class CurrencyRatesSection extends ConsumerWidget {
                       _edit(
                         context,
                         ref,
-                        current: rates,
+                        current: stored,
                         codes: const [],
                         adding: true,
                         title: l10n.householdSettingsRatesAddTitle,
@@ -168,7 +203,7 @@ class CurrencyRatesSection extends ConsumerWidget {
                       _edit(
                         context,
                         ref,
-                        current: rates,
+                        current: stored,
                         codes: codes,
                         adding: false,
                         title: l10n.householdSettingsRatesUpdateTitle,
@@ -176,6 +211,16 @@ class CurrencyRatesSection extends ConsumerWidget {
                     ),
                     child: Text(l10n.householdSettingsUpdateAllRates),
                   ),
+                if (codes.isNotEmpty || goldTypes.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  TonalButton.icon(
+                    key: const ValueKey('household-settings-prices-update'),
+                    expand: true,
+                    onPressed: () => unawaited(showPriceUpdateSheet(context)),
+                    icon: const Icon(Symbols.sync_rounded),
+                    label: Text(l10n.priceUpdateButton),
+                  ),
+                ],
               ],
             ),
       rows: [
@@ -221,12 +266,21 @@ class CurrencyRatesSection extends ConsumerWidget {
             label: currencyChoiceLabel(l10n, code),
             value: l10n.householdSettingsRateValue(code, rates[code]!, symbol),
             valueKey: currencyRateValueKey(code),
+            footer: _PriceLine(
+              code: code,
+              source: docs[code]?.fromMarket ?? false
+                  ? RateSource.market
+                  : RateSource.manual,
+              sourceAt: docs[code]?.rateSourceAt,
+              storedRate: docs[code]?.rate ?? rates[code]!,
+              rateInForce: rates[code]!,
+            ),
             onTap: canManage
                 ? () => unawaited(
                     _edit(
                       context,
                       ref,
-                      current: rates,
+                      current: stored,
                       codes: [code],
                       adding: false,
                       title: l10n.householdSettingsRateEditTitle(code),
@@ -234,7 +288,104 @@ class CurrencyRatesSection extends ConsumerWidget {
                   )
                 : null,
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.spaceMd,
+            AppSpacing.spaceMd,
+            AppSpacing.spaceMd,
+            AppSpacing.spaceXs,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              l10n.householdSettingsGoldTypesTitle,
+              style: AppTypography.bodyLg.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        if (goldTypes.isEmpty)
+          Padding(
+            key: const ValueKey('household-settings-gold-types-empty'),
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
+            child: Text(
+              l10n.householdSettingsGoldTypesEmpty,
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        for (final type in goldTypes)
+          row(
+            key: ValueKey('household-settings-gold-row-${type.code}'),
+            label: type.label,
+            value: l10n.householdSettingsGoldTypeValue(
+              unitPriceText(
+                type.code,
+                (inForce[type.code] ?? type).fxToMain,
+                mainCurrency,
+                language,
+              ),
+              goldUnitSymbol(type.unit, language),
+            ),
+            valueKey: ValueKey('household-settings-gold-value-${type.code}'),
+            footer: _PriceLine(
+              code: type.code,
+              source: type.rateSource,
+              sourceAt: type.rateSourceAt,
+              storedRate: type.fxToMain,
+              rateInForce: (inForce[type.code] ?? type).fxToMain,
+            ),
+            onTap: canManage
+                ? () => unawaited(
+                    context.push<String>(AppRoutes.editGoldType(type.code)),
+                  )
+                : null,
+          ),
       ],
+    );
+  }
+}
+
+/// The price line under a row of S23: where the price in force came from and
+/// when, with the "Có thể đã cũ" tag, and "Tự áp dụng · giá …" while
+/// auto-apply puts a market price in force (Story 16.4).
+class _PriceLine extends ConsumerWidget {
+  const new({
+    required this.code,
+    required this.source,
+    required this.sourceAt,
+    required this.storedRate,
+    required this.rateInForce,
+  });
+
+  final String code;
+  final RateSource source;
+  final DateTime? sourceAt;
+  final String storedRate;
+  final String rateInForce;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quote = ref.watch(marketQuoteProvider(code));
+    final autoApplied =
+        quote != null &&
+        rateInForce != storedRate &&
+        (ref.watch(autoApplyMarketPricesProvider).value ?? false);
+    final followsMarket = autoApplied || source == RateSource.market;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.space2xs),
+      child: PriceFreshnessLine(
+        key: ValueKey('price-freshness-$code'),
+        source: source,
+        at: autoApplied ? quote.fetchedAt : sourceAt,
+        autoApplied: autoApplied,
+        freshness: followsMarket
+            ? priceFreshness(quote?.fetchedAt, ref.watch(appClockProvider)())
+            : null,
+      ),
     );
   }
 }
