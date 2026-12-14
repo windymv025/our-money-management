@@ -11919,6 +11919,10 @@ Future<void> _mealsFoods(
   );
   final router = container.read(routerProvider);
 
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there and the module stays off: the rest runs where it is.
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
   if (!container.read(nutritionEnabledProvider)) {
     router.go(AppRoutes.mealsSettings);
     await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
