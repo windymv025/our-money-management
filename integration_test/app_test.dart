@@ -82,6 +82,9 @@ import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/nutrition_writer.dart'
+    show NutritionBatch, PlanItemChange;
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
@@ -177,6 +180,8 @@ import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey;
+import 'package:our_money/presentation/nutrition/meals_today_card.dart'
+    show mealsTodayCardKey;
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
     show mealsConsentAcceptKey;
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart'
@@ -214,6 +219,8 @@ import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
+import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
+    show mealsDayNextKey, mealsIntakeKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -1285,6 +1292,12 @@ void main() {
       importPicker,
       householdId: householdId,
     );
+    _expectHub(tester, l10n);
+
+    // Story 21.7: Home shows "Hôm nay ăn gì" once the module has a person; the
+    // card opens S61 on Cả nhà, the next day shows the plan, and one person
+    // can be picked; it ends on the hub.
+    await _mealsToday(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -11939,6 +11952,62 @@ Future<void> _mealsFoods(
     doc = await rest.get(path);
   }
   expect(doc?['name'], 'Cà phê sữa');
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.7: S61 and the Home card. Items for today and tomorrow are
+/// written for the first profile and the first Food of the earlier steps; the
+/// Home card opens the Today tab on Cả nhà, "next day" shows the plan (the
+/// "Kế hoạch" tag), and a person is picked when the household has several.
+Future<void> _mealsToday(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final profile = container.read(liveProfilesProvider).firstOrNull;
+  final food = container.read(liveFoodsProvider).firstOrNull;
+  // The earlier steps make both where `recordConsent` is loaded.
+  if (profile == null || food == null) return;
+
+  final today = container.read(appTodayProvider);
+  MealPlanItem item(CalendarDay day, {ItemStatus status = ItemStatus.open}) =>
+      MealPlanItem(
+        id: newId(),
+        profileId: profile.id,
+        occurredOn: day,
+        meal: MealType.lunch,
+        foodId: food.id,
+        quantity: 1,
+        editedAt: DateTime.now().toUtc(),
+        status: status,
+      );
+  final written = await container.read(nutritionWriterProvider)!.write([
+    PlanItemChange.create(item(today, status: ItemStatus.eaten)),
+    PlanItemChange.create(item(today.addDays(1))),
+  ]);
+  expect(written, isA<Ok<List<NutritionBatch>, Failure>>());
+
+  router.go('/home');
+  await _pumpUntilFound(tester, find.byKey(mealsTodayCardKey));
+  await takeScreenshot(binding, tester, 'meals_home_card');
+
+  await _tap(tester, find.byKey(mealsTodayCardKey));
+  await _pumpUntilFound(tester, find.byKey(mealsIntakeKey(profile.id)));
+  await takeScreenshot(binding, tester, 'meals_today_family');
+
+  await _tap(tester, find.byKey(mealsDayNextKey));
+  await _pumpUntilFound(tester, find.text(l10n.mealsIntakePlanned).first);
+
+  final person = find.byKey(ValueKey('meals-view-${profile.id}'));
+  if (person.evaluate().isNotEmpty) await _tap(tester, person);
+  await takeScreenshot(binding, tester, 'meals_today_person');
 
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

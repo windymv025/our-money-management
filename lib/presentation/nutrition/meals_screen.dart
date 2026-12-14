@@ -12,6 +12,7 @@ import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 
@@ -56,8 +57,8 @@ class MealsScreen extends ConsumerWidget {
 }
 
 /// The tabs Hôm nay · Đi chợ · Cá nhân over their content, which is the
-/// empty state until the import and Today stories (21.6 to 21.8); Cá nhân
-/// shows the Mục tiêu card once the household has a profile.
+/// empty state until the household has a profile; then Hôm nay shows the
+/// day's meals and Cá nhân the Mục tiêu card.
 class MealsFrame extends ConsumerWidget {
   /// Creates the frame on [tab], keeping [padding] clear of the bars.
   const new({super.key, required this.tab, this.padding = EdgeInsets.zero});
@@ -104,7 +105,9 @@ class MealsFrame extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: tab == MealsTab.me && hasProfiles
+          child: hasProfiles && tab == MealsTab.today
+              ? MealsTodayTab(padding: padding.copyWith(top: 0))
+              : tab == MealsTab.me && hasProfiles
               ? MealsPersonalTab(padding: padding.copyWith(top: 0))
               : EmptyState(
                   key: mealsEmptyKey,

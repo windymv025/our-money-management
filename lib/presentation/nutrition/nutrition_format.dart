@@ -1,6 +1,9 @@
 import 'package:intl/intl.dart';
 import 'package:our_money/domain/nutrition/energy_plan.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
+import 'package:our_money/domain/nutrition/nutrition_totals.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 
 final Map<String, NumberFormat> _formats = {};
@@ -47,3 +50,66 @@ String activityText(AppLocalizations l10n, NutritionActivity activity) =>
       NutritionActivity.active => l10n.mealsActivityActive,
       NutritionActivity.veryActive => l10n.mealsActivityVeryActive,
     };
+
+/// A quantity as the meal rows show it: "½" for a half, a quarter or three
+/// quarters below one, else up to two decimals in the style of [locale].
+String formatQuantity(double value, String locale) {
+  final glyph = switch (value) {
+    0.25 => '¼',
+    0.5 => '½',
+    0.75 => '¾',
+    _ => null,
+  };
+  if (glyph != null) return glyph;
+  return _format(locale, '#,##0.##').format(value);
+}
+
+/// The quantity of a row with its unit: "1,5 phần", "200 g", "½ quả".
+String quantityText(
+  AppLocalizations l10n,
+  double quantity,
+  String unit,
+  String locale,
+) => l10n.mealsQuantityOf(formatQuantity(quantity, locale), unit);
+
+/// The name of the meal [meal].
+String mealName(AppLocalizations l10n, MealType meal) => switch (meal) {
+  MealType.breakfast => l10n.mealsMealBreakfast,
+  MealType.lunch => l10n.mealsMealLunch,
+  MealType.snack => l10n.mealsMealSnack,
+  MealType.dinner => l10n.mealsMealDinner,
+};
+
+/// The name of the day status [status].
+String dayStatusText(AppLocalizations l10n, DayStatus status) =>
+    switch (status) {
+      DayStatus.noData => l10n.mealsStatusNoData,
+      DayStatus.overTdee => l10n.mealsStatusOverTdee,
+      DayStatus.overTarget => l10n.mealsStatusOverTarget,
+      DayStatus.tooLow => l10n.mealsStatusTooLow,
+      DayStatus.onTarget => l10n.mealsStatusOnTarget,
+    };
+
+/// The name of the item status [status], for screen readers.
+String itemStatusText(AppLocalizations l10n, ItemStatus status) =>
+    switch (status) {
+      ItemStatus.open => l10n.mealsItemOpen,
+      ItemStatus.eaten => l10n.mealsItemEaten,
+      ItemStatus.skipped => l10n.mealsItemSkipped,
+    };
+
+/// The label of the date button: "Hôm nay, T7 13/12" on [today], else
+/// "T7 13/12".
+String mealsDayLabel(
+  AppLocalizations l10n,
+  CalendarDay day,
+  CalendarDay today,
+) {
+  final weekday = l10n.mealsWeekdayShort('${day.utcMidnight.weekday}');
+  final date =
+      '${day.day.toString().padLeft(2, '0')}/'
+      '${day.month.toString().padLeft(2, '0')}';
+  return day == today
+      ? l10n.mealsDayToday(weekday, date)
+      : l10n.mealsDayOther(weekday, date);
+}

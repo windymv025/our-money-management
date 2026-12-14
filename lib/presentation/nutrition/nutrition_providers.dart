@@ -8,6 +8,8 @@ import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/nutrition/energy_plan.dart';
 import 'package:our_money/domain/nutrition/food_rules.dart';
 import 'package:our_money/domain/nutrition/food_use_cases.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/meals_today.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_import.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
@@ -18,6 +20,7 @@ import 'package:our_money/domain/nutrition/nutrition_writer.dart'
     show nutritionRestoreWindow;
 import 'package:our_money/domain/nutrition/profile_use_cases.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'nutrition_providers.g.dart';
@@ -362,4 +365,125 @@ bool canEditMeals(Ref ref) => ref.watch(
 List<NutritionImportBatch> nutritionImports(Ref ref) {
   final state = ref.watch(nutritionStateProvider.select(readyNutrition));
   return state == null ? const [] : nutritionImportBatches(state);
+}
+
+/// The day the Today tab shows, or `null` for today (Story 21.7). Forgotten
+/// once the tab closes, so the next visit starts on today.
+@riverpod
+class MealsDay extends _$MealsDay {
+  @override
+  CalendarDay? build() => null;
+
+  /// Shows [day]; `null` is today.
+  // ignore: use_setters_to_change_properties
+  void select(CalendarDay? day) => state = day;
+}
+
+/// The day the Today tab shows: the chosen one, else today.
+@riverpod
+CalendarDay shownMealsDay(Ref ref) =>
+    ref.watch(mealsDayProvider) ?? ref.watch(appTodayProvider);
+
+/// Whom the Today tab shows: a profile ID, or `null` for Cả nhà.
+@Riverpod(keepAlive: true)
+class MealsView extends _$MealsView {
+  @override
+  String? build() => null;
+
+  /// Shows the profile [id], or the whole household for `null`.
+  // ignore: use_setters_to_change_properties
+  void select(String? id) => state = id;
+}
+
+/// Whom the Today tab shows: the chosen profile while it is live, else the
+/// household (`null`).
+@riverpod
+String? shownMealsView(Ref ref) {
+  final chosen = ref.watch(mealsViewProvider);
+  if (chosen == null) return null;
+  final live = ref.watch(
+    liveProfilesProvider.select(
+      (profiles) => profiles.any((profile) => profile.id == chosen),
+    ),
+  );
+  return live ? chosen : null;
+}
+
+/// The items that count, grouped by day. Derived once per change of the
+/// data, so a day switch reads one list instead of every item (NFR).
+@riverpod
+Map<CalendarDay, List<MealPlanItem>> mealsItemsByDay(Ref ref) {
+  final state = ref.watch(nutritionStateProvider.select(readyNutrition));
+  if (state == null) return const {};
+  return itemsByDay(state.visibleItems);
+}
+
+/// Every food by ID, deleted ones too (an old item keeps its food).
+@riverpod
+Map<String, NutritionFood> mealsFoodsById(Ref ref) =>
+    ref.watch(
+      nutritionStateProvider.select((state) => readyNutrition(state)?.foods),
+    ) ??
+    const {};
+
+/// The intake of the live profile [profileId] on [day] (S61), or `null`.
+@riverpod
+PersonIntake? personIntakeOf(Ref ref, String profileId, CalendarDay day) {
+  final profile = ref.watch(nutritionProfileProvider(profileId));
+  final plan = ref.watch(profilePlanProvider(profileId));
+  if (profile == null || plan == null) return null;
+  return personIntake(
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    profile: profile,
+    plan: plan,
+    day: day,
+    today: ref.watch(appTodayProvider),
+  );
+}
+
+/// The four meals of [day] for the live profile [profileId], or for the
+/// whole household when it is `null` (S61).
+@riverpod
+List<MealGroup> mealGroupsFor(Ref ref, String? profileId, CalendarDay day) {
+  final ids = profileId != null
+      ? [profileId]
+      : [for (final profile in ref.watch(liveProfilesProvider)) profile.id];
+  return mealGroups(
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    profileIds: ids,
+    day: day,
+  );
+}
+
+/// What Home's "Hôm nay ăn gì" card shows (UX-DR530): the next meal, its
+/// dishes of the whole household, and each person's day.
+typedef HomeMeals = ({
+  MealType meal,
+  List<String> dishes,
+  List<PersonIntake> intakes,
+});
+
+/// The Home card, or `null` while the module is off or there is no profile.
+@riverpod
+HomeMeals? homeMeals(Ref ref) {
+  if (!ref.watch(nutritionEnabledProvider)) return null;
+  final profiles = ref.watch(liveProfilesProvider);
+  if (profiles.isEmpty) return null;
+  final today = ref.watch(appTodayProvider);
+  final meal = nextMealAt(ref.read(appClockProvider)().toLocal().hour);
+  final groups = ref.watch(mealGroupsForProvider(null, today));
+  final intakes = [
+    for (final profile in profiles)
+      ?ref.watch(personIntakeOfProvider(profile.id, today)),
+  ];
+  return (
+    meal: meal,
+    dishes: [
+      for (final row in groups.firstWhere((group) => group.meal == meal).rows)
+        if (row.status != ItemStatus.skipped) row.name,
+    ],
+    intakes: intakes,
+  );
 }

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_nutrition.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/meals_today.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart';
 import 'package:our_money/domain/nutrition/nutrition_settings.dart';
@@ -205,5 +207,130 @@ void main() {
     expect(container.read(liveProfilesProvider), isEmpty);
     expect(container.read(nutritionLoadedProvider), isFalse);
     expect(container.read(nutritionProfileUseCasesProvider), isNull);
+  });
+
+  group('Today providers (Story 21.7)', () {
+    final day = CalendarDay(2026, 12, 14);
+
+    ProviderContainer containerFor(NutritionState state) {
+      final scoped = ProviderContainer(
+        overrides: [
+          nutritionStateProvider.overrideWith((ref) => Stream.value(state)),
+          nutritionSettingsProvider.overrideWith(
+            (ref) => Stream.value(
+              NutritionSettings(
+                editedAt: DateTime.utc(2026, 12),
+                enabled: true,
+                consentId: 'c1',
+              ),
+            ),
+          ),
+          appClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped
+        ..listen(nutritionStateProvider, (_, _) {})
+        ..listen(nutritionEnabledProvider, (_, _) {});
+      return scoped;
+    }
+
+    NutritionState stateWith(List<MealPlanItem> items) => NutritionState(
+      profiles: {'p1': person('p1', 'An'), 'p2': person('p2', 'Bình')},
+      foods: {'f1': fixtures.food()},
+      items: {for (final item in items) item.id: item},
+    );
+
+    test('the day and the person default to today and the household', () async {
+      final scoped = containerFor(stateWith(const []));
+      await _settle();
+      expect(scoped.read(shownMealsDayProvider), day);
+      expect(scoped.read(shownMealsViewProvider), isNull);
+      scoped.read(mealsViewProvider.notifier).select('p2');
+      expect(scoped.read(shownMealsViewProvider), 'p2');
+      // A profile that is gone falls back to the household.
+      scoped.read(mealsViewProvider.notifier).select('p9');
+      expect(scoped.read(shownMealsViewProvider), isNull);
+      scoped.read(mealsDayProvider.notifier).select(CalendarDay(2026, 12, 15));
+      expect(scoped.read(shownMealsDayProvider), CalendarDay(2026, 12, 15));
+    });
+
+    test('the intake and the groups come from the state, per person', () async {
+      final scoped = containerFor(
+        stateWith([
+          fixtures.item(id: 'a', occurredOn: day, status: ItemStatus.eaten),
+          fixtures.item(id: 'b', profileId: 'p2', occurredOn: day),
+        ]),
+      );
+      await _settle();
+      final first = scoped.read(personIntakeOfProvider('p1', day))!;
+      expect(first.kcal, closeTo(300, 1e-9));
+      // An open item counts as eaten until it is skipped (FR-75).
+      expect(scoped.read(personIntakeOfProvider('p2', day))!.kcal, 300);
+      expect(scoped.read(personIntakeOfProvider('nope', day)), isNull);
+      final everyone = scoped.read(mealGroupsForProvider(null, day));
+      expect(everyone[1].rows.single.people, 2);
+      final one = scoped.read(mealGroupsForProvider('p2', day));
+      expect(one[1].rows.single.parts.single.itemId, 'b');
+    });
+
+    test(
+      'Home shows the next meal by the clock, and nothing when off',
+      () async {
+        now = DateTime.utc(2026, 12, 14, 15);
+        final scoped = containerFor(
+          stateWith([
+            fixtures
+                .item(id: 'a', occurredOn: day)
+                .copyWith(meal: MealType.snack),
+          ]),
+        );
+        await _settle();
+        final home = scoped.read(homeMealsProvider)!;
+        expect(home.meal, nextMealAt(now.toLocal().hour));
+        expect(home.intakes.length, 2);
+        final empty = containerFor(const NutritionState());
+        await _settle();
+        expect(empty.read(homeMealsProvider), isNull);
+      },
+    );
+
+    test('a day switch rebuilds in a second with 35,000 items', () async {
+      final profiles = {
+        for (var p = 0; p < 4; p++) 'p$p': person('p$p', 'Người $p'),
+      };
+      final foods = {
+        for (var f = 0; f < 500; f++)
+          'f$f': fixtures.food(id: 'f$f', unit: 'g', gramsPerUnit: 1),
+      };
+      final items = <String, MealPlanItem>{};
+      for (var n = 0; n < 35000; n++) {
+        final item = fixtures
+            .item(
+              id: 'i$n',
+              profileId: 'p${n % 4}',
+              occurredOn: day.addDays(-(n % 60)),
+              foodId: 'f${n % 500}',
+              quantity: 100,
+              status: ItemStatus.eaten,
+            )
+            .copyWith(meal: MealType.values[n % 4]);
+        items[item.id] = item;
+      }
+      final scoped = containerFor(
+        NutritionState(profiles: profiles, foods: foods, items: items),
+      );
+      await _settle();
+      // Warm: the first build groups every item once.
+      scoped.read(mealGroupsForProvider(null, day));
+      final watch = Stopwatch()..start();
+      final other = day.addDays(-7);
+      scoped.read(mealGroupsForProvider(null, other));
+      for (final id in profiles.keys) {
+        scoped.read(personIntakeOfProvider(id, other));
+      }
+      watch.stop();
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    });
   });
 }
