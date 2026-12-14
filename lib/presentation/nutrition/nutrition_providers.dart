@@ -9,6 +9,7 @@ import 'package:our_money/domain/nutrition/energy_plan.dart';
 import 'package:our_money/domain/nutrition/food_rules.dart';
 import 'package:our_money/domain/nutrition/food_use_cases.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
+import 'package:our_money/domain/nutrition/nutrition_import.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart'
     show NutritionState;
@@ -354,3 +355,11 @@ bool canEditMeals(Ref ref) => ref.watch(
         state.value?.can(HouseholdPermission.recordTransactions) ?? false,
   ),
 );
+
+/// The imports of the family workbook that still have live records, the
+/// newest first (Story 21.6): what "Hoàn tác lần nhập" can undo.
+@riverpod
+List<NutritionImportBatch> nutritionImports(Ref ref) {
+  final state = ref.watch(nutritionStateProvider.select(readyNutrition));
+  return state == null ? const [] : nutritionImportBatches(state);
+}

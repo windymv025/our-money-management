@@ -14,7 +14,6 @@ import 'package:our_money/domain/household/permissions.dart'
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
-import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/accounts_segments.dart';
@@ -56,6 +55,7 @@ import 'package:our_money/presentation/nutrition/meals_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
@@ -1086,9 +1086,7 @@ List<RouteBase> appRoutes() => [
                     ),
                     GoRoute(
                       path: AppRoutes.mealsImportSegment,
-                      builder: (context, _) => MealsComingSoonScreen(
-                        title: AppLocalizations.of(context).mealsMenuImport,
-                      ),
+                      builder: (_, _) => const NutritionImportScreen(),
                     ),
                     GoRoute(
                       path: AppRoutes.mealsNewPersonSegment,

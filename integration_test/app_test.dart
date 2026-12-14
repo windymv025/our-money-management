@@ -183,6 +183,20 @@ import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart
     show mealsFoodFieldKey, mealsFoodSaveKey;
 import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart'
     show NutritionFoodsBody, mealsFoodRowKey, mealsFoodsSearchKey;
+import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart'
+    show
+        mealsImportBackKey,
+        mealsImportBatchUndoKey,
+        mealsImportConsentKey,
+        mealsImportDoneKey,
+        mealsImportExistingKey,
+        mealsImportFinishKey,
+        mealsImportIssueKey,
+        mealsImportNextKey,
+        mealsImportPersonKey,
+        mealsImportPickKey,
+        mealsImportRunKey,
+        mealsImportUndoConfirmKey;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
     show
         mealsProfileConsentKey,
@@ -190,7 +204,12 @@ import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.d
         mealsProfileSaveKey,
         mealsProfileSexKey;
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
-    show liveFoodsProvider, liveProfilesProvider, nutritionEnabledProvider;
+    show
+        liveFoodsProvider,
+        liveProfilesProvider,
+        nutritionEnabledProvider,
+        nutritionImportsProvider,
+        nutritionStateProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
@@ -258,6 +277,7 @@ import 'support/fake_quick_notification.dart';
 import 'support/fake_quick_record_surface.dart';
 import 'support/fake_reminder_scheduler.dart';
 import 'support/firestore_rest.dart';
+import 'support/nutrition_workbook.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
 import 'support/web_update_stub.dart';
@@ -1252,6 +1272,19 @@ void main() {
     // Story 21.5: the owner adds a Food on the form, finds it by a search
     // without diacritics on S64, and the server holds it; it ends on the hub.
     await _mealsFoods(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 21.6: the owner imports a made-up workbook: the errors file shows
+    // its bad rows, the sample file maps "Người A" to the profile of the
+    // earlier step and "Người B" to a new unlinked profile; a second import
+    // writes nothing, and the import is undone; it ends on the hub.
+    await _mealsImport(
+      tester,
+      binding,
+      l10n,
+      importPicker,
+      householdId: householdId,
+    );
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -11906,6 +11939,157 @@ Future<void> _mealsFoods(
     doc = await rest.get(path);
   }
   expect(doc?['name'], 'Cà phê sữa');
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 21.6: S69. A made-up workbook (built in memory) is imported. The
+/// errors file shows its bad rows on the preview. The file without errors maps
+/// "Người A" to the profile the earlier step made and "Người B" to a new
+/// profile with no member (its consent is recorded by `recordConsent`);
+/// importing writes the records with one `import_batch_id`. Importing the
+/// same file again plans nothing, and "Hoàn tác lần nhập" soft-deletes the
+/// records on the server.
+Future<void> _mealsImport(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptPicker picker, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there: the rest runs where it is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+
+  if (!container.read(nutritionEnabledProvider)) {
+    router.go(AppRoutes.mealsSettings);
+    await _pumpUntilFound(tester, find.byKey(mealsSwitchKey));
+    await _tap(tester, find.byKey(mealsSwitchKey));
+    await _pumpUntil(
+      tester,
+      () => container.read(nutritionEnabledProvider),
+      timeout: const Duration(seconds: 30),
+    );
+  }
+  final own = container.read(liveProfilesProvider).firstOrNull;
+
+  Future<void> choose(String personKey, String label) async {
+    await _tap(tester, find.byKey(mealsImportPersonKey(personKey)));
+    await _pumpUntilFound(tester, find.text(label).last);
+    await _tap(tester, find.text(label).last);
+  }
+
+  Future<void> pickFile({required bool withErrors}) async {
+    router.go(AppRoutes.mealsImport);
+    await _pumpUntilFound(tester, find.byKey(mealsImportPickKey));
+    picker.file = PickedFile(
+      name: 'nutrition.xlsx',
+      bytes: nutritionWorkbookBytes(withErrors: withErrors),
+    );
+    await _tap(tester, find.byKey(mealsImportPickKey));
+    await _pumpUntilFound(tester, find.byKey(mealsImportNextKey));
+  }
+
+  Future<void> mapPeople() async {
+    if (own != null) {
+      await choose('nguoi a', l10n.mealsImportPersonExisting(own.displayName));
+    }
+    await choose('nguoi b', l10n.mealsImportPersonNew);
+    await _tap(tester, find.byKey(mealsImportConsentKey('nguoi b')));
+  }
+
+  // 1. The errors file: the preview lists each bad row.
+  await pickFile(withErrors: true);
+  await mapPeople();
+  await takeScreenshot(binding, tester, 'meals_import_mapping');
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsImportNextKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportIssueKey(0)));
+  expect(find.textContaining(l10n.mealsImportReasonUnknownMeal), findsWidgets);
+  expect(find.textContaining(l10n.mealsImportReasonUnknownDish), findsWidgets);
+  await takeScreenshot(binding, tester, 'meals_import_preview');
+
+  // 2. The file without errors, imported.
+  await pickFile(withErrors: false);
+  await mapPeople();
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(find.byKey(mealsImportNextKey)).enabled,
+  );
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportRunKey));
+  await _tap(tester, find.byKey(mealsImportRunKey));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(mealsImportDoneKey),
+    timeout: const Duration(seconds: 90),
+  );
+  await takeScreenshot(binding, tester, 'meals_import_done');
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionImportsProvider).length == 1,
+    timeout: const Duration(seconds: 30),
+  );
+  final batch = container.read(nutritionImportsProvider).single;
+  final nutrition = container.read(nutritionStateProvider).value!;
+  final itemId = nutrition.items.values
+      .firstWhere((item) => item.importBatchId == batch.batchId)
+      .id;
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final itemPath =
+      '$householdsCollection/$householdId/nutrition_plan_items/$itemId';
+  Map<String, Object?>? doc;
+  for (var i = 0; i < 50 && doc?['import_batch_id'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(itemPath);
+  }
+  expect(doc?['import_batch_id'], batch.batchId);
+  expect(doc?['origin'], 'import');
+  final itemsBefore = nutrition.items.length;
+
+  // 3. The same file again writes nothing.
+  await _tap(tester, find.byKey(mealsImportFinishKey));
+  await pickFile(withErrors: false);
+  await _tap(tester, find.byKey(mealsImportNextKey));
+  await _pumpUntilFound(tester, find.byKey(mealsImportExistingKey));
+  expect(
+    tester.widget<FilledButton>(find.byKey(mealsImportRunKey)).enabled,
+    isFalse,
+  );
+  expect(
+    container.read(nutritionStateProvider).value!.items.length,
+    itemsBefore,
+  );
+
+  // 4. Undo from the list of imports: the records are soft-deleted.
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _tap(tester, find.byKey(mealsImportBackKey));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(mealsImportBatchUndoKey(batch.batchId)),
+  );
+  await _tap(tester, find.byKey(mealsImportBatchUndoKey(batch.batchId)));
+  await _pumpUntilFound(tester, find.byKey(mealsImportUndoConfirmKey));
+  await _tap(tester, find.byKey(mealsImportUndoConfirmKey));
+  await _pumpUntil(
+    tester,
+    () => container.read(nutritionImportsProvider).isEmpty,
+    timeout: const Duration(seconds: 60),
+  );
+  for (var i = 0; i < 50 && doc?['deleted_at'] == null; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    doc = await rest.get(itemPath);
+  }
+  expect(doc?['deleted_at'], isNotNull);
 
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));

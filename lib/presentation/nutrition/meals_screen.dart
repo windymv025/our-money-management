@@ -188,28 +188,3 @@ class MealsMoreMenu extends ConsumerWidget {
     );
   }
 }
-
-/// A screen of Ăn uống that a later story builds (Thực phẩm, Nhập từ Excel,
-/// Thêm người): a short "Sắp có" until then.
-class MealsComingSoonScreen extends StatelessWidget {
-  /// Creates the screen, titled [title].
-  const new({super.key, required this.title});
-
-  /// The name of the part.
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return DestinationPage(
-      destination: AppDestination.meals,
-      title: title,
-      body: (context, padding) => EmptyState(
-        icon: AppDestination.meals.icon,
-        title: l10n.mealsComingSoonTitle,
-        body: l10n.mealsComingSoonBody,
-        padding: padding,
-      ),
-    );
-  }
-}
