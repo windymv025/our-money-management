@@ -248,7 +248,7 @@ class _DayBar extends ConsumerWidget {
       firstDate: _firstPickable,
       lastDate: _lastPickable,
     );
-    if (picked == null) return;
+    if (picked == null || !context.mounted) return;
     ref
         .read(mealsDayProvider.notifier)
         .select(CalendarDay(picked.year, picked.month, picked.day));
@@ -796,7 +796,7 @@ class MealItemRow extends ConsumerWidget {
                         children: [
                           if (!joined) Text(quantity, style: detailStyle),
                           Text(
-                            '$kcal kcal',
+                            l10n.mealsTargetsKcal(kcal),
                             style: AppTypography.labelMd.copyWith(
                               color: colors.onSurface,
                             ),
