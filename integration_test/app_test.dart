@@ -11989,6 +11989,9 @@ Future<void> _mealsToday(
   // The earlier steps make a profile and a Food where `recordConsent` is
   // loaded; the store may still be reading after the last step.
   if (!await _commandIsLoaded(recordConsentCommand)) return;
+  // The hub listens to nothing from the store, so a one-off read would
+  // start it again each time: keep it open while the step waits and runs.
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
   await _pumpUntil(
     tester,
     () =>
@@ -12032,6 +12035,7 @@ Future<void> _mealsToday(
   if (person.evaluate().isNotEmpty) await _tap(tester, person);
   await takeScreenshot(binding, tester, 'meals_today_person');
 
+  keepStore.close();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
@@ -12052,6 +12056,9 @@ Future<void> _mealsMark(
   // CI web does not build functions/, so the earlier steps made nothing
   // there; where they ran, a missing profile or Food must fail the step.
   if (!await _commandIsLoaded(recordConsentCommand)) return;
+  // The hub listens to nothing from the store, so a one-off read would
+  // start it again each time: keep it open while the step waits and runs.
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
   await _pumpUntil(
     tester,
     () =>
@@ -12114,6 +12121,7 @@ Future<void> _mealsMark(
   });
   await takeScreenshot(binding, tester, 'meals_unplanned');
 
+  keepStore.close();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
