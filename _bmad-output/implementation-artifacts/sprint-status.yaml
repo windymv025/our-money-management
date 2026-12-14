@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-14-2026 16:05
+last_updated: 12-14-2026 17:24
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -222,7 +222,7 @@ development_status:
   21-3-bật-ăn-uống-cho-hộ-đồng-ý-và-lối-vào: done
   21-4-hồ-sơ-ăn-uống-và-mục-tiêu: done
   21-5-danh-mục-thực-phẩm: done
-  21-6-nhập-file-excel-của-gia-đình: backlog
+  21-6-nhập-file-excel-của-gia-đình: done
   21-7-hôm-nay-thực-đơn-cả-nhà-và-từng-người: backlog
   21-8-đánh-dấu-đã-ăn-đổi-lượng-và-thêm-món: backlog
   epic-21-retrospective: optional
