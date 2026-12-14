@@ -28,6 +28,8 @@ import 'package:our_money/domain/nutrition/shopping_tick.dart';
 import 'package:our_money/domain/nutrition/shopping_tick_use_cases.dart';
 import 'package:our_money/domain/nutrition/shopping_ticks.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
+import 'package:our_money/domain/nutrition/weight_rules.dart';
+import 'package:our_money/domain/nutrition/weight_use_cases.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -150,6 +152,32 @@ WeightEntry? latestWeighInOf(Ref ref, String id) => ref.watch(
     return weights == null ? null : latestWeighIn(weights.values, id);
   }),
 );
+
+/// The weigh-ins of the live profile [id], newest first, each against the
+/// plan; empty with no profile or no weigh-in.
+@riverpod
+List<WeightLogRow> weightLogOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  final plan = ref.watch(profilePlanProvider(id));
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  if (profile == null || plan == null || weights == null) return const [];
+  return weightLogRows(weights.values, profile, plan);
+}
+
+/// What the weight chart of the live profile [id] draws, or `null` with no
+/// weigh-in. Computed here, never in `paint`.
+@riverpod
+WeightChartData? weightChartOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  final plan = ref.watch(profilePlanProvider(id));
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  if (profile == null || plan == null || weights == null) return null;
+  return weightChartData(weights.values, profile, plan);
+}
 
 /// The `membership_id` of the signed-in member in the open household.
 @riverpod
@@ -530,6 +558,14 @@ NutritionMealUseCases? nutritionMealUseCases(Ref ref) {
   final writer = ref.watch(nutritionWriterProvider);
   if (writer == null) return null;
   return NutritionMealUseCases(writer: writer);
+}
+
+/// The weight log use cases, or `null` while there is no writer.
+@riverpod
+NutritionWeightUseCases? nutritionWeightUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  if (writer == null) return null;
+  return NutritionWeightUseCases(writer: writer);
 }
 
 /// One group of the food picker: the favorites first, then each group.

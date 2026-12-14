@@ -14,6 +14,7 @@ import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
+import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -100,7 +101,7 @@ class MealsPersonalTab extends ConsumerWidget {
                   ? () => unawaited(context.push(mealsPersonRoute(shown.id)))
                   : null,
             ),
-            emptyCard('weight', l10n.mealsWeightCardTitle),
+            NutritionWeightCard(profileId: shown.id),
             emptyCard('deficit', l10n.mealsDeficitCardTitle),
             emptyCard('weeks', l10n.mealsWeeksCardTitle),
           ],

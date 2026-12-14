@@ -226,7 +226,9 @@ import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
         nutritionStateProvider,
         shoppingBoughtIdsProvider,
         shoppingListForProvider,
-        shoppingRangeChoiceProvider;
+        shoppingRangeChoiceProvider,
+        shownProfileProvider,
+        weightLogOfProvider;
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
     show mealsSwitchKey;
 import 'package:our_money/presentation/nutrition/nutrition_shopping_tab.dart'
@@ -239,6 +241,12 @@ import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
     show mealsDayNextKey, mealsIntakeKey, mealsRowKey;
+import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart'
+    show mealsWeightAddKey, mealsWeightCardKey;
+import 'package:our_money/presentation/nutrition/weight_chart.dart'
+    show mealsWeightChartKey;
+import 'package:our_money/presentation/nutrition/weight_sheet.dart'
+    show mealsWeightKgKey, mealsWeightSaveKey;
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -1327,6 +1335,11 @@ void main() {
     // Story 22.1: the Đi chợ tab lists what the plan needs in the default
     // range, and another range chip changes the range; it ends on the hub.
     await _mealsShopping(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 22.3: on the Cá nhân tab one weigh-in is logged, and the weight
+    // chart appears with it; it ends on the hub.
+    await _mealsWeight(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12230,6 +12243,41 @@ Future<void> _mealsShopping(
     tester,
     () => container.read(shoppingBoughtIdsProvider).isEmpty,
   );
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 22.3: the Cân nặng card of the Cá nhân tab. "Ghi cân nặng" saves one
+/// weigh-in of the shown profile (offline-capable, through the writer), and the
+/// weight chart shows with it.
+Future<void> _mealsWeight(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  router.go(AppRoutes.mealsMe);
+  await _pumpUntilFound(tester, find.byKey(mealsWeightCardKey));
+  final shown = container.read(shownProfileProvider)!;
+  await _tap(tester, find.byKey(mealsWeightAddKey));
+  await _enterText(tester, find.byKey(mealsWeightKgKey), '64.3');
+  await _tap(tester, find.byKey(mealsWeightSaveKey));
+  await _pumpUntilFound(tester, find.byKey(mealsWeightChartKey));
+  expect(container.read(weightLogOfProvider(shown.id)), hasLength(1));
+  await takeScreenshot(binding, tester, 'meals_weight_chart');
 
   keepStore.close();
   router.go(AppRoutes.household);

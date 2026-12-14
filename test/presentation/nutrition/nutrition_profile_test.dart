@@ -23,6 +23,7 @@ import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
+import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart';
 
 import '../../domain/nutrition/nutrition_fixtures.dart' as fixtures;
 import '../../support/fake_connectivity_service.dart';
@@ -460,7 +461,8 @@ void main() {
       );
       expect(find.byKey(mealsTargetsCardKey), findsOneWidget);
       expect(find.byKey(mealsTargetsDailyKey), findsOneWidget);
-      for (final name in ['weight', 'deficit', 'weeks']) {
+      expect(find.byKey(mealsWeightCardKey), findsOneWidget);
+      for (final name in ['deficit', 'weeks']) {
         expect(find.byKey(mealsPersonalCardKey(name)), findsOneWidget);
       }
       expect(find.byKey(mealsEmptyKey), findsNothing);
