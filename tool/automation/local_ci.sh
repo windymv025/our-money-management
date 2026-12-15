@@ -13,22 +13,38 @@
 #
 #   local_ci.sh quick
 #       The fast subset for each story of a --batch epic run: format, analyze,
-#       imports, flutter test, Functions lint/build/tests and Rules tests.
-#       No builds, no automation tests, no PR comment.
+#       imports, the flutter tests related to what changed since QUICK_BASE
+#       (all of them with QUICK_FULL=1, without QUICK_BASE, or when a shared
+#       file changed), Functions lint/build/tests and Rules tests (only when
+#       the backend changed since QUICK_BASE). No builds, no automation
+#       tests, no PR comment.
 #
 #   local_ci.sh deploy-dev
-#       From a clean `main`, deploys what CD would: the `dev` web build to the
+#       From a clean `main` (or, in lane 1, a detached HEAD at origin/main),
+#       deploys what CD would: the `dev` web build to the
 #       Cloudflare Worker `ourmoney-dev`, plus Firestore Rules, indexes,
 #       Storage rules and Functions to the Firebase project `dev`. Never prod.
 #       Needs `wrangler login` (or CLOUDFLARE_API_TOKEN) and firebase-tools
 #       signed in.
 #
 #   local_ci.sh deploy-firebase-dev
-#       From a clean `main`, deploys only Firestore Rules, indexes, Storage
+#       From a clean `main` (or origin/main, as above), deploys only Firestore Rules, indexes, Storage
 #       rules and Functions to `dev` (CD on main deploys the web, not these).
 #
+#   local_ci.sh lane-config
+#       Writes firebase.lane<LANE>.json (gitignored) for LANE >= 1.
+#
 # Environment: FIREBASE_TOOLS_VERSION, WRANGLER_VERSION (default: the CI pins),
-# OSV_SCANNER (default: osv-scanner on PATH, else ~/go/bin/osv-scanner).
+# OSV_SCANNER (default: osv-scanner on PATH, else ~/go/bin/osv-scanner),
+# QUICK_BASE and QUICK_FULL (quick, above), LANE (below).
+#
+# LANE (default 0) lets a second worktree run its checks while the first one
+# runs (run_epic.sh sets it). Lane 0 uses the ports of firebase.json. Lane n
+# shifts every Emulator port by n through firebase.lane<n>.json (written from
+# firebase.json, Emulator UI off), exports FIRESTORE_EMULATOR_HOST,
+# FIREBASE_AUTH_EMULATOR_HOST and FIREBASE_STORAGE_EMULATOR_HOST for the npm
+# tests, runs chromedriver on 4444+n and builds the app with
+# --dart-define=EMULATOR_PORT_OFFSET=n.
 
 set -uo pipefail
 
@@ -47,6 +63,40 @@ case "$(uname -s)" in
 esac
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
+
+LANE=${LANE:-0}
+[[ "$LANE" =~ ^[0-9]$ ]] || { echo "LANE must be a digit from 0 to 9, not '$LANE'" >&2; exit 1; }
+FIRESTORE_PORT=$((8080 + LANE))
+CHROMEDRIVER_PORT=$((4444 + LANE))
+EMULATOR_CONFIG="" # lane 0: firebase.json, the firebase-tools default
+LANE_DART_DEFINES=""
+if [ "$LANE" != 0 ]; then
+  EMULATOR_CONFIG=firebase.lane$LANE.json
+  LANE_DART_DEFINES="--dart-define=EMULATOR_PORT_OFFSET=$LANE"
+  export FIRESTORE_EMULATOR_HOST=127.0.0.1:$FIRESTORE_PORT
+  export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:$((9099 + LANE))
+  export FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:$((9199 + LANE))
+fi
+
+# firebase.lane<n>.json: firebase.json with every Emulator port shifted by n,
+# the hub, logging, eventarc, tasks and Firestore websocket ports pinned (their
+# defaults would collide with lane 0), and no Emulator UI. It sits next to
+# firebase.json, so the functions source and the rules paths still resolve.
+write_lane_config() {
+  [ "$LANE" != 0 ] || return 0
+  jq --argjson n "$LANE" '
+    .emulators |= (
+      with_entries(if (.value | type) == "object" and (.value.port | type) == "number"
+                   then .value.port += $n else . end)
+      | .ui = { enabled: false }
+      | .hub = { port: (4400 + $n) }
+      | .logging = { port: (4500 + $n) }
+      | .eventarc = { port: (9299 + $n) }
+      | .tasks = { port: (9499 + $n) }
+      | .firestore.websocketPort = (9150 + $n)
+    )' firebase.json >"$EMULATOR_CONFIG.tmp" && mv "$EMULATOR_CONFIG.tmp" "$EMULATOR_CONFIG"
+}
+write_lane_config || { echo "cannot write $EMULATOR_CONFIG" >&2; exit 1; }
 
 RESULTS=()
 FAILED=0
@@ -76,12 +126,13 @@ step() {
 firebase_tools() { npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" "$@"; }
 
 # Runs a command against the Emulator: reuses one that already answers on the
-# Firestore port (run_epic.sh --batch keeps one running), else starts one.
+# Firestore port of this lane (run_epic.sh --batch keeps one running), else
+# starts one.
 with_emulator() {
-  if curl -s -o /dev/null http://127.0.0.1:8080; then
+  if curl -s -o /dev/null "http://127.0.0.1:$FIRESTORE_PORT"; then
     bash -c "$1"
   else
-    firebase_tools emulators:exec --project demo-ourmoney "$1"
+    firebase_tools emulators:exec ${EMULATOR_CONFIG:+--config "$EMULATOR_CONFIG"} --project demo-ourmoney "$1"
   fi
 }
 
@@ -133,10 +184,10 @@ EMULATOR_TESTS_TIMEOUT=${EMULATOR_TESTS_TIMEOUT:-25m}
 emulator_tests() {
   local rc
   npm ci --prefix test/rules --silent || return
-  timeout --kill-after=30s "$EMULATOR_TESTS_TIMEOUT" \
-    bash -c "$(declare -f with_emulator firebase_tools); FIREBASE_TOOLS_VERSION=$FIREBASE_TOOLS_VERSION; with_emulator 'npm --prefix functions test && npm --prefix test/rules test'"
+  run_with_timeout "$EMULATOR_TESTS_TIMEOUT" \
+    bash -c "$(declare -f with_emulator firebase_tools); FIREBASE_TOOLS_VERSION=$FIREBASE_TOOLS_VERSION; FIRESTORE_PORT=$FIRESTORE_PORT; EMULATOR_CONFIG=$EMULATOR_CONFIG; with_emulator 'npm --prefix functions test && npm --prefix test/rules test'"
   rc=$?
-  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+  if [ "$rc" -eq 124 ]; then
     echo "TIMEOUT: Functions and Rules tests ran longer than $EMULATOR_TESTS_TIMEOUT"
     kill_test_runners
     return 124
@@ -144,9 +195,66 @@ emulator_tests() {
   return "$rc"
 }
 
-# Native node.exe test runners do not always die with their bash parent on
-# Windows; stop the leftovers of `node --test` so the next try starts clean.
+# Runs "$@" for at most $1 (90, 90s, 25m or 1h, as `timeout` takes it) and
+# returns 124 when the time runs out, after killing the command's whole
+# process tree (kill_tree). Native node.exe test runners do not die with
+# their bash parent on Windows; the tree kill reaches them while their parent
+# links still hold, and touches nothing outside this command, such as the
+# test runners of another lane.
+run_with_timeout() {
+  local limit=$1 secs pid waited=0
+  shift
+  case "$limit" in
+    *h) secs=$((${limit%h} * 3600)) ;;
+    *m) secs=$((${limit%m} * 60)) ;;
+    *s) secs=${limit%s} ;;
+    *) secs=$limit ;;
+  esac
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$secs" ]; then
+      kill_tree "$pid"
+      wait "$pid" 2>/dev/null
+      return 124
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  wait "$pid"
+}
+
+# Kills a process and everything it started: by its Windows PID under Git
+# Bash (taskkill /T), else child by child.
+kill_tree() {
+  local child
+  if [ -f "/proc/$1/winpid" ]; then
+    taskkill //T //F //PID "$(cat "/proc/$1/winpid")" >/dev/null 2>&1 || true
+  else
+    for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  fi
+  kill -9 "$1" 2>/dev/null || true
+}
+
+# True when the Firestore Emulator of another lane (1 to 9) answers.
+other_lane_active() {
+  local n
+  for n in 1 2 3 4 5 6 7 8 9; do
+    [ "$n" = "$LANE" ] && continue
+    curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$((8080 + n))" && return 0
+  done
+  return 1
+}
+
+# A last sweep for leftovers of `node --test` that escaped the tree kill, so
+# the next try starts clean. It matches every such process on the machine,
+# so it runs only in lane 0 and only while no other lane runs.
 kill_test_runners() {
+  [ "$LANE" = 0 ] || return 0
+  if other_lane_active; then
+    log "another lane is running: no machine-wide sweep of node --test processes"
+    return 0
+  fi
   case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
       powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match '--test' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
@@ -158,11 +266,11 @@ kill_test_runners() {
 e2e_web() {
   local driver_pid rc
   rm -rf build/e2e_screenshots build/e2e
-  chromedriver --port=4444 >"$OUT/chromedriver.log" 2>&1 &
+  chromedriver --port="$CHROMEDRIVER_PORT" >"$OUT/chromedriver.log" 2>&1 &
   driver_pid=$!
   sleep 2
   with_emulator \
-    "flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev"
+    "flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev${LANE_DART_DEFINES:+ --driver-port=$CHROMEDRIVER_PORT $LANE_DART_DEFINES}"
   rc=$?
   kill "$driver_pid" 2>/dev/null || true
   dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif || true
@@ -272,6 +380,57 @@ backend_changed() {
   printf '%s\n' "$files" | grep -q -E '^(functions/|test/rules/|firestore\.rules$|storage\.rules$|firestore\.indexes\.json$|firebase\.json$)'
 }
 
+# The files changed since QUICK_BASE, committed or not (untracked included).
+changed_since_base() {
+  { git diff --name-only "$QUICK_BASE" HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u
+}
+
+# True when the ARB files differ from QUICK_BASE (committed or not) only by
+# new keys: every removed line comes back unchanged, but for the comma that
+# a new key after it adds.
+arb_additions_only() {
+  local diff removed added
+  diff=$(git diff "$QUICK_BASE" -- 'lib/l10n/*.arb' 2>/dev/null) || return 1
+  removed=$(printf '%s\n' "$diff" | grep '^-' | grep -v '^---' | sed -e 's/^-//' -e 's/,[[:space:]]*$//' | sort -u)
+  [ -n "$removed" ] || return 0
+  added=$(printf '%s\n' "$diff" | grep '^+' | grep -v '^+++' | sed -e 's/^+//' -e 's/,[[:space:]]*$//' | sort -u)
+  [ -z "$(comm -23 <(printf '%s\n' "$removed") <(printf '%s\n' "$added"))" ]
+}
+
+# Runs the test files listed in $1 in as few `flutter test` calls as the
+# Windows command line allows.
+run_listed_tests() { tr '\n' '\0' <"$1" | xargs -0 -s 6000 flutter test; }
+
+# The flutter test step of `quick`: only the tests related to the changes
+# since QUICK_BASE (tool/select_tests.dart picks them), or all of them with
+# QUICK_FULL=1, without a valid QUICK_BASE, or when a shared file changed
+# (ARB files count as shared unless they only gained keys).
+quick_flutter_tests() {
+  local name="Unit, widget and golden tests" list=$OUT/selected-tests.txt reason="" count arb=()
+  if [ "${QUICK_FULL:-0}" = 1 ]; then
+    reason="QUICK_FULL=1"
+  elif [ -z "${QUICK_BASE:-}" ] || ! git rev-parse -q --verify "$QUICK_BASE^{commit}" >/dev/null; then
+    reason="no valid QUICK_BASE"
+  elif ! { arb_additions_only && arb=(--arb-additions-only); changed_since_base | dart run tool/select_tests.dart "${arb[@]}" >"$list" 2>"$OUT/select-tests.log"; }; then
+    reason="the test selection failed, see $OUT/select-tests.log"
+  elif head -1 "$list" | grep -q '^full: '; then
+    reason=$(head -1 "$list" | cut -c7-)
+  fi
+  if [ -n "$reason" ]; then
+    log "$name: every test ($reason)"
+    step "$name" flutter test
+    return 0
+  fi
+  count=$(grep -c . "$list")
+  if [ "$count" -eq 0 ]; then
+    log "$name: no test file is related to the changes since ${QUICK_BASE:0:8}"
+    RESULTS+=("| $name | ⏭️ no related tests | 0s |")
+    return 0
+  fi
+  log "$name: $count test file(s) related to the changes since ${QUICK_BASE:0:8} (list: $list)"
+  step "$name" run_listed_tests "$list"
+}
+
 quick() {
   log "quick checks on $(git branch --show-current) at $(git rev-parse --short HEAD)"
   flutter pub get >"$OUT/pub-get.log" 2>&1 && dart run build_runner build >"$OUT/build-runner.log" 2>&1 ||
@@ -279,7 +438,7 @@ quick() {
   step "Format" format_check
   step "Analyze" flutter analyze
   step "SDK imports (AD-1)" dart run tool/check_imports.dart
-  step "Unit, widget and golden tests" flutter test
+  quick_flutter_tests
   browser_tests
   if backend_changed; then
     step "Functions lint and build" functions_checks
@@ -295,8 +454,16 @@ quick() {
   return "$FAILED"
 }
 
+# True on branch main, or on a detached HEAD at origin/main (a second lane's
+# worktree cannot check out main while the first one has it).
+on_main() {
+  [ "$(git branch --show-current)" = main ] && return 0
+  [ -z "$(git branch --show-current)" ] &&
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse -q --verify origin/main)" ]
+}
+
 deploy_dev() {
-  [ "$(git branch --show-current)" = main ] || { log "deploy-dev runs on main only"; exit 1; }
+  on_main || { log "deploy-dev runs on main (or a detached HEAD at origin/main) only"; exit 1; }
   [ -z "$(git status --porcelain)" ] || { log "working tree is not clean"; exit 1; }
   local site_key sentry_dsn
   site_key=$(gh variable get RECAPTCHA_SITE_KEY_DEV 2>/dev/null || true)
@@ -313,7 +480,7 @@ deploy_dev() {
 }
 
 deploy_firebase_dev() {
-  [ "$(git branch --show-current)" = main ] || { log "deploy-firebase-dev runs on main only"; exit 1; }
+  on_main || { log "deploy-firebase-dev runs on main (or a detached HEAD at origin/main) only"; exit 1; }
   [ -z "$(git status --porcelain)" ] || { log "working tree is not clean"; exit 1; }
   log "deploying Rules, indexes and Functions of $(git rev-parse --short HEAD) to dev"
   step "Functions build" bash -c "npm ci --prefix functions --silent && npm --prefix functions run build"
@@ -328,5 +495,6 @@ case "${1:-}" in
   quick) quick ;;
   deploy-dev) deploy_dev ;;
   deploy-firebase-dev) deploy_firebase_dev ;;
+  lane-config) [ "$LANE" != 0 ] && log "wrote $EMULATOR_CONFIG" || log "lane 0 uses firebase.json" ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 1 ;;
 esac
