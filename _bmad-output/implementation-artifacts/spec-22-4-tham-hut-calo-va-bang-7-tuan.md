@@ -8,7 +8,14 @@ review_loop_iteration: 0
 followup_review_recommended: false
 context: []
 warnings: []
-deferred: []
+deferred:
+  - summary: >-
+      Bảng rộng (medium trở lên) chưa có Semantics theo hàng.
+    evidence: |-
+      Ô là SizedBox riêng; thẻ compact có nhãn đọc, bảng rộng thì không.
+    location: >-
+      lib/presentation/nutrition/nutrition_week_table_card.dart
+    severity: low
 ---
 
 <intent-contract>
@@ -69,18 +76,18 @@ deferred: []
 ### 2026-12-15 — Review pass
 - verdicts: 4 layers, ~27 findings (grouped duplicates) — high 0, medium 3, low 7, false 2, maybe-false 0
 - findings:
-  -   tuần của intake-card đổi nghĩa khi xem ngày khác hôm nay — chủ ý (cùng hàng weekTable); thêm hai test ngày quá khứ và tương lai, đổi tên test cũ
-  -   luỹ kế đạt của thẻ Thâm hụt cộng cả tuần sau kế hoạch — giới hạn ở số tuần kế hoạch, có test
-  -   trang và tuần đang mở giữ lại khi đổi người — thẻ có key theo người
-  -   bước integration_test ghi chú sai và thiếu kiểm tuần 1 — sửa chú thích, thêm kiểm
-  -   personIntake duyệt cả kế hoạch — vài chục tra cứu map, không đáng thêm tham số
-  -   protein TB chia 7 — đúng spec (tổng / 7)
-  -   cột âm không vẽ, 'Ước đã giảm' âm — số thật, hiếm; thêm nhánh không đáng
-  -   bảng rộng chưa có Semantics theo hàng — cần thiết kế lại ô
-  -   chuỗi nối trong code, chính tả Luỹ kế, kiểu == tay — theo spec/quy ước hiện có
-  -   planDays không chia hết 7 — days = planWeeks × 7 luôn chia hết
-  -   enough làm tròn lệch missing — chữ 'Thiếu N' cũng làm tròn cùng cách
-  -   thiếu unit test provider riêng, tích hợp mỏng, chart-frame — provider chạy qua widget test; integration chỉ analyze theo batch
+  - `[medium]` `patch` tuần của intake-card đổi nghĩa khi xem ngày khác hôm nay — chủ ý (cùng hàng weekTable); thêm hai test ngày quá khứ và tương lai, đổi tên test cũ
+  - `[medium]` `patch` luỹ kế đạt của thẻ Thâm hụt cộng cả tuần sau kế hoạch — giới hạn ở số tuần kế hoạch, có test
+  - `[medium]` `patch` trang và tuần đang mở giữ lại khi đổi người — thẻ có key theo người
+  - `[low]` `patch` bước integration_test ghi chú sai và thiếu kiểm tuần 1 — sửa chú thích, thêm kiểm
+  - `[low]` `reject` personIntake duyệt cả kế hoạch — vài chục tra cứu map, không đáng thêm tham số
+  - `[low]` `reject` protein TB chia 7 — đúng spec (tổng / 7)
+  - `[low]` `reject` cột âm không vẽ, 'Ước đã giảm' âm — số thật, hiếm; thêm nhánh không đáng
+  - `[low]` `defer` bảng rộng chưa có Semantics theo hàng — cần thiết kế lại ô
+  - `[low]` `reject` chuỗi nối trong code, chính tả Luỹ kế, kiểu == tay — theo spec/quy ước hiện có
+  - `[false]` `reject` planDays không chia hết 7 — days = planWeeks × 7 luôn chia hết
+  - `[false]` `reject` enough làm tròn lệch missing — chữ 'Thiếu N' cũng làm tròn cùng cách
+  - `[low]` `reject` thiếu unit test provider riêng, tích hợp mỏng, chart-frame — provider chạy qua widget test; integration chỉ analyze theo batch
 
 ## Design Notes
 
@@ -97,4 +104,12 @@ deferred: []
 
 ## Auto Run Result
 
-Status: in-progress
+Status: done
+
+Đã làm: `weekTable`/`deficitToDate` thuần; provider `weekTableOf`, `deficitOf`; thẻ Thâm hụt (cột đạt/cần theo tuần, Xem dạng bảng) và Bảng 7 tuần (thẻ gập trên compact, bảng ghim cột trên medium+, ‹ ›, hàng Cả kế hoạch); dòng tuần của intake-card dùng `weekTable`; chuỗi ARB; test unit/widget; golden Windows; bước `_mealsDeficit` (chỉ analyze).
+
+Review: 4 patch đã áp dụng, 1 defer (Semantics bảng rộng), còn lại reject (xem Review Triage Log). Follow-up review: không cần.
+
+Kiểm chứng: test/domain/nutrition và test/presentation/nutrition (560 test) pass, flutter analyze sạch, format, check_imports OK. Automation test: deferred to epic QA.
+
+Rủi ro còn lại: chưa có golden Linux (epic QA làm); số kcal ở dòng tuần của Hôm nay nay tính tới hôm nay chứ không tới ngày đang xem.
