@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/data/memory/memory_ads_state_store.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/ads/ads_state_store.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -21,6 +24,7 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
@@ -158,6 +162,7 @@ Future<void> _pump(
   LedgerBackend? ledger,
   ConnectivityService? connectivity,
   SyncIssuesRepository? syncIssues,
+  List<Override> overrides = const [],
 }) => pumpAuthApp(
   tester,
   auth: ports.auth,
@@ -171,6 +176,7 @@ Future<void> _pump(
   ledger: ledger,
   connectivity: connectivity,
   location: '/household/settings',
+  overrides: overrides,
   size: size,
   locale: locale,
   textScale: textScale,
@@ -283,6 +289,23 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
       expect(pathOf(tester), '/sign-in');
       expect(_phase(tester), SignOutPhase.idle);
+    });
+
+    testWidgets('empties the ads state of this device', (tester) async {
+      final ports = _Ports();
+      final ads = MemoryAdsStateStore()
+        ..states['u1'] = const AdsState(saveCount: 3);
+      await _pump(
+        tester,
+        ports,
+        overrides: [adsStateStoreProvider.overrideWithValue(ads)],
+      );
+      await _openFromSettings(tester, vi);
+      await tester.tap(_button(vi.signOutAction));
+      await tester.pumpAndSettle();
+
+      expect(ports.log, _fullSignOut);
+      expect(ads.states, isEmpty);
     });
 
     testWidgets('on a wide window, the account menu at the foot of the '

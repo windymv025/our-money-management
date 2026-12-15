@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/ads/ads_config.dart';
 import 'package:our_money/domain/announcements/announcement.dart';
 
 /// Settings the app reads from Remote Config (FR-36, AD-14, Story 1.10): the
@@ -42,10 +43,6 @@ abstract final class FeatureFlagKeys {
   /// Whether ads are shown.
   static const String adsEnabled = 'ads_enabled';
 
-  /// Minutes between two interstitial ads, at least.
-  static const String adInterstitialMinIntervalMinutes =
-      'ad_interstitial_min_interval_minutes';
-
   /// The key of [limit] for [plan], `plan_<plan>_<limit>`.
   static String planLimit(Plan plan, PlanLimit limit) =>
       'plan_${plan.key}_${limit.key}';
@@ -67,7 +64,22 @@ const Map<String, Object> featureFlagDefaults = {
   'backend_provider': 'firestore',
   'ai_assistant_enabled': false,
   'ads_enabled': false,
-  'ad_interstitial_min_interval_minutes': 10,
+  'ads_rewarded_enabled': false,
+  'ads_home_native_enabled': true,
+  'ads_book_native_enabled': true,
+  'ads_banner_enabled': true,
+  'ads_interstitial_enabled': true,
+  'ads_book_native_every_days': 8,
+  'ads_book_native_max_per_period': 3,
+  'ads_native_dismiss_hours': 24,
+  'ads_banner_screens': 'reports,accounts,book_periods',
+  'ads_interstitial_min_saves': 4,
+  'ads_interstitial_min_interval_minutes': 10,
+  'ads_interstitial_max_per_day': 4,
+  'ads_interstitial_grace_days': 3,
+  'ads_interstitial_snackbar_ms': 800,
+  'ads_rewarded_ai_uses': 5,
+  'ads_rewarded_max_per_day': 3,
   'plan_free_max_members': 3,
   'plan_free_max_shared_funds': -1,
   'plan_free_photo_storage_mb': -1,
@@ -282,7 +294,7 @@ final class FeatureFlagValues {
     required this.householdBackendProviders,
     required this.aiAssistantEnabled,
     required this.adsEnabled,
-    required this.adInterstitialMinIntervalMinutes,
+    required this.adsValues,
     required this.planLimits,
     required this.announcementValues,
     required this.invalidKeys,
@@ -302,9 +314,7 @@ final class FeatureFlagValues {
       householdBackendProviders: householdProviders,
       aiAssistantEnabled: reader.boolean(FeatureFlagKeys.aiAssistantEnabled),
       adsEnabled: reader.boolean(FeatureFlagKeys.adsEnabled),
-      adInterstitialMinIntervalMinutes: reader.count(
-        FeatureFlagKeys.adInterstitialMinIntervalMinutes,
-      ),
+      adsValues: {for (final key in AdsKeys.all) key: reader.rawText(key)},
       planLimits: {
         for (final plan in Plan.values)
           plan: PlanLimits(
@@ -340,8 +350,9 @@ final class FeatureFlagValues {
   /// Whether ads are shown (not used before P3).
   final bool adsEnabled;
 
-  /// Minutes between two interstitial ads, at least (not used before P3).
-  final int adInterstitialMinIntervalMinutes;
+  /// The raw values of the ads keys ([AdsKeys.all]), as text: `parseAdsConfig`
+  /// reads and checks them (Story 17.1).
+  final Map<String, String> adsValues;
 
   /// The limits of each plan (not applied before P3).
   final Map<Plan, PlanLimits> planLimits;
@@ -369,8 +380,7 @@ final class FeatureFlagValues {
       _mapEquals(other.householdBackendProviders, householdBackendProviders) &&
       other.aiAssistantEnabled == aiAssistantEnabled &&
       other.adsEnabled == adsEnabled &&
-      other.adInterstitialMinIntervalMinutes ==
-          adInterstitialMinIntervalMinutes &&
+      _mapEquals(other.adsValues, adsValues) &&
       _mapEquals(other.planLimits, planLimits) &&
       _mapEquals(other.announcementValues, announcementValues) &&
       other.invalidKeys.length == invalidKeys.length &&
@@ -383,7 +393,7 @@ final class FeatureFlagValues {
     Object.hashAllUnordered(householdBackendProviders.entries.map(_entryHash)),
     aiAssistantEnabled,
     adsEnabled,
-    adInterstitialMinIntervalMinutes,
+    Object.hashAllUnordered(adsValues.entries.map(_entryHash)),
     Object.hashAllUnordered(planLimits.entries.map(_entryHash)),
     Object.hashAllUnordered(announcementValues.entries.map(_entryHash)),
     Object.hashAllUnordered(invalidKeys),
@@ -438,6 +448,10 @@ class _RawReader {
   /// A text value: the trimmed value, or the default when missing. Never
   /// invalid; the announcement reader checks what it needs.
   String text(String key) => _value(key) ?? featureFlagDefaults[key]! as String;
+
+  /// The trimmed value of [key] as text, or its default written as text; for
+  /// keys that another parser checks.
+  String rawText(String key) => _value(key) ?? '${featureFlagDefaults[key]}';
 
   bool boolean(String key) {
     final value = _value(key)?.toLowerCase();

@@ -216,6 +216,24 @@ const alsoBad = OutlinedButton.icon(onPressed: null, label: Text('a'));
     expect(out.toString(), contains('never an OutlinedButton'));
   });
 
+  test('allows google_mobile_ads only in services/impl/ads/', () {
+    const adsImport = 'package:google_mobile_ads/google_mobile_ads.dart';
+    const import = "import '$adsImport';";
+    writeFile('lib/services/impl/ads/admob_ads_service.dart', import);
+    writeFile('lib/services/impl/other/a.dart', import);
+    writeFile('lib/data/b.dart', import);
+    writeFile('lib/presentation/ads/c.dart', import);
+    final out = StringBuffer();
+
+    expect(findViolations(root).map((v) => '${v.path}:${v.package}'), [
+      'lib/data/b.dart:google_mobile_ads',
+      'lib/presentation/ads/c.dart:google_mobile_ads',
+      'lib/services/impl/other/a.dart:google_mobile_ads',
+    ]);
+    expect(runCheck(root, out), isNot(0));
+    expect(out.toString(), contains('lib/services/impl/ads/'));
+  });
+
   test('the real project passes', () {
     expect(findViolations(Directory.current), isEmpty);
   });

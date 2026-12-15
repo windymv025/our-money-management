@@ -20,6 +20,13 @@ if (hasReleaseKey) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
+// AdMob App ID (not secret). dev always uses Google's test App ID. prod uses
+// the real one from the Gradle property admobAppIdProd; until the AdMob
+// account exists it is Google's test App ID too, because the ad SDK stops the
+// app at start without a valid one (docs/ads.md).
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobProdAppId = (project.findProperty("admobAppIdProd") as String?) ?: admobTestAppId
+
 android {
     namespace = "com.ourmoney.app"
     // flutter_local_notifications 23 and androidx.core 1.19 need API 37.
@@ -50,10 +57,12 @@ android {
         create("dev") {
             dimension = "environment"
             applicationIdSuffix = ".dev"
+            manifestPlaceholders["admobAppId"] = admobTestAppId
             resValue("string", "app_name", "OurMoney Dev")
         }
         create("prod") {
             dimension = "environment"
+            manifestPlaceholders["admobAppId"] = admobProdAppId
             resValue("string", "app_name", "OurMoney")
         }
     }

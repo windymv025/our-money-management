@@ -1414,8 +1414,11 @@ decisions: AD-12, AD-14, AD-18.
     either one provider name for every household or JSON
     `{"default": "firestore", "households": {"<household_id>": "firestore"}}`.
     Only `firestore` exists.
-  - `ai_assistant_enabled`, `ads_enabled` BOOLEAN [`false`],
-    `ad_interstitial_min_interval_minutes` NUMBER [`10`].
+  - `ai_assistant_enabled` BOOLEAN [`false`].
+  - `ads_*` (Epic 17, defaults and ranges in `docs/ads.md`): `ads_enabled`
+    and `ads_rewarded_enabled` BOOLEAN [`false`], the other switches
+    [`true`], numbers, and `ads_banner_screens` STRING. Never turn
+    `ads_enabled` on in `prod` before the checklist in `docs/ads.md`.
   - `plan_<plan>_<limit>` NUMBER, plans `free`, `premium`, `ai_ultra_plus`,
     limits `max_members`, `max_shared_funds`, `photo_storage_mb`,
     `ai_turns_per_day`; `-1` is no limit. Defaults: `free` 3 / -1 / -1 / 5,

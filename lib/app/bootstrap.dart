@@ -10,6 +10,7 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_ads_state_store.dart';
 import 'package:our_money/data/device/shared_preferences_announcement_stores.dart';
 import 'package:our_money/data/device/shared_preferences_app_lock_repository.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
@@ -48,6 +49,7 @@ import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
+import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
     show nutritionSeenStoreProvider;
@@ -61,6 +63,7 @@ import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/impl/ads/create_ads_service.dart';
 import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/biometric/biometric_authenticator.dart';
 import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
@@ -437,6 +440,12 @@ void bootstrap(
             ),
             announcementPreferenceStoreProvider.overrideWithValue(
               SharedPreferencesAnnouncementPreferenceStore(),
+            ),
+            adsServiceProvider.overrideWithValue(
+              createAdsService(useTestUnits: flavor == Flavor.dev),
+            ),
+            adsStateStoreProvider.overrideWithValue(
+              SharedPreferencesAdsStateStore(),
             ),
             deviceIdStoreProvider.overrideWithValue(
               SharedPreferencesDeviceIdStore(),

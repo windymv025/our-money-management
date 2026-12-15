@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/ads/ads_config.dart';
 import 'package:our_money/domain/announcements/announcement.dart';
 import 'package:our_money/services/feature_flags.dart';
 
@@ -10,8 +11,8 @@ Map<String, String> _rawDefaults() => {
 
 void main() {
   group('featureFlagDefaults', () {
-    test('has the 28 keys, in snake_case', () {
-      expect(featureFlagDefaults, hasLength(28));
+    test('has the 43 keys, in snake_case', () {
+      expect(featureFlagDefaults, hasLength(43));
       for (final key in featureFlagDefaults.keys) {
         expect(key, matches(RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')));
       }
@@ -21,8 +22,7 @@ void main() {
           FeatureFlagKeys.minAppVersion,
           FeatureFlagKeys.backendProvider,
           FeatureFlagKeys.aiAssistantEnabled,
-          FeatureFlagKeys.adsEnabled,
-          FeatureFlagKeys.adInterstitialMinIntervalMinutes,
+          ...AdsKeys.all,
           for (final plan in Plan.values)
             for (final limit in PlanLimit.values)
               FeatureFlagKeys.planLimit(plan, limit),
@@ -71,10 +71,15 @@ void main() {
       expect(values.backendProviderFor('h1'), BackendProvider.firestore);
     });
 
-    test('switches off, ads every 10 minutes at most', () {
+    test('switches off, ads off, ads values are the raw defaults', () {
       expect(values.aiAssistantEnabled, isFalse);
       expect(values.adsEnabled, isFalse);
-      expect(values.adInterstitialMinIntervalMinutes, 10);
+      expect(values.adsValues.keys, AdsKeys.all);
+      expect(values.adsValues['ads_interstitial_min_interval_minutes'], '10');
+      expect(
+        values.adsValues['ads_banner_screens'],
+        'reports,accounts,book_periods',
+      );
     });
 
     test('plan limits of PRD §5 (null is no limit)', () {
@@ -108,7 +113,7 @@ void main() {
         'backend_provider': 'firestore',
         'ai_assistant_enabled': 'true',
         'ads_enabled': 'TRUE',
-        'ad_interstitial_min_interval_minutes': '0',
+        'ads_interstitial_min_interval_minutes': '20',
         'plan_free_max_members': '4',
         'plan_free_max_shared_funds': '2',
         'plan_free_photo_storage_mb': '100',
@@ -127,7 +132,7 @@ void main() {
       expect(values.minAppVersion, const AppVersion(1, 2, 3));
       expect(values.aiAssistantEnabled, isTrue);
       expect(values.adsEnabled, isTrue);
-      expect(values.adInterstitialMinIntervalMinutes, 0);
+      expect(values.adsValues['ads_interstitial_min_interval_minutes'], '20');
       expect(
         values.limitsOf(Plan.free),
         const PlanLimits(maxMembers: 4, maxSharedFunds: 2, photoStorageMb: 100),
@@ -179,7 +184,6 @@ void main() {
         'plan_free_max_members': 'x',
         'ads_enabled': 'yes',
         'ai_assistant_enabled': 'true',
-        'ad_interstitial_min_interval_minutes': '-5',
         'plan_premium_ai_turns_per_day': '1.5',
         'plan_ai_ultra_plus_max_members': '-2',
         'plan_free_ai_turns_per_day': '7',
@@ -188,7 +192,6 @@ void main() {
       expect(values.minAppVersion, const AppVersion(0));
       expect(values.limitsOf(Plan.free).maxMembers, 3);
       expect(values.adsEnabled, isFalse);
-      expect(values.adInterstitialMinIntervalMinutes, 10);
       expect(values.limitsOf(Plan.premium).aiTurnsPerDay, 50);
       expect(values.limitsOf(Plan.aiUltraPlus).maxMembers, isNull);
       expect(values.aiAssistantEnabled, isTrue);
@@ -197,7 +200,6 @@ void main() {
         'min_app_version',
         'plan_free_max_members',
         'ads_enabled',
-        'ad_interstitial_min_interval_minutes',
         'plan_premium_ai_turns_per_day',
         'plan_ai_ultra_plus_max_members',
       });

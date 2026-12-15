@@ -145,6 +145,12 @@
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
+        <!-- AdMob App ID of the flavor (Story 17.1): dev is Google's test App
+             ID; see build.gradle.kts. The SDK starts only when the ads gate
+             first allows ads (lazy), never at app start. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
