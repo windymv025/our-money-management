@@ -84,6 +84,7 @@ String _cell(Map<String, Object?> row, String column) {
 int? _intCell(Map<String, Object?> row, String column) {
   final value = row[column];
   if (value is int) return value;
+  // no-double-check: a whole number a backup stores as a real, not money.
   if (value is double && value == value.truncateToDouble()) {
     return value.toInt();
   }
