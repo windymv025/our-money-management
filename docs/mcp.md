@@ -10,9 +10,19 @@ The AI sees what the member sees in the app, and no more:
 - `list_categories`: the categories that are not hidden, two levels (`parent_id` is `null` for a top-level one), with IDs.
 - `list_transactions(from, to, cursor, filter)`: transactions of the shared book and of the member's own private zone, by `occurred_on` (`YYYY-MM-DD`). At most 366 days per call and 500 rows per page; pass `next_cursor` back as `cursor` for the next page. `filter` takes `kind` (`income`, `expense`, `transfer`), `account_id` and `category_id`. Amounts are integers in the currency's minor unit, with the ISO 4217 code. A transfer to another member's private fund shows as "Quỹ riêng của <name>"; nothing of their private zone is read.
 
+## Meals tools (Ăn uống, Story 23.1)
+
+Three more read tools, for every role, listed only while the owner has turned on Ăn uống (`settings/nutrition.enabled`) and "Cho AI đọc và đề xuất thực đơn" (`settings/nutrition.ai_enabled`, S70, which also needs AI connections on). With either switch off they are not listed and a call is an error. They use the existing scope `ledger:read`; the household's meal data is shared by all members, so nothing here depends on the member's private zone.
+
+- `list_foods`: the foods that are not deleted: ID, name, short name, unit, grams per unit, kcal, protein, carb and fat per 100 g, group, favorite, and how it is bought (`cook` or `ready_made`).
+- `list_meal_profiles`: the profiles that are not deleted: ID, display name, the typed fields and `targets` worked out by `functions/src/nutrition/energy_plan.ts` (minimum kcal, TDEE, daily and weekly kcal target, protein, fat and carb grams, expected date, assessment). `targets` is `null` for a profile that lacks a field the formulas need.
+- `list_meal_plan(profile_id?, from, to)`: the plan items by `occurred_on`, at most 31 days and 2000 items per call, with `status`, `unplanned`, and `kcal` and `protein_g` already worked out. Items of a deleted profile are left out; an item of a deleted food stays.
+
+The TypeScript formulas are checked against `test/fixtures/nutrition/energy_plan_vectors.json`, the same vectors as the Dart ones. A call logs the tool, the row count and the result only, never a food, a name or a number.
+
 ## What the AI can propose
 
-Three more tools, listed only for an owner or an editor who may record (a viewer or a temporarily locked editor sees just the three read tools):
+Three more tools, listed only for an owner or an editor who may record (a viewer or a temporarily locked editor sees just the read tools):
 
 - `propose_transaction(kind, amount, account_id, to_account_id?, category_id?, occurred_on, time?, note?)`: a new income, expense or transfer. IDs come from `list_accounts` and `list_categories`. The server checks that the accounts are yours and not hidden, that the amount is a non-zero integer, that the category is of the right kind, and that a transfer has two different accounts of one currency and no category. The currency is the account's.
 - `propose_edit(target_id, changes)`: changes to a transaction you may edit in the app (`target_id` from `list_transactions`); only the fields in `changes` change, and `category_id: null` takes the category off.

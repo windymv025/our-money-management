@@ -12,6 +12,7 @@ import { hasPermission } from '../command/household_access.ts';
 import type { McpContext } from './auth.ts';
 import { mcpLog } from './log.ts';
 import { proposeDelete, proposeEdit, proposeTransaction, UNSUPPORTED_FIELDS } from './propose_tools.ts';
+import { listFoods, listMealPlan, listMealProfiles, nutritionAiEnabled } from '../nutrition/nutrition_tools.ts';
 import { listAccounts, listCategories, listTransactions, McpToolInputError } from './read_tools.ts';
 
 /** Name and version the server reports to a client. */
@@ -63,7 +64,7 @@ async function logged(
 }
 
 /** The server for one request of [ctx]. */
-export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
+export async function createMcpServer(db: Firestore, ctx: McpContext): Promise<McpServer> {
   const server = new McpServer(SERVER_INFO);
 
   server.registerTool(
@@ -123,9 +124,66 @@ export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
       }),
   );
 
+  // The Ăn uống tools only exist while the household turned the module and its AI tools on (AD-36).
+  // A failed read leaves them out, so the ledger tools keep working.
+  if (await nutritionAiEnabled(db, ctx).catch(() => false)) registerNutritionTools(server, db, ctx);
+
   if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
 
   return server;
+}
+
+/** The read tools of Ăn uống (Story 23.1): open to every role, like the ledger read tools. */
+function registerNutritionTools(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'list_foods',
+    {
+      description:
+        'Lists the household foods (meals module) that are not deleted: ID, name, short name, unit, grams per unit, ' +
+        'kcal, protein, carb and fat per 100 g, group, favorite and how it is bought (cook or ready_made).',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_foods', async () => {
+        const foods = await listFoods(db, ctx);
+        return { rows: foods.length, payload: { foods } };
+      }),
+  );
+
+  server.registerTool(
+    'list_meal_profiles',
+    {
+      description:
+        'Lists the meal profiles that are not deleted: ID, display name, the typed fields and the computed targets ' +
+        '(minimum kcal, TDEE, daily and weekly kcal target, protein, fat and carb grams, expected date, assessment).',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_meal_profiles', async () => {
+        const profiles = await listMealProfiles(db, ctx);
+        return { rows: profiles.length, payload: { profiles } };
+      }),
+  );
+
+  server.registerTool(
+    'list_meal_plan',
+    {
+      description:
+        'Lists the planned meal items by day (occurred_on, YYYY-MM-DD), at most 31 days and 2000 items per call, ' +
+        'with status, unplanned flag and kcal and protein worked out. Leave profile_id out for every profile.',
+      inputSchema: {
+        profile_id: z.string().optional().describe('ID from list_meal_profiles.'),
+        from: z.string().describe('First day, YYYY-MM-DD.'),
+        to: z.string().describe('Last day, YYYY-MM-DD, at most 31 days from the first.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    (args) =>
+      logged(ctx, 'list_meal_plan', async () => {
+        const plan = await listMealPlan(db, ctx, args);
+        return { rows: plan.items.length, payload: plan };
+      }),
+  );
 }
 
 /** Shapes for the inputs a proposal does not support yet, so they are refused, not dropped. */

@@ -197,4 +197,12 @@ abstract interface class NutritionBackend {
     required bool enabled,
     String? consentId,
   });
+
+  /// Turns the AI tools (MCP, Story 23.1) on or off for the household by
+  /// merging `ai_enabled` into `settings/nutrition`. Only the owner's write is
+  /// accepted. Never throws.
+  Future<Result<void, Failure>> setAiEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+  });
 }

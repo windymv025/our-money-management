@@ -206,6 +206,31 @@ final class FirestoreNutritionBackend implements NutritionBackend {
     }
   }
 
+  @override
+  Future<Result<void, Failure>> setAiEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+  }) async {
+    try {
+      final write = _firestore()
+          .doc(nutritionSettingsPath(scope.householdId))
+          .set(nutritionAiSettingsData(enabled), SetOptions(merge: true));
+      // Offline the write is queued but its future waits for the server.
+      await write.timeout(const Duration(seconds: 5));
+      return const Ok(null);
+    } on TimeoutException {
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      return Err(
+        error.code == 'permission-denied'
+            ? const PermissionDeniedFailure()
+            : const SyncRejectedFailure(),
+      );
+    } on Object {
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
   static final NutritionSettings _off = NutritionSettings(
     editedAt: DateTime.utc(1970),
   );
@@ -249,5 +274,11 @@ Map<String, Object> nutritionSettingsData({
 }) => {
   NutritionSettingsFields.enabled: enabled,
   NutritionSettingsFields.consentId: ?consentId,
+  'server_updated_at': FieldValue.serverTimestamp(),
+};
+
+/// The fields written to `settings/nutrition` (merged) by the AI switch.
+Map<String, Object> nutritionAiSettingsData(bool enabled) => {
+  NutritionSettingsFields.aiEnabled: enabled,
   'server_updated_at': FieldValue.serverTimestamp(),
 };

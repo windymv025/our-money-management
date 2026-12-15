@@ -280,6 +280,21 @@ final class MemoryNutritionBackend implements NutritionBackend {
     return const Ok(null);
   }
 
+  @override
+  Future<Result<void, Failure>> setAiEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+  }) async {
+    final error = failure;
+    if (error != null) return Err(error);
+    _current = _current.copyWith(
+      editedAt: _clock().toUtc(),
+      aiEnabled: enabled,
+    );
+    _settings.add(_current);
+    return const Ok(null);
+  }
+
   Future<bool> _submit(NutritionPlannedBatch batch) {
     if (_online) {
       final taken = server.commit(batch.writes);
