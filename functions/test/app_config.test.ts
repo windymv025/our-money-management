@@ -122,7 +122,9 @@ describe('ensureAppConfig', () => {
 });
 
 describe('init_app_config command line', () => {
-  const emulator = { FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' };
+  // The Emulator of this run (support/emulator.ts sets the variable; a second
+  // automation lane uses other ports).
+  const emulator = { FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080' };
 
   it('accepts only the three projects', () => {
     assert.deepEqual([...ALLOWED_PROJECTS], ['demo-ourmoney', 'ourmoney-dev', 'ourmoney-prod']);
@@ -170,7 +172,7 @@ describe('init_app_config command line', () => {
 
   it('sets up config/app on the Emulator and prints what it did', async () => {
     await requireFirestoreEmulator();
-    const host = process.env.FIRESTORE_EMULATOR_HOST ?? emulator.FIRESTORE_EMULATOR_HOST;
+    const host = emulator.FIRESTORE_EMULATOR_HOST;
 
     const result = runCli(['--project', 'demo-ourmoney'], { FIRESTORE_EMULATOR_HOST: host });
 

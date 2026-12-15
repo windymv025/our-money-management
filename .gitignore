@@ -162,3 +162,6 @@ service-account*.json
 
 # Local secret values for the Functions Emulator (never commit)
 /functions/.secret.local
+
+# Emulator config of a second automation lane (tool/automation/local_ci.sh)
+/firebase.lane*.json

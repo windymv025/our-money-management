@@ -8,19 +8,28 @@ import 'package:our_money/app/flavor.dart';
 /// credentials.
 const String emulatorProjectId = 'demo-ourmoney';
 
-/// Ports of the Emulator Suite, the same as in `firebase.json`.
+/// Shift added to every Emulator port, from
+/// `--dart-define=EMULATOR_PORT_OFFSET=<n>` (default 0).
+///
+/// A second automation lane on the same machine runs its own Emulator Suite
+/// with every port one higher (`tool/automation/run_epic.sh`, `LANE=1`), and
+/// its app builds pass `EMULATOR_PORT_OFFSET=1`. Normal builds never set it.
+const int emulatorPortOffset = int.fromEnvironment('EMULATOR_PORT_OFFSET');
+
+/// Ports of the Emulator Suite, the same as in `firebase.json`, plus
+/// [emulatorPortOffset].
 abstract final class EmulatorPorts {
   /// Auth emulator.
-  static const int auth = 9099;
+  static const int auth = 9099 + emulatorPortOffset;
 
   /// Firestore emulator.
-  static const int firestore = 8080;
+  static const int firestore = 8080 + emulatorPortOffset;
 
   /// Functions emulator.
-  static const int functions = 5001;
+  static const int functions = 5001 + emulatorPortOffset;
 
   /// Storage emulator.
-  static const int storage = 9199;
+  static const int storage = 9199 + emulatorPortOffset;
 }
 
 /// Emulator host the Android emulator uses to reach the development machine.
