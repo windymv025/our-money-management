@@ -12486,9 +12486,13 @@ Future<void> _mealsDesktop(
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
   stage('back to the phone size');
+  // As the expanded frame step does: the web semantics tree needs a handle
+  // while the window changes size.
+  final semantics = tester.ensureSemantics();
   tester.view.resetPhysicalSize();
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  semantics.dispose();
 }
 
 /// Story 23.3: S61 shows the banner of a meal plan proposal written as the
