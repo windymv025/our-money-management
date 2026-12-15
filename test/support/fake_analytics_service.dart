@@ -28,4 +28,12 @@ class FakeAnalyticsService implements AnalyticsService {
       parameters: {announcementIdParameter: announcementId},
     ));
   }
+
+  /// The row count of every shared shopping list, in order.
+  final List<int> shoppingShares = [];
+
+  @override
+  Future<void> logShoppingShared({required int rowCount}) async {
+    shoppingShares.add(rowCount);
+  }
 }

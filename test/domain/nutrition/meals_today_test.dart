@@ -86,7 +86,7 @@ void main() {
       expect(result.status, DayStatus.noData);
     });
 
-    test('the week adds the days from its first day to the day shown', () {
+    test('the week adds the days from its first day to today', () {
       final result = intake([
         _item('a', day: CalendarDay(2026, 12, 7), status: ItemStatus.eaten),
         _item('b', day: CalendarDay(2026, 12, 13), status: ItemStatus.eaten),
@@ -106,6 +106,24 @@ void main() {
         _item('e', day: CalendarDay(2026, 12, 15)),
       ], day: CalendarDay(2026, 12, 15));
       expect(result.weekNumber, 2);
+      expect(result.weekKcal, closeTo(600, 1e-9));
+    });
+
+    test('a past day shows the week up to today, not up to that day', () {
+      final result = intake([
+        _item('a', day: CalendarDay(2026, 12, 8), status: ItemStatus.eaten),
+        _item('b', day: CalendarDay(2026, 12, 12), status: ItemStatus.eaten),
+      ], day: CalendarDay(2026, 12, 9));
+      expect(result.isPlan, isFalse);
+      expect(result.weekKcal, closeTo(600, 1e-9));
+    });
+
+    test('a day after today shows the plan of the whole week', () {
+      final result = intake([
+        _item('a', day: CalendarDay(2026, 12, 14)),
+        _item('b', day: CalendarDay(2026, 12, 18)),
+      ], day: CalendarDay(2026, 12, 15));
+      expect(result.isPlan, isTrue);
       expect(result.weekKcal, closeTo(600, 1e-9));
     });
 

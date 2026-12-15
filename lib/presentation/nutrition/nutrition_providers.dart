@@ -22,7 +22,15 @@ import 'package:our_money/domain/nutrition/nutrition_seen_store.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart'
     show nutritionRestoreWindow;
 import 'package:our_money/domain/nutrition/profile_use_cases.dart';
+import 'package:our_money/domain/nutrition/shopping_list.dart';
+import 'package:our_money/domain/nutrition/shopping_range.dart';
+import 'package:our_money/domain/nutrition/shopping_tick.dart';
+import 'package:our_money/domain/nutrition/shopping_tick_use_cases.dart';
+import 'package:our_money/domain/nutrition/shopping_ticks.dart';
+import 'package:our_money/domain/nutrition/week_table.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
+import 'package:our_money/domain/nutrition/weight_rules.dart';
+import 'package:our_money/domain/nutrition/weight_use_cases.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -145,6 +153,66 @@ WeightEntry? latestWeighInOf(Ref ref, String id) => ref.watch(
     return weights == null ? null : latestWeighIn(weights.values, id);
   }),
 );
+
+/// The weigh-ins of the live profile [id], newest first, each against the
+/// plan; empty with no profile or no weigh-in.
+@riverpod
+List<WeightLogRow> weightLogOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  final plan = ref.watch(profilePlanProvider(id));
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  if (profile == null || plan == null || weights == null) return const [];
+  return weightLogRows(weights.values, profile, plan);
+}
+
+/// What the weight chart of the live profile [id] draws, or `null` with no
+/// weigh-in. Computed here, never in `paint`.
+@riverpod
+WeightChartData? weightChartOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  final plan = ref.watch(profilePlanProvider(id));
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  if (profile == null || plan == null || weights == null) return null;
+  return weightChartData(weights.values, profile, plan);
+}
+
+/// The weekly table of the live profile [id]: [weekTablePageSize] weeks from
+/// week [fromWeek], or `null` with no profile. Computed here, never in a
+/// `build` of a widget.
+@riverpod
+WeekTable? weekTableOf(Ref ref, String id, int fromWeek) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  if (profile == null || profile.deletedAt != null) return null;
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  return weekTable(
+    profile: profile,
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    weights: weights?.values ?? const [],
+    fromWeek: fromWeek,
+    today: ref.watch(appTodayProvider),
+  );
+}
+
+/// The deficit of the live profile [id] up to today, or `null` with no
+/// profile or before its start day.
+@riverpod
+DeficitToDate? deficitOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  if (profile == null || profile.deletedAt != null) return null;
+  return deficitToDate(
+    profile: profile,
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    today: ref.watch(appTodayProvider),
+  );
+}
 
 /// The `membership_id` of the signed-in member in the open household.
 @riverpod
@@ -527,6 +595,14 @@ NutritionMealUseCases? nutritionMealUseCases(Ref ref) {
   return NutritionMealUseCases(writer: writer);
 }
 
+/// The weight log use cases, or `null` while there is no writer.
+@riverpod
+NutritionWeightUseCases? nutritionWeightUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  if (writer == null) return null;
+  return NutritionWeightUseCases(writer: writer);
+}
+
 /// One group of the food picker: the favorites first, then each group.
 typedef PickerSection = ({
   String group,
@@ -554,4 +630,135 @@ List<PickerSection> foodPickerSections(Ref ref, String query) {
     for (final section in ref.watch(foodSectionsProvider(foodsQuery)))
       (group: section.group, favorites: false, foods: section.foods),
   ];
+}
+
+/// What the Đi chợ tab asked for: a ready-made range of `preset` from the
+/// day `base` (`null` is today), or, for `MealRangePreset.custom`, the meals
+/// `from` and `to`.
+typedef ShoppingChoice = ({
+  MealRangePreset preset,
+  CalendarDay? base,
+  MealCode? from,
+  MealCode? to,
+});
+
+/// The range the Đi chợ tab shows; forgotten once the tab closes, so the next
+/// visit starts on "Tối nay + Sáng·Trưa·Phụ mai".
+@riverpod
+class ShoppingRangeChoice extends _$ShoppingRangeChoice {
+  @override
+  ShoppingChoice build() => (
+    preset: MealRangePreset.tonightAndTomorrow,
+    base: null,
+    from: null,
+    to: null,
+  );
+
+  /// Shows the ready-made range [preset], keeping the base day.
+  void selectPreset(MealRangePreset preset) => state = (
+    preset: preset,
+    base: state.base,
+    from: state.from,
+    to: state.to,
+  );
+
+  /// Moves the base day of the ready-made ranges; `null` is today.
+  void selectBase(CalendarDay? base) => state = (
+    preset: state.preset,
+    base: base,
+    from: state.from,
+    to: state.to,
+  );
+
+  /// Shows the custom range from [from] to [to].
+  void selectCustom(MealCode from, MealCode to) => state = (
+    preset: MealRangePreset.custom,
+    base: state.base,
+    from: from,
+    to: to,
+  );
+}
+
+/// Whether the Đi chợ tab lists by meal instead of by food group.
+@riverpod
+class ShoppingByMeal extends _$ShoppingByMeal {
+  @override
+  bool build() => false;
+
+  /// Lists by meal when [value] is `true`, else by group.
+  // ignore: use_setters_to_change_properties
+  void select({required bool value}) => state = value;
+}
+
+/// The range of the Đi chợ tab, or `null` while a custom range is not valid.
+@riverpod
+ShoppingRange? shoppingRange(Ref ref) {
+  final choice = ref.watch(shoppingRangeChoiceProvider);
+  final today = ref.watch(appTodayProvider);
+  return mealRange(
+    choice.preset,
+    choice.base ?? today,
+    from: choice.from,
+    to: choice.to,
+  ).fold((range) => range, (_) => null);
+}
+
+/// What to buy in the range of the Đi chợ tab (FR-76). Derived once per
+/// change of the range or the data; a row reads its own part.
+@riverpod
+ShoppingList? shoppingListFor(Ref ref) {
+  final range = ref.watch(shoppingRangeProvider);
+  if (range == null) return null;
+  final byDay = ref.watch(mealsItemsByDayProvider);
+  return shoppingList(
+    range: range,
+    items: [
+      for (
+        var day = range.first.day;
+        day.compareTo(range.last.day) <= 0;
+        day = day.addDays(1)
+      )
+        ...?byDay[day],
+    ],
+    foods: ref.watch(mealsFoodsByIdProvider),
+    profiles: ref.watch(liveProfilesProvider),
+  );
+}
+
+/// The tick use cases, or `null` while there is no writer or household.
+@riverpod
+NutritionTickUseCases? nutritionTickUseCases(Ref ref) {
+  final writer = ref.watch(nutritionWriterProvider);
+  final scope = ref.watch(nutritionScopeProvider);
+  if (writer == null || scope == null) return null;
+  return NutritionTickUseCases(writer: writer, householdId: scope.householdId);
+}
+
+/// The live ticks of the range of the Đi chợ tab, by food ID (bought or not).
+@riverpod
+Map<String, ShoppingTick> shoppingTicksOfRange(Ref ref) {
+  final key = ref.watch(shoppingRangeProvider.select((r) => r?.rangeKey));
+  final ticks = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.ticks),
+  );
+  if (key == null || ticks == null) return const {};
+  return {
+    for (final tick in ticks.values)
+      if (tick.rangeKey == key && tick.deletedAt == null) tick.foodId: tick,
+  };
+}
+
+/// The foods ticked as bought in the range of the Đi chợ tab.
+@riverpod
+Set<String> shoppingBoughtIds(Ref ref) => {
+  for (final tick in ref.watch(shoppingTicksOfRangeProvider).values)
+    if (tick.bought) tick.foodId,
+};
+
+/// "Đã mua n/m" of the range of the Đi chợ tab.
+@riverpod
+ShoppingProgress shoppingProgressFor(Ref ref) {
+  final list = ref.watch(shoppingListForProvider);
+  if (list == null) return const ShoppingProgress(bought: 0, total: 0);
+  return shoppingProgress(list, ref.watch(shoppingBoughtIdsProvider));
 }

@@ -12,19 +12,17 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/nutrition/nutrition_deficit_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
+import 'package:our_money/presentation/nutrition/nutrition_week_table_card.dart';
+import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// Key of the "Thêm người" button under the cards of the Cá nhân tab.
 const ValueKey<String> mealsPeopleAddKey = ValueKey('meals-people-add');
-
-/// Key of the card of [name] (`weight`, `deficit`, `weeks`) of the Cá nhân
-/// tab.
-ValueKey<String> mealsPersonalCardKey(String name) =>
-    ValueKey('meals-personal-card-$name');
 
 /// Key of the "Đã hiểu" button of the sheet for a linked member.
 const ValueKey<String> mealsSeenGotItKey = ValueKey('meals-seen-got-it');
@@ -38,7 +36,7 @@ String mealsPersonRoute(String id) =>
 
 /// The Cá nhân tab (UX-DR518): the person chooser when the household has
 /// more than one, the Mục tiêu card of the person shown, and the weight,
-/// deficit and weekly table cards, which show an empty state until Epic 22.
+/// deficit and weekly table cards (Epic 22).
 /// Everyone reads the card; only a member who may edit gets "Sửa hồ sơ" and
 /// "Thêm người".
 class MealsPersonalTab extends ConsumerWidget {
@@ -58,21 +56,6 @@ class MealsPersonalTab extends ConsumerWidget {
     final names = {
       for (final profile in profiles) profile.id: profile.displayName,
     };
-    Widget emptyCard(String name, String title) => GroupedListSection(
-      key: mealsPersonalCardKey(name),
-      title: title,
-      rows: [
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceMd),
-          child: Text(
-            l10n.mealsCardEmpty,
-            style: AppTypography.bodyMd.copyWith(
-              color: context.appColors.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ],
-    );
     return ListView(
       padding: padding.copyWith(
         top: AppSpacing.spaceMd,
@@ -100,9 +83,16 @@ class MealsPersonalTab extends ConsumerWidget {
                   ? () => unawaited(context.push(mealsPersonRoute(shown.id)))
                   : null,
             ),
-            emptyCard('weight', l10n.mealsWeightCardTitle),
-            emptyCard('deficit', l10n.mealsDeficitCardTitle),
-            emptyCard('weeks', l10n.mealsWeeksCardTitle),
+            NutritionWeightCard(profileId: shown.id),
+            // Keyed by the person: the page and open weeks do not carry over.
+            NutritionDeficitCard(
+              key: ValueKey('deficit-${shown.id}'),
+              profileId: shown.id,
+            ),
+            NutritionWeekTableCard(
+              key: ValueKey('weeks-${shown.id}'),
+              profileId: shown.id,
+            ),
           ],
         ),
         if (canEdit && !profileLimitReached(profiles)) ...[

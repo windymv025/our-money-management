@@ -43,6 +43,19 @@ class FirebaseAnalyticsService implements AnalyticsService {
       // Statistics never get in the way of the app.
     }
   }
+
+  @override
+  Future<void> logShoppingShared({required int rowCount}) async {
+    try {
+      final analytics = _analyticsOverride ?? FirebaseAnalytics.instance;
+      await analytics.logEvent(
+        name: shoppingSharedEventName,
+        parameters: {shoppingRowCountParameter: rowCount},
+      );
+    } on Object {
+      // Statistics never get in the way of the app.
+    }
+  }
 }
 
 /// [AnalyticsService] for web, which has no Analytics (no `measurementId`):
@@ -59,4 +72,7 @@ class NoopAnalyticsService implements AnalyticsService {
     AnnouncementEvent event, {
     required String announcementId,
   }) async {}
+
+  @override
+  Future<void> logShoppingShared({required int rowCount}) async {}
 }
