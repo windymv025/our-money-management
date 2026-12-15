@@ -5749,7 +5749,6 @@ Future<void> _categoryPickerEdit(
 /// E2E", "Đích" Techcombank (with "Ví E2E" off in its picker), ⇄ twice,
 /// then a fee of 3.300 in the default fee category "Phí"; saved with its
 /// snackbar, the transfer and its fee expense on the server in one batch.
-
 Future<void> _recordTransfer(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
