@@ -11,11 +11,13 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
 
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
@@ -277,10 +279,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      final transfer = tester.widget<OutlinedButton>(
+      final transfer = tester.widget<TonalButton>(
         find.ancestor(
           of: find.text(vi.transferOwnershipAction),
-          matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+          matching: find.byType(TonalButton),
         ),
       );
       expect(transfer.onPressed, isNull);
@@ -398,23 +400,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('"Xoá khỏi Hộ" is an error-coloured outlined button under the '
+    testWidgets('"Xoá khỏi Hộ" is a danger tonal button under the '
         'transfer', (tester) async {
       await pumpDetail(tester);
 
       final button = find.ancestor(
         of: find.text(vi.memberRemoveAction),
-        matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+        matching: find.byType(DangerTonalButton),
       );
       expect(button, findsOneWidget);
       final text = tester.widget<Text>(find.text(vi.memberRemoveAction));
       final style = DefaultTextStyle.of(
         tester.element(find.text(vi.memberRemoveAction)),
       ).style;
-      final error = Theme.of(tester.element(find.text(vi.memberRemoveAction)))
-          .colorScheme
-          .error;
-      expect(text.style?.color ?? style.color, error);
+      final onDanger = tester
+          .element(find.text(vi.memberRemoveAction))
+          .appColors
+          .onDangerTonal;
+      expect(text.style?.color ?? style.color, onDanger);
       expect(
         tester.getTopLeft(find.text(vi.memberRemoveAction)).dy,
         greaterThan(
@@ -524,13 +527,18 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       for (final label in [vi.memberRemoveAction, vi.transferOwnershipAction]) {
-        final button = tester.widget<OutlinedButton>(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate(
+            (w) => w is TonalButton || w is DangerTonalButton,
           ),
         );
-        expect(button.onPressed, isNull);
+        final onPressed = switch (tester.widget(button)) {
+          TonalButton(:final onPressed) => onPressed,
+          DangerTonalButton(:final onPressed) => onPressed,
+          _ => fail('not a tonal button'),
+        };
+        expect(onPressed, isNull);
       }
 
       hold.complete();

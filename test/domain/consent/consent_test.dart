@@ -48,6 +48,7 @@ void main() {
         'core',
         'analytics',
         'error_reports',
+        'mcp',
       ]);
     });
 
@@ -211,6 +212,40 @@ void main() {
       expect(state.coreAccepted, isFalse);
       expect(state.analyticsEnabled, isFalse);
       expect(state.errorReportsEnabled, isFalse);
+    });
+
+    test(
+      'the mcp purpose is on only with core consent, for the current terms',
+      () {
+        expect(
+          consentStateOf([
+            ..._consent(),
+            _record(ConsentPurpose.mcp),
+          ], policy).mcpAccepted,
+          isTrue,
+        );
+        expect(consentStateOf(_consent(), policy).mcpAccepted, isFalse);
+        expect(
+          consentStateOf([_record(ConsentPurpose.mcp)], policy).mcpAccepted,
+          isFalse,
+        );
+        expect(
+          consentStateOf([
+            ..._consent(version: 2),
+            _record(ConsentPurpose.mcp),
+          ], const PolicyInfo(version: 2)).mcpAccepted,
+          isFalse,
+        );
+      },
+    );
+
+    test('a later mcp record that declines turns it off', () {
+      final state = consentStateOf([
+        ..._consent(),
+        _record(ConsentPurpose.mcp, minute: 1),
+        _record(ConsentPurpose.mcp, accepted: false, minute: 2),
+      ], policy);
+      expect(state.mcpAccepted, isFalse);
     });
 
     test('records of the same time are ordered by ID', () {

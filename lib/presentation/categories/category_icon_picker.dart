@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/categories/category_icons.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
@@ -72,12 +75,13 @@ typedef CategoryIconChoice = ({String? key});
 Future<CategoryIconChoice?> showCategoryIconPicker(
   BuildContext context, {
   required String? current,
+  required TransactionKind kind,
 }) => showAppModalBottomSheet<CategoryIconChoice>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   constraints: pickerSheetConstraintsOf(context),
-  builder: (context) => CategoryIconPickerSheet(current: current),
+  builder: (context) => CategoryIconPickerSheet(current: current, kind: kind),
 );
 
 /// The content of the `category-icon-picker` (UX-DR408): a search field
@@ -86,10 +90,13 @@ Future<CategoryIconChoice?> showCategoryIconPicker(
 /// border and a check badge.
 class CategoryIconPickerSheet extends StatefulWidget {
   /// Creates the sheet; [current] is the key now chosen, or `null`.
-  const new({super.key, required this.current});
+  const new({super.key, required this.current, required this.kind});
 
   /// The key now chosen, or `null` for none.
   final String? current;
+
+  /// The kind of the category being edited: the tiles are coloured for it.
+  final TransactionKind kind;
 
   @override
   State<CategoryIconPickerSheet> createState() =>
@@ -159,6 +166,8 @@ class _CategoryIconPickerSheetState extends State<CategoryIconPickerSheet> {
                   child: _IconTile(
                     key: categoryIconTileKey(key),
                     entry: categoryIcons[key]!,
+                    family: categoryIconFamilyOf(key),
+                    kind: widget.kind,
                     selected: key == widget.current,
                     onTap: () => _choose(key),
                   ),
@@ -252,21 +261,34 @@ Widget _selectable({
   );
 }
 
-class _IconTile extends StatelessWidget {
+class _IconTile extends ConsumerWidget {
   const new({
     super.key,
     required this.entry,
+    required this.family,
+    required this.kind,
     required this.selected,
     required this.onTap,
   });
 
   final CategoryIconEntry entry;
+  final CategoryIconFamily? family;
+  final TransactionKind kind;
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
+    // The tile shows the colour the icon will have: the user's style, on the
+    // sheet instead of a circle.
+    final paint = categoryIconPaint(
+      style: ref.watch(categoryIconStyleProvider),
+      kind: kind,
+      family: family,
+      colors: colors,
+      dark: Theme.brightnessOf(context) == Brightness.dark,
+    );
     const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     return Semantics(
       button: true,
@@ -291,8 +313,8 @@ class _IconTile extends StatelessWidget {
                   child: DuotoneIcon(
                     entry.glyph,
                     size: categoryGlyphSize,
-                    color: colors.onSurfaceVariant,
-                    secondaryColor: colors.primary,
+                    color: paint.glyph,
+                    secondaryColor: paint.glyph,
                   ),
                 ),
               ),

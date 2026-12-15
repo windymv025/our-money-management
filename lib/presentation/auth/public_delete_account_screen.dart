@@ -22,6 +22,7 @@ import 'package:our_money/presentation/auth/sign_in_controller.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart'
     show openPrivacyPolicy;
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -346,8 +347,9 @@ class _PublicDeleteAccountScreenState
         AuthErrorBanner(error: emailError, onRetry: () => unawaited(_retry())),
       ],
       const SizedBox(height: AppSpacing.spaceMd),
-      OutlinedButton(
+      TonalButton(
         key: const ValueKey('public-delete-account-sign-in'),
+        expand: true,
         onPressed: busy ? null : () => unawaited(_submitEmail()),
         child: ButtonLabel(
           l10n.authSignIn,
@@ -374,8 +376,9 @@ class _PublicDeleteAccountScreenState
         child: ButtonLabel(l10n.deleteUserAccountAction),
       ),
       const SizedBox(height: AppSpacing.spaceSmMd),
-      OutlinedButton(
+      TonalButton(
         key: const ValueKey('public-delete-account-other'),
+        expand: true,
         onPressed: () => unawaited(showSignOutDialog(context)),
         child: ButtonLabel(l10n.deleteAccountPageOtherAccount),
       ),

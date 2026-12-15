@@ -103,6 +103,33 @@ enum BookOpeningView {
   }
 }
 
+/// How the icon of a category is coloured (Story 4.21).
+enum CategoryIconStyle {
+  /// One colour family per icon, the default.
+  byCategory('by_category'),
+
+  /// Expense, Income and Transfer colours.
+  byKind('by_kind'),
+
+  /// No colour, high contrast.
+  mono('mono');
+
+  new(this.wireName);
+
+  /// The value stored in `users/{uid}.category_icon_style`.
+  final String wireName;
+
+  /// The style stored as [value]; [byCategory] when it is missing or
+  /// unknown. An unknown value is never written back: only a choice of the
+  /// user saves.
+  static CategoryIconStyle fromWire(Object? value) {
+    for (final style in values) {
+      if (style.wireName == value) return style;
+    }
+    return byCategory;
+  }
+}
+
 /// The lowest widget opacity the user can choose, in percent: below it the
 /// text on the widget background loses contrast on a bright or dark
 /// wallpaper (`widget_opacity_contrast_test.dart` proves each level).
@@ -141,6 +168,7 @@ final class UserSettings {
     this.incomeExpenseColors,
     this.bookOpeningView = BookOpeningView.day,
     this.widgetOpacityPercent = widgetMaxOpacityPercent,
+    this.categoryIconStyle = CategoryIconStyle.byCategory,
   });
 
   /// Settings that follow the device in everything.
@@ -181,6 +209,11 @@ final class UserSettings {
   /// not one of the choices.
   final int widgetOpacityPercent;
 
+  /// How category icons are coloured (`category_icon_style`);
+  /// [CategoryIconStyle.byCategory] when none was chosen or the stored value
+  /// is unknown.
+  final CategoryIconStyle categoryIconStyle;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
@@ -191,7 +224,8 @@ final class UserSettings {
       other.themeScheme == themeScheme &&
       other.incomeExpenseColors == incomeExpenseColors &&
       other.bookOpeningView == bookOpeningView &&
-      other.widgetOpacityPercent == widgetOpacityPercent;
+      other.widgetOpacityPercent == widgetOpacityPercent &&
+      other.categoryIconStyle == categoryIconStyle;
 
   @override
   int get hashCode => Object.hash(
@@ -203,6 +237,7 @@ final class UserSettings {
     incomeExpenseColors,
     bookOpeningView,
     widgetOpacityPercent,
+    categoryIconStyle,
   );
 
   @override
@@ -214,5 +249,7 @@ final class UserSettings {
       '${bookOpeningView == BookOpeningView.day ? '' : ', '
                 '${bookOpeningView.name}'}'
       '${widgetOpacityPercent == widgetMaxOpacityPercent ? '' : ', '
-                '$widgetOpacityPercent%'})';
+                '$widgetOpacityPercent%'}'
+      '${categoryIconStyle == CategoryIconStyle.byCategory ? '' : ', '
+                '${categoryIconStyle.wireName}'})';
 }

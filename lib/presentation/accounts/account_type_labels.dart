@@ -20,6 +20,7 @@ String accountTypeLabel(AppLocalizations l10n, AccountType type) =>
       AccountType.realEstate => l10n.accountTypeRealEstate,
       AccountType.lent => l10n.accountTypeLent,
       AccountType.borrowed => l10n.accountTypeBorrowed,
+      AccountType.gold => l10n.accountTypeGold,
     };
 
 /// The name of account [type] in the type choice of the account form: a
@@ -48,6 +49,7 @@ String defaultGroupName(AppLocalizations l10n, AccountType type) =>
       AccountType.realEstate => l10n.accountGroupDefaultRealEstate,
       AccountType.lent => l10n.accountGroupDefaultLent,
       AccountType.borrowed => l10n.accountGroupDefaultBorrowed,
+      AccountType.gold => l10n.accountGroupDefaultGold,
     };
 
 /// The icon of account [type].
@@ -66,4 +68,5 @@ IconData accountTypeIcon(AccountType type) => switch (type) {
   AccountType.realEstate => Symbols.home_work_rounded,
   AccountType.lent => Symbols.call_made_rounded,
   AccountType.borrowed => Symbols.call_received_rounded,
+  AccountType.gold => Symbols.diamond_rounded,
 };

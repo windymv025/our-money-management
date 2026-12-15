@@ -48,6 +48,25 @@ void main() {
     });
   });
 
+  group('shopping list event', () {
+    test('carries the row count and nothing else', () async {
+      final analytics = _FakeAnalytics();
+      final service = FirebaseAnalyticsService(analytics: analytics);
+
+      await service.logShoppingShared(rowCount: 4);
+
+      expect(analytics.events.single.name, 'shopping_list_shared');
+      expect(analytics.events.single.parameters, {'row_count': 4});
+    });
+
+    test('swallows an SDK failure', () async {
+      final analytics = _FakeAnalytics()..fail = true;
+      final service = FirebaseAnalyticsService(analytics: analytics);
+
+      await expectLater(service.logShoppingShared(rowCount: 1), completes);
+    });
+  });
+
   group('announcement events', () {
     test('carry the announcement_id and nothing else', () async {
       final analytics = _FakeAnalytics();

@@ -1,0 +1,205 @@
+// The MCP server of one request (Story 14.2, AD-26): created fresh for every
+// call, so nothing is kept between requests. The tools it lists follow the
+// caller's role, read again for this request: the read tools are open to
+// every active member (FR-5 `read_book`); the `propose_*` tools
+// are added only for a role that may record (Story 14.3).
+import type { Firestore } from 'firebase-admin/firestore';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+
+import { hasPermission } from '../command/household_access.ts';
+import type { McpContext } from './auth.ts';
+import { mcpLog } from './log.ts';
+import { proposeDelete, proposeEdit, proposeTransaction, UNSUPPORTED_FIELDS } from './propose_tools.ts';
+import { listAccounts, listCategories, listTransactions, McpToolInputError } from './read_tools.ts';
+
+/** Name and version the server reports to a client. */
+const SERVER_INFO = { name: 'ourmoney', version: '1.0.0' } as const;
+
+function ok(payload: unknown): CallToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(payload) }] };
+}
+
+function failure(message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: message }] };
+}
+
+/**
+ * Runs [run] as the tool [tool], logs one entry (token, tool, rows, result,
+ * duration) and turns a bad argument into an error result. Any other error
+ * is logged and answered without its message, which may hold data.
+ */
+async function logged(
+  ctx: McpContext,
+  tool: string,
+  run: () => Promise<{ rows: number; payload: unknown }>,
+): Promise<CallToolResult> {
+  const started = Date.now();
+  try {
+    const { rows, payload } = await run();
+    mcpLog.write({
+      severity: 'INFO',
+      message: 'mcp_tool_call',
+      token_id: ctx.tokenId,
+      tool,
+      row_count: rows,
+      result: 'ok',
+      duration_ms: Date.now() - started,
+    });
+    return ok(payload);
+  } catch (error) {
+    const input = error instanceof McpToolInputError;
+    mcpLog.write({
+      severity: input ? 'WARNING' : 'ERROR',
+      message: 'mcp_tool_call',
+      token_id: ctx.tokenId,
+      tool,
+      result: 'error',
+      duration_ms: Date.now() - started,
+    });
+    return failure(input ? error.message : 'The tool failed. Try again later.');
+  }
+}
+
+/** The server for one request of [ctx]. */
+export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
+  const server = new McpServer(SERVER_INFO);
+
+  server.registerTool(
+    'list_accounts',
+    {
+      description:
+        'Lists the money accounts and funds you can use: the shared ones and your own private funds. ' +
+        'Gives IDs, names, types and currencies (hidden ones are flagged hidden), never balances.',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_accounts', async () => {
+        const accounts = await listAccounts(db, ctx);
+        return { rows: accounts.length, payload: { accounts } };
+      }),
+  );
+
+  server.registerTool(
+    'list_categories',
+    {
+      description:
+        'Lists the categories that are not hidden, two levels (parent_id is null for a top-level one), with IDs.',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_categories', async () => {
+        const categories = await listCategories(db, ctx);
+        return { rows: categories.length, payload: { categories } };
+      }),
+  );
+
+  server.registerTool(
+    'list_transactions',
+    {
+      description:
+        'Lists transactions of the shared book and your own private zone by date (occurred_on, YYYY-MM-DD), ' +
+        'at most 366 days per call and 500 rows per page. Amounts are integers in the currency minor unit. ' +
+        'Pass next_cursor back as cursor for the next page.',
+      inputSchema: {
+        from: z.string().describe('First day, YYYY-MM-DD.'),
+        to: z.string().describe('Last day, YYYY-MM-DD, at most 366 days after from.'),
+        cursor: z.string().optional().describe('next_cursor of the previous page.'),
+        filter: z
+          .object({
+            kind: z.enum(['income', 'expense', 'transfer']).optional(),
+            account_id: z.string().optional(),
+            category_id: z.string().optional(),
+          })
+          .optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    (args) =>
+      logged(ctx, 'list_transactions', async () => {
+        const page = await listTransactions(db, ctx, args);
+        return { rows: page.transactions.length, payload: page };
+      }),
+  );
+
+  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
+
+  return server;
+}
+
+/** Shapes for the inputs a proposal does not support yet, so they are refused, not dropped. */
+const unsupportedShape = Object.fromEntries(
+  UNSUPPORTED_FIELDS.map((name) => [name, z.unknown().optional().describe('Not supported in this version.')]),
+);
+
+const PROPOSAL_NOTE =
+  'This only creates a proposal; nothing is written to the book until the member confirms it in the OurMoney app.';
+
+const fieldShapes = {
+  amount: z.number().describe('Integer in the currency minor unit, not zero.'),
+  account_id: z.string().describe('ID from list_accounts.'),
+  to_account_id: z.string().describe('Destination ID from list_accounts (transfer only).'),
+  category_id: z.string().describe('ID from list_categories, of the same kind (income or expense).'),
+  occurred_on: z.string().describe('Day, YYYY-MM-DD.'),
+  time: z.string().describe('Time of day, HH:MM (24 hours).'),
+  note: z.string().describe('Note, at most 1000 characters.'),
+};
+
+/** The `propose_*` tools: they create proposals and write nothing else (AD-26). */
+function registerProposeTools(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'propose_transaction',
+    {
+      description:
+        'Proposes a new income, expense or transfer (same currency, no category on a transfer). ' +
+        'Transfer fees, installments, recurring rules, splits, photos and balance adjustments are not supported yet. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        kind: z.string().describe('income, expense or transfer.'),
+        ...fieldShapes,
+        to_account_id: fieldShapes.to_account_id.optional(),
+        category_id: fieldShapes.category_id.optional(),
+        time: fieldShapes.time.optional(),
+        note: fieldShapes.note.optional(),
+        ...unsupportedShape,
+      },
+    },
+    (args) => logged(ctx, 'propose_transaction', async () => ({ rows: 1, payload: await proposeTransaction(db, ctx, args) })),
+  );
+
+  server.registerTool(
+    'propose_edit',
+    {
+      description:
+        'Proposes changes to an existing transaction (target_id from list_transactions). ' +
+        'Only the fields in changes are changed. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        target_id: z.string().describe('ID of the transaction.'),
+        changes: z.object({
+          amount: fieldShapes.amount.optional(),
+          account_id: fieldShapes.account_id.optional(),
+          to_account_id: fieldShapes.to_account_id.optional(),
+          category_id: fieldShapes.category_id.nullable().optional(),
+          occurred_on: fieldShapes.occurred_on.optional(),
+          time: fieldShapes.time.nullable().optional(),
+          note: fieldShapes.note.optional(),
+          ...unsupportedShape,
+        }),
+      },
+    },
+    ({ target_id: targetId, changes }) =>
+      logged(ctx, 'propose_edit', async () => ({ rows: 1, payload: await proposeEdit(db, ctx, targetId, changes) })),
+  );
+
+  server.registerTool(
+    'propose_delete',
+    {
+      description: `Proposes deleting a transaction (target_id from list_transactions). ${PROPOSAL_NOTE}`,
+      inputSchema: { target_id: z.string().describe('ID of the transaction.') },
+    },
+    ({ target_id: targetId }) =>
+      logged(ctx, 'propose_delete', async () => ({ rows: 1, payload: await proposeDelete(db, ctx, targetId) })),
+  );
+}

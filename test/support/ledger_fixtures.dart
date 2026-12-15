@@ -5,6 +5,8 @@ import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/events/event.dart';
+import 'package:our_money/domain/events/event_guest.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -107,6 +109,7 @@ Transaction income(
   List<String> tags = const [],
   TransactionOrigin origin = TransactionOrigin.normal,
   String? fxToMain,
+  String? eventId,
   DateTime? deletedAt,
 }) => Transaction.income(
   id: id,
@@ -123,6 +126,7 @@ Transaction income(
   tags: tags,
   origin: origin,
   fxToMain: fxToMain,
+  eventId: eventId,
   deletedAt: deletedAt,
 );
 
@@ -139,6 +143,7 @@ Transaction expense(
   TransactionOrigin origin = TransactionOrigin.normal,
   String? fxToMain,
   String? feeOf,
+  String? eventId,
   DateTime? deletedAt,
 }) => Transaction.expense(
   id: id,
@@ -156,6 +161,7 @@ Transaction expense(
   origin: origin,
   fxToMain: fxToMain,
   feeOf: feeOf,
+  eventId: eventId,
   deletedAt: deletedAt,
 );
 
@@ -308,6 +314,76 @@ DayNote dayNote(
   occurredOn: occurredOn,
   text: text,
   color: color,
+  createdBy: createdBy,
+  editedAt: editedAt ?? fixedMoment,
+  deletedAt: deletedAt,
+);
+
+/// An event [id] (Story 15.1): a wedding on 2026-12-20 with no budget.
+Event event(
+  String id, {
+  String name = 'Đám cưới An',
+  EventType eventType = EventType.wedding,
+  String? eventTypeLabel,
+  CalendarDay? startsOn,
+  CalendarDay? endsOn,
+  String venue = 'Nhà hàng Hoa Sen',
+  String vendorNotes = '',
+  String notes = '',
+  Money? budget,
+  List<EventBudgetItem> budgetItems = const [],
+  EventStatus status = EventStatus.planned,
+  String createdBy = 'owner-uid',
+  DateTime? editedAt,
+  DateTime? deletedAt,
+}) => Event(
+  id: id,
+  eventType: eventType,
+  eventTypeLabel: eventTypeLabel,
+  name: name,
+  startsOn: startsOn ?? CalendarDay(2026, 12, 20),
+  endsOn: endsOn,
+  venue: venue,
+  vendorNotes: vendorNotes,
+  notes: notes,
+  budget: budget,
+  budgetItems: budgetItems,
+  status: status,
+  createdBy: createdBy,
+  editedAt: editedAt ?? fixedMoment,
+  deletedAt: deletedAt,
+);
+
+/// A guest [id] of event [eventId] (Story 15.1).
+EventGuest eventGuest(
+  String id, {
+  String eventId = 'E',
+  String name = 'Chú Ba',
+  String relation = 'Họ hàng',
+  Money? gift,
+  int companions = 0,
+  GuestAttendance attendance = GuestAttendance.unknown,
+  GiftVia? giftVia,
+  Money? giftGold,
+  String? giftInKind,
+  String note = '',
+  String? importBatchId,
+  String createdBy = 'owner-uid',
+  DateTime? editedAt,
+  DateTime? deletedAt,
+}) => EventGuest(
+  id: id,
+  eventId: eventId,
+  name: name,
+  relation: relation,
+  gift: gift ?? vnd(0),
+  companions: companions,
+  attendance: attendance,
+  giftVia: giftVia,
+  giftGold: giftGold,
+  giftInKind: giftInKind,
+  note: note,
+  importBatchId: importBatchId,
   createdBy: createdBy,
   editedAt: editedAt ?? fixedMoment,
   deletedAt: deletedAt,

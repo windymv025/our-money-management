@@ -57,8 +57,13 @@ final class TransferDraft {
     this.mainCurrency,
     this.rates = const {},
     this.origin = TransactionOrigin.normal,
+    this.proposalId,
     this.attachments = AttachmentEdit.none,
   });
+
+  /// The AI proposal this transfer is made from (Story 14.4); set exactly
+  /// with `origin` [TransactionOrigin.ai].
+  final String? proposalId;
 
   /// The receipt photos this save attaches and removes (Story 11.4).
   final AttachmentEdit attachments;
@@ -348,6 +353,7 @@ final class RecordTransfer {
       toAmount: stored.toAmount,
       toFxToMain: stored.toFxToMain,
       origin: draft.origin,
+      proposalId: draft.proposalId,
     ) as Transfer;
     final fee = draft.fee;
     final feeExpense = fee == null ? null : _feeExpense(transfer, fee);
@@ -415,6 +421,7 @@ final class UpdateTransfer {
     required LedgerSnapshot snapshot,
     required Transfer before,
     required TransferDraft draft,
+    String? via,
   }) async {
     final String? toAccountId;
     switch ((before.to, draft.to)) {
@@ -481,7 +488,7 @@ final class UpdateTransfer {
           ? null
           : TransactionChange.create(_feeExpense(after, fee));
     } else if (fee == null) {
-      feeChange = TransactionChange.delete(stored);
+      feeChange = TransactionChange.delete(stored, via: via);
     } else {
       final feeAfter = stored.copyWith(
         amount: fee.amount,
@@ -505,7 +512,7 @@ final class UpdateTransfer {
               after: feeAfter,
               overTombstone: snapshot.movedTransactionIds.contains(stored.id),
             )
-          : TransactionChange.update(before: stored, after: feeAfter);
+          : TransactionChange.update(before: stored, after: feeAfter, via: via);
     }
     if (!_allValid([after, ?feeChange?.after])) {
       return const Err(InvalidDataFailure());
@@ -522,7 +529,7 @@ final class UpdateTransfer {
                 after: after,
                 overTombstone: snapshot.movedTransactionIds.contains(after.id),
               )
-            : TransactionChange.update(before: before, after: after),
+            : TransactionChange.update(before: before, after: after, via: via),
         companions: [
           ?feeChange,
           ?sideChange,
@@ -560,15 +567,16 @@ final class DeleteTransfer {
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required Transfer transfer,
+    String? via,
   }) async {
     if (transfer.deletedAt != null) return const Err(InvalidDataFailure());
     final fee = _storedFee(snapshot, transfer);
     final result = await _writer.write([
       LedgerOperation(
-        TransactionChange.delete(transfer),
+        TransactionChange.delete(transfer, via: via),
         companions: [
           if (fee != null && fee.deletedAt == null)
-            TransactionChange.delete(fee),
+            TransactionChange.delete(fee, via: via),
         ],
       ),
     ]);

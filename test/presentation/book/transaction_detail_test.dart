@@ -30,7 +30,10 @@ import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/common/bottom_action_bar.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -260,7 +263,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_inDetail(find.text(vi.bookKindExpense)), findsOneWidget);
+    // The hero card: the kind and the category in its eyebrow.
+    expect(
+      _inDetail(find.text('${vi.bookKindExpense} · Ăn uống › Đi chợ')),
+      findsOneWidget,
+    );
     for (final (label, value) in [
       (vi.recordCategoryLabel, 'Ăn uống › Đi chợ'),
       (vi.recordAccountLabel, 'Ví'),
@@ -290,12 +297,19 @@ void main() {
       await pumpDetail(tester, role: role);
       for (final key in [_edit, _delete]) {
         expect(find.byKey(key), findsOneWidget, reason: '$role');
-        expect(tester.widget<IconButton>(find.byKey(key)).onPressed, isNotNull);
       }
-      // Icon buttons of the top bar, read as "Sửa/Xoá Giao dịch".
-      expect(find.byTooltip(vi.transactionDetailEdit), findsOneWidget);
-      expect(find.byTooltip(vi.transactionDetailDelete), findsOneWidget);
-      expect(find.text(vi.commonDelete), findsNothing);
+      expect(
+        tester.widget<FilledButton>(find.byKey(_edit)).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.widget<DangerTonalButton>(find.byKey(_delete)).onPressed,
+        isNotNull,
+      );
+      // Buttons of the bottom bar, read as "Sửa/Xoá Giao dịch".
+      expect(find.text(vi.transactionDetailEdit), findsOneWidget);
+      expect(find.text(vi.commonDelete), findsOneWidget);
+      expect(find.byType(BottomActionBar), findsOneWidget);
     }
 
     await pumpDetail(tester, role: HouseholdRole.viewer);
@@ -387,12 +401,14 @@ void main() {
     expect(find.byKey(_delete), findsNothing);
   });
 
-  testWidgets('"Sửa Giao dịch" and "Xoá Giao dịch" are icon buttons in the top '
-      'bar, after the title, and not in the body (Story 4.17)', (tester) async {
+  testWidgets('"Sửa Giao dịch" and "Xoá Giao dịch" are in the bottom action '
+      'bar (Xoá first, Sửa last), Sao chép in the top bar (Story 19.4)', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await pumpDetail(tester);
 
-    final bar = find.byType(AppTopBar);
+    final bar = find.byType(BottomActionBar);
     expect(
       find.descendant(of: bar, matching: find.byKey(_edit)),
       findsOneWidget,
@@ -402,30 +418,76 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _detail, matching: find.byKey(_edit)),
-      findsNothing,
+      find.descendant(of: find.byType(AppTopBar), matching: find.byKey(_copy)),
+      findsOneWidget,
     );
-    expect(
-      find.descendant(of: _detail, matching: find.byKey(_delete)),
-      findsNothing,
-    );
-    expect(
-      tester.getTopLeft(find.byKey(_edit)).dx,
-      greaterThan(tester.getTopLeft(find.text(vi.transactionDetailTitle)).dx),
-    );
+    for (final key in [_edit, _delete]) {
+      expect(
+        find.descendant(of: find.byType(AppTopBar), matching: find.byKey(key)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: _detail, matching: find.byKey(key)),
+        findsNothing,
+      );
+    }
+    // Xoá at the start, Sửa after it and wider.
     expect(
       tester.getTopLeft(find.byKey(_delete)).dx,
-      greaterThan(tester.getTopLeft(find.byKey(_edit)).dx),
+      lessThan(tester.getTopLeft(find.byKey(_edit)).dx),
     );
     expect(
-      tester.getSemantics(find.byTooltip(vi.transactionDetailEdit)).tooltip,
-      contains(vi.transactionDetailEdit),
+      tester.getSize(find.byKey(_edit)).width,
+      greaterThan(tester.getSize(find.byKey(_delete)).width),
     );
+    // The bar sits above the bottom navigation.
     expect(
-      tester.getSemantics(find.byTooltip(vi.transactionDetailDelete)).tooltip,
-      contains(vi.transactionDetailDelete),
+      tester.getBottomLeft(find.byKey(_edit)).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.byType(AppBottomNav)).dy),
     );
+    // Read as "Sửa Giao dịch" and "Xoá Giao dịch".
+    expect(
+      tester.getSemantics(find.byKey(_delete)),
+      matchesSemantics(
+        label: vi.transactionDetailDelete,
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+      ),
+    );
+    expect(find.bySemanticsLabel(vi.transactionDetailEdit), findsOneWidget);
+    // Focus order: Sao chép, then the content, then Xoá, then Sửa.
+    final copy = tester.getTopLeft(find.byKey(_copy)).dy;
+    final delete = tester.getTopLeft(find.byKey(_delete)).dy;
+    expect(copy, lessThan(delete));
     semantics.dispose();
+  });
+
+  testWidgets('a viewer has no bottom bar and no gap in the top bar', (
+    tester,
+  ) async {
+    await pumpDetail(tester, role: HouseholdRole.viewer);
+    expect(find.byType(BottomActionBar), findsNothing);
+    expect(tester.getSize(find.byType(TransactionDetailBottomBar)).height, 0);
+  });
+
+  testWidgets('at 200% text the two buttons are full width, Sửa above Xoá', (
+    tester,
+  ) async {
+    await pumpBook(
+      tester,
+      location: '/book/transaction/tx-chi',
+      ledger: TestLedger(bookLedger([_taggedExpense])),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    final edit = tester.getRect(find.byKey(_edit));
+    final delete = tester.getRect(find.byKey(_delete));
+    expect(edit.width, delete.width);
+    expect(edit.top, lessThan(delete.top));
   });
 
   testWidgets('a viewer has no gap in the top bar: only the title', (

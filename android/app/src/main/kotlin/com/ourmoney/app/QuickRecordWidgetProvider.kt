@@ -213,6 +213,17 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
             return views
         }
 
+        /** [primary] at 10% over [surface], opaque. */
+        private fun tonal(primary: Int, surface: Int): Int {
+            val share = 0.10f
+            fun mix(shift: Int): Int {
+                val a = (primary shr shift) and 0xFF
+                val b = (surface shr shift) and 0xFF
+                return (a * share + b * (1 - share)).toInt().coerceIn(0, 255)
+            }
+            return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+        }
+
         private fun bindButton(
             context: Context,
             views: RemoteViews,
@@ -232,9 +243,11 @@ class QuickRecordWidgetProvider : AppWidgetProvider() {
             val outer = idOf(context, name + "_outer")
             val inner = idOf(context, name + "_inner")
             val text = idOf(context, name + "_text")
-            // The expense button is filled with primary; the others have an outline border on the surface.
-            views.setInt(outer, "setColorFilter", if (primary) palette.primary else palette.outline)
-            views.setInt(inner, "setColorFilter", if (primary) palette.primary else palette.surface)
+            // The expense button is filled with primary; the others are tonal
+            // (primary at 10% over the surface, no border).
+            val fill = if (primary) palette.primary else tonal(palette.primary, palette.surface)
+            views.setInt(outer, "setColorFilter", fill)
+            views.setInt(inner, "setColorFilter", fill)
             views.setTextColor(text, if (primary) palette.onPrimary else palette.primary)
             views.setTextViewText(text, button.optString("text"))
             views.setContentDescription(root, button.optString("description"))

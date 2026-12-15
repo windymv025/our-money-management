@@ -131,6 +131,9 @@ BudgetView? budgetView(Ref ref) {
   final exclude = ref.watch(
     reportsSelectionProvider.select((choice) => choice.excludeAdjustments),
   );
+  final scope = ref.watch(
+    reportsSelectionProvider.select((choice) => choice.eventScope),
+  );
   final label = periodLabelOf(period);
   return BudgetView(
     period: period,
@@ -145,6 +148,7 @@ BudgetView? budgetView(Ref ref) {
       to: range.last,
       mainCurrency: household.currency,
       excludeAdjustments: exclude,
+      eventScope: scope,
     ),
   );
 }
@@ -172,6 +176,9 @@ BudgetProgress? bookBudgetProgress(Ref ref) {
     mainCurrency: view.currency,
     excludeAdjustments: ref.watch(
       reportsSelectionProvider.select((choice) => choice.excludeAdjustments),
+    ),
+    eventScope: ref.watch(
+      reportsSelectionProvider.select((choice) => choice.eventScope),
     ),
   );
   return progress.isEmpty ? null : progress;

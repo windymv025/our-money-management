@@ -666,6 +666,11 @@ merge_pr() {
 # Runs the quick checks after a story; a claude session fixes failures.
 quick_gate() {
   local attempt=0 hangs=0 out
+  # local_ci.sh quick skips the Functions and Rules steps when nothing they
+  # test changed since the last story was marked done (or since main).
+  QUICK_BASE=$(git log -1 --format=%H --grep='^chore(sprint): mark story ' main..HEAD)
+  [ -n "$QUICK_BASE" ] || QUICK_BASE=$(git merge-base main HEAD)
+  export QUICK_BASE
   while :; do
     out=$LOG_DIR/$NUM-quick-$attempt.log
     restart_shared_emulator
@@ -776,10 +781,16 @@ $run_step
 2b. Web run: start chromedriver --port=4444 in the background, then run flutter drive
    --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server
    --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev; stop chromedriver after.
+   The web run takes about 25 minutes and stops at the first failure, so every extra run is costly. Before each run,
+   run flutter analyze on integration_test/ so a compile error never costs a run. After a failure, before rerunning,
+   search app_test.dart for every other step the epic's changes make stale (lists, rows, columns, counts, labels,
+   chips) and fix them all in one go.
 3. The story sessions updated only the Windows goldens. For every golden test whose Windows golden changed in
    main...HEAD (test/**/goldens/windows/), regenerate its Linux golden once (test/**/goldens/linux/, in WSL as
    earlier epics did), check it is the intended change, and commit. GitHub CI compares against the Linux goldens.
-4. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test).
+4. Run format, analyze and the imports check, and flutter test only for the test files that cover what this session
+   changed. Do not run the full flutter test: the quick checks ran it after the last story, and GitHub CI runs it
+   again on the pull request.
 5. Delete scratch output; leave the working tree clean (English, Conventional Commits).
 6. Write the pull request text to $EPIC_PR_BODY: line 1 is the title 'feat(epic-$EPIC): <summary>' (Conventional
    Commits, English, at most 70 characters), line 2 is empty, then the body in English: one line per story, what

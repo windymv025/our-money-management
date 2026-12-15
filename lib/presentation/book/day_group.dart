@@ -3,11 +3,13 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// DESIGN `day-group`: the block of one day, on `surface-container-lowest`
-/// with `rounded.md` corners and the `level-1-row` shadow (none in dark
-/// mode). It holds the [header] of the day (the `day-group-header`, with no
-/// line under it) and the [rows], each separated from the next by a 1px
-/// `outline-variant` hairline that starts [DayGroupTokens.dividerInsetStart]
-/// from the start edge, under the text and not under the icon.
+/// (`surface-container` in dark mode, where the lowest surface is darker than
+/// the page and the block would melt into it) with `rounded.md` corners and
+/// the `level-1-row` shadow (none in dark mode). It holds the [header] of the
+/// day (the `day-group-header`, with no line under it) and the [rows], each
+/// separated from the next by a 1px `outline-variant` hairline that starts
+/// [DayGroupTokens.dividerInsetStart] from the start edge, under the text and
+/// not under the icon.
 ///
 /// The block and its hairlines are decoration: screen readers and the focus
 /// pass through them to the header and the rows. Without a [header] (Home ›
@@ -29,14 +31,14 @@ class DayGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.lg));
     final header = this.header;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: dayGroupBackground(context),
         borderRadius: radius,
-        boxShadow: context.appElevation.level1Row,
+        border: Border.all(color: context.appColors.outlineVariant),
+        boxShadow: context.appElevation.level1,
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -55,6 +57,22 @@ class DayGroup extends StatelessWidget {
     );
   }
 }
+
+/// The background of a [DayGroup]: `surface-container-lowest`, the card
+/// layer, in both modes (DESIGN `day-group` `background` and
+/// `backgroundDark`; Calm Layers).
+Color dayGroupBackground(BuildContext context) =>
+    context.appColors.surfaceContainerLowest;
+
+/// The background of a selected row of a [DayGroup]: `surface-container` in
+/// both modes (DESIGN `transaction-row` `selectedBackground`).
+Color dayGroupSelectedBackground(BuildContext context) =>
+    context.appColors.surfaceContainer;
+
+/// The hover and pressed layer of a day heading: `surface-container-low` in
+/// both modes (DESIGN `day-group-header` `hoverBackground`).
+Color dayGroupHeaderStateBackground(BuildContext context) =>
+    context.appColors.surfaceContainerLow;
 
 /// The hairline between two rows of a [DayGroup]: decoration, never read.
 class DayGroupDivider extends StatelessWidget {

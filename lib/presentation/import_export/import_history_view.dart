@@ -115,7 +115,7 @@ class ImportHistoryView extends ConsumerWidget {
           ],
         );
       case ImportUndoPhase.proposing:
-        return _Proposal(state: undo);
+        return ImportLeftoversProposal(state: undo);
       case ImportUndoPhase.idle:
         if (batches.isEmpty) return const SizedBox.shrink();
         return Column(
@@ -203,16 +203,20 @@ class ImportHistoryView extends ConsumerWidget {
 
 /// After an undo: the accounts and categories with no transaction left, each
 /// ticked, to delete or keep.
-class _Proposal extends ConsumerStatefulWidget {
-  const new({required this.state});
+class ImportLeftoversProposal extends ConsumerStatefulWidget {
+  /// Creates the proposal of the undo whose state is [state].
+  const new({super.key, required this.state});
 
+  /// The state of the undo, in its proposing phase.
   final ImportUndoState state;
 
   @override
-  ConsumerState<_Proposal> createState() => _ProposalState();
+  ConsumerState<ImportLeftoversProposal> createState() =>
+      _ImportLeftoversProposalState();
 }
 
-class _ProposalState extends ConsumerState<_Proposal> {
+class _ImportLeftoversProposalState
+    extends ConsumerState<ImportLeftoversProposal> {
   // Nothing is ticked: the ledger cannot tell what the import created from
   // what the household already had, so the owner picks what to delete.
   final Set<String> _accounts = {};

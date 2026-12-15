@@ -25,6 +25,7 @@ ExportLabels exportLabelsOf(
   privateFund: l10n.exportPrivateFund,
   yes: l10n.exportYes,
   deletedCategorySuffix: l10n.categoryDeletedSuffix,
+  deletedEventSuffix: l10n.categoryDeletedSuffix,
   memberName: (uid) {
     if (memberNames == null) return uid;
     if (!memberNames.containsKey(uid)) return l10n.bookFormerMember;
@@ -59,4 +60,5 @@ String exportColumnName(AppLocalizations l10n, ExportColumn column) =>
       ExportColumn.includeInTotal => l10n.exportColumnIncludeInTotal,
       ExportColumn.hidden => l10n.exportColumnHidden,
       ExportColumn.parent => l10n.exportColumnParent,
+      ExportColumn.event => l10n.exportColumnEvent,
     };

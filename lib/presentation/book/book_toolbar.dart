@@ -10,6 +10,7 @@ import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -307,7 +308,6 @@ class _BookFilterButtonState extends ConsumerState<BookFilterButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
     final count = bookFilterCount(view.filter);
     final expanded = widget.expanded;
     if (!expanded) {
@@ -368,7 +368,7 @@ class _BookFilterButtonState extends ConsumerState<BookFilterButton> {
             ),
           ),
       ],
-      builder: (context, controller, _) => OutlinedButton.icon(
+      builder: (context, controller, _) => TonalButton.icon(
         focusNode: focusNode,
         onPressed: () {
           if (controller.isOpen) {
@@ -382,10 +382,6 @@ class _BookFilterButtonState extends ConsumerState<BookFilterButton> {
           });
         },
         icon: const Icon(Symbols.filter_list_rounded),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.primary,
-          minimumSize: const Size(0, AppSpacing.minTouchTarget),
-        ),
         label: Text(
           count == 0
               ? l10n.bookFilterButton

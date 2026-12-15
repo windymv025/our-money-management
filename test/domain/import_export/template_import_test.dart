@@ -14,6 +14,9 @@ import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_code.dart';
+import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -158,6 +161,72 @@ List<Transaction> _transactions(ImportPlan plan) => [
 ];
 
 void main() {
+  group('an export with the event column (Story 15.3)', () {
+    test('reads back through parseTemplate: the same rows as without the '
+        'column, no errors', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [account('wallet', name: 'Ví', type: AccountType.cash)],
+        categories: [category('food', name: 'Ăn uống')],
+        events: [event('ev-1', name: 'Cưới Hà')],
+        transactions: [
+          expense(
+            'a',
+            amount: vnd(45000),
+            account: owned('wallet'),
+            note: 'sáng',
+            eventId: 'ev-1',
+            occurredOn: CalendarDay(2026, 12, 1),
+          ),
+          expense(
+            'b',
+            amount: vnd(12000),
+            account: owned('wallet'),
+            occurredOn: CalendarDay(2026, 12, 2),
+          ),
+        ],
+      );
+      final table = ledgerExportTables(
+        snapshot,
+        labels: _vi,
+        toLocal: (moment) => moment.toUtc(),
+      ).first;
+      expect(table.headers.last, _vi.column(ExportColumn.event));
+      expect(table.rows.any((row) => row.last == _t('Cưới Hà')), isTrue);
+      final without = ExportTable(
+        key: table.key,
+        title: table.title,
+        headers: table.headers.sublist(0, table.headers.length - 1),
+        rows: [for (final row in table.rows) row.sublist(0, row.length - 1)],
+      );
+      ExportFile fileOf(ExportTable t) => ExportFile(
+        name: 'x.xlsx',
+        mimeType: xlsxMimeType,
+        bytes: encodeXlsx([t]),
+      );
+
+      final withColumn = _parse(fileOf(table));
+      final plain = _parse(fileOf(without));
+
+      expect(withColumn.errors, isEmpty);
+      expect(withColumn.rows, hasLength(2));
+      expect(withColumn.rows.length, plain.rows.length);
+      for (final (index, row) in withColumn.rows.indexed) {
+        final other = plain.rows[index];
+        expect(
+          [row.day, row.kind, row.amount, row.account, row.category, row.note],
+          [
+            other.day,
+            other.kind,
+            other.amount,
+            other.account,
+            other.category,
+            other.note,
+          ],
+        );
+      }
+    });
+  });
+
   group('template file', () {
     test('has the export columns and a version', () {
       final file = importTemplateFile(
@@ -343,6 +412,90 @@ void main() {
   });
 
   group('planTemplateImport', () {
+    group('gold currency (Story 16.1)', () {
+      const sjc = 'XAU-CHI-018f1b6e-7c3a-7d2b-9a4e-0123456789ab';
+      const mine = 'XAU-GRAM-018f1b6e-7c3a-7d2b-9a4e-0123456789ac';
+      const shared = GoldType(
+        code: sjc,
+        label: 'SJC',
+        unit: GoldUnit.chi,
+        fxToMain: '7000000',
+        visibility: GoldTypeVisibility.shared(),
+      );
+      const private = GoldType(
+        code: mine,
+        label: 'Nhẫn',
+        unit: GoldUnit.gram,
+        fxToMain: '2000000',
+        visibility: GoldTypeVisibility.private('m1'),
+      );
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('wallet', name: 'Ví', type: AccountType.cash),
+          account(
+            'gold',
+            name: 'Vàng',
+            type: AccountType.gold,
+            initialBalance: const Money(0, sjc),
+          ),
+          account(
+            'ring',
+            name: 'Nhẫn',
+            type: AccountType.fund,
+            initialBalance: const Money(0, mine),
+            visibility: const AccountVisibility.private('m1'),
+          ),
+        ],
+        categories: [category('pay', name: 'Lương', kind: CategoryKind.income)],
+      );
+      ImportPlan plan(String currency, String account) => planTemplateImport(
+        _parse(
+          _file([
+            {
+              ExportColumn.date: ExportDate(CalendarDay(2026, 12, 1)),
+              ExportColumn.kind: _t('Thu'),
+              ExportColumn.amount: const ExportNumber(125, 2),
+              ExportColumn.currency: _t(currency),
+              ExportColumn.account: _t(account),
+              ExportColumn.category: _t('Lương'),
+            },
+          ]),
+        ),
+        ImportContext(
+          householdId: 'hid',
+          snapshot: snapshot,
+          mainCurrency: 'VND',
+          batchId: 'batch-1',
+          feeCategoryName: 'Phí',
+          goldTypes: const [shared],
+          privateGoldTypes: const [private],
+        ),
+      );
+
+      test('matches a Household type ignoring case', () {
+        final result = plan('sjc (CHI)', 'Vàng');
+        expect(result.errors, isEmpty);
+        expect(_transactions(result).single.amount, const Money(125, sjc));
+      });
+
+      test('matches one of the importer private types', () {
+        final result = plan('Nhẫn (gram)', 'Nhẫn');
+        expect(result.errors, isEmpty);
+        expect(_transactions(result).single.amount, const Money(125, mine));
+      });
+
+      test('a type nobody has is a row error', () {
+        final result = plan('Bạc (chi)', 'Vàng');
+        expect(result.errors.single.problem, ImportRowProblem.unknownGoldType);
+        expect(result.rowCount, 0);
+      });
+
+      test('a type of another account currency is a mismatch', () {
+        final result = plan('Nhẫn (gram)', 'Vàng');
+        expect(result.errors.single.problem, ImportRowProblem.currencyMismatch);
+      });
+    });
+
     test('turns rows into import transactions with fixed IDs', () {
       final parsed = _parse(
         _file([_expenseRow(sub: 'Sáng', note: 'phở'), _expenseRow()]),

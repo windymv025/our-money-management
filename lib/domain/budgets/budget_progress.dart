@@ -10,6 +10,7 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 
 /// One expense category with a budget in a period: its [limit], what was
 /// [spent] and whether the limit was [copied] from an earlier period. Amounts
@@ -144,6 +145,7 @@ BudgetProgress budgetProgress(
   required CalendarDay to,
   required String mainCurrency,
   bool excludeAdjustments = false,
+  EventScope eventScope = EventScope.all,
 }) {
   final breakdown = categoryBreakdown(
     snapshot,
@@ -153,6 +155,7 @@ BudgetProgress budgetProgress(
     kind: CategoryKind.expense,
     subcategories: false,
     excludeAdjustments: excludeAdjustments,
+    eventScope: eventScope,
   );
   final spent = {
     for (final row in breakdown.rows)

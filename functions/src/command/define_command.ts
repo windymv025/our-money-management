@@ -50,6 +50,7 @@ import {
   type CallableFunction,
   type CallableRequest,
 } from 'firebase-functions/https';
+import type { SecretParam } from 'firebase-functions/params';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AUDIT_LOG_COLLECTION, auditLogDocument, type AuditResult } from './audit_log.ts';
@@ -181,6 +182,8 @@ export interface CommandDefinition<Req, Res> {
   readonly afterCommit?: (context: AfterCommitContext<Req, Res>) => Promise<void>;
   /** Timeout of the function in seconds; `onCall`'s default when unset. */
   readonly timeoutSeconds?: number;
+  /** Secret Manager secrets the function reads (`createMcpToken`, Story 14.1); none when unset. */
+  readonly secrets?: readonly SecretParam[];
   /**
    * Whether the Command runs for a caller whose `users/{uid}` carries the
    * `deleted_at` tombstone. Off by default: every other Command refuses
@@ -291,7 +294,7 @@ function errorType(error: unknown): string {
 export function defineCommand<Req, Res>(
   definition: CommandDefinition<Req, Res>,
 ): CallableFunction<unknown, Promise<Res>> {
-  const { name, parse, handler, afterCommit, timeoutSeconds, allowsDeletedCaller = false } = definition;
+  const { name, parse, handler, afterCommit, timeoutSeconds, secrets, allowsDeletedCaller = false } = definition;
   if (!COMMAND_NAME.test(name)) {
     throw new Error(`Command name must be a camelCase verb: ${name}`);
   }
@@ -300,6 +303,7 @@ export function defineCommand<Req, Res>(
     region: COMMAND_REGION,
     enforceAppCheck: appCheckEnforced(),
     ...optional('timeoutSeconds', timeoutSeconds),
+    ...optional('secrets', secrets === undefined ? undefined : [...secrets]),
   };
   return onCall(options, async (request: CallableRequest<unknown>) => {
     const started = Date.now();

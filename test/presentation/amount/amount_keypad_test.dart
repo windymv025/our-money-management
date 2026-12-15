@@ -187,9 +187,14 @@ void main() {
         )
         .style!
         .color!;
-    expect(background(AmountKey.digit5), colors.surfaceContainer);
+    // Number keys are white and raised; operator keys tonal.
+    expect(background(AmountKey.digit5), colors.surfaceContainerLowest);
     expect(glyph(AmountKey.digit5), colors.onSurface);
-    expect(background(AmountKey.plus), colors.surfaceContainerHigh);
+    final tonal = Color.alphaBlend(
+      colors.primary.withValues(alpha: ButtonTonalTokens.backgroundOpacity),
+      colors.surfaceContainerLowest,
+    );
+    expect(background(AmountKey.plus), tonal);
     expect(glyph(AmountKey.plus), colors.primary);
 
     final digit = await tester.startGesture(
@@ -203,7 +208,13 @@ void main() {
       tester.getCenter(_key(AmountKey.plus)),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(background(AmountKey.plus), colors.surfaceContainerHighest);
+    expect(
+      background(AmountKey.plus),
+      Color.alphaBlend(
+        colors.primary.withValues(alpha: ButtonTonalTokens.stateLayerOpacity),
+        tonal,
+      ),
+    );
     await operator.up();
     await tester.pumpAndSettle();
     expect(controller.expression, '5+');

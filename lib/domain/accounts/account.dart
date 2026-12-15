@@ -46,7 +46,11 @@ enum AccountType {
   lent('lent'),
 
   /// Money borrowed from someone (Đi vay).
-  borrowed('borrowed');
+  borrowed('borrowed'),
+
+  /// A gold account (Tài khoản vàng): holds a quantity of one gold type, in
+  /// the shared book only (Story 16.1).
+  gold('gold');
 
   new(this.wireName);
 

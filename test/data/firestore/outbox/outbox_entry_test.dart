@@ -236,6 +236,41 @@ void main() {
       ]);
     });
 
+    test('events and guests: the shared-book documents, no history entry, '
+        'whatever the operation (Story 15.1)', () {
+      final e = event('E');
+      final g = eventGuest('G');
+      expect(
+        OutboxEntry.marksOf(_plan([LedgerOperation(EventChange.create(e))])),
+        [const OutboxMark(op: WriteOp.create, path: 'households/h1/events/E')],
+      );
+      expect(
+        OutboxEntry.marksOf(_plan([LedgerOperation(EventChange.delete(e))])),
+        [const OutboxMark(op: WriteOp.delete, path: 'households/h1/events/E')],
+      );
+      expect(
+        OutboxEntry.marksOf(
+          _plan([
+            LedgerOperation(
+              EventChange.restore(e.copyWith(deletedAt: fixedMoment)),
+            ),
+          ]),
+        ),
+        [const OutboxMark(op: WriteOp.restore, path: 'households/h1/events/E')],
+      );
+      expect(
+        OutboxEntry.marksOf(
+          _plan([LedgerOperation(EventGuestChange.create(g))]),
+        ),
+        [
+          const OutboxMark(
+            op: WriteOp.create,
+            path: 'households/h1/event_guests/G',
+          ),
+        ],
+      );
+    });
+
     test('transfer sides (Story 6.3): a pin and a repin by the path of the '
         'side in the zone, no history entry; a JSON round trip keeps them', () {
       final stored = TransferSidePin(

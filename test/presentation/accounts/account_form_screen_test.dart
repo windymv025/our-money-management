@@ -93,6 +93,9 @@ Future<void> _chooseType(
 ) async {
   await tester.tap(find.byKey(_type));
   await tester.pumpAndSettle();
+  // The list of types has the gold type too: the last ones may be below.
+  await tester.ensureVisible(find.text(label).last);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }

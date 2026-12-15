@@ -14,9 +14,11 @@ const double goldenDiffTolerance = 0.005;
 /// The bundled font files, loaded for every test so text and goldens use
 /// the real font instead of the test font.
 const List<String> appFontAssets = [
-  'assets/fonts/PlusJakartaSans-Regular.ttf',
-  'assets/fonts/PlusJakartaSans-SemiBold.ttf',
-  'assets/fonts/PlusJakartaSans-Bold.ttf',
+  'assets/fonts/Inter-Regular.ttf',
+  'assets/fonts/Inter-Medium.ttf',
+  'assets/fonts/Inter-SemiBold.ttf',
+  'assets/fonts/Inter-Bold.ttf',
+  'assets/fonts/Inter-ExtraBold.ttf',
 ];
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {

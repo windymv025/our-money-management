@@ -13,6 +13,7 @@ import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/templates/template_labels.dart';
@@ -106,18 +107,26 @@ class TemplatesBody extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.spaceSm),
           ],
-          for (final template in templates)
-            TemplateListRow(
-              key: ValueKey('template-row-${template.id}'),
-              template: template,
-              snapshot: snapshot,
-              language: language,
-              onTap: canWrite
-                  ? () => unawaited(
-                      context.push<void>(AppRoutes.editTemplate(template.id)),
-                    )
-                  : null,
-            ),
+          GroupedListSection(
+            dividerInsetStart:
+                GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
+            rows: [
+              for (final template in templates)
+                TemplateListRow(
+                  key: ValueKey('template-row-${template.id}'),
+                  template: template,
+                  snapshot: snapshot,
+                  language: language,
+                  onTap: canWrite
+                      ? () => unawaited(
+                          context.push<void>(
+                            AppRoutes.editTemplate(template.id),
+                          ),
+                        )
+                      : null,
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -159,7 +168,7 @@ class TemplateListRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: templateRowMinHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceXs,
+          horizontal: AppSpacing.spaceMd,
           vertical: AppSpacing.spaceSm,
         ),
         child: Row(

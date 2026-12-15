@@ -48,6 +48,13 @@ abstract interface class UserSettingsRepository {
   /// [saveLanguage].
   Future<Result<void, Failure>> saveWidgetOpacity(String uid, int percent);
 
+  /// Saves the colour style of category icons of [uid]
+  /// (`category_icon_style`). Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveCategoryIconStyle(
+    String uid,
+    CategoryIconStyle style,
+  );
+
   /// Saves [householdId] as the household [uid] used last
   /// (`last_household_id`), read when a session starts. Same contract as
   /// [saveLanguage].

@@ -35,9 +35,14 @@ final Map<String, Color Function(AppColors)> _colorGetters = {
   'surface-container-highest': (c) => c.surfaceContainerHighest,
   'on-surface': (c) => c.onSurface,
   'on-surface-variant': (c) => c.onSurfaceVariant,
+  'on-surface-muted': (c) => c.onSurfaceMuted,
+  'group-title': (c) => c.groupTitle,
   'outline': (c) => c.outline,
   'outline-variant': (c) => c.outlineVariant,
   'outline-field': (c) => c.outlineField,
+  'danger-tonal': (c) => c.dangerTonal,
+  'on-danger-tonal': (c) => c.onDangerTonal,
+  'hero-accent': (c) => c.heroAccent,
   'error': (c) => c.error,
   'on-error': (c) => c.onError,
   'error-container': (c) => c.errorContainer,
@@ -67,6 +72,7 @@ final Map<String, List<BoxShadow> Function(AppElevation)> _elevationGetters = {
   'bar-bottom': (e) => e.barBottom,
   'level-2': (e) => e.level2,
   'level-3': (e) => e.level3,
+  'level-hero': (e) => e.levelHero,
 };
 
 void main() {
@@ -78,7 +84,7 @@ void main() {
   final elevation = design['elevation'] as YamlMap;
 
   group('tokens match the DESIGN.md frontmatter', () {
-    test('colours: 42 light + 42 dark, same values', () {
+    test('colours: 47 light + 47 dark, same values', () {
       final light = {
         for (final MapEntry(:key, :value) in colors.entries)
           if (!(key as String).endsWith(darkTokenSuffix))
@@ -90,14 +96,14 @@ void main() {
             key: parseHexColor(value as String),
       };
 
-      expect(light, hasLength(42));
-      expect(dark, hasLength(42));
+      expect(light, hasLength(47));
+      expect(dark, hasLength(47));
       expect(lightColorTokens, light);
       expect(darkColorTokens, dark);
     });
 
-    test('typography: 13 tokens, same size, weight, height and spacing', () {
-      expect(typography, hasLength(13));
+    test('typography: 14 tokens, same size, weight, height and spacing', () {
+      expect(typography, hasLength(14));
       expect(typographyTokens.keys, unorderedEquals(typography.keys));
       expect(AppTypography.byToken.keys, unorderedEquals(typography.keys));
       for (final MapEntry(:key, :value) in typography.entries) {
@@ -112,7 +118,8 @@ void main() {
         final style = AppTypography.byToken[key]!;
         final reason = 'typography.$key';
 
-        expect(spec['fontFamily'], 'Plus Jakarta Sans', reason: reason);
+        expect(spec['fontFamily'], 'Inter', reason: reason);
+        expect(appFontFamily, 'Inter');
         expect(token.fontSize, fontSize, reason: reason);
         expect(token.lineHeight, lineHeight, reason: reason);
         expect(token.fontWeight.value, weight, reason: reason);
@@ -133,7 +140,8 @@ void main() {
         );
         expect(
           style.fontFeatures,
-          key.toString().startsWith('currency-')
+          (key.toString().startsWith('currency-') ||
+                  key.toString().startsWith('display-'))
               ? [const FontFeature.tabularFigures()]
               : isNull,
           reason: reason,
@@ -157,7 +165,7 @@ void main() {
       });
     });
 
-    test('elevation: 7 light + 7 dark, same offset, blur and colour', () {
+    test('elevation: 8 light + 8 dark, same offset, blur and colour', () {
       final light = {
         for (final MapEntry(:key, :value) in elevation.entries)
           if (!(key as String).endsWith(darkTokenSuffix)) key: value as String,
@@ -166,8 +174,8 @@ void main() {
         for (final MapEntry(:key, :value) in elevation.entries)
           if ((key as String).endsWith(darkTokenSuffix)) key: value as String,
       };
-      expect(light, hasLength(7));
-      expect(dark, hasLength(7));
+      expect(light, hasLength(8));
+      expect(dark, hasLength(8));
 
       void check(
         Map<String, String> design,

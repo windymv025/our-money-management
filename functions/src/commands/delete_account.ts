@@ -21,6 +21,8 @@
 //    a `deleteHousehold` job that stopped is finished after the commit),
 //    and, where the caller is `active`, every `members/*` of the household
 //    and the caller's `memberships/{membership_id}`.
+// 3b. Reads every live `mcp_tokens` document of the caller (Story 14.1); they
+//    all get `revoked_at` with the tombstone.
 // 4. For each household where the caller is `active`:
 //    - nobody else is active: the household is deleted as `deleteHousehold`
 //      deletes it (`writeHouseholdDeletion`, its job run after the commit);
@@ -72,6 +74,7 @@ import { HttpsError } from "firebase-functions/https";
 
 import { defineCommand } from "../command/define_command.ts";
 import { HOUSEHOLDS_COLLECTION } from "./create_household.ts";
+import { readUnrevokedTokens, revokeTokens } from "./mcp_token_store.ts";
 import {
   JOBS_COLLECTION,
   runHouseholdDeletion,
@@ -292,6 +295,9 @@ export const deleteAccount = defineCommand<
       });
     }
 
+    // Every AI connection of the caller ends with the account (Story 14.1).
+    const tokenRefs = await readUnrevokedTokens(db, writes, { uid });
+
     // Every read is done: decide everything before the first write, so a
     // refusal writes nothing.
     const deleted: { readonly hid: string; readonly memberUids: string[] }[] =
@@ -375,6 +381,7 @@ export const deleteAccount = defineCommand<
       writes.update(household.member.ref, { display_name: FORMER_MEMBER_NAME });
     }
     writes.set(userRef, { deleted_at: now });
+    revokeTokens(writes, tokenRefs);
     writes.set(jobRef, {
       kind: DELETE_ACCOUNT_JOB_KIND,
       uid,

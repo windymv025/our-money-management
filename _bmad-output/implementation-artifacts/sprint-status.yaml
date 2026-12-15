@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-11-2026 12:00
+last_updated: 12-15-2026 07:51
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -102,8 +102,8 @@ development_status:
   4-17-chi-tiết-và-form-giao-dịch-gọn: done
   4-18-tài-khoản-tiền-quỹ-thành-viên-và-cài-đặt-gọn: done
   4-19-tab-tài-khoản-ở-thanh-dưới-và-nút-hộ-và-cài-đặt: done
-  4-20-ghi-nhanh-ba-ô-đều-nhau-và-sổ-rõ-hơn-ở-chế-độ-tối: backlog
-  4-21-màu-icon-danh-mục-theo-họ-màu-và-cài-đặt-kiểu-màu: backlog
+  4-20-ghi-nhanh-ba-ô-đều-nhau-và-sổ-rõ-hơn-ở-chế-độ-tối: done
+  4-21-màu-icon-danh-mục-theo-họ-màu-và-cài-đặt-kiểu-màu: done
   epic-4-retrospective: optional
 
   epic-5: in-progress
@@ -183,13 +183,30 @@ development_status:
   13-4-xoá-lịch-sử-gợi-ý-ghi-chú: done
   epic-13-retrospective: optional
 
-  epic-14: backlog
-  14-1-mã-kết-nối-ai-và-màn-kết-nối-ai: backlog
-  14-2-máy-chủ-mcp-và-công-cụ-đọc-sổ: backlog
-  14-3-công-cụ-đề-xuất-thêm-sửa-xoá: backlog
-  14-4-hộp-đề-xuất-từ-ai-và-xác-nhận-vào-sổ: backlog
-  14-5-kết-nối-từ-claude-ai-bằng-oauth: backlog
+  epic-14: in-progress
+  14-1-mã-kết-nối-ai-và-màn-kết-nối-ai: done
+  14-2-máy-chủ-mcp-và-công-cụ-đọc-sổ: done
+  14-3-công-cụ-đề-xuất-thêm-sửa-xoá: done
+  14-4-hộp-đề-xuất-từ-ai-và-xác-nhận-vào-sổ: done
+  14-5-kết-nối-từ-claude-ai-bằng-oauth: done
   epic-14-retrospective: optional
+
+  epic-15: in-progress
+  15-1-dữ-liệu-đám-tiệc-khách-mời-và-liên-kết-giao-dịch: done
+  15-2-tạo-sửa-và-xem-danh-sách-đám-tiệc: done
+  15-3-gắn-khoản-thu-chi-vào-đám-tiệc: done
+  15-4-khách-mời-và-tiền-mừng: done
+  15-5-tổng-kết-đối-chiếu-tiền-mừng-và-biểu-đồ-của-một-đám-tiệc: done
+  15-6-nhập-và-xuất-excel-cho-đám-tiệc: done
+  epic-15-retrospective: optional
+
+  epic-16: in-progress
+  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: done
+  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: done
+  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: done
+  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: done
+  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: done
+  epic-16-retrospective: optional
 
   epic-17: backlog
   17-1-nền-quảng-cáo-adsservice-admob-và-cổng-hiện-quảng-cáo: backlog
@@ -208,6 +225,40 @@ development_status:
   18-6-mã-ưu-đãi-tạo-lô-và-đổi-mã: backlog
   18-7-dấu-hiệu-gian-lận-và-xử-lý-tay: backlog
   epic-18-retrospective: optional
+
+  epic-19: in-progress
+  19-1-token-calm-layers-chủ-đề-chỉ-đổi-màu-nhấn-và-font-inter: done
+  19-2-thành-phần-dùng-chung-calm-layers: done
+  19-3-cài-đặt-hộ-danh-mục-ngân-sách-và-thành-viên-theo-nhóm-thẻ: done
+  19-4-trang-chủ-sổ-chi-tiết-giao-dịch-và-form-ghi-theo-calm-layers: done
+  19-5-báo-cáo-tài-khoản-bản-web-và-rà-chế-độ-tối: done
+  epic-19-retrospective: optional
+
+  epic-21: in-progress
+  21-1-lõi-dữ-liệu-và-công-thức-ăn-uống: done
+  21-2-kho-ăn-uống-đồng-bộ-và-rules: done
+  21-3-bật-ăn-uống-cho-hộ-đồng-ý-và-lối-vào: done
+  21-4-hồ-sơ-ăn-uống-và-mục-tiêu: done
+  21-5-danh-mục-thực-phẩm: done
+  21-6-nhập-file-excel-của-gia-đình: done
+  21-7-hôm-nay-thực-đơn-cả-nhà-và-từng-người: done
+  21-8-đánh-dấu-đã-ăn-đổi-lượng-và-thêm-món: done
+  epic-21-retrospective: optional
+
+  epic-22: in-progress
+  22-1-danh-sách-đi-chợ-theo-khoảng-bữa: done
+  22-2-dấu-đã-mua-dùng-chung-và-gửi-qua-zalo: done
+  22-3-nhật-ký-cân-nặng-và-biểu-đồ: done
+  22-4-thâm-hụt-calo-và-bảng-7-tuần: done
+  epic-22-retrospective: optional
+
+  epic-23: backlog
+  23-1-công-cụ-mcp-đọc-dữ-liệu-ăn-uống: backlog
+  23-2-đề-xuất-thực-đơn-từ-ai-qua-mcp: backlog
+  23-3-xem-trước-và-áp-dụng-thực-đơn-ai: backlog
+  23-4-quyền-với-dữ-liệu-sức-khoẻ-ăn-uống: backlog
+  23-5-responsive-hiệu-năng-và-automation-cả-module: backlog
+  epic-23-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2

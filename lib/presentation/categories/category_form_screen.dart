@@ -25,6 +25,8 @@ import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/grouped_list.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -181,7 +183,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   }
 
   Future<void> _pickIcon() async {
-    final choice = await showCategoryIconPicker(context, current: _icon);
+    final choice = await showCategoryIconPicker(
+      context,
+      current: _icon,
+      kind: transactionKindOfCategory(_kind),
+    );
     if (choice != null && mounted) setState(() => _icon = choice.key);
   }
 
@@ -330,6 +336,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         key: const ValueKey('category-form-icon'),
         name: _name.text,
         iconKey: _icon,
+        kind: _kind,
         onTap: _busy ? null : () => unawaited(_pickIcon()),
       ),
       const SizedBox(height: AppSpacing.spaceMd),
@@ -362,13 +369,18 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         ),
       ),
       const SizedBox(height: AppSpacing.spaceSm),
-      SwitchListTile(
-        key: const ValueKey('category-form-hidden'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(l10n.accountFormHidden),
-        subtitle: Text(l10n.categoryFormHiddenHelper),
-        value: _hidden,
-        onChanged: _busy ? null : (value) => setState(() => _hidden = value),
+      GroupedListSection(
+        rows: [
+          SwitchListTile(
+            key: const ValueKey('category-form-hidden'),
+            title: Text(l10n.accountFormHidden),
+            subtitle: Text(l10n.categoryFormHiddenHelper),
+            value: _hidden,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _hidden = value),
+          ),
+        ],
       ),
       // Only the owner deletes a category, and never a system one (Story
       // 3.18).
@@ -382,9 +394,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         const SizedBox(height: AppSpacing.spaceLg),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
+          child: DangerTonalButton.icon(
             key: const ValueKey('category-form-delete'),
-            style: OutlinedButton.styleFrom(foregroundColor: colors.error),
             onPressed: _busy
                 ? null
                 : () => unawaited(
@@ -479,11 +490,13 @@ class _IconRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.iconKey,
+    required this.kind,
     required this.onTap,
   });
 
   final String name;
   final String? iconKey;
+  final CategoryKind kind;
   final VoidCallback? onTap;
 
   @override
@@ -510,7 +523,11 @@ class _IconRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CategoryIcon(name.isEmpty ? '?' : name, iconKey: iconKey),
+              CategoryIcon(
+                name.isEmpty ? '?' : name,
+                kind: transactionKindOfCategory(kind),
+                iconKey: iconKey,
+              ),
               const SizedBox(width: AppSpacing.spaceSm),
               Expanded(
                 child: Text(

@@ -702,6 +702,11 @@ class BookFilterNotifier extends _$BookFilterNotifier {
     state = state.copyWith(tags: tags);
   }
 
+  /// Keeps the transactions linked to one of the events [ids] (Story 15.3).
+  void setEventIds(Set<String> ids) {
+    state = state.copyWith(eventIds: ids);
+  }
+
   /// Keeps the transactions of the [kinds].
   void setKinds(Set<TransactionKind> kinds) {
     state = state.copyWith(kinds: kinds);

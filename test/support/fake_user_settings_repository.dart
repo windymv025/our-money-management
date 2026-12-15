@@ -28,6 +28,9 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveWidgetOpacity].
   widgetOpacity,
 
+  /// [UserSettingsRepository.saveCategoryIconStyle].
+  categoryIconStyle,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -150,6 +153,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: s.bookOpeningView,
       widgetOpacityPercent: s.widgetOpacityPercent,
+      categoryIconStyle: s.categoryIconStyle,
     ),
   );
 
@@ -166,6 +170,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
           widgetOpacityPercent: s.widgetOpacityPercent,
+          categoryIconStyle: s.categoryIconStyle,
         ),
       );
 
@@ -182,6 +187,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
           widgetOpacityPercent: s.widgetOpacityPercent,
+          categoryIconStyle: s.categoryIconStyle,
         ),
       );
 
@@ -198,6 +204,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
           widgetOpacityPercent: s.widgetOpacityPercent,
+          categoryIconStyle: s.categoryIconStyle,
         ),
       );
 
@@ -216,6 +223,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       incomeExpenseColors: id,
       bookOpeningView: s.bookOpeningView,
       widgetOpacityPercent: s.widgetOpacityPercent,
+      categoryIconStyle: s.categoryIconStyle,
     ),
   );
 
@@ -234,6 +242,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: view,
       widgetOpacityPercent: s.widgetOpacityPercent,
+      categoryIconStyle: s.categoryIconStyle,
     ),
   );
 
@@ -250,8 +259,28 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           incomeExpenseColors: s.incomeExpenseColors,
           bookOpeningView: s.bookOpeningView,
           widgetOpacityPercent: percent,
+          categoryIconStyle: s.categoryIconStyle,
         ),
       );
+
+  @override
+  Future<Result<void, Failure>> saveCategoryIconStyle(
+    String uid,
+    CategoryIconStyle style,
+  ) => _save(
+    (method: FakeSettingsMethod.categoryIconStyle, uid: uid, value: style),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
+      incomeExpenseColors: s.incomeExpenseColors,
+      bookOpeningView: s.bookOpeningView,
+      widgetOpacityPercent: s.widgetOpacityPercent,
+      categoryIconStyle: style,
+    ),
+  );
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(
@@ -268,6 +297,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       incomeExpenseColors: s.incomeExpenseColors,
       bookOpeningView: s.bookOpeningView,
       widgetOpacityPercent: s.widgetOpacityPercent,
+      categoryIconStyle: s.categoryIconStyle,
     ),
   );
 

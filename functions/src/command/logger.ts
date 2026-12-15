@@ -8,7 +8,8 @@ export type CommandEvent =
   | 'command_succeeded'
   | 'command_failed'
   | 'command_rejected'
-  | 'audit_log_failed';
+  | 'audit_log_failed'
+  | 'market_prices_refreshed';
 
 /** Every field a Command log entry may carry. */
 export interface CommandLogEntry {
@@ -27,6 +28,25 @@ export interface CommandLogEntry {
   /** Scheduled Commands (`sendDueReminders`): how many sends succeeded and failed in one run. */
   readonly sent_count?: number;
   readonly failed_count?: number;
+  /** `expireProposals`: how many proposals one run set to `expired`. */
+  readonly expired_count?: number;
+  /** `cleanupMcpOAuth`: how many OAuth records one run deleted. */
+  readonly deleted_count?: number;
+  /** `refreshMarketPrices`: how many prices one run took, and what each source did. */
+  readonly accepted_count?: number;
+  readonly source_results?: readonly SourceLogResult[];
+  /** Sources that failed 6 runs in a row (the alert). */
+  readonly failing_sources?: readonly string[];
+}
+
+/** What one price source did in one `refreshMarketPrices` run: ids and counts only. */
+export interface SourceLogResult {
+  readonly id: string;
+  readonly status: 'ok' | 'error' | 'disabled';
+  readonly prices: number;
+  readonly error_type?: string;
+  readonly http_status?: number;
+  readonly duration_ms?: number;
 }
 
 /**

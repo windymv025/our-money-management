@@ -15,6 +15,7 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -72,7 +73,10 @@ final class AdjustBalance {
   final String Function()? _newId;
 
   /// Adjusts account [accountId] of household [householdId] to [actual]
-  /// and returns the transaction as written.
+  /// and returns the transaction as written. [fxToMain] is the current rate
+  /// of an account that is not in the main currency, stored with the
+  /// adjustment; with [mainCurrency], an account in another currency needs
+  /// it ([InvalidDataFailure] otherwise).
   Future<Result<Transaction, Failure>> call({
     required LedgerSnapshot snapshot,
     required String householdId,
@@ -82,6 +86,8 @@ final class AdjustBalance {
     required DateTime now,
     required String categoryName,
     required bool canManageCategories,
+    String? fxToMain,
+    String? mainCurrency,
   }) async {
     final account = snapshot.account(accountId);
     if (account == null ||
@@ -101,6 +107,16 @@ final class AdjustBalance {
         : CategoryKind.expense;
     final categoryId = adjustmentCategoryId(householdId, kind);
     final amount = Money(difference.minor.abs(), account.currency);
+    // An account in another currency or in gold keeps the price of the day
+    // on the adjustment, like any entry on it.
+    final rate = fxToMain == null ? null : normalizeRateInput(fxToMain);
+    // Without a price an adjustment in another currency or in gold would
+    // have no value: refused when the main currency is known.
+    if (mainCurrency != null &&
+        account.currency != mainCurrency &&
+        rate == null) {
+      return const Err(InvalidDataFailure());
+    }
     final id = (_newId ?? newId)();
     final occurredAt = now.toUtc();
     // The writer stamps who and when; these only fill the fields.
@@ -116,6 +132,7 @@ final class AdjustBalance {
             createdAt: occurredAt,
             updatedBy: '',
             editedAt: occurredAt,
+            fxToMain: rate,
             origin: TransactionOrigin.adjustment,
           )
         : Transaction.expense(
@@ -129,6 +146,7 @@ final class AdjustBalance {
             createdAt: occurredAt,
             updatedBy: '',
             editedAt: occurredAt,
+            fxToMain: rate,
             origin: TransactionOrigin.adjustment,
           );
     if (validateTransaction(transaction).isErr) {

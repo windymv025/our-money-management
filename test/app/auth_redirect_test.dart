@@ -21,6 +21,7 @@ String? _redirect(
   AsyncValue<ConsentState?> consent = _accepted,
   AsyncValue<String?> household = _inHousehold,
   String? pending,
+  String? pendingMcp,
   bool? signingOut,
   bool? canRecord = true,
 }) => signingOut == null
@@ -30,6 +31,7 @@ String? _redirect(
         household: household,
         location: Uri.parse(location),
         pendingInviteCode: pending,
+        pendingMcpRequest: pendingMcp,
         canRecord: canRecord,
       )
     : authRedirect(
@@ -38,6 +40,7 @@ String? _redirect(
         household: household,
         location: Uri.parse(location),
         pendingInviteCode: pending,
+        pendingMcpRequest: pendingMcp,
         signingOut: signingOut,
         canRecord: canRecord,
       );
@@ -820,6 +823,60 @@ void main() {
       expect(
         _redirect(signedIn, form, household: const AsyncData(null)),
         AppRoutes.createHousehold,
+      );
+    });
+  });
+
+  group('S43, the OAuth consent page', () {
+    const link = '/connect-ai?request=r1';
+    const signedIn = AsyncData<AuthUser?>(_user);
+    const signedOut = AsyncData<AuthUser?>(null);
+    const declined = AsyncData<ConsentState?>(
+      ConsentState(policy: PolicyInfo()),
+    );
+
+    test('signed in with consent: it stays, whatever the households', () {
+      for (final household in [_inHousehold, const AsyncData<String?>(null)]) {
+        expect(_redirect(signedIn, link, household: household), isNull);
+      }
+    });
+
+    test('signed out: S1', () {
+      expect(_redirect(signedOut, link, pendingMcp: 'r1'), AppRoutes.signIn);
+    });
+
+    test('with a pending request, other screens go to S43 with it', () {
+      for (final location in ['/home', '/', '/consent', AppRoutes.signIn]) {
+        expect(
+          _redirect(signedIn, location, pendingMcp: 'r1'),
+          link,
+          reason: location,
+        );
+      }
+    });
+
+    test('a pending request still needs consent first', () {
+      expect(
+        _redirect(signedIn, '/home', pendingMcp: 'r1', consent: declined),
+        AppRoutes.consent,
+      );
+    });
+
+    test('mcpRequestOf reads only a sensible S43 link', () {
+      expect(mcpRequestOf(Uri.parse(link)), 'r1');
+      expect(mcpRequestOf(Uri.parse('/connect-ai')), isNull);
+      expect(mcpRequestOf(Uri.parse('/connect-ai?request=')), isNull);
+      expect(mcpRequestOf(Uri.parse('/home?request=r1')), isNull);
+      expect(
+        mcpRequestOf(Uri.parse('/connect-ai?request=${'a' * 129}')),
+        isNull,
+      );
+    });
+
+    test('mcpAuthorizeWith encodes the request', () {
+      expect(
+        AppRoutes.mcpAuthorizeWith('a b&c'),
+        '/connect-ai?request=a+b%26c',
       );
     });
   });

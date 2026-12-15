@@ -19,7 +19,7 @@ const Key _specimen = Key('theme-specimen');
 /// (on Windows, Linux runs in WSL with Flutter 3.50.1).
 const Set<String> goldenPlatforms = {'linux', 'windows'};
 
-/// A sample of the theme: the colour palette, the 13 typography tokens with
+/// A sample of the theme: the colour palette, the 14 typography tokens with
 /// the Vietnamese diacritic samples, and the theme buttons at rest and with
 /// the focus ring.
 class _ThemeSpecimen extends StatelessWidget {

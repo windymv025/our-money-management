@@ -82,7 +82,7 @@ FR-6 [P1] Quản lý vòng đời Thành viên: Chủ hộ đổi Vai trò, xoá
     - Chuyển khoản nội bộ vào/ra Quỹ đó vẫn ở lại sổ, vẫn tính vào Số dư Tài khoản tiền phía bên kia; phía Quỹ hiện "Quỹ riêng" như mọi Quỹ riêng của người khác (FR-13).
     - Vào lại Hộ là một lần vào mới: Quỹ riêng cũ không quay lại.
 
-FR-7 [P1] (F03) Quản lý Tài khoản tiền: Chủ hộ tạo, sửa, ẩn, xoá Tài khoản tiền loại tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử, Quỹ (FR-13), thẻ tín dụng (FR-9) và các loại ở FR-10, với tiền tệ (FR-11) và số dư ban đầu. Quỹ riêng do chủ Quỹ tạo và quản lý (FR-5, FR-13). Cách tổ chức và xem Tài khoản tiền theo Money Manager.
+FR-7 [P1] (F03) Quản lý Tài khoản tiền: Chủ hộ tạo, sửa, ẩn, xoá Tài khoản tiền loại tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử, Quỹ (FR-13), thẻ tín dụng (FR-9), các loại ở FR-10 và vàng (FR-66), với tiền tệ (FR-11) và số dư ban đầu. Quỹ riêng do chủ Quỹ tạo và quản lý (FR-5, FR-13). Cách tổ chức và xem Tài khoản tiền theo Money Manager.
   - Số dư = số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (phí chuyển khoản là một khoản Chi, FR-14), theo tiền tệ của Tài khoản tiền đó.
   - **Thẻ ghi nợ:** gắn với một Tài khoản tiền ngân hàng (tài khoản liên kết), trừ tiền như tài khoản liên kết: Chi bằng thẻ ghi nợ làm giảm Số dư tài khoản liên kết; Giao dịch vẫn mang tên thẻ để lọc và xem. (Theo Money Manager.) [ASSUMPTION: cách thẻ ghi nợ trừ vào tài khoản liên kết — kiểm tra trên máy đang dùng MM]
   - **Nhóm:** mỗi Tài khoản tiền thuộc một nhóm (mặc định theo loại: Tiền mặt, Ngân hàng, Thẻ, Tiết kiệm…); Chủ hộ tạo, đổi tên nhóm, chuyển Tài khoản tiền giữa nhóm. Mỗi Người dùng thu gọn/mở rộng từng nhóm trên màn của mình. (Theo Money Manager.)
@@ -119,7 +119,8 @@ FR-11 [P1] (F27, Miễn phí) Đa tiền tệ: Chủ hộ thêm Tiền tệ ph�
   - Mọi số tiền lưu kèm mã tiền tệ. [ASSUMPTION: giải quyết mâu thuẫn "amount số nguyên VND" trong tài liệu kỹ thuật]
   - Tiền chính chọn lúc tạo Hộ (FR-3). [ASSUMPTION: không đổi được Tiền chính khi Hộ đã có Giao dịch]
   - Mỗi Tiền tệ phụ có một tỷ giá hiện hành trong cài đặt Hộ. Ghi Giao dịch bằng Tiền tệ phụ: điền sẵn tỷ giá hiện hành, người ghi sửa được cho riêng Giao dịch đó; Giao dịch giữ tỷ giá đã lưu, báo cáo quy đổi theo tỷ giá này. (Theo Money Manager — thay quy tắc cũ "tỷ giá của ngày Giao dịch".)
-  - Chủ hộ cập nhật tất cả tỷ giá hiện hành cùng lúc, lấy tự động từ nguồn công khai hoặc nhập tay; áp cho Giao dịch mới, không đổi Giao dịch cũ. [ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]
+  - Chủ hộ cập nhật tất cả tỷ giá hiện hành cùng lúc, nhập tay hoặc áp giá thị trường lấy tự động (FR-68, AD-31); áp cho Giao dịch mới, không đổi Giao dịch cũ.
+  - Vàng (FR-66, FR-67): mỗi Loại vàng là một tiền tệ của Hộ (đơn vị chỉ 2 chữ số, lượng 3, gram 2); mọi quy tắc FR-11 áp cho vàng, trừ định giá Số dư Tài khoản vàng và Quỹ riêng bằng vàng theo giá hiện hành.
   - Thu, Chi ghi bằng tiền tệ của Tài khoản tiền của nó. [ASSUMPTION: không ghi Thu/Chi bằng tiền tệ khác tiền tệ của Tài khoản tiền — kiểm tra trên máy đang dùng MM]
   - **Chuyển khoản nội bộ khác tiền tệ** (theo Money Manager): lưu số tiền nguồn (tiền tệ nguồn), tỷ giá, số tiền đích (tiền tệ đích). Tỷ giá điền sẵn từ tỷ giá hiện hành; sửa tỷ giá hoặc số tiền đích thì cái còn lại tự tính lại. Số dư mỗi bên đổi theo tiền tệ của nó. Phí (FR-14) tính theo tiền tệ nguồn.
   - **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản, tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính nó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. [ASSUMPTION: tỷ giá cho số dư ban đầu]
@@ -465,6 +466,33 @@ FR-60 [P1] AI đề xuất thêm/sửa/xoá Giao dịch; Thành viên xác nhậ
   - Xem trước, báo dòng hợp lệ và từng dòng lỗi kèm lý do, ánh xạ Danh mục/Tài khoản tiền, chống nhập trùng như FR-30.
   - Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14).
   - File Excel xuất từ OurMoney (FR-31) dùng cùng bộ cột nên nhập lại được qua FR-57. [ASSUMPTION]
+FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới mọi người dùng, không phát hành app, không dựng máy chủ cho mỗi lần gửi; để báo tin mới và chạy flash sale cho Gói trả phí (FR-33, từ P3). (Chủ sản phẩm 08/12/2026.)
+  - Thông báo đẩy tới mọi thiết bị đã đăng nhập (Android; web qua Web Push mức cố gắng), theo Ngôn ngữ giao diện; soạn và hẹn giờ trên Firebase; `dev` và `prod` tách riêng; Android có kênh riêng "Thông báo chung".
+  - Cài đặt "Thông báo từ OurMoney" theo thiết bị, mặc định bật [ASSUMPTION]; không tự xin quyền, quyền xin như FR-56 khi bật công tắc.
+  - Banner đóng được ở Home, cấu hình từ xa (FR-36): tiêu đề, nội dung, nút tuỳ chọn, bắt đầu/kết thúc, nhóm nhận (mọi người / Gói Miễn phí / Gói trả phí) [ASSUMPTION]; đóng thì không hiện lại trên máy đó; không chặn ghi; offline dùng cấu hình gần nhất.
+  - Chạm chỉ mở màn trong danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi); còn lại về Home; không mở web ngoài.
+  - Nội dung chữ thường, giới hạn độ dài, không có dữ liệu sổ của ai; giá Gói được phép. Mọi Vai trò nhận. Thống kê (sau đồng ý) chỉ mang mã thông báo.
+FR-62 [P1] Đám tiệc: Chủ hộ và Người ghi tạo, sửa, xoá (mềm), khôi phục Đám tiệc (loại gợi ý + tự thêm, tên, ngày, địa điểm, dịch vụ, Ngân sách dự kiến, khoản dự kiến, trạng thái Sắp tới/Đã qua/Đã xong, ghi chú); danh sách S48; ghi offline; thuộc sổ chung. (Thêm 08/12/2026; không theo Money Manager.)
+FR-63 [P1] Chi phí và Thu của Đám tiệc: Thu/Chi gắn một Đám tiệc (ô Đám tiệc ở S11; Chuyển khoản không gắn), là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, Sổ và mọi Báo cáo; dòng gọn như dòng thường cộng một nhãn Đám tiệc, chi tiết chỉ ở S49 (Vuong xác nhận 08/12); lọc theo Đám tiệc ở Sổ, S14; Báo cáo lọc Tất cả / một Đám tiệc / Không tính Đám tiệc; file xuất có cột và trường Đám tiệc.
+FR-64 [P1] Khách mời và Tiền mừng: danh sách Khách mời (họ tên, quan hệ gợi ý + tự thêm, Tiền mừng, số người đi cùng, có đến, hình thức nhận, quà hiện vật chỉ ghi chú, ghi chú; từ Epic 16 vàng mừng theo số lượng vào Tài khoản vàng — Vuong 08/12), Thêm nhanh, tìm/sắp xếp/lọc, Tra cứu Khách mời qua mọi Đám tiệc; Khách mời không là Giao dịch, Tiền mừng vào sổ bằng vài khoản Thu gắn Đám tiệc, có đối chiếu và "Ghi phần chênh vào sổ".
+FR-65 [P1] Tổng kết, biểu đồ và Excel của Đám tiệc: Thu, Chi, Tổng = Thu − Chi gắn Đám tiệc (có dấu, dương màu Thu, âm màu Chi; không gọi là lời/lỗ — Vuong xác nhận 08/12), Ngân sách, Còn lại/Vượt, Tiền mừng, số người dự; biểu đồ Chi theo Danh mục, Ngân sách theo khoản dự kiến, Tiền mừng theo quan hệ; file Excel mẫu (Khách mời, Chi phí), nhập có xem trước/dòng lỗi/chống trùng/hoàn tác, xuất một Đám tiệc.
+  - Theo quyền xem (FR-13): khoản Chi gắn Đám tiệc trong Quỹ riêng của người khác không vào tổng của người xem.
+  - NFR riêng: tổng kết và biểu đồ ≤ 1 giây với 1.000 Khách mời, 200 khoản Chi [ASSUMPTION]; Analytics, log, báo lỗi không mang tên Đám tiệc, dữ liệu Khách mời.
+FR-66 [P1] Tài khoản vàng: Chủ hộ tạo, sửa, ẩn, xoá, khôi phục Tài khoản tiền loại Vàng; Loại vàng (tên tự đặt, đơn vị chỉ / lượng (cây) / gram, giá quy đổi, nguồn giá) tạo ngay trong form, dùng chung cho nhiều Tài khoản vàng; Số dư là số lượng vàng kèm giá trị quy đổi; Thu/Chi vàng, mua/bán vàng bằng Chuyển khoản khác tiền tệ, điều chỉnh số dư; nhóm mặc định "Vàng", là một tài sản riêng, Tính vào tổng như mọi Tài khoản tiền. Tài khoản vàng thuộc sổ chung, Loại vàng của Hộ chỉ Chủ hộ tạo; Chủ hộ và Người ghi tạo được **Quỹ riêng bằng vàng** (tiền tệ là một Loại vàng của Hộ hoặc một **Loại vàng riêng** chính người đó tạo trong vùng riêng; định giá theo giá của Loại vàng đó; riêng tư theo FR-13, Chủ hộ không ngoại lệ) (Vuong xác nhận 08/12, Q-GOLD-4); không Chuyển khoản tính như Chi; không lãi/lỗ. (Thêm 08/12/2026; không theo Money Manager.)
+FR-67 [P1] Giá quy đổi và giá trị của vàng: mỗi Loại vàng có giá quy đổi hiện hành (Tiền chính cho 1 đơn vị) cạnh tỷ giá Tiền tệ phụ; giá trị Tài khoản vàng và Quỹ riêng bằng vàng = số lượng × giá hiện hành lúc xem (khác có chủ đích với FR-11), dùng ở Tài khoản tiền, tổng tài sản, tài sản ròng; giá thị trường của vàng là giá mua vào, biểu đồ tài sản ròng theo giá hôm nay cho mọi điểm (Vuong xác nhận 08/12, Q-GOLD-2, Q-GOLD-3); Giao dịch vàng lưu giá quy đổi riêng, báo cáo Thu/Chi, Ngân sách, Đám tiệc quy đổi theo giá đã lưu; đổi giá không đổi Giao dịch cũ.
+FR-68 [P1] Cập nhật giá vàng và tỷ giá tự động: hàm máy chủ lấy giá vàng (SJC + một nơi bán dự phòng) và tỷ giá (Vietcombank + ExchangeRate-API dự phòng) từ nguồn công khai mỗi giờ 07:00–22:00, mỗi nguồn chỉ bật sau khi kiểm điều khoản hoặc xin được phép, nhập tay luôn dùng được (Vuong xác nhận 08/12, Q-GOLD-1); giá là gợi ý kèm giờ và nguồn; Chủ hộ "Áp dụng" từng giá hoặc nhiều giá (sheet Cập nhật giá), hoặc bật "Tự áp dụng giá thị trường" (mặc định tắt); Thành viên khác dùng giá thị trường cho riêng một Giao dịch; giá > 24 giờ ghi "có thể đã cũ", > 72 giờ không tự áp dụng; offline dùng giá cuối; Giao dịch cũ không đổi.
+  - NFR riêng: giá mới tới app ≤ 2 giờ trong khung giờ cập nhật [ASSUMPTION]; không dữ liệu người dùng tới nguồn giá; test không gọi nguồn thật.
+FR-72 [P1] Bật Ăn uống cho Hộ và đồng ý: Chủ hộ bật/tắt module Ăn uống (mặc định tắt); bật lần đầu qua màn đồng ý dữ liệu sức khoẻ (cả Hộ thấy; chỉ lập hồ sơ cho người đã đồng ý), lưu bằng chứng, cần mạng; tắt chỉ ẩn lối vào. Lối vào: mục "Ăn uống" trong hub Hộ và Cài đặt + thẻ "Hôm nay ăn gì" ở Home [ASSUMPTION]; ba tab Hôm nay · Đi chợ · Cá nhân. Chủ hộ, Người ghi sửa mọi dữ liệu Ăn uống; Người xem, Người ghi tạm khoá [ASSUMPTION: như Người xem] chỉ tự ghi trên hồ sơ gắn với chính mình — trạng thái và lượng món của mình, món phát sinh cho mình, lần cân của mình (Vuong chốt 13/12/2026, Q-NUT-2); không sửa thực đơn người khác, hồ sơ và mục tiêu (kể cả của mình [ASSUMPTION]), Thực phẩm, dấu Đã mua [ASSUMPTION], không áp dụng đề xuất AI. Mọi dữ liệu Ăn uống thuộc phần chung của Hộ (Vuong 13/12). Offline như ghi sổ, trừ bật module, lập hồ sơ, nhập file, xoá hẳn, AI.
+  - Xoá hẳn một hồ sơ (Chủ hộ hoặc chính người đó) xoá cả thực đơn và nhật ký cân; người được gắn rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản → hồ sơ của họ cùng thực đơn và nhật ký cân bị xoá hẳn (Vuong chốt 13/12/2026, Q-NUT-6).
+FR-73 [P1] Hồ sơ ăn uống và mục tiêu: hồ sơ cho một Thành viên hoặc một người không dùng app (tối đa 10 mỗi Hộ, một mỗi Thành viên [ASSUMPTION]); xác nhận đồng ý khi lập (cần mạng); các trường giới tính, tuổi, chiều cao, cân bắt đầu, mức vận động (1,2 / 1,375 / 1,55 / 1,725 / 1,9), ngày bắt đầu, cân mục tiêu, số tuần, mức tối thiểu (mặc định Nữ 1.200 / Nam 1.500), dung sai %, protein g/kg, chất béo %.
+  - App tính, không lưu, khớp file Excel: BMR Mifflin-St Jeor, TDEE, BMI, tổng thâm hụt (kg × 7.700), thâm hụt/ngày và /tuần, ★ mục tiêu ngày = max(TDEE − thâm hụt/ngày, mức tối thiểu), mục tiêu tuần, thâm hụt áp dụng, số tuần nếu ăn đúng, số tuần tối thiểu, protein/chất béo/carb, đánh giá kế hoạch (năm câu theo thứ tự). "Công cụ ước tính, không thay thế tư vấn y tế."
+FR-74 [P1] Thực phẩm: danh sách chung của Hộ (tên, tên ngắn, đơn vị, gram mỗi đơn vị, kcal/P/C/F trên 100 g, nhóm, khẩu phần gợi ý, ⭐, thứ tự, cách mua Tự nấu / Mua sẵn, ghi chú); tìm, lọc nhóm; xoá mềm, món cũ vẫn tính; không có bộ mặc định [ASSUMPTION].
+FR-75 [P1] Thực đơn và Hôm nay: món theo người, ngày, bữa (sáng · trưa · phụ · tối) với Thực phẩm, số lượng, cách nấu, ghi chú, trạng thái Chưa đánh dấu / Đã ăn / Không ăn, món phát sinh; xem hôm nay, mai, ngày bất kỳ, Cả nhà (gộp món giống nhau) hoặc từng người; đánh dấu, đổi lượng, đổi món, thêm món phát sinh, lên thực đơn cho nhiều người, chép ngày [ASSUMPTION]; kcal và protein thực tế mỗi người so với ★ ngày và mục tiêu tuần; trạng thái ngày như file Excel. Kế hoạch = mọi món trừ phát sinh; thực tế = mọi món trừ Không ăn.
+FR-76 [P1] Đi chợ: khoảng bữa gợi ý (Tối nay + Sáng·Trưa·Phụ mai, Tối nay + Sáng mai, Cả ngày hôm nay, Cả ngày mai, Cuối tuần) hoặc tuỳ chọn; gộp món chưa Không ăn của mọi hồ sơ theo Thực phẩm, cộng lượng, quy gram, nhóm theo nhóm Thực phẩm, phần từng người; xem theo bữa; mục Mua sẵn / ăn ngoài riêng [ASSUMPTION — Q-NUT-3]; dấu "Đã mua" dùng chung theo khoảng, đồng bộ thời gian thực, bỏ hết được; Gửi danh sách qua bảng chia sẻ / Web Share / bộ nhớ tạm (Zalo), định dạng [ASSUMPTION].
+FR-77 [P1] Cân nặng, thâm hụt và bảng 7 tuần: nhật ký cân (ngày, kg, ghi chú) so với cân kế hoạch (start − min(max(0, d − start) × thâm hụt áp dụng, tổng) / 7.700; ngưỡng 0,2 kg [ASSUMPTION]); biểu đồ cân thực tế so với kế hoạch và mục tiêu; thâm hụt theo ngày, tuần, luỹ kế, ước giảm; bảng 7 tuần theo tuần kế hoạch với hàng Cả kế hoạch; mục tiêu tuần ★ × 7 [ASSUMPTION — Q-NUT-1].
+FR-78 [P1] Nhập file Excel Ăn uống: đọc trên máy (sheet Thực phẩm, Thực đơn <tên>, Hồ sơ <tên>), không cố định tên người, ghép người với hồ sơ có sẵn / hồ sơ mới gắn Thành viên / hồ sơ mới không gắn ai (đồng ý như FR-73); xem trước, dòng lỗi; nhập lại không trùng (bản trong app giữ nguyên [ASSUMPTION — Q-NUT-4]); hoàn tác một lần nhập; cần mạng. Định dạng: `docs/nutrition-excel-format.md`.
+FR-79 [P1] Thực đơn từ AI qua MCP: AI của Thành viên (claude.ai, kết nối FR-58) đọc Thực phẩm, hồ sơ và mục tiêu, thực đơn (≤ 31 ngày) và đề xuất thực đơn 1–7 ngày cho một người (Thêm vào / Thay món chưa đánh dấu); đề xuất chờ trong app, xem trước kcal/protein mỗi ngày so với mục tiêu, Áp dụng hoặc Bỏ (Chủ hộ, Người ghi); cần công tắc "Cho AI đọc và đề xuất thực đơn" của Chủ hộ [ASSUMPTION — Q-NUT-5]; app không gọi mô hình AI, không API key.
+  - NFR riêng của Ăn uống: Hôm nay và Cá nhân ≤ 1 giây với 4 hồ sơ, 35.000 món, 500 Thực phẩm [ASSUMPTION]; Analytics, log, báo lỗi, `audit_log`, thông báo không mang tên món, lượng, kcal, cân nặng, chỉ số cơ thể, ghi chú, tên hồ sơ; test chỉ dùng file Excel giả.
 
 FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới mọi người dùng, không phát hành app, không dựng máy chủ cho mỗi lần gửi; để báo tin mới và chạy flash sale cho Gói trả phí (FR-33, từ P3). (Chủ sản phẩm 08/12/2026.)
   - Thông báo đẩy tới mọi thiết bị đã đăng nhập (Android; web qua Web Push mức cố gắng), theo Ngôn ngữ giao diện; soạn và hẹn giờ trên Firebase; `dev` và `prod` tách riêng; Android có kênh riêng "Thông báo chung".
@@ -529,6 +557,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 | CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
 | CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý: xử lý cốt lõi (Vuong chốt 11/12/2026, Q-ADM-1); mục đích (chỉ ba mục đích này): vận hành và tối ưu hạ tầng kỹ thuật theo mức sử dụng thực tế; thống kê tổng hợp để cải thiện dịch vụ; phát hiện và ngăn chặn gian lận, lạm dụng; câu chữ chính sách ở PRD CR-11. Thêm 11/12/2026. | P3 |
+| CR-12 | Dữ liệu sức khoẻ của Ăn uống (FR-72, FR-73): đồng ý của Chủ hộ khi bật module, xác nhận đồng ý của người được lập hồ sơ (cha mẹ/người giám hộ với trẻ em), lưu bằng chứng (`recordConsent` mục đích `nutrition`, `nutrition_profile`); xoá hẳn được từng hồ sơ; không vào Analytics, log, báo lỗi; đoạn riêng trong chính sách bảo mật [ASSUMPTION: câu chữ, cần xác nhận pháp lý]. | Đồng ý và bằng chứng: P1 (Epic 21); đoạn chính sách: Epic 23; xác nhận pháp lý: trước beta công khai (P2) |
 
 #### User Journeys
 
@@ -538,6 +567,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 - UJ-4 [P3] Bin vào xem miễn phí (Người xem, Thành viên trẻ em, đồng ý cha mẹ — FR-47 từ P2), bà ngoại cần ghi thì nhà mua Premium; ngoại lệ hết hạn → FR-34 (FR-4, FR-33, FR-34, FR-35, FR-47).
 - UJ-5 [P1; nhắc ngày 9 từ P2] Lan không quên học phí Bin: Giao dịch định kỳ ngày 10 hằng tháng, bỏ qua riêng tháng 6, tháng 7 tự xuất hiện lại (FR-17; FR-28 từ P2).
 - UJ-6 [P3] Lan ghi bằng một câu nhắn và một ảnh: "vừa mua đồ ăn sáng hết 20k" → xác nhận; hoá đơn 12 món → 1.284.000đ tách 3 Dòng tách; "Hộ còn 47/50 lượt hôm nay"; hết lượt/mất mạng → form ghi tay (FR-37…FR-41, FR-18, FR-19).
+- UJ-8 [P1] Minh và Lan cùng giảm cân: bật Ăn uống (đồng ý) → nhập file Excel của gia đình, ghép hai người với hồ sơ → Hôm nay đánh dấu Đã ăn, đổi lượng, thêm món phát sinh → Đi chợ "Tối nay + Sáng·Trưa·Phụ mai", gửi qua Zalo, đánh dấu Đã mua offline, máy kia thấy → ghi cân, biểu đồ và bảng 7 tuần → Claude đề xuất thực đơn 3 ngày, xem trước rồi Áp dụng (FR-72…FR-79, CR-12).
 
 ### Additional Requirements
 
@@ -785,7 +815,8 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - `occurred_at` (UTC) chỉ để sắp xếp, **không bao giờ dùng để suy lại `occurred_on`**; ngoại lệ duy nhất là lúc tạo bằng "bây giờ". (AD-9)
 - Mọi cách gom theo ngày, tuần, Kỳ, tháng, năm, báo cáo, Ngân sách, Carry-over **chỉ dùng `occurred_on`**. Logic Kỳ đặt ở `domain/period/`. (AD-9, Seed)
 - Mốc ngày hệ thống (Lượt AI, hạn huỷ đề xuất) dùng **giờ Việt Nam**. (AD-9)
-- Số tiền là **số nguyên có dấu theo đơn vị nhỏ nhất** kèm mã **ISO 4217**; số chữ số thập phân là thuộc tính của tiền tệ (không phải cài đặt người dùng). **Cấm `double`.** (AD-10, Addendum §11)
+- Số tiền là **số nguyên có dấu theo đơn vị nhỏ nhất** kèm mã **ISO 4217**, hoặc **mã vàng** `XAU-<CHI|LUONG|GRAM>-<UUID v7>` của một Loại vàng (AD-31); số chữ số thập phân là thuộc tính của tiền tệ (không phải cài đặt người dùng; vàng: chỉ 2, lượng 3, gram 2). **Cấm `double`.** (AD-10, AD-31, Addendum §11)
+- Giá vàng và tỷ giá lấy tự động chỉ là gợi ý; tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác của Chủ hộ (Áp dụng, hoặc bật Tự áp dụng — khi đó tỷ giá hiệu lực là hàm thuần `effectiveRate`, không ghi gì); Giao dịch cũ không đổi. (AD-10, AD-31)
 - Tỷ giá là **chuỗi thập phân**, không bao giờ là `double`, chỉ có hai trường tên cố định: `fx_to_main` (số đơn vị lớn Tiền chính cho 1 đơn vị lớn tiền tệ Giao dịch) và `to_fx_to_main` (phía đích Chuyển khoản khác tiền tệ, kèm `to_amount`). Không dùng tên `exchange_rate` của addendum. (AD-10)
 - Tỷ giá nguồn→đích **chỉ suy ra để hiển thị**, không lưu. (AD-10)
 - Quy đổi **chỉ qua một hàm trong `domain/money/`**: chỉnh số mũ theo số chữ số thập phân và làm tròn **half-even** (tự viết, vì `Decimal.round` làm tròn nửa lên). (AD-10)
@@ -932,6 +963,16 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 
 ---
 
+#### Ăn uống (AD-35, AD-36; thêm 13/12/2026)
+
+- Dữ liệu Ăn uống **không phải dữ liệu sổ**: năm collection `nutrition_foods`, `nutrition_profiles`, `nutrition_plan_items`, `nutrition_weights`, `nutrition_shopping_ticks` ở phần chung của Hộ, cùng `settings/nutrition` (Chủ hộ ghi). Không qua `LedgerStore`, `LedgerWriter`, `ledgerVisibility`, `balanceContribution`. (AD-35)
+- Cổng ghi riêng `NutritionWriter` (đủ trường AD-12, xoá mềm, `edited_at` muộn hơn thắng, không outbox, không Lịch sử sửa) và kho riêng `NutritionStore` (listener delta AD-21, tải toàn bộ, chỉ dựng khi module bật). (AD-35)
+- Mọi mục tiêu, tổng, thâm hụt, bảng tuần, cân kế hoạch, danh sách đi chợ là hàm thuần trong `lib/domain/nutrition/`, có vector test chung `test/fixtures/nutrition/energy_plan_vectors.json` cho Dart và TypeScript. (AD-11, AD-35)
+- ID: UUID v7; UUID v5 cho dòng nhập, dấu "Đã mua" `(hid, "nutrition:tick:" + range_key + ":" + food_id)` và món từ đề xuất AI `(proposal_id, chỉ số)`. (AD-7, AD-35, AD-36)
+- Đồng ý: `recordConsent` thêm mục đích `nutrition`, `nutrition_profile`; Rules đòi `consent_id` tồn tại khi bật module và khi tạo hồ sơ. Command mới `purgeNutritionProfile`. (AD-5, AD-24, AD-35)
+- MCP: `list_foods`, `list_meal_profiles`, `list_meal_plan`, `propose_meal_plan` trên máy chủ `mcp` sẵn có; đề xuất `action: meal_plan` ở vùng riêng của người nhờ AI; chỉ khi `settings/nutrition.enabled` và `ai_enabled`. (AD-26, AD-36)
+- Analytics, log, báo lỗi, `audit_log`, thông báo không mang dữ liệu Ăn uống (tên món, lượng, kcal, cân nặng, chỉ số cơ thể, ghi chú, tên hồ sơ). File Excel thật của gia đình không bao giờ vào repo, fixture, log hay CI. (AD-15, AD-35)
+
 #### Capability → Architecture Map
 
 | Capability / Area | Nằm ở | Chi phối bởi |
@@ -955,8 +996,12 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
+| Đám tiệc, Khách mời, Tiền mừng, tổng kết, Excel Đám tiệc (FR-62..FR-65) | `events`; `LedgerWriter`; `domain/events/`; `import_export` | AD-2, AD-3, AD-11, AD-15, AD-20, AD-25, AD-30 |
+| Tài khoản vàng, Loại vàng, giá quy đổi, giá thị trường tự động (FR-66..FR-68) | `accounts`, `market_prices`; `domain/money/` (`marketRateToMain`, `effectiveRate`, đổi đơn vị); scheduled function `refreshMarketPrices` | AD-5, AD-6, AD-10, AD-11, AD-15, AD-31 |
+| Ăn uống: hồ sơ, Thực phẩm, Thực đơn, Hôm nay, Đi chợ, cân nặng, bảng 7 tuần, nhập Excel (FR-72..FR-78) | `nutrition`; `NutritionStore`, `NutritionWriter` (không qua `LedgerStore`/`LedgerWriter`); `domain/nutrition/` (hàm thuần); `import_export` (`xlsx_reader`); `recordConsent`, `purgeNutritionProfile` | AD-5, AD-6, AD-7, AD-11, AD-12, AD-15, AD-21, AD-24, AD-25, AD-35 |
+| Thực đơn từ AI qua MCP (FR-79) | `functions/src/mcp/` công cụ Ăn uống + `functions/src/nutrition/energy_plan.ts`; use case áp dụng qua `NutritionWriter` | AD-26, AD-35, AD-36 |
 
-Spine `binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]`.
+Spine `binds: [FR-1..FR-68, NFR-1..NFR-12, CR-1..CR-10]`.
 
 ---
 
@@ -968,7 +1013,7 @@ Spine `binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]`.
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | **P3**; đi qua Command proxy (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
 | Quảng cáo AdMob | **P3**; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
 | Thư viện Excel (`.xlsx` trên máy) | Chọn **trong story FR-30/FR-31/FR-57** (P1, quyết lúc làm story); package `excel` không cập nhật từ 8/2024; AD-15, AD-25 không đổi |
-| Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động) | Quyết **trong story FR-11**; AD-10 đã chốt: tỷ giá tự động chỉ là gợi ý |
+| ~~Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động)~~ | Đã chốt 08/12/2026 ở AD-31 (Epic 16): hàm máy chủ lấy giá vào ảnh chụp chung, Chủ hộ áp dụng; nguồn cụ thể chọn ở Story 16.3 sau khi kiểm điều khoản (Q-GOLD-1) |
 | Lưu Dòng tách (FR-18) | **P2**; giữ AD-8 (không thêm `kind`) |
 | App iOS, Sign in with Apple, widget iOS | **P3** |
 | Đọc thông báo ngân hàng, Casso/SePay | **Backlog**; Giao dịch tự động vào hàng chờ, đi qua Command |
@@ -1300,7 +1345,7 @@ UX-DR117: Không dùng từ tự chế (*Ledger Fund, Household Fund, Source, Ti
 UX-DR118: Mốc cửa sổ theo lớp kích thước Material 3, cùng số với DESIGN.md: **compact** < 600dp, **medium** 600–839dp, **expanded** ≥ 840dp. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR119: Compact/medium: `{components.top-app-bar}` có household-switcher (*Nhà Minh ▾*) + role-chip; chỉ **một** switcher trong app. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR120: Compact/medium: `{components.bottom-nav}` 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Hộ** (*Home · Book · [+] · Reports · Household*), ô giữa là `{components.fab-record}`; Người xem có 4 ô, không có [+]. Nhãn là `[ASSUMPTION — UX-Q5]`. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản**, Vuong chốt 08/12/2026, hết `[ASSUMPTION]` (UX-DR442).
-UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: hub **Hộ và Cài đặt** mở từ nút ⚙, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt; Tài khoản tiền và Quỹ sang tab Tài khoản (UX-DR443).
+UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: hub **Hộ và Cài đặt** mở từ nút ⚙, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt; Tài khoản tiền và Quỹ sang tab Tài khoản (UX-DR443). **[Sửa 08/12/2026, Đám tiệc]** Epic 15 thêm mục Đám tiệc giữa Cài đặt Hộ và Danh mục (UX-DR497). **[Sửa 13/12/2026, Ăn uống]** Epic 21 thêm mục Ăn uống ngay sau Đám tiệc, chỉ hiện khi Hộ bật module (riêng Chủ hộ luôn thấy) (UX-DR510).
 UX-DR122: Modal chồng tối đa một lớp `[ASSUMPTION]`. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → nút "+ Ghi giao dịch" (UX-DR423) → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: … → Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt → … (UX-DR443).
 UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh "+ Ghi khoản chi" (chính) · "+ Thu" · "⇄ Chuyển khoản" (phụ) (UX-DR422) → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.15: thứ tự mới Period card gọn → (banner AI) → Ghi nhanh → Mẫu → Giao dịch gần đây → Số dư thu gọn theo nhóm + "Xem Tài khoản tiền"; heading "Kỳ này" là dòng đầu của Period card (UX-DR431, UX-DR434). **[Sửa 10/12/2026, Sprint Change Proposal 10/12/2026]** Từ Story 4.20: "Ghi nhanh" là ba ô bằng nhau Chi | Thu | Chuyển (UX-DR450), thay ba nút của UX-DR422.
@@ -1666,7 +1711,7 @@ UX-DR439: **S11 gọn** (Story 4.17; Vuong chốt 08/12/2026) — thứ tự s�
 UX-DR440: **S24/S26 gọn** (Story 4.18) — S24: hàng tài sản ròng thu gọn có chevron, chạm mở biểu đồ (< 3 Kỳ không biểu đồ), nhóm đầu ≤ y 220; S26/S27: Số dư → Ngày/Tháng/Năm → period-selector → `summary-strip` Tiền vào · Tiền ra · Số dư cuối → khối ngày (khối đầu ≤ y 330). FR-7, FR-8, FR-10. (DESIGN `net-worth-chart`; EXPERIENCE HV-15)
 UX-DR441: **settings-row** (Story 4.18) — S34 và S23 (và hub S20, Story 4.19): hàng "tên / giá trị hiện tại" minHeight 56, `body-lg` + `body-md` `on-surface-variant`, chevron; heading nhóm `label-lg` `primary`; chạm mở sheet/hộp thoại chọn một, áp ngay, tiêu điểm về hàng; công tắc giữ ở cuối, chạm cả hàng; đọc "Ngôn ngữ, Tiếng Việt, nút". (DESIGN `settings-row`)
 UX-DR442: **Tab Tài khoản** (Story 4.19; Vuong chốt 08/12/2026, theo Money Manager) — bottom-nav Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon `account_balance_wallet`); tab mở S24 với `segmented-tabs` Tài khoản tiền · Quỹ (Quỹ = S29); chi tiết mở trong tab; mọi Vai trò thấy. Đóng phần nhãn thanh dưới của UX-Q5. FR-7, FR-13. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA)
+UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA) **[Sửa 08/12/2026, Đám tiệc]** Epic 15 thêm mục Đám tiệc giữa Cài đặt Hộ và Danh mục (UX-DR497). **[Sửa 13/12/2026, Ăn uống]** Epic 21 thêm mục Ăn uống ngay sau Đám tiệc, chỉ hiện khi Hộ bật module (riêng Chủ hộ luôn thấy) (UX-DR510).
 UX-DR444: **Route sau khi đổi điều hướng** (Story 4.19) — `AppDestination.accounts` `/accounts` (đoạn Quỹ `/accounts/funds`, chi tiết `/accounts/<id>`) thay `household`; hub `/household` là route toàn màn ngoài shell, màn con giữ path `/household/<x>`; chuyển tiếp `/household/accounts[/<id>]` → `/accounts[/<id>]`, `/household/funds` → `/accounts/funds`; AD-28 (`/transaction/new/<kind>`), widget, thông báo, lối tắt không đổi; cổng `redirect` áp như cũ. AD-28. (Spine không đổi)
 UX-DR445: **announcement-banner** (Story 12.9, FR-61) — thẻ phẳng `surface-container-low`, viền 1px `outline-variant`, bo `rounded.md`, padding `space-sm-md space-md`, minHeight 72, không bóng: icon `campaign` 24 `primary`; tiêu đề `label-lg` `on-surface`; nội dung `body-md` `on-surface-variant`; CTA tuỳ chọn `button-text` căn trái dưới nội dung; ✕ `close` 24 `on-surface-variant` vùng chạm 48 ở góc trên cuối; chữ thường, xuống dòng ở cỡ chữ lớn; theo chủ đề màu, sáng lẫn tối; không amber, không `error-container`, không màu Thu/Chi, không ảnh; không token mới. (DESIGN frontmatter `announcement-banner`, §Components, Do's and Don'ts)
 UX-DR446: **Cài đặt › Thông báo** (S34, Story 12.9) — nhóm "Thông báo" ngay sau Ghi nhanh (sau Nhắc ghi sổ khi Ghi nhanh ẩn) `[ASSUMPTION]`, một `settings-row` công tắc "Thông báo từ OurMoney" + dòng phụ "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn."; mọi Vai trò; Android và web; theo thiết bị, mặc định bật `[ASSUMPTION]`; chỉ tắt thông báo đẩy. Chưa có quyền: công tắc tắt + "Cần cho phép thông báo để nhận tin từ OurMoney", chạm bật → luồng quyền của HV-23; từ chối / bị tắt sau → như UX-DR279; Safari iPhone chưa thêm vào màn hình chính → lý do + cách thêm (UX-DR397). Không xin quyền lúc mở app. FR-61, FR-56. (EXPERIENCE §Thông báo chung từ OurMoney, Nội dung S34)
@@ -1679,10 +1724,20 @@ UX-DR452: **Bảng màu icon Danh mục** (Story 4.21; Vuong chốt 10/12/2026) 
 UX-DR453: **category-icon ba kiểu** (Story 4.21) — Theo danh mục (mặc định; họ màu của icon; không icon hoặc khoá lạ → chữ cái đầu màu slate; Chuyển khoản `swap_horiz` slate; Danh mục Chi có icon họ green → slate) · Theo loại giao dịch (Chi glyph `expense-text` trên `expense` nhạt, Thu `income-text` trên `income` nhạt, Chuyển khoản `primary` trên `primary` nhạt) · Đơn sắc (vòng đặc `surface-container-highest`, glyph `on-surface`); màu không lưu trên Danh mục, Danh mục cũ có màu ngay; trình đọc màn hình bỏ qua icon. FR-12, FR-25. (DESIGN `category-icon`)
 UX-DR454: **Cài đặt › Hiển thị › Màu icon danh mục** (S34, Story 4.21) — `settings-row` ngay sau "Chủ đề màu"; sheet (expanded: hộp thoại) ba lựa chọn radio có mô tả và hàng xem trước năm icon thật; "Theo danh mục" có nhãn "Mặc định"; chọn là áp ngay mọi màn, tiêu điểm về hàng; theo Người dùng, lưu `users/{uid}.category_icon_style` (`by_category` | `by_kind` | `mono`), đồng bộ giữa các thiết bị của người đó, không ảnh hưởng Thành viên khác; giá trị lạ → hiện Theo danh mục, không xoá; mọi Vai trò, Android và web. FR-25, FR-43. (EXPERIENCE §Danh mục bề mặt › Màu icon Danh mục)
 UX-DR455: **Nơi áp màu icon Danh mục** (Story 4.21) — mọi chỗ vẽ icon Danh mục: hàng Giao dịch (Sổ, Giao dịch gần đây, S26, S27, kết quả tìm/lọc), picker Danh mục (S11, Bộ lọc, Danh mục phí), S30 (form và bộ chọn icon), danh sách và chú giải "Chi tiết theo Danh mục" của Báo cáo, Ngân sách, Thùng rác; biểu đồ (thanh xếp chồng, chấm chú giải) giữ `chart-*` [ASSUMPTION — UX-Q28, Vuong chưa quyết]. FR-12, FR-24. (DESIGN `category-icon`, O-11)
-UX-DR466: **ad-label** (Epic 17; Vuong 11/12/2026, FR-35) — chip "QC" (en "Ad") trên mọi khung quảng cáo app tự vẽ: `label-sm` `on-surface` trên `surface-container-highest`, viền 1px `outline`, bo `rounded.sm`; token sẵn có, **không amber** (amber chỉ cho Pending sync), khác chip amber của mockup `[ASSUMPTION]`; mạng quảng cáo phải nhận chữ "QC", nếu không dùng "Quảng cáo" (DESIGN O-13). (DESIGN Components › Quảng cáo Gói Miễn phí; mockup free-plan-ads)
+UX-DR456: **event-card, event-chip, event-summary, guest-row, biểu đồ Đám tiệc** theo DESIGN §Components › Đám tiệc; không token màu hay chữ mới; tổng kết hiện Thu, Chi, Tổng = Thu − Chi (dương `income-text`, âm `expense-text`, 0 trung tính), không chữ "lời/lỗ". (DESIGN)
+UX-DR457: **Riêng tư Đám tiệc** — khoản Thu/Chi gắn Đám tiệc trong Quỹ riêng của người khác không có dòng, không vào tổng; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện trên tổng kết; Khách mời cả Hộ thấy, kể cả Người xem (Vuong xác nhận 08/12). FR-13, FR-64. (EXPERIENCE §Quyền riêng tư)
+UX-DR458: **S52 Chi tiết Tài khoản vàng** — biến thể S26: số lượng lớn, "≈ giá trị", quy đổi đơn vị, `price-freshness`, `price-update-banner` (Chủ hộ có "Áp dụng"), Ngày/Tháng/Năm theo số lượng; ⋮ Sửa, Điều chỉnh số dư, Mua vàng, Bán vàng. FR-66, FR-67, FR-68. (EXPERIENCE §Vàng)
+UX-DR459: **S25 loại Vàng và S54 Form Loại vàng** — S25 chọn Loại vàng (hoặc "Thêm Loại vàng…"), số lượng ban đầu bằng `quantity-input`, nhóm "Vàng", không trường tiền tệ, không "Chuyển khoản tính như Chi"; S54: tên, đơn vị (khoá sau khi lưu), nguồn giá hoặc "Chỉ nhập tay", giá quy đổi; S23 › Tiền tệ và vàng hai nhóm Tiền tệ phụ, Loại vàng (của Hộ). Loại vàng của Hộ: chỉ Chủ hộ. Quỹ riêng bằng vàng (Vuong xác nhận 08/12): S25 loại Quỹ › Riêng có nhóm "Loại vàng" trong trường tiền tệ (Loại vàng của Hộ, Loại vàng riêng của mình, "Tạo Loại vàng riêng…" mở S54 biến thể "Loại vàng riêng" có chú thích khoá), số dư ban đầu bằng `quantity-input`, không công tắc Quỹ nhận mặc định [ASSUMPTION]; Chủ hộ và Người ghi; Loại vàng riêng không hiện ở S23 [ASSUMPTION]. FR-13, FR-66, FR-67. (EXPERIENCE §Vàng, HV-19)
+UX-DR460: **S53 Sheet Cập nhật giá** — hàng: tên, hiện hành → mới, mức đổi bằng chữ không màu, nguồn, giờ, ô chọn; "Áp dụng N giá" + snackbar "Giao dịch cũ không đổi"; công tắc "Tự áp dụng giá thị trường" (mặc định tắt) + ghi công nguồn; chỉ Chủ hộ. FR-11, FR-68. (EXPERIENCE §Vàng)
+UX-DR461: **Giá mới và độ tươi** — `price-update-banner` trên S52 và (chỉ Chủ hộ, bỏ qua được) trên S24 (tab Tài khoản, đoạn Tài khoản tiền, dưới hàng tài sản ròng); `price-freshness` mọi chỗ có giá; > 24 giờ `row-tag` "Có thể đã cũ"; > 72 giờ không Áp dụng, không tự áp dụng; chưa có ảnh chụp: không hiện gì; không thông báo đẩy, không chấm đỏ. FR-68. (EXPERIENCE §Vàng) [ASSUMPTION — UX-Q31]
+UX-DR462: **S11 với vàng và giá thị trường** — `quantity-input` (hậu tố đơn vị, không phím `000`), "≈ X ₫"; trường "Giá quy đổi" thay "Tỷ giá"; Mua/Bán vàng là Chuyển khoản khác tiền tệ với nhãn "Giá"; chip "Dùng giá thị trường" cho riêng Giao dịch (mọi Vai trò được ghi), cả với Tiền tệ phụ. FR-11, FR-66, FR-67, FR-68. (EXPERIENCE §Vàng, HV-4)
+UX-DR463: **gold-account-row, quantity-input, price-freshness, price-update-banner, price-update-sheet** theo DESIGN §Components › Vàng và giá thị trường; Quỹ riêng bằng vàng (chỉ chủ Quỹ thấy) dùng `gold-account-row` kèm `private-fund-badge`; icon `toll` [ASSUMPTION — UX-Q32]; không token màu hay chữ mới, không màu vàng kim/amber. (DESIGN)
+UX-DR464: **Quà hiện vật của Khách mời** (Epic 15) — S51 ô "Quà hiện vật" (≤ 200 ký tự, "Chỉ ghi chú, không tính vào Tiền mừng"); `guest-row` icon `redeem` + chữ quà; không vào tổng nào; cột "Quà hiện vật" trong Excel Đám tiệc. FR-64. (EXPERIENCE §Đám tiệc, §Vàng)
+UX-DR465: **Vàng mừng ở Đám tiệc** (Epic 16) — S51 "Mừng vàng" (Loại vàng + số lượng) khi Hộ có Loại vàng; dải tóm tắt "Vàng: 5 chỉ SJC miếng"; S49 đối chiếu vàng theo số lượng + "Ghi phần vàng chênh vào sổ" mở S11 Thu trên Tài khoản vàng. FR-64, FR-66. (EXPERIENCE §Vàng)
+UX-DR466: **ad-label** (Epic 17; Vuong 11/12/2026, FR-35) — chip "QC" (en "Ad") trên mọi khung quảng cáo app tự vẽ: `label-sm` `on-surface` trên `surface-container-highest`, viền 1px `outline`, bo `rounded.sm`; token sẵn có, **không amber** (amber chỉ cho Pending sync), khác chip amber của mockup `[ASSUMPTION]`; mạng quảng cáo phải nhận chữ "QC", nếu không dùng "Quảng cáo" (DESIGN O-15). (DESIGN Components › Quảng cáo Gói Miễn phí; mockup free-plan-ads)
 UX-DR467: **ad-native-card ở Home** (Story 17.2) — một thẻ cao bằng một dòng Giao dịch (tối thiểu 64, lớn lên theo cỡ chữ), nền như khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng: icon nhà quảng cáo 40 · `ad-label` + tiêu đề `label-lg` · dòng phụ `body-sm` · nút hành động `button-secondary` · ✕ ("Ẩn quảng cáo", ẩn thẻ native 24 giờ trên máy); link "Bỏ quảng cáo" `body-sm` `primary` dưới thẻ → `/plan`. Ngay dưới "Giao dịch gần đây", trên "Số dư"; expanded: cuối cột trái; chỉ hiện khi đã tải lúc Home dựng, tải muộn không chèn `[ASSUMPTION]`; không số tiền, không icon Danh mục. (EXPERIENCE §Quảng cáo ở Gói Miễn phí ①, UX-Q34)
 UX-DR468: **ad-native-card ở Sổ › Ngày** (Story 17.2) — giữa hai khối ngày, sau khối có Giao dịch thứ 8, 16, 24 của Kỳ đang xem, tối đa 3; Kỳ < 8 ngày có Giao dịch → không thẻ `[ASSUMPTION]`; không bao giờ trong khối ngày hay trên `book-toolbar`; không ở kết quả tìm/lọc, chọn nhiều, Lịch, Tuần, Tháng, Tổng kết, Notes `[ASSUMPTION]`; không chọn được, không tính vào tổng. (EXPERIENCE §Quảng cáo ②)
-UX-DR469: **ad-banner-slot** (Story 17.3) — banner thích ứng (~50 dp, tối đa 64) cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; SDK vẽ quảng cáo, app không vẽ đè; nội dung cuộn có đệm dưới bằng chiều cao banner. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn `[ASSUMPTION]`), Sổ › Tuần, Tháng ("danh sách Kỳ", UX-Q32 `[ASSUMPTION]`). Ẩn, không giữ chỗ khi bàn phím mở, S6 phủ, chọn nhiều, tải lỗi. Expanded: cuối vùng nội dung `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo ③)
+UX-DR469: **ad-banner-slot** (Story 17.3) — banner thích ứng (~50 dp, tối đa 64) cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; SDK vẽ quảng cáo, app không vẽ đè; nội dung cuộn có đệm dưới bằng chiều cao banner. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn `[ASSUMPTION]`), Sổ › Tuần, Tháng ("danh sách Kỳ", UX-Q40 `[ASSUMPTION]`). Ẩn, không giữ chỗ khi bàn phím mở, S6 phủ, chọn nhiều, tải lỗi. Expanded: cuối vùng nội dung `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo ③)
 UX-DR470: **ad-interstitial sau khi lưu** (Story 17.4) — chỉ sau khi lưu Giao dịch mới từ S11 mở trong app; `snackbar` "Đã lưu" 0,8 giây trên màn trước rồi đôi khi video toàn màn (bỏ qua sau 5 giây, luôn đóng được), về đúng màn đó. Tối đa 1 lần mỗi 4 lần lưu hợp lệ, ≥ 10 phút, ≤ 4 lần/ngày (giờ Việt Nam); chỉ khi video đã tải sẵn. Không bao giờ: 3 ngày đầu của Hộ, "Lưu & tiếp" (UX-Q33), widget và lối tắt ghi nhanh ngoài app, nhập file, sửa/xoá/sao chép/sửa hàng loạt, xác nhận đề xuất AI, offline. (EXPERIENCE §Quảng cáo ④)
 UX-DR471: **ad-rewarded-offer** (Story 17.5) — trong Trợ lý AI khi còn ≤ 1 Lượt AI hay đã hết: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + "Còn N lần hôm nay" (tối đa 3); cần mạng; "Đang xác nhận…" tới khi máy chủ xác nhận → "+5 Lượt AI cho Hộ hôm nay"; quá 60 giây → "Chưa nhận được thưởng. Thử lại sau." `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo › Video có thưởng)
 UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — chỉ app mobile, Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
@@ -1694,6 +1749,52 @@ UX-DR477: **S56 Tổng quan và `admin-stat-tile`** (Story 18.4) — ô số li�
 UX-DR478: **S57, S58 Người dùng** (Story 18.5) — tìm theo email ≥ 3 ký tự; chi tiết không có tên Hộ hay số liệu sổ; mọi hành động qua `confirm-dialog` có ô lý do bắt buộc; nguồn Mua không có Thu hồi mà có link Play Console, RevenueCat; đăng nhập lại khi phiên > 15 phút; nhật ký quản trị ở cuối.
 UX-DR479: **S59 Mã ưu đãi** (Story 18.6) — tạo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng, lý do); mã hiện một lần với "Tải CSV" và cảnh báo; chi tiết lô có lần đổi, tắt lô, tắt một mã.
 UX-DR480: **S60 Dấu hiệu gian lận** (Story 18.7) — danh sách dấu đang mở bằng câu thường; chạm → S58; "Bỏ qua" / "Đã xử lý" + ghi chú; trống → `empty-state`.
+*UX-DR466–UX-DR480 là Epic 17–18 (quảng cáo, Gói, trang quản trị); Calm Layers bắt đầu ở UX-DR481.*
+UX-DR481: **Ba tầng Calm Layers** (Epic 19; Vuong chốt 11/12/2026) — nền màn `surface` (sáng `#F2F2F5` · tối `#111214`) → thẻ `surface-container-lowest` (`#FFFFFF` · `#1C1D21`) chứa **mọi** nhóm nội dung, viền 1px `outline-variant`, bóng `level-1` ở chế độ sáng, không bóng ở chế độ tối → ô nhập lõm `surface-container-low` (`#F2F2F5` · `#26282D`) chỉ nằm trong thẻ; không có tầng thứ tư; thẻ tách nền 1.12:1 sáng, 1.11:1 tối. FR-25, NFR-11. (DESIGN Brand & Style, Colors › Bề mặt, Elevation; mockup `mockups/calm-layers.html`)
+UX-DR482: **Chủ đề màu chỉ đổi màu nhấn** (Story 19.1) — giữ bộ chọn, 5 chủ đề miễn phí + 6 Premium, mặc định deepBlue, lưu theo Người dùng; chủ đề chỉ đổi `primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant` (nút chính, nền nút tonal, nav đang chọn, công tắc, tiêu điểm, gradient hero); mọi vai trò bề mặt, chữ, đường viền cố định theo frontmatter (`blendLevel` 0 + ghi đè bề mặt); bỏ cách vá tối của Story 4.20; chấm thứ ba của ô xem trước chủ đề thành hero tí hon; mỗi chủ đề: `primary` ≥ 4.5:1 trên `#FFFFFF`, `primary-dark` ≥ 4.5:1 trên `#1C1D21` (đo 11/12: 6.43–6.50 và 9.86–9.93, không chủ đề nào phải bỏ). **Primary sáng = màu seed của chủ đề nhờ `keepPrimary` (Vuong chốt 11/12/2026, DESIGN O-13): deepBlue navy `#223A5E`, trắng trên đó 11.44:1; chủ đề có seed < 4.5:1 trên `#FFFFFF` giữ primary tông 40 của key colours; tối giữ key colours (`#A8C8FF`).** FR-25. (DESIGN Colors › Chủ đề màu)
+UX-DR483: **Chữ tương phản cao** (Story 19.1) — chữ chính `on-surface` `#141A24` · `#EEF1F5`; chữ phụ `on-surface-variant` `#3C3C44` · `#C4CCD7`; meta `on-surface-muted` `#5C5C66` · `#A7B0BE`; tiêu đề nhóm `group-title` `#3A3A42` · `#C9D1DC` đậm 700; mọi cặp chữ trung tính và chữ của nút ≥ 5.5:1 trên đúng bề mặt (bảng DESIGN › Độ tương phản, 38 hàng sáng, 39 hàng tối); màu Thu/Chi giữ ngưỡng 4.5. NFR-11. (DESIGN Colors › Chữ, Độ tương phản)
+UX-DR484: **Font Inter** (Story 19.1) — Inter cho mọi vai trò, đóng gói trong `assets/fonts/` (400/500/600/700/800, SIL OFL 1.1), không tải mạng; thay Plus Jakarta Sans; chữ số bằng chiều rộng cho mọi số tiền; thang mới: body 15, meta 12.5/500, tiêu đề hàng và nút 15/600, tiêu đề nhóm `group-title` 13/700 (token mới, 14 token), số chính `currency-display` 34/800 −0.02em, số khác `currency-body` 15/700; kiểm dấu tiếng Việt ở 100% và 200%. NFR-11. (DESIGN Typography)
+UX-DR485: **Bo góc và bóng Calm Layers** (Story 19.1) — `rounded` sm 4 · DEFAULT 10 · md 14 (ô nhập, nút) · lg 18 (thẻ) · xl 22 (hero, hộp thoại, sheet) · full; bóng trung tính không pha màu chủ đề: `level-1` thẻ, `level-1-row` núm và phím, `level-2` nút chính, `level-hero`; chế độ tối không bóng ở tầng nghỉ. (DESIGN Elevation, Shapes)
+UX-DR486: **grouped-list** (Story 19.2) — tiêu đề nhóm nhỏ đậm `group-title` ngoài thẻ; các hàng trong một thẻ trắng `rounded.lg`, cách nhau bằng đường mảnh `outline-variant` thụt tới chữ; hành động của nhóm là nút tonal trong thẻ; ghi chú dưới thẻ `body-sm` `on-surface-muted`; tiêu đề nhóm là heading cho trình đọc màn hình. (DESIGN `grouped-list`; EXPERIENCE Component Patterns)
+UX-DR487: **button-tonal, bỏ nút chỉ có viền** (Story 19.2) — nút phụ nền `primary` 10% trên thẻ (tối `primary-container`), chữ `primary` (tối `on-primary-container`), không viền, không bóng, bo 14, cao ≥ 48; thay mọi `OutlinedButton` / `button-secondary`; nút chính đặc có bóng `level-2`, tắt = cùng nút mờ 40% (không nền xám); chữ nút tonal ≥ 5.5:1 ở cả 11 chủ đề (đo 11/12: 5.54–5.62 sáng, 7.20–7.31 tối). (DESIGN `button-primary`, `button-tonal`)
+UX-DR488: **Nút nguy hiểm và Vùng nguy hiểm** (Story 19.2, 19.3) — `button-danger-tonal` nền `danger-tonal` `#FCE8EC`, chữ `on-danger-tonal` `#AD2045` (5.83:1; tối `#3A1C25` / `#FDA4AF` 8.09:1); hành động phá huỷ ở nhóm `danger-zone` "Vùng nguy hiểm" cuối màn (S21 Rời Hộ, Xoá Hộ; S34 Xoá tài khoản `[ASSUMPTION]`; chi tiết Tài khoản tiền), không bao giờ sát nút chính; hộp thoại xác nhận không đổi. FR-6, FR-31. (DESIGN `button-danger-tonal`, `danger-zone`; EXPERIENCE HV-21)
+UX-DR489: **Ô nhập lõm** (Story 19.2) — `text-field`, `date-time-field`, `amount-input`: nền `surface-container-low`, không viền, bo 14; nhãn luôn hiện trong ô (`body-sm` `on-surface-muted` khi có giá trị); tiêu điểm: nền trắng + viền 1.5px `primary` + quầng 4px `primary` 10%; lỗi: viền 1.5px `error` + `field-error`; giới hạn ô / thẻ 1.12:1 đã ghi (DESIGN O-14). (DESIGN `text-field`)
+UX-DR490: **Một kiểu bộ chọn chế độ** (Story 19.2) — `segmented-control` rãnh xám `surface-container-high` (tối `surface-container-low`), núm trắng nổi (tối `surface-container-highest`), nhãn đang chọn 700 `on-surface`, đoạn khác 600 `on-surface-variant`; dùng cho S11 Chi/Thu/Chuyển khoản (nhãn đang chọn theo màu loại), Sổ Ngày/Lịch/Tuần/Tháng/Tổng kết/Notes, Tài khoản tiền/Quỹ, S16, Ngày/Tháng/Năm, Chi/Thu ở S30 (bỏ chip cam); ←/→ đổi đoạn; cuộn ngang khi không đủ chỗ; tab gạch chân chỉ cho Báo cáo · Xu hướng · Ngân sách. (DESIGN `segmented-control`; EXPERIENCE Component Patterns)
+UX-DR491: **hero-card** (Story 19.2) — một cái mỗi màn, cho con số chính: gradient tròn từ `on-primary-fixed-variant` của chủ đề (sáng 12% ở góc trên cuối, gốc ở 45%, tối 35% ở cuối; bảng màu sáng ở cả hai chế độ), viền 1px champagne `hero-accent` 45%, bo 22, bóng `level-hero` (tối không); chữ trắng (eyebrow 80%), số 34/800 có dấu, chip trắng 10%, thanh tiến độ champagne trang trí; chữ trắng ≥ 5.5:1 trên gốc ở mọi chủ đề; giảm độ trong suốt → nền đặc. (DESIGN `hero-card`)
+UX-DR492: **S12 Chi tiết Giao dịch** (Story 19.4) — đầu màn `hero-card` (ô icon Danh mục, "Chi · Ăn uống", số tiền, ngày giờ); nhóm "Thông tin" (Tài khoản tiền, Quỹ, Ghi chú, Tag, Người tạo…) và "Lịch sử sửa" là `grouped-list`; Sao chép giữ trên thanh trên; Sửa và Xoá xuống `bottom-action-bar` (Xoá `button-danger-tonal` đầu, "Sửa Giao dịch" `button-primary` cuối) trên bottom-nav; cùng quyền, cùng luồng, nhãn đọc như Story 4.17. FR-14, FR-15. (DESIGN `bottom-action-bar`; EXPERIENCE S12)
+UX-DR493: **Cài đặt, hub và màn con theo nhóm thẻ** (Story 19.3) — S34, S20, S21, S22, S23, S30–S35, S41 và màn Ngân sách dùng `grouped-list`; tiêu đề nhóm `group-title` (không còn màu `primary`); hàng `label-lg` 15/600 + giá trị `body-md` 500; nút có viền thành nút tonal; Cài đặt Hộ nhóm Kỳ và tuần · Ghi sổ · Tiền tệ. FR-11, FR-12, FR-25. (EXPERIENCE §Danh mục bề mặt › S34; mockup calm-layers A, H, web)
+UX-DR494: **Home, Sổ và Form ghi theo Calm Layers** (Story 19.4) — Period card thành `hero-card`; ô Ghi nhanh là thẻ trắng (Chi giữ phủ màu Chi); "Giao dịch gần đây", khối ngày, `summary-strip` là thẻ trắng; tiêu đề phần là `group-title`; S11 ô lõm, `segmented-control` loại, phím số trắng nổi, phím phép tính tonal. FR-16, FR-25. (mockup calm-layers C, D, E)
+UX-DR495: **Báo cáo, Tài khoản và web theo Calm Layers** (Story 19.5) — Báo cáo: tab gạch chân cấp trang, khung biểu đồ và danh sách Danh mục là thẻ; S24: `hero-card` tài sản ròng (chạm mở biểu đồ như hàng tóm tắt cũ), mỗi nhóm Tài khoản tiền là một `grouped-list` có tổng ở tiêu đề; expanded: sidebar là thẻ trắng, nội dung trong cột 680 (màn một cột) / 1200, bảng Sổ và `record-form-panel` theo token mới; widget S38 nút phụ tonal. FR-10, FR-24. (mockup calm-layers F, G, web)
+UX-DR496: **Rà chế độ tối và 200%** (Story 19.5) — mọi màn đã đổi ở 19.3–19.5 có golden tối và golden 200%; tối tách tầng bằng tông, không bóng; `contrast_test` qua cho cả 11 chủ đề; mọi chuỗi kiểm dấu tiếng Việt không bị cắt với Inter. NFR-11. (DESIGN Elevation, Typography)
+*UX-DR497–UX-DR502 (Epic 15) đánh số lại 11/12/2026 từ UX-DR450–UX-DR455, vì main đã dùng các số đó cho Story 4.20, 4.21.*
+UX-DR497: **S48 Đám tiệc** — ⚙ › Đám tiệc (hub "Hộ và Cài đặt", giữa Cài đặt Hộ và Danh mục; expanded: mục sidebar "Hộ và Cài đặt" › Đám tiệc; Story 4.19): nhóm Sắp tới / Đã qua – Đã xong, `event-card`, "Tạo Đám tiệc" (Chủ hộ, Người ghi), Tra cứu Khách mời, ⋮ Tải file mẫu, Đám tiệc đã xoá; trống có `empty-state`. FR-62, FR-64. (EXPERIENCE §Đám tiệc)
+UX-DR498: **S49 Chi tiết Đám tiệc** — màn con của hub (toàn màn, quay lại, không bottom-nav như mọi màn con của hub; Story 4.19); `primary-tabs` Tổng quan · Chi phí · Khách mời; Tổng quan có `event-summary`, dải đối chiếu Tiền mừng + "Ghi phần chênh vào sổ", ba `chart-frame`; Chi phí là khối ngày `day-group` + `transaction-row` như Sổ (UX-DR430) + khoản dự kiến "Ghi vào sổ"; Khách mời có tóm tắt, tìm, lọc, sắp xếp, `guest-row` ảo hoá; expanded hai cột, Khách mời dạng bảng. FR-62…FR-65. (EXPERIENCE §Đám tiệc)
+UX-DR499: **S50 Form Đám tiệc** — loại (chip + "Loại khác…"), tên, ngày (+ ngày kết thúc), địa điểm, dịch vụ, Ngân sách, khoản dự kiến, ghi chú; "Đánh dấu đã xong"/"Mở lại", "Xoá Đám tiệc" với `confirm-dialog` nêu số Giao dịch ở lại Sổ. FR-62. (EXPERIENCE §Đám tiệc)
+UX-DR500: **S51 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-64. (EXPERIENCE §Đám tiệc)
+UX-DR501: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-65. (EXPERIENCE §Đám tiệc)
+UX-DR502: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); trường lọc Đám tiệc sau Tag trong sheet / popover Bộ lọc (UX-DR432, UX-DR433; chip chỉ hiện khi đang lọc); bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-63. (EXPERIENCE §Đám tiệc, §Component Patterns)
+*UX-DR503–UX-DR509 để dành cho Epic 20 và các PR đang mở; Ăn uống (Epic 21–23, Sprint Change Proposal 13/12/2026) bắt đầu ở UX-DR510.*
+UX-DR510: **Lối vào Ăn uống** — mục "Ăn uống" (icon `restaurant`) trong hub "Hộ và Cài đặt" ngay sau Đám tiệc; expanded qua mục sidebar "Hộ và Cài đặt"; chỉ hiện khi Hộ bật module, riêng Chủ hộ luôn thấy (mở S70 để bật); route `/household/meals…`; màn con của hub, không bottom-nav, không ô thứ sáu `[ASSUMPTION — UX-Q36]`. FR-72. (EXPERIENCE §Ăn uống › Lối vào)
+UX-DR511: **Khung module Ăn uống** — thanh trên quay lại + "Ăn uống" + ⋮ (Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống; Người xem chỉ Thực phẩm và Cài đặt chỉ đọc); `primary-tabs` **Hôm nay · Đi chợ · Cá nhân** `[ASSUMPTION — UX-Q37]`, tab nhớ trong phiên; trạng thái trống "Bắt đầu với Ăn uống" (Nhập từ Excel · Thêm người). FR-72. (EXPERIENCE §Ăn uống › Khung module)
+UX-DR512: **Bộ chọn ngày và người** — nút ‹ › quanh "Hôm nay, T7 13/12", chạm mở lịch; `segmented-control` Cả nhà · từng người (quá 4: chip cuộn); ngày và người giữ khi đổi tab. FR-75. (EXPERIENCE §Ăn uống › S61)
+UX-DR513: **`meal-item-row`** — icon trạng thái chạm được (vòng chưa → đã ăn → không ăn → chưa, vùng chạm 48), tên ngắn + (cách nấu), lượng, kcal; Không ăn chữ gạch; Phát sinh `row-tag`; Cả nhà gộp món giống nhau một dòng có phần từng người; `pending-pill` khi chờ đồng bộ. FR-75. (DESIGN meal-item-row)
+UX-DR514: **`intake-card` và `intake-status-tag`** — mỗi người: "1.250 / 1.600 kcal", `budget-bar`, protein, dòng tuần; trạng thái Đạt mục tiêu · Vượt mục tiêu · Vượt TDEE · Quá ít · Chưa có dữ liệu luôn icon + chữ; ngày tương lai ghi "Kế hoạch". FR-75. (DESIGN intake-card, intake-status-tag)
+UX-DR515: **S62 Sheet món** — `segmented-control` Chưa đánh dấu · Đã ăn · Không ăn (phát sinh: chỉ Đã ăn), lượng − / + (bước 0,5; g bước 10) kèm "≈ 150 g · 248 kcal · 46 g protein", Đổi món, Cách nấu, Ghi chú, Xoá món (Hoàn tác 5 giây); lưu khi đóng `[ASSUMPTION]`; offline. FR-75. (EXPERIENCE §Ăn uống › S62)
+UX-DR516: **S63 Thêm món** — Phát sinh hôm nay · Lên thực đơn; nhiều người cùng lúc; bộ chọn Thực phẩm (tìm, ⭐ trước, nhóm, "Thực phẩm mới"); "Chép từ ngày khác" `[ASSUMPTION]`. FR-75. (EXPERIENCE §Ăn uống › S63)
+UX-DR517: **S64 Thực phẩm** — `food-row` theo nhóm trong `grouped-list`, tìm, `filter-chip` nhóm và ⭐, form (đơn vị gợi ý + gõ, gram ẩn khi g, dinh dưỡng /100 g, nhóm, khẩu phần, ⭐, Cách mua, ghi chú, "Khẩu phần: 261 kcal"), Thực phẩm đã xoá; expanded là bảng. FR-74. (EXPERIENCE §Ăn uống › S64)
+UX-DR518: **S66 Form Hồ sơ** — nhóm Người · Cơ thể · Kế hoạch; xem trước ★ và Đánh giá khi gõ; ô đồng ý bắt buộc khi tạo (chữ theo chính mình / người khác / trẻ em), cần mạng; "Bắt đầu chặng mới"; `danger-zone` Xoá hồ sơ / Xoá hẳn (gõ tên); thông báo một lần cho Thành viên được gắn hồ sơ do người khác lập. FR-73, FR-72, CR-12. (EXPERIENCE §Ăn uống › S66)
+UX-DR519: **S65 Cá nhân › Mục tiêu** — ★ mục tiêu ngày lớn, tuần, TDEE, BMR, BMI + nhãn, macro, thâm hụt, tốc độ, ngày dự kiến, số tuần, số tuần tối thiểu, Đánh giá (icon + câu), chú thích y tế. FR-73. (EXPERIENCE §Ăn uống › S65)
+UX-DR520: **`weight-chart` và nhật ký cân** — điểm thực tế `primary`, đường kế hoạch liền và mục tiêu đứt cùng `chart-line`, "Xem dạng bảng"; "Ghi cân nặng" (sheet), danh sách lần cân với "KH x kg · đúng hoặc đi trước / chậm hơn" `[ASSUMPTION]`; `CustomPainter` trong `RepaintBoundary`. FR-77. (DESIGN weight-chart)
+UX-DR521: **Thâm hụt và `nutrition-week-table`** — luỹ kế đạt / cần, ước giảm, cột thâm hụt theo tuần trong `chart-frame`; bảng 7 tuần: thẻ gập trên compact, bảng cột đầu ghim từ medium, hàng "Cả kế hoạch", ‹ › đổi 7 tuần. FR-77. (DESIGN nutrition-week-table)
+UX-DR522: **S67 Đi chợ** — `filter-chip` khoảng (sáu lựa chọn) + dòng khoảng cụ thể, đổi ngày gốc; Theo nhóm · Theo bữa; `shopping-row` có `checkbox` Đã mua, tổng lượng, phần từng người; "Đã mua 5/12"; mục Mua sẵn / ăn ngoài không ô `[ASSUMPTION — UX-Q39]`; ⋮ "Bỏ hết dấu đã mua"; Người xem, Người ghi tạm khoá ô tắt kèm "Chỉ xem" `[ASSUMPTION]`. FR-76. (EXPERIENCE §Ăn uống › S67)
+UX-DR523: **Gửi danh sách** — chữ thuần (tiêu đề khoảng, nhóm, ☐/☑, mục Mua sẵn, "— Gửi từ OurMoney") `[ASSUMPTION]`; Android bảng chia sẻ hệ thống; web Web Share API, không có thì chép + snackbar "Đã chép danh sách — dán vào Zalo"; offline. FR-76. (EXPERIENCE §Ăn uống › S67)
+UX-DR524: **S69 Nhập Excel Ăn uống** — bố cục, trạng thái, lỗi của S35; chọn file → ghép người (hồ sơ có sẵn · mới gắn Thành viên · mới không gắn ai · bỏ qua) + đồng ý → xem trước (Thực phẩm mới/đã có/khác số liệu với lựa chọn Giữ / Cập nhật, món mới/đã có theo người, lần cân, lỗi theo sheet/hàng) → nhập → Hoàn tác; cần mạng. FR-78. (EXPERIENCE §Ăn uống › S69)
+UX-DR525: **S70 Cài đặt Ăn uống và màn đồng ý** — công tắc "Bật Ăn uống cho Hộ" (Chủ hộ) mở màn "Dữ liệu sức khoẻ của gia đình" (Đồng ý và bật · Để sau; cần mạng); "Cho AI đọc và đề xuất thực đơn"; danh sách hồ sơ; Lần nhập; Hồ sơ đã xoá; người khác chỉ đọc. FR-72, FR-79, CR-12. (EXPERIENCE §Ăn uống › S70)
+UX-DR526: **S68 Thực đơn đề xuất từ AI** — `meal-plan-preview` mỗi ngày (tổng / ★, protein / mục tiêu, `intake-status-tag`, món "Sẽ thay"), ghi chú AI, Áp dụng · Bỏ; Thực phẩm/hồ sơ không còn → chỉ Bỏ; thẻ ở S42 và dải ở S61. FR-79. (EXPERIENCE §Ăn uống › S68)
+UX-DR527: **Trạng thái Ăn uống** — trống (module, ngày, bữa, khoảng đi chợ, hồ sơ), "Cần mạng" (bật, lập hồ sơ, nhập, xoá hẳn), chờ đồng bộ (`pending-pill`), quyền (nút ghi ẩn; Người xem, Người ghi tạm khoá tự ghi trạng thái, lượng, món phát sinh và cân của hồ sơ gắn với mình — Q-NUT-2, Vuong chốt 13/12/2026; icon món người khác tắt kèm "Chỉ sửa được món của bạn"; ô Đã mua tắt kèm "Chỉ xem" `[ASSUMPTION]`), Thực phẩm "(đã xoá)". FR-72, FR-75. (EXPERIENCE §Ăn uống › Quyền, Offline)
+UX-DR528: **Định dạng số và tiếp cận** — "1.250 kcal", "96 g", "68,4 kg" (vi; en ngược dấu), lượng "½" khi không phải g, ngày "T7 13/12"; formatter tạo một lần; mọi icon trạng thái có nhãn semantics ("Đã ăn", "Không ăn"); biểu đồ có "Xem dạng bảng"; 320 px chữ 200% không tràn. NFR-11. (EXPERIENCE §Ăn uống › Định dạng số, Cỡ màn)
+UX-DR529: **An toàn và riêng tư** — "Công cụ ước tính, không thay thế tư vấn y tế." ở mọi màn có mục tiêu hoặc đánh giá; không dữ liệu Ăn uống trong Analytics, log, báo lỗi; không thông báo đẩy ở P1. FR-72, FR-73, CR-12. (EXPERIENCE §Ăn uống › Riêng tư và an toàn)
+UX-DR530: **`meals-today-card` trên Home** — khi module bật và có hồ sơ: ngay sau Period card `[ASSUMPTION — UX-Q38]`, bữa kế tiếp theo giờ (10:00 / 14:00 / 17:00) và món, mỗi người "1.250 / 1.600 kcal" + `intake-status-tag`; chạm mở S61; responsive: compact và medium (Galaxy Fold) một cột, expanded ở cột của Home hai cột. FR-72, FR-75. (DESIGN meals-today-card)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1737,8 +1838,9 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - **UX-Q5** (nhãn bottom-nav tiếng Việt; nhãn tiếng Anh "Remaining", "Adjustment"), **UX-Q7** (xem lại danh sách khai lại sau khi rời màn kết thúc S35), **UX-Q8** (xuất từ Sổ đang lọc: theo bộ lọc hay chỉ khoảng), **UX-Q13** (Số dư cuối thẻ S14 có ghi chú gồm thay đổi chờ đồng bộ không), **UX-Q24** (hiển thị Thu âm, kiểm tra MM), **UX-Q27** (`primary-container` trùng `primary`). Owner: Vương.
 - Chế độ tối / màu inverse; `primary-fixed-dark` chói trên nền tối — màn tối đầu tiên. Owner: Vương.
 - **UX-Q28** — Biểu đồ Báo cáo có theo màu icon Danh mục không (tạm giữ `chart-*`; DESIGN O-11). Owner: Vương. Xem lại sau Story 4.21.
+- **UX-Q36…UX-Q39 (Ăn uống, 13/12/2026)** — lối vào hub + thẻ Home thay vì ô thanh dưới (UX-Q36); `primary-tabs` trong module (UX-Q37); vị trí thẻ Home và giờ đổi bữa (UX-Q38); mục Mua sẵn / ăn ngoài ở Đi chợ (UX-Q39, = PRD Q-NUT-3). Owner: Vương. Xem lại khi làm Epic 21–22; không chặn.
 - Các thẻ khác ở chế độ tối (Period card, `account-card`, `template-chip`, `summary-strip`) chưa đổi nền như khối ngày (DESIGN O-12). Owner: Vương. Xem lại sau Story 4.20.
-- **UX-Q32, UX-Q33, UX-Q34, DESIGN O-13** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
+- **UX-Q33, UX-Q34, UX-Q40, DESIGN O-15** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
 - **UX-Q35, PRD Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; giữ dấu 13 tháng. Owner: Vương. (Q-ADM-1 và Q-ADM-2 đã quyết Vuong chốt 11/12/2026: dấu ngày dùng là xử lý cốt lõi; quà tặng và mã đi theo người nhận.)
 - Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
 - Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
@@ -1756,7 +1858,7 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - Cổng sang P2: SM-1 đạt (cả hai người lớn chỉ ghi OurMoney 4 tuần liên tục, không mở MM; Số dư và dư nợ thẻ khớp ngân hàng cuối Kỳ).
 
 **FR theo giai đoạn:**
-- P1 (39): FR-1…FR-17, FR-19…FR-26, FR-30, FR-31, FR-36, FR-43, FR-44, FR-45, FR-50…FR-57 (FR-22 chỉ Android). Thêm sau: FR-58…FR-60 (06/12/2026), FR-61 (08/12/2026).
+- P1 (39): FR-1…FR-17, FR-19…FR-26, FR-30, FR-31, FR-36, FR-43, FR-44, FR-45, FR-50…FR-57 (FR-22 chỉ Android). Thêm sau: FR-58…FR-60 (06/12/2026), FR-61 (08/12/2026), FR-62…FR-65 (Epic 15, Đám tiệc, 08/12/2026) [ASSUMPTION: Đám tiệc thuộc P1], FR-66…FR-68 (Epic 16, vàng và giá thị trường, 08/12/2026) [ASSUMPTION: thuộc P1], FR-72…FR-79 (Epic 21–23, Ăn uống, 13/12/2026; Vuong quyết định thuộc P1, chạy ngay sau Epic 16, trước Story 9.5 và Epic 20). FR-69…FR-71 do PR đang mở dùng.
 - P2 (7): FR-18, FR-28, FR-29, FR-32, FR-47, FR-48, FR-49.
 - P3 (11): FR-27, FR-33, FR-34, FR-35, FR-37, FR-38, FR-39, FR-40, FR-41, FR-42, FR-46.
 - Phần muộn hơn bên trong FR P1: iOS của FR-1/FR-22/FR-31 (P3); "(từ P2)" ở FR-4 (đánh dấu trẻ em), FR-43 (tiếng Anh đủ); "(từ P3)" ở FR-4, FR-6, FR-13, FR-19 (giới hạn Gói). FR-48 (P2) có phần `app-ads.txt` từ P3.
@@ -1963,15 +2065,30 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
 | FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
 | FR-61 | Epic 12 | Thông báo chung từ OurMoney: đẩy qua topic FCM, banner Home qua Remote Config, route ưu đãi cho flash sale (Story 12.9, thêm 08/12/2026) |
+| FR-62 | Epic 15 | Đám tiệc |
+| FR-63 | Epic 15 | Chi phí và Thu của Đám tiệc |
+| FR-64 | Epic 15 | Khách mời và Tiền mừng |
+| FR-65 | Epic 15 | Tổng kết, biểu đồ và Excel của Đám tiệc |
+| FR-66 | Epic 16 | Tài khoản vàng (và vàng mừng ở Đám tiệc, Story 16.5) |
+| FR-67 | Epic 16 | Giá quy đổi và giá trị của vàng |
+| FR-68 | Epic 16 | Cập nhật giá vàng và tỷ giá tự động |
 | FR-69 | Epic 18 | Nguồn quyền lợi Gói (18.1, 18.2); thêm 11/12/2026 |
 | FR-70 | Epic 18 | Mã ưu đãi (18.6) |
 | FR-71 | Epic 18 | Trang quản trị, thống kê, gian lận (18.3, 18.4, 18.5, 18.7) |
+| FR-72 | Epic 21 (bật, đồng ý, lối vào); Epic 23 (xoá hẳn, rời Hộ) | Bật Ăn uống cho Hộ và đồng ý |
+| FR-73 | Epic 21 | Hồ sơ ăn uống và mục tiêu |
+| FR-74 | Epic 21 | Thực phẩm |
+| FR-75 | Epic 21 | Thực đơn và Hôm nay |
+| FR-76 | Epic 22 | Đi chợ |
+| FR-77 | Epic 22 | Cân nặng, thâm hụt và bảng 7 tuần |
+| FR-78 | Epic 21 | Nhập file Excel Ăn uống |
+| FR-79 | Epic 23 | Thực đơn từ AI qua MCP |
 
-**CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6; CR-10 → Epic 5.
+**CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6, phần Ăn uống ở Epic 23; CR-10 → Epic 5; CR-12 → Epic 21 (đồng ý, bằng chứng) và Epic 23 (xoá hẳn, chính sách).
 
-**UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8.
+**UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8; UJ-7 → Epic 15; UJ-8 → Epic 21 (bước 1–3), Epic 22 (bước 4–6), Epic 23 (bước 7 và cả luồng).
 
-Kiểm tra: 43 FR P1 đều có epic (39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026); 18 FR P2/P3 ghi rõ ngoài phạm vi, trừ FR-35 (Epic 17, P3, thêm 11/12/2026), phần video có thưởng của FR-40 (Story 17.5) và phần quyền lợi máy chủ của FR-33, FR-34 (Epic 18); FR-69…FR-71 (P3, thêm 11/12/2026) có Epic 18.
+Kiểm tra: 58 FR P1 đều có epic (FR-72…FR-79 → Epic 21–23 thêm 13/12/2026; 39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026, FR-62…FR-65 → Epic 15 và FR-66…FR-68 → Epic 16 thêm 08/12/2026; phần vàng của FR-64 ở Story 16.5); 18 FR P2/P3 ghi rõ ngoài phạm vi, trừ FR-35 (Epic 17, P3, thêm 11/12/2026), phần video có thưởng của FR-40 (Story 17.5) và phần quyền lợi máy chủ của FR-33, FR-34 (Epic 18); FR-69…FR-71 (P3, thêm 11/12/2026) có Epic 18.
 
 ## Epic List
 
@@ -2053,7 +2170,33 @@ Màu Thu/Chi, màn mở đầu Ngày/Lịch, độ trong suốt widget, đặt l
 Thành viên nối Claude (hoặc AI khác hỗ trợ MCP) với sổ của mình: AI đọc sổ đúng phạm vi người đó thấy và đề xuất thêm, sửa, xoá; mọi thay đổi chỉ vào sổ khi Thành viên xác nhận trong app.
 **FRs covered:** FR-58, FR-59, FR-60
 
-**P3 — Ra mắt thương mại** (thêm 11/12/2026; số 15, 16 để dành cho PR #73)
+### Epic 15: Đám tiệc — chi phí, Khách mời và Tiền mừng
+Gia đình ghi một đám cưới, thôi nôi, tân gia hay tang lễ: Ngân sách, khoản Chi và Thu gắn Đám tiệc ngay trong sổ, danh sách Khách mời và Tiền mừng, tổng kết Thu, Chi, Tổng (Thu − Chi) với biểu đồ, nhập Khách mời và Chi phí từ Excel mẫu, xuất Đám tiệc ra Excel. Thêm 08/12/2026, chạy sau Epic 14 (Vuong xác nhận 08/12); chỉ có ở OurMoney. Quà hiện vật của Khách mời chỉ ghi chú; vàng mừng vào Tài khoản vàng ở Epic 16.
+**FRs covered:** FR-62, FR-63, FR-64, FR-65 · **UJ:** UJ-7
+
+### Epic 16: Vàng và giá thị trường — Tài khoản vàng, giá quy đổi, giá vàng và tỷ giá tự động
+Gia đình lập Tài khoản vàng theo chỉ, lượng hay gram, thấy số vàng đáng bao nhiêu tiền; mua, bán, nhận, mừng vàng ghi như mọi Giao dịch; app gợi ý giá vàng và tỷ giá lấy từ nguồn công khai, Chủ hộ áp dụng hoặc bật tự áp dụng; Giao dịch cũ không đổi; vàng mừng ở Đám tiệc vào Tài khoản vàng. Thêm 08/12/2026, chạy sau Epic 15 (chỉ Story 16.5 cần Epic 15); chỉ có ở OurMoney.
+**FRs covered:** FR-66, FR-67, FR-68 (và phần vàng của FR-64, Quỹ riêng bằng vàng theo FR-13)
+
+**Ăn uống (thêm 13/12/2026, Sprint Change Proposal 2026-12-13-nutrition):** Epic 21 → 22 → 23 chạy **ngay sau Epic 16**, trước Story 9.5 và Epic 20 (Vuong quyết định 13/12/2026). Mỗi epic ra một phần dùng được: sau Epic 21 gia đình bỏ được file Excel cho việc xem và đánh dấu thực đơn hằng ngày; sau Epic 22 có đi chợ và theo dõi cân; Epic 23 thêm thực đơn AI và quyền dữ liệu. Chỉ có ở OurMoney, không theo Money Manager.
+
+### Epic 21: Ăn uống — nền móng, hồ sơ, Thực phẩm, nhập Excel và Hôm nay
+Chủ hộ bật Ăn uống cho Hộ (đồng ý dữ liệu sức khoẻ), lập hồ sơ và mục tiêu kcal cho từng người như file Excel của gia đình, quản lý Thực phẩm, nhập file Excel đang dùng, rồi cả nhà xem thực đơn hôm nay, mai, ngày bất kỳ, đánh dấu Đã ăn / Không ăn, đổi lượng, thêm món, và thấy kcal, protein so với mục tiêu ngày và tuần. Dữ liệu không phải sổ: kho và cổng ghi riêng.
+**FRs covered:** FR-72, FR-73, FR-74, FR-75, FR-78 · **UJ:** UJ-8 (bước 1–3) · **CR:** CR-12 (đồng ý, bằng chứng)
+
+### Epic 22: Ăn uống — đi chợ và theo dõi cân nặng
+Từ thực đơn, cả nhà có danh sách đi chợ cho một khoảng bữa, gộp và nhóm theo Thực phẩm, đánh dấu "Đã mua" dùng chung thấy ngay trên máy người khác, gửi qua Zalo; mỗi người ghi cân nặng, xem biểu đồ so với kế hoạch, thâm hụt calo và bảng 7 tuần.
+**FRs covered:** FR-76, FR-77 · **UJ:** UJ-8 (bước 4–6)
+
+### Epic 23: Ăn uống — thực đơn AI qua MCP và quyền dữ liệu
+AI của Thành viên (claude.ai qua kết nối MCP của Epic 14) đọc Thực phẩm, hồ sơ, mục tiêu, thực đơn và đề xuất thực đơn 1–7 ngày; app xem trước rồi Áp dụng hoặc Bỏ. Hoàn thiện quyền dữ liệu sức khoẻ (xoá hẳn, xuất, chính sách) và rà responsive, hiệu năng, automation cả module.
+**FRs covered:** FR-79, phần còn lại của FR-72 (xoá hẳn, rời Hộ) · **UJ:** UJ-8 (bước 7) · **CR:** CR-12 (chính sách, xoá)
+
+### Epic 19: Giao diện Calm Layers
+Làm mới thị giác cả app theo "Calm Layers" (Vuong chốt 11/12/2026): ba tầng nền → thẻ → ô nhập, mọi nhóm nội dung trong thẻ, nút tách khỏi ô nhập, chữ tương phản cao, một con số chính mỗi màn với thẻ hero, một kiểu bộ chọn, chủ đề màu chỉ đổi màu nhấn, font Inter. Chỉ thị giác: không đổi hành vi, dữ liệu hay tính năng PRD. *(Epic 15–18 do các PR đang mở dùng; số 19 để tránh trùng.)*
+**FRs covered:** FR-25 (phần hiển thị), NFR-11; không có FR mới
+
+**P3 — Ra mắt thương mại** (thêm 11/12/2026)
 
 ### Epic 17: Quảng cáo ở Gói Miễn phí
 Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở bốn chỗ đã chốt (thẻ native ở Home và Sổ, banner ở màn xem, đôi khi video sau khi lưu), không bao giờ trong luồng ghi; Premium bỏ hết; video có thưởng cho thêm Lượt AI. Xây sau công tắc `ads_enabled` (mặc định tắt); bật trên `prod` cùng epic Gói trả phí. Epic P3 đầu tiên vì chưa có epic Gói hay Trợ lý AI (sprint-change-proposal-2026-12-11-ads.md).
@@ -5364,6 +5507,495 @@ So that tôi không phải sao chép mã kết nối.
 **When** thêm URL máy chủ `dev`
 **Then** Vuong kiểm tay luồng thêm connector, hỏi đọc, tạo đề xuất trên gói Claude đang dùng; ghi kết quả vào Verification của spec
 
+## Epic 15: Đám tiệc — chi phí, Khách mời và Tiền mừng
+
+Gia đình ghi lại từng Đám tiệc (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, khoản Chi và Thu gắn Đám tiệc (Giao dịch thật trong sổ), danh sách Khách mời và Tiền mừng; xem tổng kết Thu, Chi, Tổng (Thu − Chi) và biểu đồ; nhập Khách mời và Chi phí từ file Excel mẫu, xuất một Đám tiệc ra Excel. Yêu cầu của chủ sản phẩm, 08/12/2026 (sprint-change-proposal-2026-12-08-party-book.md). Chỉ có ở OurMoney, không theo Money Manager. Chạy sau Epic 14 (Vuong xác nhận 08/12).
+
+**Quyết định của Vuong (08/12/2026):** (1) Sổ đi đám để backlog, không là story của epic này; epic chỉ có Tra cứu Khách mời để đáp lễ. (2) Không nói "lời/lỗ" ở đâu cả: tổng kết hiện Thu, Chi và **Tổng = Thu − Chi** có dấu, dương màu Thu (`income-text`), âm màu Chi (`expense-text`), 0 trung tính — cặp màu người dùng chọn (Story 13.1). (3) Mọi khoản Thu, Chi của Đám tiệc là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, hiện trong Sổ và mọi Báo cáo; ở đó dòng gọn như dòng thường (Danh mục, ghi chú) cộng một `event-chip` tên Đám tiệc; mọi chi tiết chỉ ở màn Đám tiệc (S49). (4) Cả Hộ, kể cả Người xem, thấy Đám tiệc và danh sách Khách mời. (5) Epic 15 chạy sau Epic 14. (6) Quà hiện vật hay vàng của Khách mời: "Cho phép chỉ ghi chú hoặc tính chung vào tài khoản loại vàng" — ở epic này quà hiện vật (kể cả vàng) **chỉ là ghi chú**, không vào Thu, Tổng hay tổng Tiền mừng; vàng mừng theo số lượng vào Tài khoản vàng là Story 16.5 (Epic 16).
+
+**FRs:** FR-62, FR-63, FR-64, FR-65 (và phần mở rộng của FR-24, FR-25, FR-31) · **UJ:** UJ-7 · **NFR:** NFR riêng của Đám tiệc (PRD §4.17), NFR-1, NFR-11 · **Kiến trúc:** AD-2, AD-3, AD-6, AD-7, AD-8, AD-11, AD-12, AD-15, AD-20, AD-21, AD-25, AD-30 · **UX-DR:** UX-DR497–UX-DR502, UX-DR456, UX-DR457, UX-DR464; component `event-card`, `event-chip`, `event-summary`, `guest-row`, `chart-frame`, `budget-bar`, `primary-tabs`, `input-chip`, `filter-chip`
+
+**Quy tắc chung của epic:** không có Command mới; mọi lần ghi Đám tiệc, Khách mời và Giao dịch gắn Đám tiệc đi qua `LedgerWriter`; mọi tổng là hàm thuần trong `domain/events/`; Analytics, log, báo cáo lỗi không mang tên Đám tiệc, địa điểm, tên hay Tiền mừng của Khách mời; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem. **Giao diện (Calm Layers, Sprint Change Proposal 11/12/2026):** epic chạy sau Epic 19; màn mới dùng widget của Story 19.2 — nhóm nội dung là `GroupedList` (tiêu đề nhóm ngoài thẻ, hàng trong thẻ trắng), nút phụ `TonalButton`, hành động xoá trong `DangerZone` bằng `DangerTonalButton`, bộ chọn chế độ `SegmentedControl`, ô nhập lõm; không `OutlinedButton`, không token màu mới (DESIGN Quy tắc Calm Layers, UX-DR486–UX-DR491).
+
+### Story 15.1: Dữ liệu Đám tiệc, Khách mời và liên kết Giao dịch
+
+As a Thành viên được ghi,
+I want Đám tiệc, Khách mời và liên kết giữa Giao dịch với Đám tiệc được lưu theo đúng giao thức của sổ,
+So that mọi màn Đám tiệc sau này ghi được khi mất mạng, đồng bộ đúng và không ai vượt quyền.
+
+**Acceptance Criteria:**
+
+**Given** `lib/domain/events/`
+**When** dựng entity
+**Then** có entity freezed `Event` (`eventType` sealed theo khoá cố định `wedding | engagement | birthday | first_month | housewarming | funeral | other` kèm `eventTypeLabel` khi loại tự gõ, `name`, `startsOn`, `endsOn?`, `venue`, `vendorNotes`, `notes`, `budget` là `Money?`, `budgetItems`, `status` `planned | done`) và `EventGuest` (`eventId`, `name`, `relation`, `gift` là `Money` ≥ 0, `companions` 0–99, `attendance` `yes | no | unknown`, `giftVia?` `cash | transfer`, `giftInKind?` (chữ ≤ 200, chỉ ghi chú), `note`, `importBatchId?`); `Transaction` thêm `eventId?`; hàm kiểm hợp lệ trả `Result<T, Failure>` theo giới hạn độ dài và khoảng giá trị của AD-30 (FR-62, FR-64, AD-1, AD-30)
+**And** `toString` của `Event`, `EventGuest` không chứa tên, địa điểm, ghi chú, quan hệ hay số tiền, có test giữ quy tắc (AD-15)
+
+**Given** `LedgerWriter` và `LedgerStore`
+**When** tạo, sửa, xoá mềm, khôi phục một Đám tiệc hoặc Khách mời, kể cả lúc mất mạng
+**Then** `LedgerWriter` dựng đúng một DTO cho mỗi collection `events`, `event_guests` (giữ trường lạ), ghi đủ trường AD-12 vào sổ chung; xoá một Đám tiệc là một batch một document, không ghi Khách mời hay Giao dịch nào; `LedgerStore` nghe hai collection mới bằng listener delta `server_updated_at` và đối soát như các collection khác (AD-12, AD-20, AD-21, AD-30)
+**And** contract test chung trên `memory/` và Firestore Emulator: "ghi Đám tiệc / Khách mời offline → hiện ngay trong store", "xoá Đám tiệc → Khách mời ẩn, Giao dịch giữ `event_id`", "khôi phục → Khách mời hiện lại"
+
+**Given** một Giao dịch Thu hoặc Chi, ở sổ chung hoặc trong Quỹ riêng của chính người ghi
+**When** ghi kèm `event_id`
+**Then** `LedgerWriter` ghi `event_id` ở đúng vùng (AD-3); Chuyển khoản và phí (`fee_of`) không bao giờ mang `event_id`; sửa một Giao dịch không làm mất `event_id` (AD-8, AD-30)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/` trên Emulator
+**Then** có test cho từng điều kiện: Chủ hộ và Người ghi tạo, sửa, xoá, khôi phục được `events` và `event_guests`; Người xem, Người ghi tạm khoá, người ngoài Hộ và Thành viên đã rời bị từ chối; sai kiểu, quá độ dài, enum lạ, số tiền không phải số nguyên hoặc âm, `budget_items` quá 50 phần tử, `gift_in_kind` không phải chuỗi hoặc quá 200 ký tự bị từ chối; `transactions.event_id` (cả hai vùng) là chuỗi ≤ 36 hoặc null, bị từ chối trên Chuyển khoản và trên bản ghi có `fee_of`; Rules không tra Đám tiệc còn sống (AD-6, AD-12, AD-30)
+
+**Given** hàm thuần `eventTotals` trong `domain/events/`
+**When** tính từ một Đám tiệc, Khách mời và Giao dịch của `LedgerStore` theo quyền xem của người xem
+**Then** trả: Thu (Thu đã ghi sổ), Chi (Đã chi), Tổng = Thu − Chi (có dấu), tổng Tiền mừng theo danh sách Khách mời, chênh lệch, Còn lại hoặc Vượt so với Ngân sách, số Khách mời, số người dự (Khách mời có đến cộng người đi cùng), phân bổ Chi theo Danh mục, Tiền mừng theo quan hệ, Ngân sách so với thực chi theo `budget_items.category_id`; đi qua `ledgerVisibility` / `balanceContribution` và hàm quy đổi của `domain/money/`; không lưu gì (FR-65, AD-10, AD-11)
+**And** unit test cho: quà hiện vật (`giftInKind`) không vào tổng nào, Chi âm (hoàn tiền) trừ vào Đã chi, Giao dịch Tiền tệ phụ quy đổi về Tiền chính, Giao dịch đã xoá không tính, khoản Chi trong Quỹ riêng của người khác không có trong tổng của người xem, Danh mục đã xoá giải theo `effectiveCategoryId` (AD-27), Khách mời của Đám tiệc đã xoá không tính
+**And** hàm suy ra danh sách gợi ý loại và quan hệ (cố định + đã dùng trong Hộ, bỏ trùng không phân biệt hoa thường) có unit test (AD-30)
+
+**Given** `deleteHousehold`
+**When** chạy test Command sẵn có trên Emulator
+**Then** test có thêm assert rằng `events` và `event_guests` của Hộ bị xoá cứng cùng cây Hộ (AD-5, AD-30)
+
+### Story 15.2: Tạo, sửa và xem danh sách Đám tiệc
+
+As a Chủ hộ hoặc Người ghi,
+I want tạo một Đám tiệc với loại, ngày, địa điểm, dịch vụ, Ngân sách và các khoản dự kiến, rồi xem lại mọi Đám tiệc ở một chỗ,
+So that cả nhà cùng theo dõi một đám cưới hay tang lễ từ lúc chuẩn bị tới lúc xong.
+
+**Acceptance Criteria:**
+
+**Given** hub "Hộ và Cài đặt" (compact/medium: nút ⚙ trên thanh trên; expanded: mục sidebar "Hộ và Cài đặt"; Story 4.19)
+**When** mở mục "Đám tiệc" (giữa Cài đặt Hộ và Danh mục; route `/household/events`, màn con của hub theo UX-DR444) [ASSUMPTION: UX-Q29]
+**Then** S48 hiện hai nhóm `GroupedList` **Sắp tới** (ngày gần nhất trước) và **Đã qua / Đã xong** (mới nhất trước), mỗi hàng là `event-card` trong thẻ của nhóm (icon loại, tên, loại · ngày · địa điểm, `row-tag` trạng thái); Hộ chưa có Đám tiệc → `empty-state` "Chưa có Đám tiệc nào." kèm "Tạo Đám tiệc" (FR-62, UX-DR497, UX-DR456)
+**And** Người xem và Người ghi tạm khoá không thấy nút tạo, sửa, xoá (ẩn, không mờ) (FR-5)
+
+**Given** Chủ hộ hoặc Người ghi chạm "Tạo Đám tiệc"
+**When** điền S50: chọn loại từ chip (Cưới, Đám hỏi, Sinh nhật, Đầy tháng/Thôi nôi, Tân gia, Tang lễ, Khác) hoặc "Loại khác…" gõ tên, tên, ngày tổ chức (và ngày kết thúc tuỳ chọn), địa điểm, dịch vụ nhận tiệc và liên hệ, Ngân sách dự kiến theo Tiền chính, các khoản dự kiến (tên, Danh mục Chi tuỳ chọn, số tiền), ghi chú, rồi Lưu
+**Then** Đám tiệc được ghi qua `LedgerWriter`, kể cả khi mất mạng (hàng có `pending-pill`); loại tự gõ hiện lại làm gợi ý ở lần tạo sau; ngày kết thúc trước ngày tổ chức, tên trống, quá 50 khoản dự kiến báo lỗi bằng `field-error` (FR-62, UX-DR499, AD-30)
+
+**Given** một Đám tiệc có ngày tổ chức đã qua
+**When** mở S48
+**Then** hàng ghi "Đã qua" cho tới khi người dùng chọn "Đánh dấu đã xong" (`TonalButton`) ở S50; Đám tiệc đã xong vẫn sửa được và "Mở lại" được (FR-62) [ASSUMPTION]
+
+**Given** chạm một hàng ở S48
+**When** S49 mở
+**Then** S49 là màn con của hub (toàn màn, quay lại, không bottom-nav, như mọi màn con của hub; mở từ `event-chip` cũng vậy): thanh trên quay lại + tên + menu ⋮ (Sửa, cùng các mục của story sau), đầu màn loại, ngày, trạng thái, địa điểm (chạm mở đủ thông tin, dịch vụ, ghi chú); `primary-tabs` **Tổng quan · Chi phí · Khách mời**; ở story này tab Tổng quan hiện Ngân sách và các khoản dự kiến, hai tab còn lại hiện `empty-state` cho tới Story 15.3, 15.4; expanded hai cột (UX-DR498)
+
+**Given** S50 của một Đám tiệc đã có
+**When** chạm "Xoá Đám tiệc" (`DangerTonalButton` trong nhóm "Vùng nguy hiểm" cuối S50, cách xa nút Lưu) và xác nhận `confirm-dialog` ("12 Giao dịch đã gắn vẫn ở lại Sổ. Khôi phục được trong 30 ngày.")
+**Then** Đám tiệc bị xoá mềm (một document); nó biến khỏi S48 và có trong S48 › ⋮ › "Đám tiệc đã xoá", nơi Khôi phục được trong 30 ngày (FR-62, AD-12, AD-30)
+
+**Given** trình đọc màn hình và cỡ chữ 200%
+**When** dùng S48, S49, S50 ở 360 px
+**Then** mọi hàng có nhãn đọc đủ (tên, loại, ngày, trạng thái), không cắt chữ, vùng chạm ≥ 48 (NFR-11)
+
+**Given** `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md)
+**When** chạy
+**Then** luồng: ⚙ › Đám tiệc → S48 trống → tạo Đám tiệc → hàng ở nhóm Sắp tới → S49 → sửa → xoá → khôi phục; có `takeScreenshot` ở S48 trống, S50, S49
+
+### Story 15.3: Gắn khoản Thu, Chi vào Đám tiệc
+
+As a Thành viên được ghi,
+I want chọn Đám tiệc ngay khi ghi một khoản Chi hay Thu, và lọc Sổ, Báo cáo theo Đám tiệc,
+So that chi phí đám cưới nằm đúng trong sổ mà tôi vẫn tách được nó khỏi chi tiêu thường ngày.
+
+**Acceptance Criteria:**
+
+**Given** S11 tab Chi hoặc Thu
+**When** chạm `input-chip` "Đám tiệc" (cạnh Tag, Ảnh)
+**Then** picker hiện Đám tiệc chưa xoá: Sắp tới trước, rồi 5 Đám tiệc gần nhất, có ô tìm; chọn xong chip ghi "Đám tiệc · Cưới Hà"; bỏ chọn được; tab Chuyển khoản không có chip, và đổi sang Chuyển khoản thì bỏ Đám tiệc đã chọn kèm dòng nhắc (FR-63, UX-DR502, AD-30)
+**And** sửa, sao chép Giao dịch giữ Đám tiệc; Lưu ghi `event_id` qua `LedgerWriter`, chạy offline
+
+**Given** một Giao dịch có `event_id`
+**When** hiện ở Sổ (mọi cách xem), Home › Giao dịch gần đây, S12, bảng S14
+**Then** dòng giữ đúng dạng của Giao dịch thường (Danh mục, ghi chú, Tài khoản tiền hay Quỹ, số tiền) và chỉ thêm một `event-chip` (icon `celebration` + tên Đám tiệc), chạm mở S49; không hiện Khách mời, Ngân sách hay tổng của Đám tiệc trên dòng; Đám tiệc đã xoá hiện "<tên> (đã xoá)" và không chạm được (FR-63, UX-DR502, UX-DR456; Vuong xác nhận 08/12)
+**And** khoản Thu, Chi gắn Đám tiệc tính vào Số dư của Tài khoản tiền hay Quỹ ghi trên Giao dịch, vào tổng Sổ, Period card và mọi tab Báo cáo (bộ lọc mặc định "Tất cả") như mọi Giao dịch; có unit test so tổng có và không có `event_id` cho cùng dữ liệu (FR-63, AD-11)
+
+**Given** S49 tab Chi phí
+**When** mở
+**Then** liệt kê mọi Thu/Chi gắn Đám tiệc mà người xem thấy, gom theo ngày bằng khối `day-group` và `transaction-row` như Sổ (Story 4.13, UX-DR430), tổng Thu và Chi ở đầu; khoản dự kiến chưa có Giao dịch hiện hàng mờ "Dự kiến · 120.000.000 ₫" với "Ghi vào sổ" (mở S11 tab Chi điền sẵn tên làm ghi chú, Danh mục, số tiền, Đám tiệc); nút "Ghi khoản chi" mở S11 tab Chi với Đám tiệc đã chọn (FR-63, UX-DR498) [ASSUMPTION: khoản dự kiến coi là đã ghi khi có Giao dịch gắn Đám tiệc cùng Danh mục]
+
+**Given** Sổ hoặc S14
+**When** dùng trường lọc **Đám tiệc** trong sheet / popover Bộ lọc (sau Tag, chọn nhiều; Bộ lọc thành bảy trường, chip chỉ hiện khi đang lọc — Story 4.14, UX-DR432, UX-DR433)
+**Then** kết quả chỉ gồm Giao dịch gắn các Đám tiệc đã chọn, AND với chip khác, "Tổng của kết quả" theo cùng quy tắc (FR-25, FR-63)
+
+**Given** S16 Báo cáo
+**When** đặt bộ lọc Đám tiệc "Không tính Đám tiệc" hoặc một Đám tiệc
+**Then** mọi tab breakdown và tổng chỉ tính Giao dịch theo lựa chọn đó; chú thích phạm vi ghi "Không gồm N Giao dịch của Đám tiệc" khi loại trừ; mặc định "Tất cả" và giữ trong phiên như các bộ lọc khác (FR-24, FR-63, UX-DR502) [ASSUMPTION]
+
+**Given** xuất sổ (Story 5.1, 5.2)
+**When** xuất Excel/CSV và JSON
+**Then** Excel/CSV có thêm cột "Đám tiệc" (tên) ở **cuối**, nên 14 cột đầu của file mẫu nhập (Story 9.1) không đổi và nhập Excel theo mẫu bỏ qua cột này; JSON có `events`, `event_guests` và `event_id` trên Giao dịch, kèm `schema_version`; theo quyền xem (FR-13, FR-31, AD-15, AD-30)
+
+**Given** Lan ghi một khoản Chi gắn "Cưới Hà" từ Quỹ riêng của mình
+**When** Minh mở S49 và Sổ
+**Then** Minh không thấy dòng đó và tổng của Minh không gồm nó; S49 của Lan có nó (FR-13, UX-DR457)
+
+**Given** `integration_test`
+**When** chạy
+**Then** luồng: S11 chọn Đám tiệc → Lưu → dòng có `event-chip` → chạm mở S49 tab Chi phí → Báo cáo lọc "Không tính Đám tiệc"; có `takeScreenshot` ở picker Đám tiệc, dòng Sổ, S49 tab Chi phí
+
+### Story 15.4: Khách mời và Tiền mừng
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi danh sách Khách mời với quan hệ, Tiền mừng, số người đi cùng, có đến hay không — kể cả ghi thật nhanh lúc bóc phong bì,
+So that nhà mình biết ai đã mừng bao nhiêu và tra lại được khi đi đáp lễ.
+
+**Acceptance Criteria:**
+
+**Given** S49 tab Khách mời
+**When** mở
+**Then** có dải tóm tắt (N Khách mời · M người dự · tổng Tiền mừng), ô tìm theo tên, quan hệ, ghi chú, `filter-chip` Quan hệ và Có đến, sắp xếp Tên · Tiền mừng · Quan hệ · Mới thêm, danh sách `guest-row` cuộn ảo hoá; expanded là bảng sắp xếp theo tiêu đề cột (FR-64, UX-DR498, UX-DR456)
+**And** với 1.000 Khách mời, cuộn và tìm không giật trên máy Android tầm trung (đo trong test hiệu năng widget hoặc kiểm tay, ghi vào spec) [ASSUMPTION]
+
+**Given** Chủ hộ hoặc Người ghi chạm "Thêm Khách mời"
+**When** điền S51: họ tên, quan hệ (chip gợi ý theo loại Đám tiệc — Bạn cô dâu, Bạn chú rể chỉ ở Cưới, Đám hỏi — cộng quan hệ đã dùng trong Hộ, cộng "Khác…" gõ tên), Tiền mừng (ô số tiền, phím `000`, có thể 0), số người đi cùng (− 0 +), Có đến (`SegmentedControl` Có · Không · Chưa rõ; mặc định Chưa rõ trước ngày tổ chức, Có từ ngày tổ chức), hình thức nhận (`SegmentedControl` Tiền mặt · Chuyển khoản, chạm lại để bỏ trống), quà hiện vật (chữ tuỳ chọn ≤ 200, ví dụ "1 bộ chén", "2 chỉ vàng"), ghi chú
+**Then** Khách mời được ghi qua `LedgerWriter`, kể cả khi mất mạng; quan hệ tự gõ hiện lại làm gợi ý; họ tên trống hoặc quá dài báo `field-error` (FR-64, UX-DR500, AD-30) [ASSUMPTION: mặc định Có đến]
+
+**Given** một Khách mời có quà hiện vật
+**When** xem tab Khách mời, tổng kết và Tra cứu Khách mời
+**Then** ô Quà hiện vật có chú thích "Chỉ ghi chú, không tính vào Tiền mừng"; `guest-row` hiện icon `redeem` + chữ quà ở dòng 2; quà không vào Tiền mừng, Thu, Tổng hay số chênh; Tra cứu Khách mời hiện quà cạnh Tiền mừng ("mừng 500.000 ₫ + 1 bộ chén") (FR-64, UX-DR464; Vuong 08/12: chỉ ghi chú, vàng vào Tài khoản vàng ở Story 16.5)
+
+**Given** S51 ở chế độ Thêm nhanh
+**When** chạm "Lưu và thêm tiếp"
+**Then** sheet giữ mở, xoá các ô trừ quan hệ vừa chọn, tiêu điểm về Họ tên, trình đọc màn hình đọc "Đã thêm <tên>"; ghi 10 Khách mời liên tiếp không cần rời sheet (FR-64, UX-DR500)
+**And** họ tên gợi ý từ Khách mời các Đám tiệc khác của Hộ kèm "đã mừng 500.000 ₫ ở Cưới Hà"; trùng tên trong cùng Đám tiệc hiện cảnh báo nhưng vẫn lưu được
+
+**Given** một hàng Khách mời
+**When** chạm hàng, hoặc nhấn giữ (menu ⋮ ở expanded) → Xoá
+**Then** chạm mở S51 để sửa; Xoá là xoá mềm, có snackbar Hoàn tác 5 giây (FR-64, AD-12)
+
+**Given** S48
+**When** dùng Tra cứu Khách mời và gõ một tên
+**Then** kết quả gồm Khách mời khớp ở mọi Đám tiệc chưa xoá: "Nguyễn Văn An · Bạn chú rể — mừng 500.000 ₫ ở Cưới Hà (20/03/2027)"; chạm mở S49 tab Khách mời lọc tên đó; tìm không phân biệt dấu và hoa thường (FR-64, UX-DR497) [ASSUMPTION: không phân biệt dấu]
+
+**Given** Người xem hoặc Người ghi tạm khoá
+**When** mở tab Khách mời
+**Then** xem, tìm, lọc được; không có nút thêm, sửa, xoá (FR-5)
+
+**Given** Khách mời được ghi
+**When** app gửi Analytics, log hay báo lỗi
+**Then** không sự kiện nào chứa họ tên, quan hệ, ghi chú hay Tiền mừng; có test cho bộ lọc của `ErrorReporter` với entity Khách mời (AD-15, AD-30)
+
+**Given** `integration_test`
+**When** chạy
+**Then** luồng: S49 tab Khách mời trống → Thêm nhanh 3 Khách mời → tìm → sắp xếp theo Tiền mừng → sửa Có đến → xoá rồi Hoàn tác → Tra cứu Khách mời ở S48; có `takeScreenshot` ở S51, danh sách, Tra cứu
+
+### Story 15.5: Tổng kết, đối chiếu Tiền mừng và biểu đồ của một Đám tiệc
+
+As a Thành viên,
+I want xem một Đám tiệc đã chi bao nhiêu so với Ngân sách, nhận bao nhiêu Tiền mừng, Tổng Thu trừ Chi là bao nhiêu, kèm biểu đồ,
+So that cả nhà nhìn lại đám cưới bằng con số rõ ràng.
+
+**Acceptance Criteria:**
+
+**Given** S49 tab Tổng quan
+**When** mở
+**Then** `event-summary` hiện **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** theo Tiền chính, có dấu: dương `+` màu `income-text`, âm `−` màu `expense-text`, 0 màu trung tính (`on-surface`), theo cặp màu Thu/Chi người dùng chọn (Story 13.1); rồi Ngân sách, Còn lại hoặc Vượt, Tiền mừng đã ghi sổ, số Khách mời, số người dự, `budget-bar` Ngân sách so với Đã chi, chú thích "Không gồm Quỹ riêng của người khác"; mọi số lấy từ `eventTotals` (Story 15.1), không số nào được lưu (FR-65, AD-11, AD-30, UX-DR456)
+**And** Đám tiệc không có Ngân sách thì bỏ dòng Ngân sách, Còn lại và `budget-bar`; chưa có Giao dịch thì Tổng hiện "—"
+**And** không chuỗi ARB nào của Đám tiệc (`vi`, `en`) chứa "lời", "lỗ", "lãi", "profit", "loss"; có test quét các khoá ARB của Đám tiệc giữ quy tắc này (Vuong xác nhận 08/12)
+
+**Given** tổng Tiền mừng theo danh sách Khách mời khác Tiền mừng đã ghi sổ
+**When** xem Tổng quan
+**Then** dải đối chiếu ghi "Danh sách Khách mời: 268.000.000 ₫ · Đã ghi sổ: 250.000.000 ₫ · Chênh 18.000.000 ₫" và `TonalButton` "Ghi phần chênh vào sổ" (Chủ hộ, Người ghi); chạm → nếu Khách mời có hình thức nhận thì đề xuất tách theo Tiền mặt / Chuyển khoản, rồi mở S11 tab Thu điền sẵn số tiền, Đám tiệc và Danh mục Thu đã dùng lần trước cho Tiền mừng của Đám tiệc này (lần đầu để trống; Chủ hộ có "Tạo Danh mục Tiền mừng" trong picker); không tự ghi gì khi chưa bấm Lưu (FR-64, UX-DR498) [ASSUMPTION]
+**And** chênh âm (đã ghi sổ nhiều hơn danh sách) chỉ hiện dòng thông tin, không có nút
+
+**Given** tab Tổng quan có dữ liệu
+**When** xem biểu đồ
+**Then** có ba `chart-frame`: Chi theo Danh mục (donut, màu `chart-1`… theo thứ tự như Báo cáo), Ngân sách so với thực chi theo khoản dự kiến (chỉ khi có khoản dự kiến; các `budget-bar` xếp dọc), Tiền mừng theo quan hệ (thanh ngang, nhãn quan hệ · số người · tổng); mỗi khung có dòng tóm tắt bằng chữ ("Chi lớn nhất: Nhà hàng 150.000.000 ₫, 64%") và bảng số liệu đọc được bằng trình đọc màn hình; nhãn và chú giải chỉ dùng Thu, Chi, Tổng (FR-65, NFR-11, UX-DR456)
+
+**Given** S48
+**When** danh sách hiện
+**Then** mỗi `event-card` có Tổng (Thu − Chi) có dấu, dương màu Thu, âm màu Chi, 0 trung tính (chưa có Giao dịch: "—"), tính bằng cùng `eventTotals` (FR-62, UX-DR456)
+
+**Given** Lan có khoản Chi gắn Đám tiệc trong Quỹ riêng
+**When** Minh và Lan cùng mở Tổng quan
+**Then** số của Minh không gồm khoản đó, số của Lan gồm nó; chú thích luôn hiện ở cả hai (FR-13, UX-DR457)
+
+**Given** một Đám tiệc có 1.000 Khách mời và 200 khoản Chi
+**When** mở Tổng quan trên máy Android tầm trung
+**Then** tổng kết và biểu đồ hiện trong ≤ 1 giây (NFR riêng của Đám tiệc; test hiệu năng `eventTotals` trong unit test, kiểm tay trên máy thật ghi vào spec) [ASSUMPTION]
+
+**Given** golden test
+**When** chạy
+**Then** có golden cho `event-summary` (Tổng dương, Tổng âm, Tổng bằng 0, không Ngân sách), `event-card`, `guest-row`, ba biểu đồ, ở chế độ sáng và tối, cỡ chữ 100% và 200%
+
+**Given** `integration_test`
+**When** chạy
+**Then** luồng: Đám tiệc có khoản Chi và Khách mời → Tổng quan thấy chênh → "Ghi phần chênh vào sổ" → Lưu → chênh về 0, Thu và Tổng đổi; có `takeScreenshot` ở Tổng quan trước và sau, và ở biểu đồ
+
+### Story 15.6: Nhập và xuất Excel cho Đám tiệc
+
+As a Chủ hộ hoặc Người ghi,
+I want tải file Excel mẫu, điền Khách mời và Chi phí rồi nhập vào một Đám tiệc, và xuất Đám tiệc ra Excel,
+So that tôi đưa danh sách khách mời có sẵn vào app trong vài phút và gửi được bản tổng kết cho người nhà.
+
+**Acceptance Criteria:**
+
+**Given** S49 › ⋮ › "Tải file mẫu" (hoặc S48 › ⋮)
+**When** tải
+**Then** nhận file `.xlsx` dựng trên máy bằng bộ ghi `.xlsx` sẵn có (Story 5.1, 9.1), tên cột theo Ngôn ngữ giao diện, có nhận diện phiên bản mẫu: sheet **Hướng dẫn**; sheet **Khách mời** (Họ tên*, Quan hệ, Tiền mừng, Số người đi cùng, Có đến, Hình thức nhận, Quà hiện vật, Ghi chú); sheet **Chi phí** (Ngày*, Nội dung*, Danh mục, Danh mục con, Số tiền*, Tài khoản tiền*, Ghi chú); ô Quan hệ, Có đến, Hình thức nhận, Danh mục, Tài khoản tiền có danh sách chọn (`dataValidation` trỏ sheet danh sách ẩn) lấy từ Hộ lúc tải, chỉ gồm Danh mục Chi chưa ẩn và Tài khoản tiền người tải được dùng (FR-65, FR-13, AD-15, AD-30, UX-DR501)
+**And** tải file mẫu chạy được khi mất mạng; `test/fixtures/events/` có file mẫu đã điền (dữ liệu giả) cho bộ test
+
+**Given** chọn một file đã điền ở S49 › ⋮ › "Nhập từ Excel"
+**When** app đọc trên máy (không gửi file lên máy chủ) bằng `xlsx_reader` sẵn có
+**Then** xem trước hai phần **Khách mời** và **Chi phí** như S35: số dòng hợp lệ, từng dòng lỗi kèm lý do (thiếu họ tên, Tiền mừng hoặc Số tiền không đọc được, Số người đi cùng ngoài 0–99, ngày sai, Tài khoản tiền không có hoặc người nhập không được dùng, Có đến không thuộc danh sách), quan hệ mới sẽ thêm, Danh mục và Tài khoản tiền chưa khớp được ánh xạ (chọn cái có sẵn; Chủ hộ tạo mới được như Story 9.1); không ghi gì tới khi xác nhận; file sai định dạng báo "File không đúng định dạng Excel Đám tiệc" kèm tải file mẫu (FR-65, UX-DR501, UX-DR267)
+**And** số tiền đọc bằng số thập phân, không qua `double`; ô Tiền mừng trống là 0; dòng hoàn toàn trống bị bỏ qua
+
+**Given** xác nhận nhập và có mạng
+**When** ghi
+**Then** mỗi dòng có ID UUID v5 `(hid, "event:" + event_id + ":guests" hoặc ":costs", dấu vân tay dòng)`, chỉ-cho-tạo, mang `import_batch_id`; dòng Khách mời thành `event_guests`, dòng Chi phí thành khoản Chi có `event_id` (nguồn là Quỹ riêng của chính người nhập thì ghi vào vùng riêng); ghi qua `LedgerWriter` theo giới hạn tra cứu Rules, có tiến độ; nhập lại cùng file không tạo trùng và xem trước báo số dòng trùng sẽ bỏ qua (FR-65, AD-7, AD-25, AD-30)
+**And** mất mạng: nút Nhập tắt kèm "Cần mạng để nhập file"; mất mạng giữa chừng thì báo đúng tình trạng và "Thử lại" chạy tiếp không trùng (AD-25)
+
+**Given** màn kết thúc của một lần nhập, hoặc danh sách lần nhập của Đám tiệc
+**When** chọn "Hoàn tác lần nhập này" và xác nhận (nêu số Khách mời và khoản Chi bị xoá)
+**Then** mọi bản ghi mang `import_batch_id` đó bị xoá mềm qua `LedgerWriter` bằng bộ máy của Story 9.4; cần mạng; nhập lại sau khi hoàn tác tạo lại bình thường (AD-12, AD-25)
+
+**Given** S49 › ⋮ › "Xuất Excel" (mọi Vai trò)
+**When** xuất
+**Then** file `<tên Đám tiệc>.xlsx` dựng trên máy, chạy offline, gồm sheet **Tổng kết** (thông tin Đám tiệc và các số của `eventTotals`), **Khách mời**, **Chi phí** cùng cột với file mẫu (nhập lại được qua chính luồng này); chỉ chứa Giao dịch người xuất thấy (FR-13, FR-65, AD-15)
+**And** test round-trip: xuất → nhập vào một Đám tiệc trống → cùng Khách mời và khoản Chi
+
+**Given** Người xem hoặc Người ghi tạm khoá
+**When** mở menu ⋮ của S49
+**Then** chỉ có "Xuất Excel" và "Tải file mẫu"; không có "Nhập từ Excel" (FR-5)
+
+**Given** `integration_test` (UJ-7)
+**When** chạy trên Emulator
+**Then** luồng: tạo Đám tiệc → nhập file mẫu đã điền (thấy dòng lỗi, rồi file đúng) → S49 tab Khách mời có đủ dòng → Thêm nhanh một Khách mời → ghi một khoản Chi từ S11 → Tổng quan có Thu, Chi, Tổng và biểu đồ → hoàn tác lần nhập → xuất Excel; có `takeScreenshot` ở xem trước nhập, Tổng quan, sau hoàn tác
+
+## Epic 16: Vàng và giá thị trường — Tài khoản vàng, giá quy đổi, giá vàng và tỷ giá tự động
+
+Gia đình lập Tài khoản vàng giữ số vàng theo chỉ, lượng hay gram, đặt giá quy đổi cho mỗi Loại vàng và luôn thấy số vàng đó đáng bao nhiêu tiền; mua, bán, nhận và mừng vàng ghi như mọi Giao dịch. App lấy giá vàng và tỷ giá từ nguồn công khai để gợi ý; Chủ hộ áp dụng một chạm hoặc bật tự áp dụng; Giao dịch cũ không bao giờ đổi. Vàng mừng ở Đám tiệc vào thẳng Tài khoản vàng. Yêu cầu của chủ sản phẩm, 08/12/2026 (sprint-change-proposal-2026-12-08-gold-prices.md). Chỉ có ở OurMoney, không theo Money Manager (phần tỷ giá giữ FR-11). Chạy sau Epic 15; chỉ Story 16.5 cần Epic 15, Story 16.1–16.4 không phụ thuộc Epic 15.
+
+**Quyết định của Vuong (08/12/2026), nguyên văn:** "Cho phép chỉ ghi chú hoặc tính chung vào tài khoản loại vàng, cho phép người dùng lập tài khoản vàng và config giá trị quy đổi cho khoản vàng đó ra tiền, nó sẽ tính là khoản riêng và cho phép người dùng xem giá trị quy đổi của số vàng đó sang tiền. Cân nhắc cho đọc API từ nguồn khác để cập nhật lại giá vàng trong App cũng như giá quy đổi giữa các loại tiền tệ."
+
+**Quyết định của Vuong cho Q-GOLD-1…4 (Vuong xác nhận 08/12):** (1) Nguồn giá: tỷ giá Vietcombank, ExchangeRate-API dự phòng; giá vàng SJC + một nơi bán dự phòng, mỗi nguồn chỉ bật sau khi kiểm điều khoản hoặc xin được phép; nhập tay luôn dùng được. (2) Định giá vàng theo giá mua vào. (3) Biểu đồ tài sản ròng định giá vàng theo giá hôm nay ở mọi điểm, không lưu lịch sử giá. (4) **Có Quỹ riêng bằng vàng** (đổi so với đề xuất "chỉ sổ chung"): Chủ hộ và Người ghi tạo Quỹ riêng bằng một Loại vàng bất kỳ của Hộ, định giá theo giá của Loại vàng đó, riêng tư theo FR-13 và AD-3 không đổi gì (Chủ hộ không ngoại lệ); Loại vàng của Hộ vẫn chỉ Chủ hộ tạo, sửa; bổ sung cùng ngày: mọi Thành viên tạo được Quỹ riêng thì tạo được **Loại vàng riêng** cho Quỹ của mình, nằm ở vùng riêng, chỉ người đó thấy (Story 16.1, 16.2). Cũng đã xác nhận: "khoản riêng" là một dòng tài sản riêng nhóm "Vàng"; Tự áp dụng mặc định tắt; mỗi giờ 07:00–22:00 với ngưỡng 24/72 giờ và 15%/5%; đơn vị nhỏ chỉ 0,01, lượng 0,001, gram 0,01, đơn vị không đổi sau khi tạo.
+
+**FRs:** FR-66, FR-67, FR-68 (và phần mở rộng của FR-7, FR-8, FR-10, FR-11, FR-13, FR-31, FR-57, FR-64) · **NFR:** NFR riêng của vàng và giá thị trường (PRD §4.18), NFR-1, NFR-11 · **Kiến trúc:** AD-5, AD-6, AD-7, AD-10, AD-11, AD-12, AD-15, AD-20, AD-26, AD-30, AD-31 · **UX-DR:** UX-DR458–UX-DR463, UX-DR465; component `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, `account-card`, `amount-input`, `collapsible-field`, `toggle-switch`, `checkbox`, `row-tag`
+
+**Quy tắc chung của epic:** vàng là tiền tệ hàng hoá (mã `XAU-<CHI|LUONG|GRAM>-<UUID v7>`, AD-31), số lượng là `Money` số nguyên, không `double`, không trường số lượng riêng; mọi đổi đơn vị và quy đổi chỉ trong `domain/money/`; mọi lần ghi sổ đi qua `LedgerWriter`; tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác của Chủ hộ (AD-10); app không gọi nguồn giá bên ngoài; test của Functions dùng file mẫu và `fetch` giả, không bao giờ gọi nguồn thật; Analytics, log, báo lỗi không mang số lượng vàng, giá trị hay tên Loại vàng; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem. **Giao diện (Calm Layers, Sprint Change Proposal 11/12/2026):** epic chạy sau Epic 19; màn mới dùng widget của Story 19.2 — nhóm nội dung là `GroupedList` (tiêu đề nhóm ngoài thẻ, hàng trong thẻ trắng), nút phụ `TonalButton`, hành động xoá trong `DangerZone` bằng `DangerTonalButton`, bộ chọn chế độ `SegmentedControl`, ô nhập lõm; không `OutlinedButton`, không token màu mới (DESIGN Quy tắc Calm Layers, UX-DR486–UX-DR491).
+
+### Story 16.1: Vàng là một tiền tệ: Loại vàng, mã vàng và định giá trong lõi
+
+As a Chủ hộ,
+I want vàng được ghi như một tiền tệ có đơn vị chỉ, lượng hoặc gram,
+So that mua, bán, nhận vàng và báo cáo dùng đúng bộ máy tiền của sổ mà không sai một ly nào.
+
+**Acceptance Criteria:**
+
+**Given** `lib/domain/money/`
+**When** dùng mã tiền tệ
+**Then** có kiểu đọc mã nhận mã ISO 4217 và mã vàng `XAU-<CHI|LUONG|GRAM>-<UUID v7>` (sai dạng trả `Failure` dữ liệu không hợp lệ); `minorDigitsOf` trả CHI 2, LUONG 3, GRAM 2 (VND 0, mã ISO khác 2 như cũ); hàm đổi số lượng giữa chỉ, lượng, gram (1 lượng = 10 chỉ = 37,5 g) chỉ để hiển thị, làm tròn half-even theo số chữ số của đơn vị đích (FR-66, AD-10, AD-31)
+**And** unit test: 1,25 lượng = 12,5 chỉ = 46,88 g; 0,01 chỉ (1 ly) giữ đúng; mã vàng sai đơn vị hay sai UUID bị từ chối; `Money` vàng không bao giờ đi qua `double`
+
+**Given** `households/{hid}/currencies/{code}`
+**When** Chủ hộ tạo một Loại vàng của Hộ (tên ≤ 40, đơn vị, `price_key?`, giá quy đổi cho 1 đơn vị)
+**Then** app sinh mã `XAU-<UNIT>-<UUID v7>` và ghi document với `kind: gold`, `label`, `unit`, `price_key`, `fx_to_main` (chuỗi thập phân, chuẩn hoá như `normalizeRateInput`), `rate_source: manual`; entity freezed `GoldType` đọc được qua repository tiền tệ sẵn có (Story 7.8), chạy offline; sửa được tên, `price_key`, giá; mã, `kind`, `unit` không đổi (FR-66, FR-67, AD-31)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/` trên Emulator
+**Then** có test cho: Chủ hộ tạo, sửa Loại vàng của Hộ đúng trường; Người ghi, Người xem, người ngoài Hộ tạo, sửa Loại vàng của Hộ bị từ chối; `unit` không khớp mã, đổi `kind`/`unit`, `label` quá 40, giá không phải chuỗi thập phân dương, trường lạ bị từ chối; xoá bị từ chối; `isCurrency` của `transactions`, `accounts`, `templates`, `recurring_rules`, `installment_plans` ở cả hai vùng nhận mã vàng đúng dạng và từ chối mã vàng sai dạng; ở sổ chung mã vàng phải là Loại vàng của Hộ (mã của Loại vàng riêng hay mã chưa có bị từ chối) `[ASSUMPTION: thêm một lần đọc exists]`; `accounts` ở vùng riêng nhận mã vàng chỉ với `type: fund` (Quỹ riêng bằng vàng, Vuong xác nhận 08/12, Q-GOLD-4), `type: gold` ở vùng riêng bị từ chối; Rules của Loại vàng riêng và vùng riêng có test ở Story 16.2; Tiền tệ phụ ISO cũ vẫn ghi được như Story 7.8 (AD-6, AD-31)
+
+**Given** `households/{hid}/private/{membership_id}/currencies/{code}` (Loại vàng riêng)
+**When** một Thành viên được tạo Quỹ riêng (Chủ hộ, Người ghi không tạm khoá) tạo Loại vàng riêng cho Quỹ của mình
+**Then** app sinh mã cùng dạng `XAU-<UNIT>-<UUID v7>`; use case ghi qua `LedgerWriter`, và chỉ `LedgerWriter` chọn vùng riêng của người đang đăng nhập (cùng trường, cùng chuẩn hoá giá như Loại vàng của Hộ), chạy offline; `GoldType` mang `visibility: shared | private(membershipId)`; hàm tra mã vàng trong `domain/money/` tìm Loại vàng của Hộ rồi Loại vàng riêng của người đang đăng nhập; `effectiveRate` của Loại vàng riêng luôn trả giá trong document (Tự áp dụng của Hộ không áp) `[ASSUMPTION]`; contract test trên `memory/` và Emulator kiểm vùng ghi và việc tra mã (Vuong xác nhận 08/12; FR-66, FR-67, AD-3, AD-4, AD-20, AD-31)
+
+**Given** một Tài khoản tiền có `currency` là mã vàng (Tài khoản vàng `type: gold` ở sổ chung, hoặc Quỹ riêng bằng vàng `type: fund` ở vùng riêng)
+**When** tính Số dư và giá trị
+**Then** Số dư là số lượng vàng tính từ Giao dịch như mọi Tài khoản tiền (FR-7); hàm thuần định giá trả giá trị quy đổi = Số dư × tỷ giá hiện hành của Loại vàng (ở story này là giá trong document; Story 16.4 thay bằng `effectiveRate`), dùng cho tổng nhóm, tổng tài sản, tài sản ròng và biểu đồ tài sản ròng; biểu đồ tài sản ròng dùng giá hôm nay cho mọi điểm, không lưu lịch sử giá (Vuong xác nhận 08/12, Q-GOLD-3); Quỹ riêng bằng vàng chỉ vào tổng của chủ Quỹ theo `ledgerVisibility` như mọi Quỹ riêng; Tài khoản tiền bằng Tiền tệ phụ vẫn quy đổi theo tỷ giá đã lưu của từng Giao dịch (FR-10, FR-11, FR-13, FR-67, AD-11, AD-31)
+**And** unit test: đổi giá quy đổi làm đổi giá trị Tài khoản vàng nhưng không đổi tổng Thu/Chi của báo cáo hay Ngân sách; "Tính vào tổng" tắt thì không cộng; Tài khoản vàng đã ẩn, đã xoá xử lý như mọi Tài khoản tiền
+
+**Given** `LedgerWriter`
+**When** ghi Thu, Chi bằng mã vàng (kèm `fx_to_main`), Chuyển khoản tiền → vàng hoặc vàng → tiền (kèm `to_amount`, `to_fx_to_main`), điều chỉnh số dư vàng
+**Then** ghi đúng như Giao dịch Tiền tệ phụ, kể cả khi mất mạng; báo cáo, tổng Sổ, Ngân sách quy đổi khoản vàng theo giá đã lưu trên Giao dịch; contract test trên `memory/` và Emulator "ghi Thu vàng offline → hiện ngay ở Sổ" (FR-11, FR-14, AD-8, AD-10, AD-20)
+
+**Given** xuất và nhập file
+**When** xuất Excel/CSV, JSON (Story 5.1, 5.2) hoặc nhập Excel theo mẫu (Story 9.1)
+**Then** cột tiền tệ của dòng vàng ghi "<tên Loại vàng> (<đơn vị>)", số tiền là số lượng theo đơn vị đó; nhập lại khớp đúng chuỗi ấy (không phân biệt hoa thường) với Loại vàng của Hộ trước, rồi Loại vàng riêng của người nhập `[ASSUMPTION]`, không khớp → dòng lỗi "Không có Loại vàng này trong Hộ"; JSON có danh sách Loại vàng (của Hộ, và Loại vàng riêng của chính người xuất) và mã vàng trên Giao dịch, kèm `schema_version`; file của người khác không có Loại vàng riêng nào của người xuất; test round-trip một Hộ có Tài khoản vàng và một Quỹ có Loại vàng riêng (FR-13, FR-31, FR-57, AD-15, AD-31)
+
+**Given** máy chủ MCP (Epic 14)
+**When** gọi `list_accounts`, `list_transactions`, `propose_transaction`
+**Then** Tài khoản vàng, và Quỹ riêng bằng vàng của chính kết nối, trả `currency` là mã vàng kèm `currency_label`, `unit` (Loại vàng riêng chỉ đọc từ vùng riêng của chính kết nối); Giao dịch vàng trả số lượng số nguyên kèm mã; `propose_*` với mã vàng bị từ chối với lỗi rõ ràng; test trên Emulator (AD-26, AD-31)
+
+### Story 16.2: Tài khoản vàng: tạo, xem và ghi Giao dịch bằng vàng
+
+As a Chủ hộ,
+I want lập Tài khoản vàng, thấy ngay số vàng và giá trị quy đổi, và ghi mua, bán, nhận vàng,
+So that cả nhà biết vàng đang ở đâu, bao nhiêu và đáng bao nhiêu tiền.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S25 chọn loại **Vàng**
+**When** điền Tên, chọn Loại vàng (hoặc "Thêm Loại vàng…" mở S54: tên, đơn vị `SegmentedControl` Chỉ · Lượng (cây) · Gram, nguồn giá thị trường hoặc "Chỉ nhập tay", giá quy đổi cho 1 đơn vị), Số lượng ban đầu bằng `quantity-input`, Nhóm (mặc định "Vàng"), Tính vào tổng, rồi Lưu
+**Then** Tài khoản vàng được ghi qua `LedgerWriter`, kể cả khi mất mạng; form không có trường tiền tệ, không có "Chuyển khoản tính như Chi"; S54 khoá đơn vị sau khi lưu kèm chú thích "Không đổi được đơn vị sau khi tạo" (FR-66, FR-67, UX-DR459, AD-31)
+**And** Người ghi, Người xem không thấy "Thêm Loại vàng" và không tạo được Tài khoản vàng (FR-5); Người ghi vẫn tạo được Quỹ riêng bằng vàng cho chính mình (xem dưới)
+
+**Given** tab Tài khoản (S24, đoạn Tài khoản tiền) và Home › Số dư (nhóm thu gọn mặc định, Story 4.15)
+**When** Hộ có Tài khoản vàng
+**Then** mỗi Tài khoản vàng là `gold-account-row` trong nhóm "Vàng": tên, Loại vàng, số lượng "12,5 chỉ", dòng phụ "≈ 106.500.000 ₫"; tổng nhóm và tổng tài sản cộng giá trị quy đổi; trình đọc màn hình đọc tên, số lượng kèm đơn vị và giá trị (FR-66, FR-67, UX-DR463)
+
+**Given** chạm một Tài khoản vàng
+**When** S52 mở
+**Then** đầu màn có số lượng lớn, "≈ giá trị", dòng quy đổi đơn vị ("= 1,25 lượng = 46,88 g"), `price-freshness` (giá quy đổi, giờ đặt hoặc áp dụng, nguồn); phần Ngày/Tháng/Năm như S26 theo số lượng; menu ⋮: Sửa, Điều chỉnh số dư (nhập số lượng thực tế), Mua vàng, Bán vàng (FR-66, FR-67, FR-8, UX-DR458)
+
+**Given** S11 tab Thu hoặc Chi với Tài khoản tiền là Tài khoản vàng
+**When** nhập số lượng
+**Then** ô số tiền thành `quantity-input` (hậu tố đơn vị, dấu thập phân theo Ngôn ngữ giao diện, không phím `000`, tối đa số chữ số của đơn vị), dòng phụ "≈ X ₫"; trường điều kiện **Giá quy đổi** điền sẵn giá hiện hành, sửa được cho riêng Giao dịch; Lưu ghi `fx_to_main` đã chọn (FR-66, FR-67, UX-DR462)
+
+**Given** S52 › ⋮ › "Mua vàng" (hoặc tab Chuyển khoản với Đích là Tài khoản vàng)
+**When** nhập số tiền trả và số lượng nhận (hoặc giá)
+**Then** form là Chuyển khoản khác tiền tệ (HV-4) với ba ô số tiền · giá cho 1 đơn vị · số lượng, nhãn "Giá" thay "Tỷ giá", ô vừa tính lại có nhãn "đã tính lại"; Lưu ghi một Chuyển khoản nội bộ; "Bán vàng" là chiều ngược lại; phí theo tiền tệ nguồn (FR-11, FR-14, FR-66, UX-DR462)
+
+**Given** Giao dịch vàng trong Sổ, S12, S14, Báo cáo
+**When** hiện
+**Then** dòng ghi số lượng kèm đơn vị và tên Loại vàng ("+2 chỉ SJC miếng") với dòng phụ "≈ 17.040.000 ₫" theo giá đã lưu; tổng ngày, Kỳ, Báo cáo cộng giá trị theo giá đã lưu (FR-25, FR-67)
+
+**Given** S23 Cài đặt Hộ
+**When** mở mục **Tiền tệ và vàng** (thay "Tiền tệ phụ")
+**Then** có hai nhóm `GroupedList` "Tiền tệ phụ" và "Loại vàng", mỗi hàng tên và giá hiện hành; Chủ hộ có `TonalButton` "+ Thêm Tiền tệ phụ", "+ Thêm Loại vàng" trong thẻ của nhóm; chạm một Loại vàng mở S54 để sửa tên, nguồn, giá (FR-11, FR-67, UX-DR459)
+
+**Given** Chủ hộ hoặc Người ghi ở S25 loại Quỹ › Riêng (HV-19)
+**When** chọn tiền tệ là một Loại vàng (nhóm "Loại vàng" dưới các tiền tệ: Loại vàng của Hộ, Loại vàng riêng của mình), nhập số lượng ban đầu bằng `quantity-input`, rồi Lưu
+**Then** use case gọi `LedgerWriter`, và **chỉ `LedgerWriter`** chọn vùng: Quỹ được ghi vào `households/{hid}/private/{membership_id}/accounts` với `type: fund`, `currency` là mã vàng, kể cả khi mất mạng; màn hình không tự ghép đường dẫn, không có công tắc "Quỹ nhận mặc định" `[ASSUMPTION: Quỹ riêng bằng vàng không làm Quỹ nhận mặc định]`; contract test trên `memory/` và Emulator kiểm vùng và các trường (FR-13, FR-66, AD-3, AD-4, AD-20, AD-31, UX-DR459) [Vuong xác nhận 08/12, Q-GOLD-4]
+**And** nhóm "Loại vàng" luôn có dòng cuối "Tạo Loại vàng riêng…" — kể cả khi Hộ chưa có Loại vàng nào — mở S54 biến thể "Loại vàng riêng" (tên, đơn vị khoá sau khi lưu, nguồn giá hoặc "Chỉ nhập tay", giá quy đổi; chú thích khoá "Chỉ bạn thấy Loại vàng này. Người khác, kể cả Chủ hộ, không thấy tên, giá hay số lượng." `[ASSUMPTION câu chữ]`); Lưu ghi Loại vàng riêng qua `LedgerWriter` vào `private/{membership_id}/currencies` (Story 16.1) rồi quay về S25 với Loại vàng đó đã chọn; Loại vàng riêng không hiện ở S23, ở S51, ở bộ chọn của người khác `[ASSUMPTION: không ở S23]`; Người xem, Người ghi tạm khoá không tạo được Quỹ nào hay Loại vàng riêng nào (FR-5) [Vuong xác nhận 08/12: mọi Thành viên tạo được Loại vàng cho Quỹ riêng của mình]
+
+**Given** chủ Quỹ riêng bằng vàng
+**When** xem S29, S24, Home › Số dư, bộ chọn S11, chi tiết Quỹ
+**Then** Quỹ là `gold-account-row` kèm `private-fund-badge` biến thể chủ Quỹ: tên, Loại vàng, số lượng "3 chỉ", "≈ 25.560.000 ₫" theo giá quy đổi hiện hành hiệu lực của Loại vàng; tổng nhóm, tổng tài sản, tài sản ròng và biểu đồ tài sản ròng **của chủ Quỹ** cộng giá trị đó; chi tiết Quỹ dùng đầu màn S52 với `price-freshness` chỉ đọc (không "Áp dụng", kể cả khi chủ Quỹ là Chủ hộ); ⋮ Sửa, Điều chỉnh số dư (số lượng), Mua vàng, Bán vàng; Thu/Chi vàng ở S11 như Tài khoản vàng (`quantity-input`, Giá quy đổi) ghi vào vùng riêng qua `LedgerWriter` (FR-13, FR-66, FR-67, UX-DR458, UX-DR462, UX-DR463)
+**And** Mua vàng từ một Tài khoản tiền ở sổ chung, hay chuyển vàng từ Tài khoản vàng, vào Quỹ riêng bằng vàng của chính mình (Loại vàng của Hộ hay Loại vàng riêng): `LedgerWriter` ghi Chuyển khoản ở sổ chung với tiền tệ phía nguồn và Đích là bí danh `pf:{membership_id}` (không bao giờ ID thật của Quỹ) và `transfer_side` cùng batch ở vùng riêng; mã vàng phía đích, `to_amount`, `to_fx_to_main` chỉ nằm trong `transfer_side`; contract test kiểm document ở sổ chung chỉ mang bí danh `pf:`, không có ID, tên, số lượng đích của Quỹ, và **không có mã hay tên của Loại vàng riêng** ở bất kỳ trường nào (kể cả Lịch sử sửa) (AD-3, AD-4, AD-20, AD-31)
+**And** Quỹ có Loại vàng riêng: bộ chọn Đích của Chuyển khoản ra chỉ có Quỹ riêng khác của chính mình (Chuyển khoản nằm hẳn trong vùng riêng); `LedgerWriter` từ chối Chuyển khoản ở sổ chung có Nguồn là Quỹ đó; Bán vàng từ Quỹ đó vào Quỹ riêng bằng tiền của mình ghi được `[ASSUMPTION]`; có unit test cho use case và contract test
+
+**Given** một Thành viên khác, kể cả Chủ hộ, trong Hộ có Quỹ riêng bằng vàng của Lan
+**When** xem S29, S24, Home, tổng tài sản, tài sản ròng, biểu đồ tài sản ròng, Báo cáo theo Quỹ, Sổ, tìm kiếm, file xuất, MCP `list_accounts`
+**Then** không có dòng, tên, Loại vàng, số lượng hay giá trị nào của Quỹ đó; tổng không gồm nó; Chuyển khoản vào/ra hiện "Quỹ riêng của Lan" như mọi Quỹ riêng; Chủ hộ đổi giá Loại vàng đó chỉ đổi giá trị trên máy của Lan; unit test hàm tài sản ròng với hai người xem (chủ Quỹ có, người khác không) và widget test S24 với Chủ hộ (FR-10, FR-13, FR-67, AD-3, AD-11)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/` trên Emulator
+**Then** có test: chủ vùng (`active`) tạo, sửa, đọc Quỹ `type: fund` mang mã vàng ở `private/{membership_id}/accounts` và Thu/Chi mã vàng trong vùng đó; chủ vùng (`active`, Chủ hộ hay Người ghi) tạo, sửa, đọc Loại vàng riêng ở `private/{membership_id}/currencies/{code}` đúng trường; Chủ hộ, Thành viên khác, người ngoài Hộ, membership đã kết thúc đọc hay ghi Quỹ đó hay Loại vàng riêng đó bị từ chối (không ngoại lệ cho Chủ hộ); Loại vàng riêng: mã sai dạng, mã ISO, `unit` không khớp mã, đổi `kind`/`unit`, `label` quá 40, giá không phải chuỗi thập phân dương, trường lạ, xoá bị từ chối; `type: gold` ở vùng riêng bị từ chối; `members/{uid}.private_receiving_currency` là mã vàng bị từ chối; Chuyển khoản sổ chung tới Quỹ riêng bằng vàng chỉ nhận bí danh `pf:{…}`; Giao dịch, Mẫu ở sổ chung mang mã của Loại vàng riêng bị từ chối (AD-3, AD-4, AD-6, AD-31)
+
+**Given** `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md)
+**When** chạy
+**Then** luồng: Chủ hộ có Loại vàng "SJC miếng" → Người ghi Lan tạo Quỹ riêng bằng vàng "Vàng của Lan" 3 chỉ SJC miếng → Lan thấy hàng và giá trị ở S24, tài sản ròng tăng → Lan tạo Quỹ riêng thứ hai với "Tạo Loại vàng riêng…" ("Nhẫn cưới", gram) → đăng nhập Chủ hộ: không có hai hàng đó, S23 không có "Nhẫn cưới", tài sản ròng không đổi; có `takeScreenshot` ở S25 chọn Loại vàng, S54 biến thể riêng, S24 của Lan, S24 của Chủ hộ
+
+**Given** trình đọc màn hình, cỡ chữ 200%, 360 px
+**When** dùng S24, S25, S52, S54 và S11 với vàng
+**Then** số lượng đọc kèm đơn vị đủ chữ, không cắt chữ, vùng chạm ≥ 48 (NFR-11)
+
+**Given** golden test và `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md)
+**When** chạy
+**Then** golden cho `gold-account-row`, `quantity-input`, đầu S52 ở sáng, tối, 100% và 200%; luồng: S25 loại Vàng → S54 tạo "SJC miếng" (chỉ) → số lượng ban đầu 10 chỉ → S24 thấy hàng vàng → Mua vàng 2 chỉ từ Tiền mặt → S52 thấy 12 chỉ và giá trị → Thu 0,5 chỉ; có `takeScreenshot` ở S54, S24, S52, form Mua vàng
+
+### Story 16.3: Hàm lấy giá vàng và tỷ giá theo lịch, ảnh chụp giá dùng chung
+
+As a Thành viên,
+I want app có sẵn giá vàng và tỷ giá mới lấy từ nguồn công khai,
+So that tôi không phải tự tra giá rồi gõ tay.
+
+**Acceptance Criteria:**
+
+**Given** bộ nguồn đã chốt (Q-GOLD-1)
+**When** bắt đầu story
+**Then** spec ghi nguồn cho giá vàng (bảng giá công khai của SJC, và tên nơi bán thứ hai làm dự phòng) và tỷ giá (bảng tỷ giá công khai của Vietcombank, ExchangeRate-API bản miễn phí làm dự phòng), kết quả kiểm điều khoản sử dụng của từng nguồn, yêu cầu ghi công, và nguồn nào cần khoá API; nguồn chưa rõ điều khoản chỉ được bật trên `dev`; bật trên `prod` là việc "Ask Vuong" (PRD §7, AGENTS.md). Bộ nguồn đã chốt (Vuong xác nhận 08/12, Q-GOLD-1): tỷ giá Vietcombank + ExchangeRate-API dự phòng, giá vàng SJC + một nơi bán dự phòng; giá nhập tay luôn dùng được khi chưa có nguồn nào bật
+
+**Given** `functions/src/market-prices/`
+**When** dựng hàm
+**Then** có scheduled function v2 `refreshMarketPrices` ở `asia-southeast1`, chạy mỗi 60 phút từ 07:00 đến 22:00 giờ Việt Nam; mỗi nguồn là một adapter gồm phần tải (`fetch` có sẵn của Node 24, timeout 10 giây, User-Agent chung) và hàm `parse` thuần trả danh sách giá (`price_key` hoặc mã ISO, giá mua/bán VND cho 1 chỉ hoặc VND cho 1 đơn vị ngoại tệ, giờ của nguồn); khoá API (nếu có) đọc từ Secret Manager; hàm không đọc dữ liệu Hộ nào (FR-68, AD-5, AD-31)
+**And** hàm ghi `market_prices/latest` đúng hình dạng của AD-31 (`schema_version`, `updated_at`, `gold.{price_key}`, `fx.{ISO}`, `sources.{id}`), giá là chuỗi thập phân
+
+**Given** kết quả của một lần chạy
+**When** một nguồn lỗi (HTTP lỗi, timeout, định dạng đổi), trả số không hợp lệ (không dương, `sell < buy`) hoặc giá lệch quá 15% (vàng) / 5% (tỷ giá) so với giá đã nhận
+**Then** nguồn lỗi giữ giá tốt gần nhất kèm `fetched_at` cũ và tăng `consecutive_failures`; số không hợp lệ bị bỏ; giá lệch nhiều chỉ được nhận ở lần chạy liền sau nếu cùng giá; nguồn khác không bị ảnh hưởng (FR-68, AD-31; ngưỡng lệch Vuong xác nhận 08/12)
+**And** `config/app.market_prices_enabled = false` → hàm thoát ngay, không ghi gì
+
+**Given** bộ test của `functions/`
+**When** chạy `npm --prefix functions test` trên Firestore Emulator
+**Then** mỗi `parse` có test với file mẫu đã ghi lại trong `functions/test/fixtures/market-prices/` (kể cả file sai định dạng); handler có test với `fetch` giả cho: mọi nguồn tốt, một nguồn lỗi, timeout, giá lệch bị giữ rồi được nhận ở lần sau, `sell < buy`, công tắc tắt; **không test nào gọi mạng thật** (AGENTS.md, AD-31)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/`
+**Then** `market_prices/latest` đọc được khi đã đăng nhập, không đọc được khi chưa đăng nhập; mọi lần ghi từ client bị từ chối (AD-6, AD-31)
+
+**Given** quan sát vận hành
+**When** hàm chạy
+**Then** mỗi lần chạy một log có cấu trúc (nguồn, số giá nhận, lỗi, thời gian), không ghi `audit_log`; có cảnh báo Cloud Monitoring khi một nguồn lỗi 6 lần liền hoặc `updated_at` cũ hơn 24 giờ; deploy lên `dev` rồi báo lại (AD-17, AD-31)
+
+**Given** app
+**When** đăng nhập
+**Then** `data/firestore/` có `MarketPricesRepository` nghe `market_prices/latest` bằng một listener (ngoài `LedgerStore`), trả entity `MarketSnapshot` trong `domain/money/`; mất mạng trả bản trong cache; chưa từng có ảnh chụp trả rỗng; contract test trên `memory/` và Emulator (AD-14, AD-31)
+
+### Story 16.4: Áp dụng giá mới cho vàng và tỷ giá: gợi ý, Áp dụng, Tự áp dụng
+
+As a Chủ hộ,
+I want thấy giá vàng và tỷ giá mới kèm giờ cập nhật và áp dụng bằng một chạm, hoặc để app tự áp dụng,
+So that giá trị vàng và tỷ giá khi ghi luôn sát giá thật mà Giao dịch cũ không bị đổi.
+
+**Acceptance Criteria:**
+
+**Given** `lib/domain/money/`
+**When** dùng `marketRateToMain` và `effectiveRate`
+**Then** `marketRateToMain` đổi giá thị trường thành `fx_to_main` của một mã: vàng đổi từ giá mua vào cho 1 chỉ sang đơn vị của Loại vàng; Tiền chính VND dùng thẳng; Tiền chính khác VND quy qua tỷ giá hiện hành của VND trong Hộ (không có VND → không gợi ý cho vàng); tỷ giá chéo suy từ hai giá VND; làm tròn half-even tới 10 chữ số; `effectiveRate(doc, quote, now)` trả giá của ảnh chụp khi tự áp dụng bật, giá còn hạn (≤ 72 giờ) và `fetched_at` muộn hơn lần đổi cuối của document, ngược lại trả giá của document (FR-67, FR-68, AD-10, AD-31; giá mua vào Vuong xác nhận 08/12, Q-GOLD-2)
+**And** unit test cho từng nhánh, kể cả Chủ hộ nhập tay sau khi có ảnh chụp (giá nhập tay thắng tới ảnh chụp mới hơn) và giá 23 giờ, 25 giờ, 73 giờ tuổi
+
+**Given** giá thị trường khác giá hiện hành của một Loại vàng hay Tiền tệ phụ
+**When** Chủ hộ mở S52, S23 › Tiền tệ và vàng, hoặc S24
+**Then** S52 có `price-update-banner` "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" + "Áp dụng"; S23 hiện `price-freshness` trên từng hàng và `TonalButton` "Cập nhật giá" cuối thẻ "Loại vàng"; S24 (tab Tài khoản) có dải dưới hàng tài sản ròng "Có giá mới cho N mục · cập nhật …" + "Xem" + "Để sau" (ẩn tới ảnh chụp mới hơn); Vai trò khác chỉ thấy dòng thông tin, không có nút (FR-68, UX-DR460, UX-DR461) [ASSUMPTION — UX-Q31]
+**And** Quỹ riêng bằng vàng có Loại vàng riêng gắn `price_key`: chỉ chủ Quỹ thấy `price-update-banner` "Giá mới … · cập nhật …" + "Áp dụng" ở chi tiết Quỹ; Áp dụng ghi `fx_to_main`, `rate_source: market`, `rate_source_at` vào `private/{membership_id}/currencies/{code}` qua `LedgerWriter`, chạy offline; Loại vàng riêng không có ở S53, dải S24 của Chủ hộ hay Tự áp dụng của Hộ `[ASSUMPTION: Loại vàng riêng chỉ áp giá bằng tay]`; unit test và Rules test cho các trường này (FR-68, AD-31)
+
+**Given** Chủ hộ mở S53 "Cập nhật giá"
+**When** chọn các hàng và chạm "Áp dụng N giá" (hoặc "Áp dụng" trên một dải)
+**Then** app ghi `fx_to_main`, `rate_source: market`, `rate_source_at` vào `currencies/{code}` qua repository của Story 7.8, chạy offline (chờ đồng bộ có `pending-pill`); snackbar "Đã cập nhật N giá. Giao dịch cũ không đổi."; hàng không có giá thị trường hoặc giá cũ hơn 72 giờ không chọn được, có dòng lý do; Rules có test cho `rate_source`, `rate_source_at` (FR-11, FR-68, AD-10, AD-31, UX-DR460)
+**And** unit test: sau khi áp giá, `fx_to_main` của mọi Giao dịch đã có không đổi và tổng báo cáo cũ không đổi; giá trị Tài khoản vàng đổi theo giá mới
+
+**Given** S53, công tắc "Tự áp dụng giá thị trường" (Chủ hộ)
+**When** bật
+**Then** app ghi `settings/currency.auto_apply_market_prices = true` (Rules: chỉ Chủ hộ, bool, có test); từ đó mọi chỗ điền sẵn tỷ giá hay giá quy đổi (S11 Thu/Chi, Chuyển khoản, số dư ban đầu) và định giá Tài khoản vàng, Quỹ riêng bằng vàng dùng `effectiveRate`, không máy nào ghi `currencies`; S23 ghi "Tự áp dụng · giá 10:15 08/12"; dải giá mới không hiện; tắt thì về giá trong document (FR-68, AD-10, AD-31)
+
+**Given** Người ghi ghi Thu/Chi bằng Tiền tệ phụ hoặc vàng khi giá thị trường khác giá hiện hành
+**When** mở trường Tỷ giá / Giá quy đổi ở S11
+**Then** có `input-chip` "Dùng giá thị trường 8.600.000 ₫" đặt giá cho riêng Giao dịch đó; không đổi giá hiện hành của Hộ (FR-11, FR-68, UX-DR462)
+
+**Given** ảnh chụp giá cũ hơn 24 giờ, cũ hơn 72 giờ, hoặc chưa từng có
+**When** xem bất kỳ chỗ hiện giá thị trường
+**Then** > 24 giờ: thêm `row-tag` "Có thể đã cũ"; > 72 giờ: không còn "Áp dụng", không tự áp dụng; chưa từng có: không hiện gì về giá thị trường; mất mạng dùng bản trong cache cùng quy tắc (FR-68, UX-DR461)
+
+**Given** trình đọc màn hình
+**When** dải giá mới xuất hiện
+**Then** dải là vùng thông báo lịch sự, không cướp tiêu điểm; `price-freshness` đọc đủ giá, đơn vị, giờ, nguồn (NFR-11)
+
+**Given** golden test và `integration_test` trên Emulator với `market_prices/latest` được ghi sẵn bằng Admin SDK của Emulator
+**When** chạy
+**Then** golden cho `price-freshness` (mới, cũ), `price-update-banner`, `price-update-sheet`; luồng: Chủ hộ thấy dải trên S24 → S53 → Áp dụng 2 giá → S52 giá trị đổi → bật Tự áp dụng → ghi ảnh chụp mới hơn → giá trị đổi không cần chạm → Người ghi dùng giá thị trường cho một Giao dịch; có `takeScreenshot` ở S24 có dải, S53, S52 sau áp dụng
+
+### Story 16.5: Vàng mừng ở Đám tiệc vào Tài khoản vàng
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi Khách mời mừng vàng theo số lượng và đưa số vàng đó vào Tài khoản vàng,
+So that vàng cưới nằm đúng trong sổ, tính vào Thu và Tổng của Đám tiệc, và đối chiếu được với danh sách.
+
+**Acceptance Criteria:**
+
+**Given** `EventGuest` và `event_guests` (Story 15.1)
+**When** thêm vàng mừng
+**Then** entity có `giftGold` là `Money?` mã vàng, số lượng > 0; DTO ghi `gift_gold_amount`, `gift_gold_currency` qua `LedgerWriter` (giữ trường lạ); Rules có test: số nguyên > 0, mã vàng đúng dạng, hai trường cùng có hoặc cùng không (FR-64, AD-30, AD-31)
+
+**Given** Hộ có ít nhất một Loại vàng
+**When** Chủ hộ hoặc Người ghi mở S51
+**Then** S51 có thêm **Mừng vàng**: chọn Loại vàng + `quantity-input`; Thêm nhanh giữ Loại vàng vừa chọn; `guest-row` dòng 2 thêm "2 chỉ SJC miếng"; dải tóm tắt tab Khách mời thêm "Vàng: 5 chỉ SJC miếng" theo từng Loại vàng; Hộ chưa có Loại vàng thì không có trường này, chỉ có Quà hiện vật (Story 15.4); chỉ Loại vàng của Hộ được chọn, Loại vàng riêng không bao giờ ở `event_guests` (FR-64, UX-DR465)
+
+**Given** hàm `eventTotals` (Story 15.1)
+**When** Đám tiệc có vàng mừng trong danh sách và khoản Thu vàng gắn Đám tiệc
+**Then** trả thêm vàng theo danh sách và vàng đã ghi sổ **theo số lượng, theo từng mã vàng**, và số chênh; Thu và Tổng (Thu − Chi) gồm khoản Thu vàng quy theo `fx_to_main` đã lưu; tổng Tiền mừng bằng tiền không gồm vàng; unit test cho hai Loại vàng, chênh dương, chênh âm, Thu vàng gắn Đám tiệc trong Quỹ riêng bằng vàng (tính với chủ Quỹ, không tính với người khác, chú thích "Không gồm Quỹ riêng của người khác") (FR-13, FR-64, FR-65, AD-11, AD-31)
+
+**Given** S49 Tổng quan khi vàng theo danh sách khác vàng đã ghi sổ
+**When** xem
+**Then** có dòng đối chiếu "Vàng theo danh sách: 5 chỉ · Đã ghi vào Tài khoản vàng: 3 chỉ · Chênh 2 chỉ" + "Ghi phần vàng chênh vào sổ" (Chủ hộ, Người ghi) → S11 tab Thu, Tài khoản tiền là Tài khoản vàng của Loại vàng đó (chọn khi có nhiều; danh sách chọn có cả Quỹ riêng bằng vàng cùng Loại vàng của chính người ghi), số lượng chênh, Đám tiệc, Danh mục Thu đã dùng cho Tiền mừng của Đám tiệc, giá quy đổi hiện hành hiệu lực; không ghi gì khi chưa Lưu; Hộ chưa có Tài khoản vàng của Loại vàng đó → Chủ hộ có "Tạo Tài khoản vàng" (S25), Người ghi thấy "Nhờ Chủ hộ tạo Tài khoản vàng" (FR-64, FR-66, UX-DR465)
+
+**Given** file Excel của Đám tiệc (Story 15.6)
+**When** tải file mẫu, nhập, xuất
+**Then** sheet Khách mời có thêm cột "Vàng (số lượng)" và "Loại vàng" (danh sách chọn từ Loại vàng của Hộ); nhập kiểm số lượng theo số chữ số của đơn vị và Loại vàng có trong Hộ (lỗi theo dòng); file mẫu phiên bản trước (không có hai cột này) vẫn nhập được nhờ nhận diện phiên bản; test round-trip có vàng (FR-65, AD-25, AD-31)
+
+**Given** `integration_test` trên Emulator (UJ-7 có vàng)
+**When** chạy
+**Then** luồng: Hộ có Loại vàng "SJC miếng" và Tài khoản vàng → S51 thêm Khách mời mừng 2 chỉ → S49 thấy chênh 2 chỉ → "Ghi phần vàng chênh vào sổ" → Lưu → chênh về 0, Thu và Tổng tăng theo giá đã lưu, S52 thấy +2 chỉ có `event-chip`; có `takeScreenshot` ở S51 có vàng, S49 trước và sau
+
 ## Epic 17: Quảng cáo ở Gói Miễn phí
 
 Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở đúng bốn chỗ đã chốt, không bao giờ trong luồng ghi; Premium bỏ hết quảng cáo; ai muốn có thể xem một video để Hộ nhận thêm Lượt AI. Quyết định của Vuong, 11/12/2026, từ mockup [free-plan-ads](ux-designs/ux-our-money-management-2026-11-24/mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Chỉ có ở OurMoney, không theo Money Manager.
@@ -5433,7 +6065,7 @@ So that tôi vẫn đọc sổ dễ dàng và không bao giờ nhầm quảng c�
 **When** dựng widget `AdNativeCard` trong `lib/presentation/ads/`
 **Then** thẻ dùng đúng token: nền cùng khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng, cao tối thiểu 64 và lớn lên theo cỡ chữ; dòng đầu là chip `ad-label` "QC" (en "Ad") rồi tiêu đề `label-lg`; dòng phụ `body-sm` một dòng; nút hành động `button-secondary`; nút ✕ 20 (vùng chạm 48, nhãn đọc "Ẩn quảng cáo"); dưới thẻ link chữ "Bỏ quảng cáo" `body-sm` `primary` (vùng chạm 48); nội dung quảng cáo do `AdsService.buildView` dựng, app không vẽ đè lên (UX-DR466, UX-DR467, UX-DR472)
 **And** thẻ không có số tiền, icon Danh mục, tổng ngày; không chọn được ở chế độ chọn nhiều; không tính vào tổng nào
-**And** cách dựng phần quảng cáo (template nhỏ của SDK tô theo theme, hay layout native riêng trên Android) chọn trong story và ghi lại ở DESIGN O-13; mạng quảng cáo phải nhận chữ "QC", nếu không thì dùng "Quảng cáo" [ASSUMPTION]
+**And** cách dựng phần quảng cáo (template nhỏ của SDK tô theo theme, hay layout native riêng trên Android) chọn trong story và ghi lại ở DESIGN O-15; mạng quảng cáo phải nhận chữ "QC", nếu không thì dùng "Quảng cáo" [ASSUMPTION]
 
 **Given** Home ở Gói Miễn phí, cổng `adsEligibility` cho phép, `ads_home_native_enabled` bật, một quảng cáo native đã tải xong lúc Home dựng
 **When** mở Home
@@ -5480,7 +6112,7 @@ So that biểu đồ và số liệu vẫn đọc đủ, và tôi không gặp q
 **Then** dải cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; banner thích ứng theo bề rộng (khoảng 50 dp trên điện thoại, tối đa 64); SDK vẽ quảng cáo và nhãn của nó, app không vẽ đè (UX-DR469)
 
 **Given** Gói Miễn phí, cổng cho phép, `ads_banner_enabled` bật
-**When** mở màn gốc trong `ads_banner_screens`: Báo cáo (ba tab Báo cáo, Xu hướng, Ngân sách), Tài khoản (S24, cả đoạn Tài khoản tiền và Quỹ [ASSUMPTION]), Sổ › Tuần và Tháng (danh sách Kỳ, UX-Q32 [ASSUMPTION])
+**When** mở màn gốc trong `ads_banner_screens`: Báo cáo (ba tab Báo cáo, Xu hướng, Ngân sách), Tài khoản (S24, cả đoạn Tài khoản tiền và Quỹ [ASSUMPTION]), Sổ › Tuần và Tháng (danh sách Kỳ, UX-Q40 [ASSUMPTION])
 **Then** banner hiện khi đã tải; nội dung cuộn của màn có đệm dưới bằng chiều cao banner nên hàng cuối, biểu đồ và chú giải không bị che (FR-35, UX-DR469)
 **And** không có banner ở màn nào khác: Home, Sổ › Ngày, Lịch, Tổng kết, Notes, màn con (S12, S26, S27, sửa Ngân sách), S11, mọi form, hub "Hộ và Cài đặt" và màn con, S35, Trợ lý AI
 
@@ -5814,3 +6446,670 @@ So that tôi thu hồi Premium khi có gian lận mà không phạt nhầm ai t�
 **When** chạy
 **Then** TS unit test từng luật ở ngưỡng (2 và 3 tài khoản, 4 và 5 lần, 30 ngày biên, không tạo trùng); Command test `adminListFraudFlags`, `adminResolveFraudFlag` (không claim, ghi chú trống, `audit_log`); test Rules `fraud_flags`; widget test S60 (có dấu, trống, xử lý, 200%); golden S60 expanded sáng và tối
 **And** `integration_test` (web, Emulator): ba tài khoản thử đổi mã với cùng `deviceId` → S60 có một dấu `shared_device` (`takeScreenshot`) → chạm → S58 → thu hồi nguồn `promo` + "Đã xử lý" → dấu biến khỏi danh sách
+
+## Epic 19: Giao diện Calm Layers
+
+Làm mới thị giác cả app theo "Calm Layers": ba tầng (nền màn → thẻ trắng chứa mọi nhóm nội dung → ô nhập lõm), nút tách khỏi ô nhập (nút chính đặc, nút phụ tonal, nút nguy hiểm tonal hồng, bỏ nút chỉ có viền), chữ tương phản cao (≥ 5.5:1), một con số chính mỗi màn với `hero-card` navy viền champagne, một kiểu bộ chọn chế độ, chủ đề màu chỉ đổi màu nhấn, font Inter đóng gói trong app. Quyết định của chủ sản phẩm, 11/12/2026 (sprint-change-proposal-2026-12-11-calm-layers.md; mockup `ux-designs/.../mockups/calm-layers.html`). Money Manager parity: không áp dụng — đây là cách vẽ riêng của OurMoney; hành vi theo Money Manager giữ nguyên.
+
+**Phạm vi chung cho mọi story của epic:** **chỉ thị giác**. Không đổi logic, use case, `LedgerStore`, `LedgerWriter`, Firestore, Rules, Functions, mô hình dữ liệu, ARB key hiện có (chỉ thêm chuỗi mới khi cần, ví dụ "Vùng nguy hiểm"), quyền theo Vai trò, luồng điều hướng hay tính năng PRD. Màu ngữ nghĩa (`income*`, `expense*`, `transfer`, `pending*`, `error*`, `chart-*`, `category-colors`) không đổi. Golden **đổi có chủ đích**: trong mỗi story chụp lại golden Windows; golden Linux chụp ở bước QA của epic (`run_epic.sh --batch`, `BATCH_BUILD_RULES`). Thứ tự story là thứ tự làm; 19.1 phải đi trước mọi story khác.
+
+**FRs:** FR-25 (phần hiển thị), FR-6, FR-31 (vị trí nút, không đổi hành vi) · **NFR:** NFR-11 · **Kiến trúc:** không AD mới; chỉ `lib/presentation/` và `assets/fonts/` · **UX-DR:** UX-DR481–UX-DR496; component mới `grouped-list`, `danger-zone`, `segmented-control`, `hero-card`, `button-tonal`, `button-danger-tonal`, `bottom-action-bar`; `button-secondary` bỏ
+
+### Story 19.1: Token Calm Layers, chủ đề chỉ đổi màu nhấn và font Inter
+
+As a Thành viên,
+I want app có nền, thẻ và chữ rõ ràng, giống nhau ở mọi chủ đề màu, với font dễ đọc,
+So that tôi đọc nhanh, không thấy chỗ nổi chỗ chìm, và đổi chủ đề chỉ đổi màu nhấn.
+
+*Nguồn: Sprint Change Proposal 11/12/2026 (Calm Layers), quyết định 1, 2, 3, 7, 8. UX-DR481–UX-DR485.*
+
+**Acceptance Criteria:**
+
+**Given** frontmatter DESIGN.md đã đổi trong PR tài liệu Calm Layers (47 + 47 màu, 14 token typography, `rounded` mới, `elevation` 8 + 8 có `level-hero`)
+**When** làm story này
+**Then** **cùng một thay đổi** (cùng PR) cập nhật hằng số trong `lib/presentation/theme/` (`design_tokens.dart`, `app_colors.dart`, `app_typography.dart`, `app_elevation.dart`, `app_theme.dart`) **và** mọi test đọc DESIGN.md: `test/support/design_md.dart` (nếu cần), `design_tokens_test.dart` (47 + 47 màu, 14 typography, font `Inter`, `rounded` 6 token mới, `elevation` 8 + 8), `contrast_test.dart` (38 hàng sáng, 39 hàng tối; bốn giới hạn sáng đã chấp nhận giữ nguyên tên cặp), các `*_design_md_test.dart` đọc khối component đã đổi (`book_toolbar`, `day_group`, `day_group_header`, `home`, `quick_entry_tile`, `settings_row`, `shell`, `amount`, `announcement_banner`, `category_colors`…), để `flutter test` xanh ngay sau merge; vì PR chỉ có tài liệu không chạy CI, story này không được tách khỏi PR mang token, và không PR code nào khác được merge vào `main` giữa hai việc đó (UX-DR481)
+
+**Given** `color_themes.dart` (`flex_color_scheme` 9.0.0)
+**When** dựng `ColorScheme` cho mọi chủ đề, sáng và tối
+**Then** `blendLevel` 0 thay `levelSurfacesLowScaffold` blend 4; mọi vai trò bề mặt, chữ, đường viền (`surface`, `surfaceContainer*`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `inverseSurface`, `onInverseSurface`) được ghi đè bằng token frontmatter; `AppColors.withColorScheme` chỉ lấy từ scheme sáu vai trò nhấn (`primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant`); `on-surface-muted`, `group-title`, `danger-tonal`, `on-danger-tonal`, `hero-accent` (và `-dark`) là token cố định; test mới: với cả 11 chủ đề, mọi màu bề mặt và chữ của `AppColors` bằng đúng token frontmatter (UX-DR482)
+**And** bộ chọn chủ đề (S34 › Chủ đề màu) giữ nguyên danh sách, thứ tự, khoá Premium, mặc định deepBlue, lưu `users/{uid}.theme_scheme` như cũ; chấm thứ ba của ô xem trước thành hero tí hon (ô bo `rounded.DEFAULT`, gradient hero của chủ đề, viền champagne 1px) (UX-DR482)
+**And** cách vá tối của Story 4.20 bỏ đi: khối `day-group`, hàng đang chọn, hover tiêu đề ngày dùng cùng token ở hai chế độ như frontmatter (`backgroundDark` = `surface-container-lowest`, `selectedBackgroundDark` = `surface-container`, `hoverBackgroundDark` = `surface-container-low`); test tách tầng tối đo thẻ / nền ≥ 1.10 (đo 1.11) thay ngưỡng 1.12 cũ
+
+**Given** `contrast_test.dart` và test mới cho từng chủ đề
+**When** chạy với cả 11 chủ đề, sáng và tối
+**Then** mọi hàng "pass" của hai bảng DESIGN đạt ngưỡng của hàng; thêm test: `primary` / `#FFFFFF` ≥ 4.5 (đo 6.43–6.50), `primary-dark` / `#1C1D21` ≥ 4.5 (9.86–9.93), `primary` / nền tonal (primary 10% trên thẻ) ≥ 5.5 (5.54–5.62), `on-primary-container-dark` / `primary-container-dark` ≥ 5.5 (7.20–7.31), trắng / gốc hero (`on-primary-fixed-variant`, bảng sáng) ≥ 5.5 (deepBlue 9.35), trắng 80% / gốc hero ≥ 5.5 (6.64), trắng / chip hero ≥ 5.5 (7.16); chủ đề nào trượt thì nâng một tông hoặc bỏ khỏi danh sách, ghi vào Design Notes `[ASSUMPTION]`; bảng màu icon Danh mục (Story 4.21) đo lại trên thẻ mới `#FFFFFF` / `#1C1D21`, vẫn ≥ 3:1 (UX-DR483)
+
+**Given** font
+**When** app chạy trên Android, web, offline
+**Then** Inter (400/500/600/700/800, SIL OFL 1.1, giấy phép trong repo) nằm ở `assets/fonts/` và `pubspec.yaml` thay Plus Jakarta Sans; `appFontFamily` = Inter; không gọi Google Fonts lúc chạy; token `currency-*` và `display-*` có `FontFeature.tabularFigures()`, mọi chỗ hiện số tiền bằng kiểu chữ khác cũng có; Plus Jakarta Sans bị xoá khỏi asset (UX-DR484)
+**And** golden kiểm dấu ở 100% và 200% với "Ở Ễ Ậ Ỗ Ữ Ỷ", "CHUYỂN KHOẢN NỘI BỘ", "Điều chỉnh số dư", "Quỹ riêng của Lan" cho mọi token typography (gồm `group-title`, `currency-display` 34/800): không dấu nào bị cắt; nếu cắt thì nâng `lineHeight` trong DESIGN.md và hằng số cùng lúc (UX-DR484, NFR-11)
+
+**Given** `ThemeData` (`app_theme.dart`)
+**When** dựng theme
+**Then** nền `Scaffold` là `surface`; `Card` mặc định trắng, viền `outline-variant`, bo 18, bóng `level-1` (tối: không bóng); `InputDecorationTheme` filled `surface-container-low`, không viền, tiêu điểm nền trắng + viền 1.5px `primary`; `FilledButton` bo 14 có bóng `level-2`; `OutlinedButton` không còn được theme hoá như nút phụ (Story 19.2 thay mọi chỗ dùng); thang bo góc mới (DEFAULT 10, md 14, lg 18, xl 22) (UX-DR485)
+
+**Given** golden
+**When** chạy `flutter test`
+**Then** mọi golden đổi do token được chụp lại (Windows trong story; Linux ở QA của epic; khoảng 86 ảnh mỗi nền tảng ở `test/presentation/**/goldens`), kèm golden mới `theme_calm_layers_light`, `theme_calm_layers_dark`, `theme_calm_layers_200` (một trang mẫu: nền, thẻ, ô nhập, chữ ba bậc, tiêu đề nhóm), `theme_picker_hero_preview`; `layout_stress_test` vẫn qua ở 320 × 200%
+**And** story này **không đổi logic hay dữ liệu**: không file nào ngoài `lib/presentation/theme/`, `assets/fonts/`, `pubspec.yaml`, chỗ dùng font/token trực tiếp trong `lib/presentation/` và test thay đổi; `dart run tool/check_imports.dart` và `color_literal_scan_test` vẫn qua
+
+### Story 19.2: Thành phần dùng chung Calm Layers
+
+As a Thành viên,
+I want nút trông ra nút, ô nhập trông ra ô nhập, và mọi bộ chọn chế độ giống nhau,
+So that tôi dùng theo thói quen mà không phải đoán chỗ nào chạm được.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 4, 5, 6. UX-DR486–UX-DR491.*
+
+**Acceptance Criteria:**
+
+**Given** `lib/presentation/common/` (hoặc nơi spine đặt widget dùng chung)
+**When** làm story
+**Then** có widget dùng chung, mỗi cái đọc token từ `AppColors` / `design_tokens.dart`, không mã hex viết thẳng: `GroupedList` (+ `GroupedListSection`: tiêu đề ngoài thẻ, thẻ, hàng, đường mảnh thụt, ghi chú dưới, nút tonal trong thẻ), `DangerZone`, `SegmentedControl<T>`, `HeroCard` (biến thể Kỳ, tài sản ròng, chi tiết Giao dịch), `TonalButton`, `DangerTonalButton`, `BottomActionBar`; `text-field`, `date-time-field`, `amount-input` theo kiểu lõm qua theme và widget hiện có (UX-DR486–UX-DR491)
+
+**Given** mọi `OutlinedButton` và chỗ dùng `button-secondary` trong `lib/` (36 chỗ đếm 11/12/2026, ví dụ `book_toolbar`, `transaction_detail`, `members_screen`, `currency_rates_section`, `template_row`, `categories_screen`, `account_detail_screen`)
+**When** thay
+**Then** nút phụ thành `TonalButton`, nút phá huỷ (Rời Hộ, Xoá Hộ, Xoá Tài khoản tiền, Xoá Giao dịch…) thành `DangerTonalButton`; `OutlinedButton` không còn trong `lib/presentation/` (thêm luật vào `tool/check_imports.dart` hoặc một test quét); nhãn, key, semantics, thứ tự tiêu điểm và hành động không đổi (UX-DR487, UX-DR488)
+**And** nút chính tắt vẫn là nút đặc `primary` mờ 40%, vẫn nhận tiêu điểm và đọc lý do như cũ (UX-DR487)
+
+**Given** mọi bộ chọn chế độ (S11 loại, Sổ cách xem, Tài khoản tiền · Quỹ, S16 breakdown, Ngày/Tháng/Năm, Chi/Thu ở S30)
+**When** thay bằng `SegmentedControl`
+**Then** cùng một kiểu: rãnh `surface-container-high` (tối `surface-container-low`) bo 14 đệm 4, núm trắng (tối `surface-container-highest`) bo 10 bóng `level-1-row` (tối không), nhãn chọn 700 `on-surface`, nhãn khác 600 `on-surface-variant`; S11 nhãn đang chọn Chi `expense-text`, Thu `income-text`; chip cam Chi/Thu ở S30 không còn; giá trị đang chọn, provider, sự kiện đổi và key test giữ nguyên; ←/→ đổi đoạn, đọc "<tên>, đã chọn, i trên n"; không đủ chỗ thì cuộn ngang và đoạn đang chọn cuộn vào tầm nhìn; núm trượt 200 ms, tắt khi giảm chuyển động; `primary-tabs` (Báo cáo · Xu hướng · Ngân sách) giữ gạch chân (UX-DR490)
+
+**Given** `HeroCard`
+**When** dựng với chủ đề bất kỳ, sáng và tối
+**Then** gradient lấy từ `on-primary-fixed-variant` của bảng màu **sáng** của chủ đề (12% trắng ở góc trên cuối, gốc ở 45%, 35% đen ở cuối), viền 1px `hero-accent` 45%, bo 22, bóng `level-hero` (tối không); chữ trắng, eyebrow trắng 80%; số `currency-display` luôn có dấu; thanh tiến độ champagne có `ExcludeSemantics`; giảm độ trong suốt / tương phản cao → nền đặc gốc; test tương phản cho 11 chủ đề (UX-DR491)
+
+**Given** test thành phần
+**When** chạy
+**Then** mỗi widget mới có widget test (dựng, chạm, bàn phím, semantics, 200%) và golden Windows sáng, tối, 200%: `grouped_list_light|dark|200`, `segmented_control_light|dark|200` (gồm bản cuộn ngang 320 px), `hero_card_period_light|dark`, `hero_card_sakura_light`, `buttons_calm_layers_light|dark` (chính, tắt, tonal, nguy hiểm, chữ), `text_field_filled_states_light|dark` (trống, có giá trị, tiêu điểm, lỗi); test so khối component trong DESIGN.md với hằng số (`GroupedListTokens`, `SegmentedControlTokens`, `HeroCardTokens`, `ButtonTonalTokens`…); tương phản: nhãn trên núm, nhãn đoạn khác, chữ nút tonal và nguy hiểm, chữ hero — mỗi chủ đề, sáng và tối
+**And** story này **không đổi logic hay dữ liệu**; màn nào chỉ đổi nút / bộ chọn / ô nhập thì golden của màn đó chụp lại (Windows), bố cục màn đổi ở 19.3–19.5
+
+### Story 19.3: Cài đặt, Hộ, Danh mục, Ngân sách và Thành viên theo nhóm thẻ
+
+As a Chủ hộ hay Thành viên,
+I want mọi màn cài đặt gom thành nhóm thẻ rõ ràng, và nút nguy hiểm nằm riêng,
+So that tôi tìm đúng mục bằng mắt và không lỡ tay Rời Hộ hay Xoá Hộ.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 4. UX-DR486, UX-DR488, UX-DR493. Mockup calm-layers A (Cài đặt Hộ), H (Cài đặt tối), web.*
+
+**Acceptance Criteria:**
+
+**Given** S34 Cài đặt, S20 hub "Hộ và Cài đặt", S23 Cài đặt Hộ, S30 Danh mục (danh sách và form), S31 Mẫu, S32 Định kỳ, S33 Thùng rác, S35 Nhập, S41 Kết nối AI, màn Ngân sách (danh sách và sửa), S21 Thành viên & Lời mời, S22 Chi tiết Thành viên
+**When** hiển thị ở compact, medium, expanded, sáng và tối
+**Then** mỗi nhóm hiện có là một `grouped-list`: tiêu đề nhóm `group-title` 13/700 `group-title` ngoài thẻ (S34 không còn tiêu đề màu `primary`), hàng trong một thẻ trắng có đường mảnh thụt, `settings-row` tên `label-lg` 15/600 + giá trị `body-md` 500 `on-surface-variant` ở cuối hàng (xuống dòng dưới tên khi thiếu chỗ và từ 130%), mô tả `body-sm` `on-surface-muted`; thứ tự nhóm, thứ tự hàng, nhãn, key, sheet chọn, công tắc và tiêu điểm không đổi (UX-DR493)
+**And** S23 Cài đặt Hộ: nhóm "Kỳ và tuần" (Ngày bắt đầu Kỳ, Ngày đầu tuần), "Ghi sổ" (Danh mục con, Chuyển số dư sang Kỳ sau — công tắc + mô tả một dòng), "Tiền tệ" (Tiền chính khoá, Tiền tệ phụ + nút tonal "+ Thêm Tiền tệ phụ" rộng hết trong thẻ) như mockup A; S30 Chi/Thu là `segmented-control`, mỗi hàng Danh mục không lặp link "Thêm Danh mục con" xuống dòng (giữ hành động ở chỗ hiện có trong menu/hàng mở) `[ASSUMPTION — chỉ đổi cách vẽ, hành động vẫn tới được bằng cùng số chạm]` (UX-DR490, UX-DR493)
+
+**Given** S21 Thành viên & Lời mời và S34
+**When** hiển thị hành động phá huỷ
+**Then** Rời Hộ và Xoá Hộ (Chủ hộ) nằm trong nhóm cuối "Vùng nguy hiểm" (en "Danger zone", ARB mới `vi`, `en`) cách nhóm trên 32, mỗi hàng tên + một dòng hậu quả + `DangerTonalButton`; "Tạo Lời mời" (nút chính / thanh trên) không đứng cạnh chúng; S34 nhóm cuối "Vùng nguy hiểm" chứa Xoá tài khoản `[ASSUMPTION]`, Đăng xuất giữ ở nhóm Tài khoản; mọi hộp thoại xác nhận, bước Chủ hộ chọn người kế nhiệm và điều kiện hiện nút theo Vai trò như HV-21 (UX-DR488)
+**And** từ 130% cỡ chữ nút xuống dưới chữ, căn đầu; ở 200% không cắt nhãn
+
+**Given** expanded (≥ 840)
+**When** mở các màn trên
+**Then** nội dung trong cột đọc 680 căn đầu như `page-layout`; nhóm ngắn có thể đứng hai cột như mockup web `[ASSUMPTION]`; sidebar là một thẻ trắng (Story 19.5 làm sidebar, story này chỉ đặt nội dung)
+
+**Given** test
+**When** chạy
+**Then** golden Windows sáng, tối, 200% cho: `settings_compact`, `settings_compact_dark`, `household_hub_compact`, `household_settings_compact` (+ `_dark`, `_200`), `members_danger_zone_compact` (+ `_200`), `categories_expense_compact` (segmented), `budget_list_compact`, `settings_expanded`; các golden settings/household/categories/budgets/templates/recurring/trash/import hiện có chụp lại; widget test: hàng Vùng nguy hiểm mở đúng hộp thoại như trước, tiêu đề nhóm là heading; `layout_stress_test` thêm S23 và S21 ở 320 × 200%; tương phản tiêu đề nhóm ≥ 5.5 mọi chủ đề
+**And** `integration_test/app_test.dart` (Emulator): mở ⚙ › Cài đặt › Cài đặt Hộ → `takeScreenshot` ("calm_settings", "calm_household_settings"); ⚙ › Thành viên & Lời mời cuộn tới "Vùng nguy hiểm" → `takeScreenshot`; bật chế độ tối → Cài đặt → `takeScreenshot`; các bước cũ tìm theo key vẫn chạy
+**And** story này **không đổi logic hay dữ liệu**
+
+### Story 19.4: Trang chủ, Sổ, Chi tiết Giao dịch và Form ghi theo Calm Layers
+
+As a Chủ hộ hoặc Người ghi,
+I want Home có một con số chính nổi bật, Sổ và chi tiết Giao dịch gọn trong thẻ, form ghi có ô nhập rõ ràng,
+So that tôi liếc là thấy còn bao nhiêu, ghi nhanh và sửa, xoá đúng chỗ.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 5, 6. UX-DR491, UX-DR492, UX-DR494. Mockup calm-layers B, C, D, E, H.*
+
+**Acceptance Criteria:**
+
+**Given** Home (compact, medium, expanded; sáng và tối)
+**When** hiển thị
+**Then** Period card là `HeroCard` biến thể Kỳ: eyebrow "Kỳ này · <dải> · Ngày N/M", nhãn "Còn lại", số `currency-display` trắng có dấu, thanh tiến độ Kỳ champagne (trang trí), hai chip Thu / Chi trắng có dấu, `scope-note` trắng 80%; nội dung, thứ tự phần, banner đề xuất AI và thông báo chung giữ như hiện nay; ba ô Ghi nhanh là thẻ trắng (ô Chi giữ phủ `expense` 8%/12% và viền `expense` 40%, vòng icon tròn); "Giao dịch gần đây" và "Số dư" là thẻ, tiêu đề phần `group-title` (link "Xem Sổ ›" `primary` ở cuối tiêu đề) (UX-DR494)
+
+**Given** Sổ (mọi cách xem), S26, S27, kết quả tìm/lọc
+**When** hiển thị
+**Then** `view-switcher` là `segmented-control` (cuộn ngang trên compact); `summary-strip` là thẻ trắng; mỗi `day-group` là thẻ trắng bo 18 ở cả hai chế độ (không còn nền `surface-container` tối); meta hàng `on-surface-muted`; các nút ‹ › của `period-selector` và nút tìm/lọc giữ chỗ, vùng chạm 48; dòng Carry-over, Ghi chú theo ngày, lịch, tuần, tháng, tổng kết giữ nội dung (UX-DR494)
+
+**Given** S12 Chi tiết Giao dịch, Vai trò được sửa và xoá
+**When** mở
+**Then** đầu màn là `HeroCard` biến thể chi tiết: ô icon Danh mục 56 (glyph trắng trên trắng 12%), "<Loại> · <Danh mục>", số tiền 34/800 trắng có dấu, ngày giờ; dưới là `grouped-list` "Thông tin" (Tài khoản tiền / Nguồn → Đích, Quỹ, Ghi chú, Tag, Người tạo, ảnh, Trả góp — đúng các trường hiện có, nhãn `on-surface-muted`, giá trị `on-surface` 600) và "Lịch sử sửa"; "Sao chép" giữ trên thanh trên; Sửa và Xoá rời thanh trên xuống `BottomActionBar` trên bottom-nav: "Xoá" `DangerTonalButton` ở đầu, "Sửa Giao dịch" `button-primary` ở cuối; Sửa mở S11 sửa như trước, Xoá mở hộp thoại xác nhận như trước, xoá xong S12 đóng và tiêu điểm tới hàng kế tiếp như trước (UX-DR492)
+**And** Vai trò không được sửa/xoá (Người xem, Giao dịch chạm Quỹ riêng người khác theo EXPERIENCE §Quyền riêng tư, Người ghi tạm khoá): không có nút đó; không còn nút nào → không có thanh; nhãn đọc giữ "Sửa Giao dịch", "Xoá Giao dịch"; thứ tự tiêu điểm quay lại → tiêu đề → Sao chép → nội dung → Xoá → Sửa; expanded: hai nút ở cuối cột nội dung, Xoá trái, Sửa phải; 200%: hai nút rộng hết, Sửa trên, Xoá dưới
+
+**Given** S11 Form Giao dịch (màn toàn phần và `record-form-panel`)
+**When** ghi hoặc sửa
+**Then** loại là `segmented-control` (nhãn đang chọn theo màu loại); ô số tiền, Danh mục, Tài khoản tiền, Ghi chú, Ngày giờ, trường điều kiện là ô lõm trong một thẻ, nhãn luôn hiện, tiêu điểm nền trắng + viền `primary` + quầng; thứ tự trường và việc xếp dọc (Danh mục và Tài khoản tiền không cạnh nhau) giữ như EXPERIENCE §S11 dù mockup E vẽ cạnh nhau; phím số trắng nổi, phím phép tính tonal; nút Lưu `button-primary` rộng hết kèm số tiền; "Lưu & ghi tiếp" (nếu có) là nút tonal (UX-DR489, UX-DR494)
+
+**Given** test
+**When** chạy
+**Then** golden Windows chụp lại và thêm: `home_hero_compact_light|dark|200`, `home_hero_compact_sakura`, `home_expanded`, `book_day_compact` (+ `_dark`, `_200`), `book_toolbar_segmented_320`, `transaction_detail_compact` (+ `_dark`, `_200`, `_viewer`), `record_form_expense_compact` (+ `_dark`, `_200`), `record_form_panel_expanded`; widget test: S12 nút theo Vai trò, thứ tự tiêu điểm, Xoá → hộp thoại → đóng S12 như trước; tương phản chữ hero và chữ trong ô nhập ≥ 5.5 mọi chủ đề; `layout_stress_test` có Home, S12, S11 ở 320 × 200% và 840 × 200%
+**And** `integration_test/app_test.dart` (Emulator): Home → `takeScreenshot` ("calm_home"); Sổ › Ngày → chạm một hàng → S12 → `takeScreenshot` ("calm_transaction_detail"); chạm "Sửa Giao dịch" → S11 → đóng; ghi một Chi bằng phím số → `takeScreenshot` ("calm_record_form"); chế độ tối Home và S12 → `takeScreenshot`; bước cũ của Story 4.17 tìm Sửa/Xoá bằng key vẫn chạy (key giữ, chỉ vị trí đổi)
+**And** story này **không đổi logic hay dữ liệu**
+
+### Story 19.5: Báo cáo, Tài khoản, bản web và rà chế độ tối
+
+As a Thành viên dùng điện thoại hay máy tính,
+I want Báo cáo, Tài khoản và bản web cùng một hệ thẻ, cả ở chế độ tối,
+So that cả app nhìn như một, sạch và cao cấp, ở mọi kích thước màn.
+
+*Nguồn: Sprint Change Proposal 11/12/2026, quyết định 1, 2, 5, 6. UX-DR491, UX-DR495, UX-DR496. Mockup calm-layers F, G, H, web.*
+
+**Acceptance Criteria:**
+
+**Given** Báo cáo (S16, S17, S18)
+**When** hiển thị
+**Then** `primary-tabs` Báo cáo · Xu hướng · Ngân sách giữ gạch chân (bộ gạch chân duy nhất của app); `period-selector`, `summary-strip` chọn Thu/Chi (Story 4.16, giữ hành vi), biểu đồ trong `chart-frame` thẻ trắng; breakdown S16 là `segmented-control`; danh sách "Chi tiết theo <tab>" là `grouped-list` (hàng mở/gập Danh mục con như cũ); Ngân sách: mỗi `budget-bar` trong thẻ; màu biểu đồ `chart-*` và icon Danh mục không đổi (UX-DR495)
+
+**Given** S24 Tài khoản (đoạn Tài khoản tiền) và S29 (đoạn Quỹ)
+**When** hiển thị
+**Then** đầu S24 là `HeroCard` biến thể tài sản ròng ("Tài sản ròng", số, dòng tăng/giảm so với Kỳ trước) thay hàng tóm tắt `net-worth-chart`; chạm (Enter/Space) mở/gập biểu đồ tại chỗ như hàng tóm tắt cũ, ít hơn 3 Kỳ thì không chạm được; mỗi nhóm Tài khoản tiền là một `grouped-list`, tiêu đề nhóm có tổng ở cuối (âm `expense-text` có `−`), mỗi `account-card` là một hàng (icon trên nền tonal, tên, dòng loại `on-surface-muted`, Số dư); thu gọn/mở nhóm, nhóm "Đã ẩn", tag và điều hướng tới S26/S27 như cũ; S26, S27 đầu màn giữ `summary-card` (không thêm hero thứ hai) `[ASSUMPTION]` (UX-DR491, UX-DR495)
+
+**Given** expanded (≥ 840) trên web
+**When** mở mọi màn
+**Then** `sidebar-nav` là một thẻ trắng (mục đang chọn `primary-container` như cũ), nút "+ Ghi giao dịch" là `button-primary`; nền nội dung `surface`; màn một cột giữ cột 680, Home hai cột, Book `book-table` thẻ trắng bo 18 viền `outline-variant`, `book-header-actions` "Chuyển khoản" tonal, Bộ lọc tonal; `record-form-panel` và hộp thoại bo 22 (UX-DR495)
+**And** widget Android S38: nút phụ Thu và Chuyển khoản theo kiểu tonal (nền `primary` 10%, không viền), nút chính giữ; màu ghi vào kho widget theo chủ đề như cũ
+
+**Given** chế độ tối, cả 11 chủ đề
+**When** rà mọi màn đã đổi ở 19.3–19.5
+**Then** nền `#111214`, thẻ `#1C1D21`, ô nhập `#26282D`, không bóng ở tầng nghỉ, hero không bóng; `contrast_test` (39 hàng tối) và test tương phản của từng thành phần qua cho 11 chủ đề; không còn token hay hằng số nào của Story 4.20 dành riêng cho tối; DESIGN O-12 đóng (UX-DR496)
+
+**Given** test
+**When** chạy
+**Then** golden Windows chụp lại và thêm: `reports_category_compact` (+ `_dark`, `_200`), `reports_trend_compact`, `budget_compact`, `accounts_net_worth_hero_compact` (+ `_dark`, `_200`), `accounts_groups_compact_dark`, `shell_expanded`, `book_table_expanded` (+ `_dark`), `household_settings_expanded`; `layout_stress_test` có S16, S24 ở 320 × 200% và 840 × 200%; golden Linux của **cả epic** chụp ở bước QA của epic
+**And** `integration_test/app_test.dart` (Emulator, web headless như CI): Báo cáo → `takeScreenshot` ("calm_reports"); Tài khoản → chạm hero → biểu đồ mở → `takeScreenshot` ("calm_accounts"); bản web 1280 × 800: Cài đặt Hộ, Sổ, Báo cáo → `takeScreenshot`; chế độ tối Báo cáo và Tài khoản → `takeScreenshot`; GIF của PR epic cho thấy trước/sau
+**And** story này **không đổi logic hay dữ liệu**
+
+## Epic 21: Ăn uống — nền móng, hồ sơ, Thực phẩm, nhập Excel và Hôm nay
+
+Module **Ăn uống** thay file Excel kế hoạch ăn uống của gia đình chủ sản phẩm: hồ sơ và mục tiêu kcal từng người (đúng công thức file Excel), danh sách Thực phẩm, thực đơn theo người, ngày và bữa, đánh dấu đã ăn, và nhập chính file đó để dùng ngay. Yêu cầu của chủ sản phẩm, 13/12/2026 (sprint-change-proposal-2026-12-13-nutrition.md). Chỉ có ở OurMoney, không theo Money Manager. Chạy ngay sau Epic 16, trước Story 9.5 và Epic 20.
+
+**Quyết định của Vuong (13/12/2026):** (1) ba epic Ăn uống chạy ngay sau Epic 16, trước Story 9.5 và Epic 20; (2) thực đơn AI đi qua MCP + claude.ai (Epic 23), app không gọi mô hình AI, không API key; (3) cả Hộ thấy thực đơn, kcal, mục tiêu và cân nặng của mọi người; quyền sửa theo Vai trò; dữ liệu sức khoẻ có bước đồng ý riêng khi bật module và khi lập hồ sơ; Analytics, log, báo lỗi không mang tên món, cân nặng, kcal hay ghi chú. "Gia đình" là Hộ sẵn có (Lời mời link/mã, Vai trò, đăng nhập nhiều máy): "sửa" = Chủ hộ, Người ghi; "chỉ xem" = Người xem, Người ghi tạm khoá. Không có hệ thống mời thứ hai. (4) **Bổ sung 13/12/2026:** Người xem (và Người ghi tạm khoá [ASSUMPTION]) tự ghi được trên hồ sơ gắn với chính mình: trạng thái và lượng món, món phát sinh, lần cân (Q-NUT-2); người rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản thì hồ sơ gắn với họ bị xoá hẳn (Q-NUT-6).
+
+**FRs:** FR-72, FR-73, FR-74, FR-75, FR-78 · **UJ:** UJ-8 (bước 1–3) · **CR:** CR-12 · **NFR:** NFR riêng của Ăn uống (PRD §4.19), NFR-1, NFR-2, NFR-11 · **Kiến trúc:** AD-1, AD-5, AD-6, AD-7, AD-11, AD-12, AD-15, AD-21, AD-24, AD-25, AD-35 · **UX-DR:** UX-DR510–UX-DR519, UX-DR524, UX-DR525, UX-DR527–UX-DR530; component `meals-today-card`, `intake-card`, `intake-status-tag`, `meal-item-row`, `food-row`, `primary-tabs`, `grouped-list`, `segmented-control`, `budget-bar`, `empty-state`, `pending-pill`, `danger-zone`
+
+**Quy tắc chung của epic (áp cho cả Epic 22, 23):** dữ liệu Ăn uống **không** đi qua `LedgerStore` hay `LedgerWriter`; mọi lần ghi đi từ use case qua `NutritionWriter`, mọi màn đọc `NutritionStore` qua provider dẫn xuất (`@riverpod` codegen, `.select`, danh sách lười, formatter tạo một lần, biểu đồ trong `RepaintBoundary` — docs/riverpod-guide.md); Firestore chỉ ở `lib/data/`; mọi con số suy ra là hàm thuần trong `lib/domain/nutrition/` có unit test, không lưu (AD-11, AD-35); số Ăn uống là `double` (không phải tiền), làm tròn khi hiển thị; Analytics, log, báo lỗi, `audit_log` không mang tên món, Thực phẩm, lượng, kcal, cân nặng, chỉ số cơ thể, ghi chú hay tên hồ sơ, và `toString` của entity che các trường đó (AD-15); chuỗi chỉ qua ARB `vi`/`en`, icon `Symbols.*_rounded`; mỗi màn có bố cục compact, medium và expanded (EXPERIENCE §Ăn uống › Cỡ màn); mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component và màn mới, test Rules cho mọi rule mới, test Functions cho mọi Command mới, và bước `integration_test` trên Firebase Emulator với `takeScreenshot` ở các bước đáng xem; **chỉ dùng dữ liệu giả** — file Excel thật của gia đình không bao giờ được mở, chép, đọc hay ghi log trong story nào; fixture `.xlsx` sinh bằng script với tên "Người A", "Người B" và số bịa. **Giao diện (Calm Layers):** widget của Story 19.2 — `GroupedList`, `TonalButton`, `DangerZone` + `DangerTonalButton`, `SegmentedControl`, ô nhập lõm; không `hero-card` trong module; không token màu hay chữ mới (DESIGN § Ăn uống). Không story nào cần dịch vụ trả phí mới, secret mới hay thao tác trên `prod`.
+
+### Story 21.1: Lõi dữ liệu và công thức Ăn uống
+
+As a nhà phát triển,
+I want entity và mọi công thức Ăn uống là mã Dart thuần có test,
+So that mọi màn sau tính kcal, mục tiêu và trạng thái giống hệt file Excel của gia đình.
+
+**Acceptance Criteria:**
+
+**Given** `lib/domain/nutrition/`
+**When** dựng entity
+**Then** có entity freezed `NutritionFood` (`name`, `shortName?`, `unit`, `gramsPerUnit`, `kcalPer100g`, `proteinPer100g`, `carbPer100g`, `fatPer100g`, `group`, `portionG?`, `favorite`, `sortOrder?`, `shopping` sealed `cook | readyMade`, `note?`, `importBatchId?`), `NutritionProfile` (`displayName`, `membershipId?`, `sex` `male | female`, `age`, `heightCm`, `startWeightKg`, `activity` `sedentary | light | moderate | active | veryActive` với hệ số 1.2 / 1.375 / 1.55 / 1.725 / 1.9, `planStartOn`, `goalWeightKg`, `planWeeks`, `minKcalOverride?`, `tolerancePct`, `proteinGPerKg`, `fatPct`, `consentId`), `MealPlanItem` (`profileId`, `occurredOn`, `meal` `breakfast | lunch | snack | dinner`, `foodId`, `quantity`, `status` `open | eaten | skipped`, `unplanned`, `cooking?`, `note?`, `sortOrder?`, `origin` `manual | import | ai`, `proposalId?`, `importBatchId?`), `WeightEntry`, `ShoppingTick` (`rangeKey`, `foodId`, `bought`) và `NutritionSettings` (`enabled`, `consentId?`, `aiEnabled`); đều có các trường AD-12 như entity sổ (AD-35)
+**And** `toString` của mọi entity trên không chứa tên, tên ngắn, cách nấu, ghi chú, số lượng, kcal, dinh dưỡng, cân nặng, chiều cao, tuổi, giới tính hay `displayName`; có test giữ quy tắc (AD-15)
+**And** `lib/domain/` không import Firebase (`tool/check_imports.dart` qua)
+
+**Given** hàm thuần `energyPlan(profile)` trả `EnergyPlan`
+**When** tính
+**Then** đúng công thức PRD FR-73: mức tối thiểu = `minKcalOverride` hoặc 1200 (Nữ) / 1500 (Nam); BMR = 10·kg + 6,25·cm − 5·tuổi + 5 (Nam) / −161 (Nữ) với kg = cân bắt đầu; TDEE = BMR × hệ số; BMI = kg / m² và nhãn (< 18,5 Thiếu cân, < 23 Bình thường, < 25 Thừa cân, < 30 Béo phì độ I, còn lại Béo phì độ II); BMI ở cân mục tiêu; số kg cần giảm; tổng thâm hụt = max(0, kg) × 7700; số ngày = tuần × 7; ngày dự kiến = ngày bắt đầu + số ngày; thâm hụt/ngày (0 khi số ngày 0), /tuần; tốc độ kg/tuần; calo theo kế hoạch = TDEE − thâm hụt/ngày; ★ mục tiêu ngày = max(calo theo kế hoạch, mức tối thiểu); mục tiêu tuần = ★ × 7 [ASSUMPTION — Q-NUT-1]; thâm hụt áp dụng = max(0, TDEE − ★); số tuần nếu ăn đúng = tổng / (áp dụng × 7) hoặc "không giảm được" khi áp dụng = 0; số tuần tối thiểu = làm tròn lên (kg / min(1, cân × 1%)); protein g = g/kg × cân; chất béo g = ★ × % / 9; carb g = max(0, (★ − P·4 − F·9) / 4); đánh giá là enum theo đúng thứ tự năm nhánh của FR-73 (mục tiêu ≥ hiện tại; dưới mức an toàn kèm số tuần thực tế; thâm hụt > 1000; giảm > 1%/tuần kèm số tuần tối thiểu; hợp lý)
+**And** hồ sơ có mục tiêu ≥ cân bắt đầu: tổng thâm hụt 0, ★ = max(TDEE, mức tối thiểu), không có ngày dự kiến [ASSUMPTION]
+
+**Given** hàm thuần `itemNutrients(item, food)`, `dayTotals(items, foods, profileId, day)`, `dayStatus(actualKcal, plan)`, `planWeightOn(plan, profile, day)`, `planWeekOf(profile, day)`
+**When** tính
+**Then** gram = số lượng × gram mỗi đơn vị (đơn vị g → 1); kcal, P, C, F = giá trị /100 g × gram / 100; tổng **kế hoạch** = mọi món còn sống trừ món phát sinh, tổng **thực tế** = mọi món còn sống trừ món Không ăn (FR-75); `dayStatus`: 0 → Chưa có dữ liệu; > TDEE → Vượt TDEE; > ★ × (1 + dung sai) → Vượt mục tiêu; < mức tối thiểu → Quá ít; còn lại → Đạt mục tiêu; cân kế hoạch ngày d = cân bắt đầu − min(max(0, d − ngày bắt đầu) × thâm hụt áp dụng, tổng) / 7700 (FR-77); tuần kế hoạch thứ n bắt đầu ngày bắt đầu + 7(n − 1)
+**And** món trỏ tới Thực phẩm đã xoá mềm vẫn tính; món của hồ sơ đã xoá không tính
+
+**Given** `test/fixtures/nutrition/energy_plan_vectors.json`
+**When** chạy unit test
+**Then** file có ít nhất 12 vector bịa (Nam/Nữ, năm mức vận động, chạm mức tối thiểu, mục tiêu ≥ hiện tại, số tuần 0 và 1, thâm hụt > 1000, giảm > 1%/tuần, `minKcalOverride`, ngày trước/sau ngày bắt đầu, sau ngày dự kiến) với đầu vào và mọi đầu ra mong đợi tính tay từ công thức (ghi cách tính trong trường `note` của vector); test Dart đọc file và so mọi trường với sai số 1e-6; file sẽ được bản TypeScript của Story 23.1 dùng lại (AD-35)
+
+**Given** `test/fixtures/nutrition/generate_sample.py` (Python chuẩn, không phụ thuộc, như `test/fixtures/money_manager/generate_sample.py`)
+**When** chạy
+**Then** sinh tất định `test/fixtures/nutrition/nutrition_family_sample.xlsx` đúng cấu trúc ở `docs/nutrition-excel-format.md`: sheet "✏️ Thực phẩm" (khoảng 30 Thực phẩm bịa đủ tám nhóm, cả đơn vị g và đơn vị khác, ⭐, Đi chợ Có/Không/trống), hai cặp sheet "✏️ Thực đơn Người A" / "✏️ Hồ sơ Người A" và "… Người B" (14 ngày thực đơn bịa, đủ bốn bữa, đủ bốn trạng thái, có cách nấu; hồ sơ bịa và 6 lần cân), cùng các dòng lỗi có chủ đích (món không có trong Thực phẩm, số lượng chữ, bữa lạ, ngày sai) ở một biến thể `nutrition_family_errors.xlsx`; cả script và hai file được commit, không chứa tên hay số liệu thật
+
+### Story 21.2: Kho Ăn uống, đồng bộ và Rules
+
+As a Thành viên,
+I want dữ liệu Ăn uống ghi được khi mất mạng, đồng bộ sang máy người khác và được bảo vệ bằng Rules,
+So that cả nhà cùng dùng một thực đơn mà không ai vượt quyền.
+
+**Acceptance Criteria:**
+
+**Given** port `NutritionWriter` và `NutritionRepository` trong `domain/nutrition/`, adapter Firestore trong `data/firestore/nutrition/` và adapter bộ nhớ trong `data/memory/`
+**When** tạo, sửa, xoá mềm, khôi phục một Thực phẩm, hồ sơ, món, lần cân hoặc dấu "Đã mua", kể cả lúc mất mạng
+**Then** adapter là nơi duy nhất dựng DTO cho năm collection `nutrition_foods`, `nutrition_profiles`, `nutrition_plan_items`, `nutrition_weights`, `nutrition_shopping_ticks` (mỗi collection một DTO, giữ trường lạ), ghi đủ trường AD-12 (`write_op`, `edited_at`, `updated_by`, `schema_version`, `write_id`, `created_by`, `created_at`, `server_updated_at`), chia batch theo AD-12; ID UUID v7, trừ dấu "Đã mua" UUID v5 `(hid, "nutrition:tick:" + range_key + ":" + food_id)` (AD-7, AD-35)
+**And** không có outbox, Lịch sử sửa hay bản ghi đi kèm; lần ghi bị từ chối khi app đang mở trả `Failure` để màn hiện snackbar "Không lưu được"; trạng thái chờ lấy từ `hasPendingWrites` [ASSUMPTION]
+
+**Given** `NutritionStore` (`@Riverpod(keepAlive: true)`, một mỗi Hộ)
+**When** `settings/nutrition.enabled` là true
+**Then** store nghe năm collection bằng listener delta `server_updated_at ≥ mốc` (mốc riêng mỗi collection, chỉ đẩy từ snapshot `!isFromCache && !hasPendingWrites`, khử trùng `(id, server_updated_at)`, đối soát định kỳ) như AD-21, nhận bản lạc quan, tải toàn bộ dữ liệu Ăn uống (không cửa sổ); module tắt, đổi Hộ hoặc rời Hộ → huỷ listener
+**And** contract test chung trên `memory/` và Firestore Emulator: "ghi món offline → hiện ngay trong store", "máy B thấy dấu Đã mua của máy A", "sửa có `edited_at` cũ hơn bị bỏ", "xoá hồ sơ → món của hồ sơ ẩn khi đọc", "khôi phục trong 30 ngày"
+
+**Given** `settings/nutrition` và `recordConsent`
+**When** dựng phần máy chủ
+**Then** `recordConsent` nhận thêm mục đích `nutrition` (Chủ hộ của Hộ đó) và `nutrition_profile` (Chủ hộ hoặc Người ghi; trường `subject_profile_id`, `subject_is_self`), ghi `consents/{id}` như AD-24 và trả `consent_id`; test Functions trên Emulator cho từng mục đích, vai trò sai, thiếu trường; `audit_log` không mang tên hay số liệu (AD-24, CR-12)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/` trên Emulator
+**Then** có test cho từng điều kiện: Thành viên còn hiệu lực đọc năm collection và `settings/nutrition`; Chủ hộ, Người ghi tạo, sửa, xoá, khôi phục được năm collection; người ngoài Hộ, Thành viên đã rời bị từ chối; **tự ghi của Người xem và Người ghi tạm khoá** (Q-NUT-2, AD-35) — được: `update` `status` và `quantity` của món thuộc hồ sơ có `membership_id` là của mình, `create` món phát sinh (`unplanned: true`, `status: eaten`, `origin: manual`) cho hồ sơ đó, `delete`/`restore` món phát sinh của mình, `create`/`update`/`delete`/`restore` lần cân của hồ sơ đó; bị từ chối: món hay lần cân của hồ sơ người khác, món của hồ sơ không gắn ai, hồ sơ gắn membership cũ của chính họ (đã rời rồi vào lại), đổi `food_id`, `occurred_on`, `meal`, `cooking`, `note`, `profile_id` trên món của mình, tạo món kế hoạch (`unplanned: false`), xoá món kế hoạch, mọi ghi vào `nutrition_profiles` (kể cả hồ sơ của mình), `nutrition_foods`, `nutrition_shopping_ticks`, `settings/nutrition`; Người xem không gắn hồ sơ nào bị từ chối mọi ghi; sai kiểu, quá độ dài, enum lạ, số ngoài khoảng của AD-35, `unplanned == true` mà `status != 'eaten'`, `profile_id`/`food_id` không phải chuỗi ≤ 36, thiếu hoặc đổi trường bất biến, `server_updated_at != request.time` bị từ chối; tạo `nutrition_profiles` thiếu `consent_id` hoặc trỏ tới `consents` không tồn tại bị từ chối; `settings/nutrition` chỉ Chủ hộ ghi, `enabled: true` cần `consent_id` tồn tại (AD-6, AD-12, AD-35)
+
+**Given** `deleteHousehold`
+**When** chạy test Command sẵn có trên Emulator
+**Then** test có thêm assert rằng năm collection Ăn uống và `settings/nutrition` của Hộ bị xoá cứng cùng cây Hộ (AD-5, AD-35)
+
+### Story 21.3: Bật Ăn uống cho Hộ, đồng ý và lối vào
+
+As a Chủ hộ,
+I want bật Ăn uống cho cả Hộ sau khi đọc rõ dữ liệu sức khoẻ sẽ được lưu và ai thấy,
+So that cả nhà dùng module một cách có đồng ý, còn Hộ không cần thì không thấy gì.
+
+**Acceptance Criteria:**
+
+**Given** Hộ chưa bật Ăn uống
+**When** Chủ hộ mở hub "Hộ và Cài đặt" (compact/medium: nút ⚙; expanded: mục sidebar)
+**Then** có mục "Ăn uống" (icon `Symbols.restaurant_rounded`) ngay sau Đám tiệc, mở S70; Người ghi, Người xem không thấy mục này khi module tắt (FR-72, UX-DR510) [ASSUMPTION: UX-Q36]
+
+**Given** S70 của Chủ hộ
+**When** bật "Bật Ăn uống cho Hộ" lần đầu
+**Then** màn đồng ý "Dữ liệu sức khoẻ của gia đình" nêu: loại dữ liệu (cân nặng, chiều cao, tuổi, giới tính, mức vận động, thực đơn), mọi Thành viên của Hộ thấy, chỉ lập hồ sơ cho người đã đồng ý (trẻ em: cha mẹ/người giám hộ), tắt và xoá được, liên kết chính sách bảo mật; "Đồng ý và bật" gọi `recordConsent` (`nutrition`) rồi ghi `settings/nutrition` `{enabled: true, consent_id}`; "Để sau" giữ tắt; mất mạng → nút tắt kèm "Cần mạng để bật Ăn uống" (FR-72, CR-12, UX-DR525) [ASSUMPTION: câu chữ]
+**And** tắt rồi bật lại không hỏi lại nếu phiên bản văn bản không đổi; tắt chỉ ẩn lối vào ở mọi máy trong ≤ 5 giây khi có mạng, không xoá dữ liệu
+
+**Given** Hộ đã bật Ăn uống
+**When** bất kỳ Thành viên nào mở mục "Ăn uống"
+**Then** khung module: thanh trên quay lại + "Ăn uống" + ⋮ (Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống; Người xem, Người ghi tạm khoá không có Nhập từ Excel); `primary-tabs` **Hôm nay · Đi chợ · Cá nhân**, route `/household/meals`, `/household/meals/shopping`, `/household/meals/me`, `/household/meals/settings`; màn con của hub, không bottom-nav; tab nhớ trong phiên (UX-DR511) [ASSUMPTION: UX-Q37]
+**And** ở story này ba tab hiện `empty-state` ("Bắt đầu với Ăn uống" với "Nhập từ Excel" và "Thêm người" — hai nút mở màn của Story 21.4, 21.6, ẩn với người chỉ xem); S70 với người khác Chủ hộ là chỉ đọc
+
+**Given** S70
+**When** mở trên compact, medium (Galaxy Fold mở, 673 dp), expanded (1280 dp) và ở 320 px chữ 200%
+**Then** bố cục `GroupedList` + `settings-row`, không tràn (`layout_stress_test`); golden Windows `nutrition_settings_compact`, `nutrition_consent_compact` (+ `_dark`, `_200`), `nutrition_shell_expanded`
+**And** `integration_test` (Emulator): Chủ hộ bật Ăn uống qua màn đồng ý → module mở ở tab Hôm nay trống → `takeScreenshot` ("meals_consent", "meals_empty"); Người ghi trên máy thứ hai thấy mục hub xuất hiện
+
+### Story 21.4: Hồ sơ ăn uống và mục tiêu
+
+As a Chủ hộ hoặc Người ghi,
+I want lập hồ sơ cho mình và người nhà rồi thấy ngay mục tiêu kcal và đánh giá kế hoạch,
+So that cả nhà có cùng con số với file Excel mà không phải tự tính.
+
+**Acceptance Criteria:**
+
+**Given** module bật, Chủ hộ hoặc Người ghi chạm "Thêm người" (trạng thái trống, tab Cá nhân hoặc S70)
+**When** điền S66: Tên hiển thị, Gắn với (Thành viên chưa có hồ sơ hoặc "Không dùng app"), Giới tính, Tuổi, Chiều cao, Cân nặng bắt đầu, Mức vận động, Ngày bắt đầu, Cân nặng mục tiêu, Thời gian (tuần), Mức calo tối thiểu (để trống = mặc định), Dung sai, Protein g/kg, Chất béo %, đánh dấu ô đồng ý rồi Lưu
+**Then** app gọi `recordConsent` (`nutrition_profile`) rồi ghi hồ sơ mang `consent_id` qua `NutritionWriter`; ô đồng ý bắt buộc, chữ đổi theo chính mình / người khác / "Tôi là cha mẹ hoặc người giám hộ và đồng ý"; mất mạng → "Cần mạng để lập hồ sơ"; giá trị ngoài khoảng của AD-35, Hộ đã có 10 hồ sơ, Thành viên đã có hồ sơ báo lỗi tại chỗ (FR-73, CR-12, UX-DR518) [ASSUMPTION: giới hạn]
+**And** khi gõ, một `intake-card` xem trước ★ mục tiêu ngày và câu Đánh giá cập nhật theo `energyPlan`
+
+**Given** một hồ sơ đã có
+**When** sửa ở S66 (kể cả offline), chọn "Bắt đầu chặng mới từ lần cân gần nhất" (hộp xác nhận; chỉ khi đã có lần cân — Story 22.3), hoặc xoá mềm hồ sơ (`DangerZone`, Hoàn tác, khôi phục ở S70 trong 30 ngày)
+**Then** sửa ghi qua `NutritionWriter` và mọi máy thấy mục tiêu mới; Người xem, Người ghi tạm khoá không có nút sửa hồ sơ, kể cả hồ sơ của mình [ASSUMPTION — Q-NUT-2 chỉ mở trạng thái món, lượng, món phát sinh và cân]; chặng mới đặt ngày bắt đầu và cân bắt đầu theo lần cân mới nhất; hồ sơ đã xoá ẩn khỏi mọi tab cùng món của nó (FR-73) [ASSUMPTION]
+
+**Given** tab Cá nhân (S65)
+**When** chọn một người
+**Then** thẻ **Mục tiêu**: ★ "Mục tiêu mỗi ngày" (chữ lớn), mục tiêu tuần, TDEE, BMR, BMI + nhãn, protein / chất béo / carb (g), thâm hụt/ngày và /tuần, tốc độ, ngày dự kiến đạt, số tuần nếu ăn đúng ("Không giảm được" khi 0), số tuần tối thiểu, dòng Đánh giá (icon `check_circle` hoặc `warning` + câu), chú thích "Công cụ ước tính, không thay thế tư vấn y tế."; nút "Sửa hồ sơ" chỉ với Chủ hộ, Người ghi; các thẻ Cân nặng, Thâm hụt, Bảng 7 tuần hiện `empty-state` cho tới Epic 22 (FR-73, UX-DR519, UX-DR529)
+**And** expanded: hai cột; số theo UX-DR528
+
+**Given** một Thành viên mở module lần đầu khi có hồ sơ gắn với mình do người khác lập
+**When** module mở
+**Then** sheet một lần "Hồ sơ ăn uống của bạn do <người lập> lập. Cả Hộ thấy cân nặng và thực đơn của bạn." + "Đã hiểu" + "Xem hồ sơ"; nhớ theo máy [ASSUMPTION]
+
+**Given** test
+**When** chạy
+**Then** unit test provider dẫn xuất mục tiêu (dùng `energyPlan`, không tính trong `build`), widget test S66 (bắt buộc đồng ý, lỗi khoảng, cần mạng, Người xem không có nút), golden Windows `nutrition_profile_form_compact` (+ `_200`), `nutrition_targets_compact` (+ `_dark`), `nutrition_targets_expanded`
+**And** `integration_test` (Emulator): lập hồ sơ cho chính mình và cho một người "Không dùng app" → tab Cá nhân hiện mục tiêu → `takeScreenshot` ("meals_profile_form", "meals_targets")
+
+### Story 21.5: Danh mục Thực phẩm
+
+As a Chủ hộ hoặc Người ghi,
+I want quản lý danh sách Thực phẩm của nhà mình với dinh dưỡng trên 100 g và đơn vị quen dùng,
+So that lên thực đơn và tính kcal nhanh mà không tra lại.
+
+**Acceptance Criteria:**
+
+**Given** ⋮ › Thực phẩm (S64), route `/household/meals/foods`
+**When** mở
+**Then** danh sách lười `food-row` trong `GroupedList` theo nhóm (thứ tự `sort_order` rồi tên), mỗi hàng: tên, "1 bát = 150 g · 174 kcal/100 g · P 3 g", ⭐; ô tìm (không phân biệt dấu và hoa thường), `filter-chip` nhóm và "⭐ Hay ăn"; trống → `empty-state` kèm "Thêm Thực phẩm" và "Nhập từ Excel" (FR-74, UX-DR517)
+**And** expanded: bảng có cột Tên, Đơn vị, g/đơn vị, Kcal, P, C, F, Nhóm, ⭐, sắp xếp theo tiêu đề cột
+
+**Given** Chủ hộ hoặc Người ghi
+**When** tạo hoặc sửa một Thực phẩm: Tên, Tên ngắn, Đơn vị (gợi ý danh sách FR-74 + gõ), Gram mỗi đơn vị (ẩn và bằng 1 khi đơn vị g), Kcal/Protein/Carb/Chất béo trên 100 g, Nhóm (tám nhóm gợi ý + nhóm đã dùng + gõ), Khẩu phần gợi ý, ⭐, Cách mua (Tự nấu – cần mua / Mua sẵn – ăn ngoài), Ghi chú
+**Then** ghi qua `NutritionWriter`, chạy offline (`pending-pill`); dòng phụ "Khẩu phần: N kcal" tính bằng hàm thuần; tên trống, trùng tên (không phân biệt hoa thường và dấu cách thừa) với Thực phẩm còn sống, số ngoài khoảng báo `field-error` (FR-74, AD-35)
+
+**Given** một Thực phẩm đang được dùng trong thực đơn
+**When** xoá (Hoàn tác 5 giây)
+**Then** xoá mềm; món cũ vẫn tính kcal và hiện "<tên> (đã xoá)"; bộ chọn món không còn nó; "Thực phẩm đã xoá" khôi phục được trong 30 ngày
+**And** Người xem, Người ghi tạm khoá chỉ xem, không có nút tạo, sửa, xoá
+
+**Given** test
+**When** chạy
+**Then** unit test tìm không dấu, kiểm trùng, kcal khẩu phần; widget test form (đơn vị g ẩn gram); golden Windows `nutrition_foods_compact` (+ `_dark`, `_200`), `nutrition_foods_expanded`, `nutrition_food_form_compact`; bước `integration_test` tạo một Thực phẩm và `takeScreenshot` ("meals_foods")
+
+### Story 21.6: Nhập file Excel của gia đình
+
+As a Chủ hộ hoặc Người ghi,
+I want nhập file Excel kế hoạch ăn uống đang dùng, ghép từng người trong file với hồ sơ trong app,
+So that cả nhà dùng ngay dữ liệu đang có mà không gõ lại.
+
+**Acceptance Criteria:**
+
+**Given** `docs/nutrition-excel-format.md` (chỉ mô tả cấu trúc) và hàm thuần `parseNutritionWorkbook` trong `lib/domain/import_export/` dùng `xlsx_reader` sẵn có
+**When** đọc một `.xlsx`
+**Then** tìm sheet Thực phẩm theo tên chứa "Thực phẩm", sheet người theo mẫu `^\s*(✏️\s*)?Thực đơn\s+(.+)$` và `^\s*(✏️\s*)?Hồ sơ\s+(.+)$` (tên người là phần sau, ghép cặp theo tên đã chuẩn hoá), **không** có tên người nào trong code; đọc hàng tiêu đề 3 và chỉ các cột nhập tay theo tiêu đề (không theo vị trí cứng khi tiêu đề có), ô công thức dùng giá trị đã lưu chỉ để đối chiếu, không nhập; trạng thái "✔ …" → eaten, "✖ …" → skipped, "➕ …" → unplanned + eaten, trống → open, giá trị lạ → open kèm cảnh báo; bữa "Bữa sáng/trưa/phụ/tối" → enum, lạ → lỗi dòng; món không có trong sheet Thực phẩm hay trong Thực phẩm của Hộ → lỗi dòng; "Đi chợ?" Không → `ready_made`, Có/trống → `cook` [ASSUMPTION — Q-NUT-3]; hồ sơ đọc nhãn cột B, giá trị cột C ở hàng 3–49, nhật ký cân hàng 55–254 (FR-78)
+**And** unit test trên `test/fixtures/nutrition/nutrition_family_sample.xlsx` và `nutrition_family_errors.xlsx` (Story 21.1): đủ số dòng, mọi lỗi có sheet, hàng và lý do; file có sheet đổi tên người khác vẫn đọc được
+
+**Given** ⋮ › Nhập từ Excel (S69), có mạng
+**When** chọn file
+**Then** bước **Ghép người**: mỗi người tìm thấy một hàng "tên trong file → Hồ sơ có sẵn · Hồ sơ mới gắn với <Thành viên chưa có hồ sơ> · Hồ sơ mới không gắn ai · Bỏ qua người này"; hồ sơ mới cần ô đồng ý như Story 21.4 (gọi `recordConsent` khi nhập); bước **Xem trước** (bố cục và trạng thái của S35): Thực phẩm mới / đã có / khác số liệu (lựa chọn "Giữ bản trong app" mặc định hoặc "Cập nhật theo file") [ASSUMPTION — Q-NUT-4], món mới / đã có theo người, số lần cân, trường hồ sơ đọc được, danh sách lỗi; không ghi gì tới khi chạm "Nhập N dòng" (FR-78, UX-DR524)
+
+**Given** người dùng xác nhận
+**When** nhập
+**Then** mọi bản ghi mang `import_batch_id` và `origin: import`, ID UUID v5 theo AD-35 (Thực phẩm theo tên chuẩn hoá; món theo hồ sơ + ngày + bữa + Thực phẩm + thứ tự; lần cân theo hồ sơ + ngày + thứ tự; hồ sơ mới theo tên sheet), chỉ-cho-tạo, chia batch theo AD-12; mất mạng giữa chừng → chạy tiếp được, không trùng; xong hiện số đã nhập và "Hoàn tác lần nhập" (AD-25)
+**And** nhập lại cùng file → xem trước "N dòng đã có, bỏ qua", không tạo trùng; bản trong app không bị đè (trừ Thực phẩm khi chọn "Cập nhật theo file")
+
+**Given** một lần nhập
+**When** chạm "Hoàn tác lần nhập" (cuối luồng hoặc S70 › Lần nhập)
+**Then** mọi bản ghi lần đó tạo ra bị xoá mềm theo `import_batch_id` (dùng bộ máy hoàn tác của Story 9.4 cho `NutritionWriter`); cập nhật Thực phẩm đã ghi đè không hoàn tác [ASSUMPTION]
+**And** Người xem, Người ghi tạm khoá không có lối nhập; mất mạng → "Cần mạng để nhập file"
+
+**Given** test
+**When** chạy
+**Then** widget test ghép người (hồ sơ mới cần đồng ý), xem trước, lỗi; golden Windows `nutrition_import_mapping_compact`, `nutrition_import_preview_compact` (+ `_200`), `nutrition_import_preview_expanded`
+**And** `integration_test` (Emulator, file mẫu giả): nhập `nutrition_family_errors.xlsx` thấy lỗi → nhập `nutrition_family_sample.xlsx`, ghép "Người A" với hồ sơ của mình, "Người B" với hồ sơ mới không gắn ai → nhập lại không trùng → hoàn tác; `takeScreenshot` ("meals_import_mapping", "meals_import_preview", "meals_import_done")
+
+### Story 21.7: Hôm nay — thực đơn cả nhà và từng người
+
+As a Thành viên,
+I want mở app là thấy hôm nay (hay mai, hay ngày bất kỳ) cả nhà ăn gì, mỗi người bao nhiêu kcal so với mục tiêu,
+So that không phải mở file Excel để biết bữa tới nấu gì.
+
+**Acceptance Criteria:**
+
+**Given** tab Hôm nay (S61) có hồ sơ và thực đơn
+**When** mở
+**Then** đầu tab: bộ chọn ngày (‹ › quanh "Hôm nay, T7 13/12", chạm mở lịch) và `SegmentedControl` **Cả nhà · <từng người>** (quá 4 người: chip cuộn); `intake-card` mỗi người: "thực tế / ★ kcal" với `budget-bar` (vượt dùng `overFill` + "Vượt N kcal"), "Protein x / y g", `intake-status-tag` theo `dayStatus`, dòng tuần "Tuần n: tổng thực tế từ đầu tuần / mục tiêu tuần"; ngày tương lai ghi "Kế hoạch" và dùng tổng kế hoạch (FR-75, UX-DR512, UX-DR514)
+**And** bốn khối `GroupedList` Bữa sáng · Bữa trưa · Bữa phụ · Bữa tối (tiêu đề ngoài thẻ kèm kcal của bữa), mỗi món một `meal-item-row` (icon trạng thái, tên ngắn + (cách nấu), lượng "1,5 phần" / "200 g" / "½ quả", kcal; Không ăn gạch; Phát sinh `row-tag`); Cả nhà gộp món cùng Thực phẩm và cách nấu trong cùng bữa một dòng "· 2 người · 3 phần" có phần từng người; bữa trống "Chưa có món"; ngày trống `empty-state` "Chưa có thực đơn cho ngày này" (UX-DR513)
+
+**Given** provider dẫn xuất cho S61
+**When** dựng
+**Then** tổng ngày, trạng thái, nhóm theo bữa, gộp Cả nhà tính trong provider (`.select` theo ngày và người), không trong `build`; danh sách lười; formatter tạo một lần; unit test provider với dữ liệu bộ nhớ
+**And** với 4 hồ sơ, 35.000 món, 500 Thực phẩm (dữ liệu sinh trong test) đổi ngày dựng lại ≤ 1 giây trên máy test (NFR riêng) [ASSUMPTION]
+
+**Given** Home, module bật và có ít nhất một hồ sơ
+**When** mở Home
+**Then** `meals-today-card` "Hôm nay ăn gì" ngay sau Period card: bữa kế tiếp theo giờ (trước 10:00 sáng, trước 14:00 trưa, trước 17:00 phụ, còn lại tối) và tên món (tối đa hai dòng), mỗi người một dòng "1.250 / 1.600 kcal" + `intake-status-tag` (quá 4: "+N người"); chạm mở S61; module tắt hoặc chưa có hồ sơ → không có thẻ (UX-DR530) [ASSUMPTION — UX-Q38]
+
+**Given** compact, medium (Galaxy Fold mở, iPad dọc), expanded (iPad ngang, máy tính) và 320 px chữ 200%
+**When** mở S61 và Home
+**Then** compact: một cột, thẻ người cuộn ngang; medium: lưới 2 cột thẻ người; expanded: hai cột (thẻ người + tuần 360 | bữa); không tràn (`layout_stress_test`); semantics đọc "Đã ăn", "Không ăn", "Chưa đánh dấu" cho icon (UX-DR528)
+**And** golden Windows `meals_today_family_compact` (+ `_dark`, `_200`), `meals_today_person_compact`, `meals_today_medium`, `meals_today_expanded`, `home_meals_card_compact`; `integration_test` (Emulator, dữ liệu nhập từ file mẫu giả): Home → thẻ → S61 Cả nhà → đổi sang ngày mai → một người; `takeScreenshot` ("meals_home_card", "meals_today_family", "meals_today_person")
+
+### Story 21.8: Đánh dấu đã ăn, đổi lượng và thêm món
+
+As a Chủ hộ hoặc Người ghi,
+I want chạm một món để đánh dấu đã ăn hay không ăn, đổi lượng, hoặc thêm món ngoài kế hoạch, cho mình hay cho cả nhà,
+So that số kcal thực tế luôn đúng với những gì cả nhà đã ăn.
+
+**Acceptance Criteria:**
+
+**Given** S61, Chủ hộ hoặc Người ghi (với mọi món), hoặc Người xem / Người ghi tạm khoá (chỉ với món của hồ sơ gắn với mình)
+**When** chạm icon trạng thái của một món
+**Then** vòng đổi Chưa đánh dấu → Đã ăn → Không ăn → Chưa đánh dấu, ghi ngay qua `NutritionWriter` (offline được, `pending-pill`), thẻ người cập nhật; dòng gộp Cả nhà chạm icon mở danh sách từng người thay vì đổi hết [ASSUMPTION]; với Người xem, Người ghi tạm khoá, icon món của người khác tắt kèm chú thích "Chỉ sửa được món của bạn", và tắt kèm "Chỉ xem" khi họ không gắn hồ sơ nào (FR-75, UX-DR527; Vuong chốt 13/12/2026, Q-NUT-2)
+
+**Given** chạm thân một món
+**When** S62 mở (`bottom-sheet`; expanded: hộp thoại 480)
+**Then** có `SegmentedControl` Chưa đánh dấu · Đã ăn · Không ăn (món phát sinh: ẩn), ô lượng − / + (bước 0,5; đơn vị g bước 10; > 0, ≤ 10000) kèm "≈ 150 g · 248 kcal · 46 g protein", "Đổi món" (bộ chọn Thực phẩm), Cách nấu, Ghi chú, `DangerTonalButton` "Xoá món" (Hoàn tác 5 giây); thay đổi lưu khi đóng sheet [ASSUMPTION] (FR-75, UX-DR515)
+
+**Given** nút + (Chủ hộ, Người ghi; Người xem và Người ghi tạm khoá có hồ sơ gắn với mình chỉ thấy chế độ Phát sinh, người cố định là mình)
+**When** S63 mở
+**Then** `SegmentedControl` **Phát sinh hôm nay · Lên thực đơn**: Phát sinh → người (mặc định người đang xem; Cả nhà thì chọn), bữa (mặc định theo giờ), Thực phẩm, lượng → "Thêm" ghi `unplanned: true, status: eaten`; Lên thực đơn → ngày, bữa, nhiều người (chip), nhiều dòng Thực phẩm + lượng (mặc định khẩu phần gợi ý quy về đơn vị) → "Thêm vào thực đơn" ghi một batch; bộ chọn Thực phẩm có tìm không dấu, ⭐ trước, nhóm, "Thực phẩm mới" mở form của Story 21.5 (FR-75, UX-DR516)
+**And** "Chép từ ngày khác": chọn ngày nguồn, người (hoặc Cả nhà), bữa (hoặc cả ngày) → chép sang ngày đang xem với trạng thái Chưa đánh dấu, bỏ món phát sinh và món đã xoá; một batch [ASSUMPTION]
+
+**Given** hai máy sửa cùng một món khi offline
+**When** cả hai có mạng
+**Then** bản `edited_at` muộn hơn thắng, máy kia thấy bản thắng trong ≤ 5 giây (AD-12, NFR-2); xoá thắng sửa
+
+**Given** test
+**When** chạy
+**Then** unit test use case (đánh dấu, đổi lượng, phát sinh, chép ngày) trên `memory/`; widget test S62, S63 (cả Người xem trên món của mình: chỉ trạng thái, lượng, phát sinh; trên món người khác: icon tắt); golden Windows `meals_item_sheet_compact` (+ `_200`), `meals_add_sheet_compact`, `meals_add_dialog_expanded`
+**And** `integration_test` (Emulator, UJ-8 bước 1–3): bật Ăn uống → nhập file mẫu giả → Home thẻ → S61 đánh dấu một món Đã ăn, đổi lượng một món, thêm một món phát sinh → thẻ người đổi trạng thái → máy thứ hai (Người xem có hồ sơ gắn với mình) thấy thay đổi, đánh dấu Đã ăn và thêm món phát sinh cho mình được, món của người khác thì icon tắt; `takeScreenshot` ("meals_mark_eaten", "meals_item_sheet", "meals_unplanned")
+
+## Epic 22: Ăn uống — đi chợ và theo dõi cân nặng
+
+Từ thực đơn, cả nhà có danh sách đi chợ cho một khoảng bữa, gộp theo Thực phẩm và nhóm, đánh dấu "Đã mua" dùng chung thấy ngay trên máy người khác, gửi qua Zalo; mỗi người ghi cân nặng, so với đường cân kế hoạch, xem thâm hụt calo và bảng 7 tuần như file Excel. Chạy sau Epic 21.
+
+**FRs:** FR-76, FR-77 · **UJ:** UJ-8 (bước 4–6) · **NFR:** NFR riêng của Ăn uống, NFR-2, NFR-11 · **Kiến trúc:** AD-7, AD-11, AD-12, AD-15, AD-21, AD-35 · **UX-DR:** UX-DR520–UX-DR523, UX-DR527, UX-DR528; component `shopping-row`, `weight-chart`, `nutrition-week-table`, `chart-frame`, `filter-chip`, `checkbox`, `segmented-control`
+
+**Quy tắc chung của epic:** như Epic 21. Không Command mới, không collection mới ngoài AD-35.
+
+### Story 22.1: Danh sách đi chợ theo khoảng bữa
+
+As a Thành viên,
+I want chọn "Tối nay + Sáng·Trưa·Phụ mai" (hay khoảng khác) và thấy mọi thứ cần mua của cả nhà đã gộp sẵn,
+So that đi chợ một lần đủ đồ mà không phải cộng tay từ từng thực đơn.
+
+**Acceptance Criteria:**
+
+**Given** hàm thuần `mealRange(preset, baseDate)` trong `domain/nutrition/` với mã bữa `YYYYMMDD` + số bữa (1 sáng, 2 trưa, 3 phụ, 4 tối)
+**When** tính
+**Then** đúng như file Excel: "Tối nay + Sáng·Trưa·Phụ mai" = tối ngày gốc → phụ ngày gốc + 1; "Tối nay + Sáng mai" = tối ngày gốc → sáng ngày gốc + 1; "Cả ngày hôm nay" = sáng → tối ngày gốc; "Cả ngày mai" = sáng → tối ngày gốc + 1; "Cuối tuần (T7 + CN)" = sáng thứ Bảy kế tiếp (chính ngày gốc nếu là thứ Bảy; nếu ngày gốc là Chủ nhật thì thứ Bảy của tuần sau — như công thức `base + 7 − WEEKDAY`) → tối Chủ nhật sau đó; "Tuỳ chọn" = (ngày, bữa) → (ngày, bữa); `range_key` = "<mã đầu>-<mã cuối>"; khoảng ngược trả lỗi (FR-76)
+**And** unit test mỗi ngày trong tuần cho preset Cuối tuần và mọi preset
+
+**Given** hàm thuần `shoppingList(range, items, foods, profiles)`
+**When** tính
+**Then** lấy mọi món còn sống trong khoảng (theo mã bữa) của mọi hồ sơ còn sống, trừ món Không ăn; gộp theo Thực phẩm; cộng số lượng theo đơn vị của Thực phẩm và gram (số lượng × gram mỗi đơn vị); phần từng hồ sơ; nhóm theo nhóm Thực phẩm (thứ tự nhóm cố định như file Excel, nhóm tự thêm theo tên), trong nhóm theo `sort_order` rồi tên; Thực phẩm `ready_made` vào mục riêng **Mua sẵn / ăn ngoài** [ASSUMPTION — Q-NUT-3]; cách xem **Theo bữa**: mỗi bữa trong khoảng, món, lượng cho cả nhà và phần từng người (FR-76)
+**And** unit test: món phát sinh có tính, món Không ăn không tính, Thực phẩm đã xoá vẫn có, hồ sơ đã xoá không có, đơn vị g không ghi quy đổi lại
+
+**Given** tab Đi chợ (S67)
+**When** mở
+**Then** đầu tab: `filter-chip` sáu khoảng (mặc định "Tối nay + Sáng·Trưa·Phụ mai"), dòng khoảng cụ thể "Tối T7 13/12 → Phụ CN 14/12" (chạm đổi ngày gốc), "Tuỳ chọn…" mở sheet Từ (ngày + bữa) → Đến (ngày + bữa) có lỗi tại chỗ khi ngược; `SegmentedControl` **Theo nhóm · Theo bữa**; mỗi dòng `shopping-row` (tên, "3 phần · 450 g", "Minh 2 · Lan 1"; ô Đã mua ở Story 22.2); trống → `empty-state` "Không có món nào cần mua trong khoảng này" (UX-DR522)
+**And** expanded hai cột (Theo nhóm | Theo bữa); compact và medium một cột; 320 px chữ 200% không tràn
+
+**Given** test
+**When** chạy
+**Then** unit test provider dẫn xuất; widget test sheet Tuỳ chọn; golden Windows `meals_shopping_group_compact` (+ `_dark`, `_200`), `meals_shopping_meal_compact`, `meals_shopping_expanded`; bước `integration_test` mở Đi chợ với dữ liệu file mẫu giả, đổi khoảng, `takeScreenshot` ("meals_shopping")
+
+### Story 22.2: Dấu đã mua dùng chung và gửi qua Zalo
+
+As a người đi chợ,
+I want đánh dấu món đã mua và người ở nhà thấy ngay, rồi gửi danh sách qua Zalo,
+So that hai người không mua trùng hay quên món.
+
+**Acceptance Criteria:**
+
+**Given** S67, Chủ hộ hoặc Người ghi
+**When** chạm ô Đã mua của một dòng
+**Then** ghi `nutrition_shopping_ticks` ID UUID v5 `(hid, "nutrition:tick:" + range_key + ":" + food_id)` với `bought` đảo, qua `NutritionWriter`, offline được (`pending-pill`); dòng mờ gạch và xuống cuối nhóm [ASSUMPTION]; đầu danh sách "Đã mua n/m"; máy khác đang mở cùng khoảng thấy dấu trong ≤ 5 giây khi có mạng (FR-76, AD-7, AD-35, NFR-2)
+**And** hai máy cùng đánh dấu một dòng khi offline → cùng một document, bản `edited_at` muộn hơn thắng; đổi lượng trong thực đơn không mất dấu; khoảng khác có dấu riêng; mục Mua sẵn / ăn ngoài không có ô
+
+**Given** ⋮ › "Bỏ hết dấu đã mua" (hộp xác nhận)
+**When** xác nhận
+**Then** mọi dấu của khoảng đang xem chuyển `bought: false` trong một batch (không xoá document)
+**And** Người xem, Người ghi tạm khoá: ô tắt kèm "Chỉ xem", không có mục bỏ dấu (UX-DR527) [ASSUMPTION: Q-NUT-2 không mở dấu Đã mua cho Người xem]
+
+**Given** "Gửi danh sách"
+**When** chạm
+**Then** hàm thuần `shoppingShareText` dựng chữ thuần theo Ngôn ngữ giao diện: dòng tiêu đề "🛒 Đi chợ: <khoảng>", từng nhóm, từng dòng "☐/☑ <tên>: <lượng>", mục "Mua sẵn / ăn ngoài" với "•", dòng cuối "— Gửi từ OurMoney" [ASSUMPTION: định dạng]; Android mở bảng chia sẻ hệ thống (`share_plus`); web dùng Web Share API khi có, không có thì chép vào bộ nhớ tạm và snackbar "Đã chép danh sách — dán vào Zalo"; chạy offline; không SDK Zalo, không gửi qua máy chủ (FR-76, UX-DR523, AD-35)
+**And** unit test chữ (vi, en, nhóm trống bị bỏ, dòng đã mua ☑); Analytics chỉ ghi sự kiện "chia sẻ danh sách" với số dòng, không tên món
+
+**Given** test
+**When** chạy
+**Then** test Rules sẵn có của Story 21.2 phủ `nutrition_shopping_ticks` (thêm ca ID khác dạng vẫn nhận — Rules không kiểm dạng ID); widget test ô tắt với Người xem; golden Windows `meals_shopping_ticked_compact`
+**And** `integration_test` (Emulator, UJ-8 bước 4–5): máy A đánh dấu hai dòng → máy B (cùng Hộ) thấy dấu → bỏ hết dấu → Gửi danh sách (web: kiểm chữ trong bộ nhớ tạm); `takeScreenshot` ("meals_shopping_ticked")
+
+### Story 22.3: Nhật ký cân nặng và biểu đồ
+
+As a người đang giảm cân,
+I want ghi cân nặng và thấy điểm cân của mình so với đường kế hoạch,
+So that biết mình đang đúng, nhanh hay chậm hơn kế hoạch.
+
+**Acceptance Criteria:**
+
+**Given** tab Cá nhân (S65), một hồ sơ
+**When** Chủ hộ hoặc Người ghi (mọi hồ sơ), hoặc Người xem / Người ghi tạm khoá (chỉ hồ sơ gắn với mình; Vuong chốt 13/12/2026, Q-NUT-2), chạm "Ghi cân nặng"
+**Then** sheet: ngày (mặc định hôm nay), cân nặng (kg, một số lẻ, 20–300), ghi chú (≤ 200) → lưu qua `NutritionWriter`, offline được; danh sách lần cân mới nhất trước: ngày, kg, "KH x kg · đúng hoặc đi trước kế hoạch" khi chênh (thực tế − kế hoạch) ≤ 0,2 kg, ngược lại "chậm hơn kế hoạch y kg" [ASSUMPTION]; chạm để sửa, xoá (Hoàn tác) (FR-77, UX-DR520)
+**And** Người xem, Người ghi tạm khoá xem lần cân của người khác nhưng không có "Ghi cân nặng", sửa hay xoá ở hồ sơ không phải của mình; "Bắt đầu chặng mới từ lần cân gần nhất" của Story 21.4 nay dùng được
+
+**Given** `weight-chart`
+**When** hồ sơ có lần cân
+**Then** `CustomPainter` trong `RepaintBoundary`, trong `chart-frame`: điểm cân thực tế (`primary`), đường cân kế hoạch liền (`planWeightOn` theo ngày), đường cân mục tiêu đứt, cùng `chart-line` (phân biệt bằng nét), trục ngày từ ngày bắt đầu tới ngày dự kiến đạt (hoặc lần cân mới nhất nếu muộn hơn); chú giải đủ chữ; "Xem dạng bảng" hiện ngày, cân thực tế, cân kế hoạch, chênh; dữ liệu vẽ tính trong provider, không trong `paint` (UX-DR520, docs/riverpod-guide.md)
+**And** hồ sơ không giảm cân: không có đường kế hoạch; chưa có lần cân: `empty-state` "Chưa có lần cân nào" kèm "Ghi cân nặng"
+
+**Given** test
+**When** chạy
+**Then** unit test chênh và nhãn; widget test sheet; golden Windows `meals_weight_compact` (+ `_dark`, `_200`), `meals_weight_expanded`; bước `integration_test` ghi một lần cân và `takeScreenshot` ("meals_weight_chart")
+
+### Story 22.4: Thâm hụt calo và bảng 7 tuần
+
+As a người đang giảm cân,
+I want xem thâm hụt calo theo ngày, tuần và luỹ kế, cùng bảng 7 tuần như file Excel,
+So that biết tuần này còn được ăn bao nhiêu và cả kế hoạch có đủ thâm hụt không.
+
+**Acceptance Criteria:**
+
+**Given** hàm thuần `weekTable(profile, items, foods, weights, fromWeek, count = 7)`
+**When** tính
+**Then** mỗi tuần kế hoạch (tuần 1 bắt đầu ngày bắt đầu kế hoạch): khoảng ngày; kcal kế hoạch (tổng kế hoạch) và thực tế (tổng thực tế, FR-75); mục tiêu tuần = ★ × 7 [ASSUMPTION — Q-NUT-1]; còn dư = mục tiêu tuần − thực tế ("Còn dư X kcal") hoặc vượt ("Vượt X kcal – cần bù"); số ngày vượt mục tiêu (`dayStatus` Vượt mục tiêu hoặc Vượt TDEE); thâm hụt đạt = Σ ngày có dữ liệu (TDEE − thực tế); thâm hụt cần = thâm hụt áp dụng × 7; ước giảm = đạt / 7700; luỹ kế đạt và cần; cân kế hoạch cuối tuần = cân bắt đầu − min(luỹ kế cần, tổng) / 7700; cân trung bình thực tế các lần cân trong tuần (trống nếu không có); protein trung bình/ngày = tổng / 7; hàng **Cả kế hoạch** "Đủ thâm hụt" hoặc "Thiếu N kcal thâm hụt" (FR-77)
+**And** unit test với vector bịa: tuần chưa có dữ liệu, tuần có ngày Không ăn, tuần có món phát sinh, tuần sau ngày dự kiến, hồ sơ không giảm cân (thâm hụt cần 0)
+
+**Given** S65 của một hồ sơ
+**When** cuộn xuống dưới thẻ Cân nặng
+**Then** thẻ **Thâm hụt**: luỹ kế đạt / cần tới hôm nay, ước đã giảm (kg); cột thâm hụt đạt so với cần theo tuần trong `chart-frame` có "Xem dạng bảng"; thẻ **Bảng 7 tuần** `nutrition-week-table`: compact là thẻ tuần gập được, medium+ là bảng cột đầu ghim cuộn ngang, hàng cuối "Cả kế hoạch", nút ‹ › xem 7 tuần trước / sau; "Vượt …" chữ `expense-text`, không tô nền (UX-DR521)
+**And** tab Hôm nay: dòng tuần của `intake-card` dùng cùng `weekTable`
+
+**Given** test
+**When** chạy
+**Then** unit test provider; golden Windows `meals_week_table_compact` (+ `_dark`, `_200`), `meals_week_table_medium`, `meals_personal_expanded`
+**And** `integration_test` (Emulator, UJ-8 bước 6): file mẫu giả → Người B ghi cân → điểm mới trên biểu đồ → bảng 7 tuần có tuần hiện tại và hàng Cả kế hoạch; `takeScreenshot` ("meals_deficit", "meals_week_table")
+
+## Epic 23: Ăn uống — thực đơn AI qua MCP và quyền dữ liệu
+
+Thành viên nhờ AI của mình (Claude trên claude.ai, qua kết nối MCP của Epic 14) lên thực đơn 1–7 ngày cho một người theo mục tiêu; đề xuất chờ trong app, xem trước kcal và protein từng ngày, rồi Áp dụng hoặc Bỏ. App không gọi mô hình AI, không API key (Vuong 13/12/2026). Epic cũng hoàn thiện quyền với dữ liệu sức khoẻ (xoá hẳn, rời Hộ, xuất, chính sách bảo mật) và rà responsive, hiệu năng, automation cả module. Chạy sau Epic 22.
+
+**FRs:** FR-79, FR-72 (xoá hẳn, rời Hộ), FR-31 (phần Ăn uống của file JSON) · **UJ:** UJ-8 (bước 7, và cả luồng) · **CR:** CR-12 · **NFR:** NFR riêng của Ăn uống, NFR-8, NFR-11 · **Kiến trúc:** AD-5, AD-6, AD-15, AD-24, AD-26, AD-35, AD-36 · **UX-DR:** UX-DR525, UX-DR526, UX-DR528, UX-DR529; component `meal-plan-preview`, `proposal-card`, `proposal-banner`, `danger-zone`
+
+**Quy tắc chung của epic:** như Epic 21. Máy chủ MCP, token, OAuth, giới hạn tần suất, log và `expireProposals` là của Epic 14, chỉ thêm công cụ; không Function HTTP mới, không secret mới. Test Functions chỉ trên Firestore Emulator qua client của SDK như Story 14.2; không test nào gọi claude.ai hay mô hình AI.
+
+### Story 23.1: Công cụ MCP đọc dữ liệu Ăn uống
+
+As a Thành viên dùng Claude,
+I want AI đọc được danh sách Thực phẩm, hồ sơ với mục tiêu đã tính và thực đơn của nhà mình,
+So that AI gợi ý thực đơn đúng thứ nhà có và đúng mục tiêu từng người.
+
+**Acceptance Criteria:**
+
+**Given** `functions/src/nutrition/energy_plan.ts`
+**When** chạy `node --test` với `test/fixtures/nutrition/energy_plan_vectors.json` của Story 21.1
+**Then** bản TypeScript của `energyPlan` (và `itemNutrients`, `dayTotals`) cho cùng kết quả với Dart trên mọi vector (sai số 1e-6) (AD-35, AD-36)
+
+**Given** S70 của Chủ hộ
+**When** bật "Cho AI đọc và đề xuất thực đơn"
+**Then** ghi `settings/nutrition.ai_enabled: true` (Rules của Story 21.2: chỉ Chủ hộ); công tắc tắt và có lối sang S41 khi "Cho phép kết nối AI trong Hộ" (FR-58) đang tắt; người khác thấy chỉ đọc (FR-79, UX-DR525) [ASSUMPTION — Q-NUT-5]
+
+**Given** máy chủ `mcp` (Story 14.2, 14.5) và một request đã qua mọi kiểm tra của AD-26
+**When** `settings/nutrition.enabled` và `ai_enabled` đều bật
+**Then** request có thêm `list_foods` (Thực phẩm còn sống: id, tên, tên ngắn, đơn vị, gram mỗi đơn vị, dinh dưỡng /100 g, nhóm, ⭐, cách mua), `list_meal_profiles` (hồ sơ còn sống: id, tên hiển thị, các trường nhập và mục tiêu tính bằng `energy_plan.ts`: mức tối thiểu, TDEE, ★ ngày, mục tiêu tuần, protein, chất béo, carb, ngày dự kiến, đánh giá) và `list_meal_plan(profile_id?, from, to)` (≤ 31 ngày, ≤ 2.000 món, món còn sống kèm trạng thái, phát sinh, kcal tính sẵn) cho mọi Vai trò; một trong hai cờ tắt → các công cụ này không được đăng ký và gọi thẳng trả lỗi "Ăn uống chưa bật cho AI"; phạm vi OAuth `ledger:read` [ASSUMPTION] (FR-79, AD-36)
+**And** mỗi lần gọi theo log và giới hạn tần suất của AD-26; log chỉ có công cụ, số dòng, kết quả, không tên món hay số liệu (AD-15); chỉ mục Firestore cho `list_meal_plan` thêm vào `firestore.indexes.json`
+
+**Given** test Functions trên Emulator
+**When** chạy `npm --prefix functions test`
+**Then** có ca: hai cờ bật → ba công cụ trả đúng dữ liệu bịa; `enabled` tắt; `ai_enabled` tắt; khoảng > 31 ngày; Thành viên đã rời; Người xem đọc được; dữ liệu Hộ khác không lộ
+
+### Story 23.2: Đề xuất thực đơn từ AI qua MCP
+
+As a Thành viên dùng Claude,
+I want nhờ AI lên thực đơn vài ngày cho một người và gửi về app thành một đề xuất,
+So that thực đơn đúng mục tiêu được lên nhanh mà không tự ghi từng món.
+
+**Acceptance Criteria:**
+
+**Given** công cụ `propose_meal_plan(profile_id, mode: add | replace, items[{occurred_on, meal, food_id, quantity, cooking?, note?}], note?)` cho Chủ hộ và Người ghi không tạm khoá (phạm vi `ledger:propose`)
+**When** AI gọi với dữ liệu hợp lệ
+**Then** máy chủ kiểm: 1–7 ngày khác nhau, mỗi ngày từ hôm nay (giờ Việt Nam) tới hôm nay + 30, tối đa 60 món [ASSUMPTION], `profile_id` và mọi `food_id` là document còn sống của Hộ, `quantity` > 0 và ≤ 10000, `meal` hợp lệ, chuỗi trong giới hạn của AD-35; rồi tạo đúng một document `households/{hid}/private/{membership_id}/proposals/{id}` (UUID v7) với `action: meal_plan`, `target_id = profile_id`, `payload = {mode, items, note}`, `status: pending`, `expires_at` + 7 ngày; trả id đề xuất và tóm tắt (số ngày, số món, tổng kcal mỗi ngày so với ★ tính bằng `energy_plan.ts`) (FR-79, AD-36)
+**And** tính vào giới hạn 100 đề xuất chờ và tần suất của AD-26; `audit_log` một dòng (công cụ, số ngày, số món, kết quả) không tên món, lượng, kcal hay cân nặng; `expireProposals` của Epic 14 dọn đề xuất `meal_plan` hết hạn như loại khác (thêm assert)
+
+**Given** dữ liệu sai
+**When** AI gọi
+**Then** trả lỗi MCP rõ ràng, không tạo gì: Người xem / Người ghi tạm khoá ("Không có quyền đề xuất"), cờ Ăn uống tắt, ngày ngoài khoảng, quá 7 ngày hoặc 60 món, Thực phẩm hay hồ sơ không có hoặc đã xoá, đủ 100 đề xuất chờ
+
+**Given** `docs/mcp.md`
+**When** cập nhật
+**Then** mục "What the AI can see / propose" thêm bốn công cụ Ăn uống và hai cờ cần bật; thêm mục ngắn "Ví dụ: lên thực đơn trên claude.ai" với một câu nhắc mẫu (ví dụ "Lên thực đơn 3 ngày tới cho <tên hồ sơ>, đúng mục tiêu kcal và protein, chỉ dùng thực phẩm nhà có, bữa phụ nhẹ") và các bước Claude sẽ gọi (`list_meal_profiles` → `list_foods` → `list_meal_plan` → `propose_meal_plan`) rồi xác nhận trong app; không có dữ liệu thật trong ví dụ
+
+**Given** test Functions trên Emulator
+**When** chạy
+**Then** có ca cho mọi điều kiện trên, cả `mode: replace` lẫn `add`, và test Rules sẵn có của `proposals` nhận `action: meal_plan` (chủ vùng chỉ đổi `status`, `resolved_at`)
+
+### Story 23.3: Xem trước và áp dụng thực đơn AI
+
+As a Chủ hộ hoặc Người ghi đã nhờ AI,
+I want xem từng ngày của thực đơn AI so với mục tiêu rồi mới áp dụng,
+So that không có món nào vào thực đơn khi mình chưa đồng ý.
+
+**Acceptance Criteria:**
+
+**Given** một đề xuất `meal_plan` đang chờ trong vùng riêng của tôi
+**When** mở app
+**Then** S42 có `proposal-card` "Thực đơn N ngày cho <tên> · M món" (chạm mở S68; "Xác nhận tất cả" bỏ qua thẻ này); S61 có dải `proposal-banner` "1 thực đơn đề xuất từ AI" mở S68; bản app trước đó bỏ qua `action` lạ không lỗi (UX-DR526, AD-36)
+
+**Given** S68 (route `/household/meals/proposal/:id`; màn toàn phần, expanded hộp thoại 720)
+**When** mở
+**Then** đầu: người, khoảng ngày, ứng dụng AI, giờ, chế độ ("Thêm vào thực đơn" / "Thay các món chưa đánh dấu"); mỗi ngày một `meal-plan-preview`: tổng kcal / ★ và protein / mục tiêu của thực đơn **sau khi áp dụng** (hàm thuần trên món hiện có + món đề xuất − món sẽ thay), `intake-status-tag`, các bữa và món, món sẽ thay gạch với `row-tag` "Sẽ thay"; ghi chú AI trong khung; "Áp dụng" · "Bỏ" (FR-79, UX-DR526)
+**And** Thực phẩm hay hồ sơ đã xoá sau khi đề xuất → dòng cảnh báo, chỉ có Bỏ; Người xem, Người ghi tạm khoá không có Áp dụng, kể cả cho hồ sơ gắn với chính mình (Q-NUT-2)
+
+**Given** chạm "Áp dụng"
+**When** use case chạy (offline được)
+**Then** một batch qua `NutritionWriter`: tạo món mới ID UUID v5 `(proposal_id, chỉ số món)`, `origin: ai`, `proposal_id`, `status: open`; `replace` xoá mềm các món `open`, không phát sinh, của hồ sơ trong đúng các cặp (ngày, bữa) có trong đề xuất; rồi đổi `status` đề xuất sang `confirmed`; áp dụng lại (hai máy, gửi lại) không tạo trùng; snackbar "Đã thêm M món" + "Xem" mở S61 ngày đầu (AD-36, AD-7)
+**And** "Bỏ" đổi `status` sang `dismissed` (Hoàn tác 5 giây)
+
+**Given** test
+**When** chạy
+**Then** unit test use case (add, replace, gửi lại không trùng, món đã đánh dấu không bị thay); widget test S68 (cảnh báo, Người xem); golden Windows `meals_ai_preview_compact` (+ `_200`), `meals_ai_preview_expanded`, `proposals_meal_plan_card_compact`
+**And** `integration_test` (Emulator): tạo đề xuất `meal_plan` bằng handler MCP (như test của Epic 14) → S61 dải → S68 → Áp dụng → món hiện ở S61; `takeScreenshot` ("meals_ai_preview", "meals_ai_applied")
+
+### Story 23.4: Quyền với dữ liệu sức khoẻ Ăn uống
+
+As a người có hồ sơ ăn uống,
+I want xoá hẳn hồ sơ và dữ liệu của mình, dữ liệu đi theo khi tôi rời Hộ hay xoá tài khoản, và có trong file xuất,
+So that dữ liệu sức khoẻ của tôi nằm trong tay tôi.
+
+**Acceptance Criteria:**
+
+**Given** Command mới `purgeNutritionProfile(hid, profile_id)` (dùng `defineCommand`, cần mạng)
+**When** Chủ hộ, hoặc Thành viên có `membership_id` của hồ sơ, gọi
+**Then** ghi xác ghi (`deleted_at` + `server_updated_at`) rồi xoá cứng hồ sơ, mọi `nutrition_plan_items` và `nutrition_weights` có `profile_id` đó, theo job tiếp tục được; người khác bị từ chối; `audit_log` không có tên hay số liệu (FR-72, AD-5, AD-35, CR-12)
+**And** S66 `DangerZone` "Xoá hẳn hồ sơ và dữ liệu" (gõ tên để xác nhận) gọi Command; máy khác thấy hồ sơ biến mất
+
+**Given** `removeMember`, `leaveHousehold`, `deleteAccount`
+**When** chạy cho một người có hồ sơ gắn `membership_id`
+**Then** cùng job xoá hẳn hồ sơ đó và dữ liệu của nó bằng phần lõi của `purgeNutritionProfile`; hồ sơ không gắn ai và hồ sơ của người khác giữ nguyên (Vuong chốt 13/12/2026, Q-NUT-6)
+**And** test Functions trên Emulator cho ba Command và cho `purgeNutritionProfile` (quyền, job chạy tiếp, xác ghi)
+
+**Given** xuất JSON đầy đủ (Story 5.2)
+**When** Hộ có dữ liệu Ăn uống
+**Then** file có năm collection Ăn uống và `settings/nutrition` theo tên trường kỹ thuật, nâng `schema_version` của file theo quy tắc của `ledger_json.dart`; nhập lại file JSON (Story 9.5 khi có) không thuộc story này (FR-31, CR-3)
+
+**Given** `web/privacy/index.html`
+**When** cập nhật
+**Then** thêm đoạn "Dữ liệu sức khoẻ (module Ăn uống)" bản `vi` và `en`: loại dữ liệu, mục đích, cả Hộ thấy, đồng ý khi bật và khi lập hồ sơ, không gửi tới quảng cáo hay Analytics, chỉ tới AI khi Chủ hộ bật và Thành viên tự kết nối, xoá hẳn được; ghi chú trong mã nguồn rằng câu chữ chờ xác nhận pháp lý [ASSUMPTION — Q-NUT-7] (CR-12)
+
+**Given** test
+**When** chạy
+**Then** test quét sự kiện Analytics và log của module (bằng `services/analytics` giả) không chứa chuỗi tên món, tên hồ sơ, số kcal hay cân nặng từ dữ liệu test; golden Windows `nutrition_profile_purge_compact`; bước `integration_test` xoá hẳn một hồ sơ và `takeScreenshot` ("meals_purge")
+
+### Story 23.5: Responsive, hiệu năng và automation cả module
+
+As a gia đình dùng điện thoại, Galaxy Fold, iPad và máy tính,
+I want module Ăn uống dùng tốt ở mọi cỡ màn, nhanh với dữ liệu nhiều năm,
+So that ai trong nhà cũng dùng được trên thiết bị của mình.
+
+**Acceptance Criteria:**
+
+**Given** S61–S70 và thẻ Home
+**When** chạy `layout_stress_test` ở 320 px chữ 200%, 280 dp (Fold gập), 673 dp (Fold mở), 768 × 1024 (iPad dọc), 1024 × 768 (iPad ngang), 1280 × 800, xoay dọc/ngang
+**Then** không tràn, không cắt số kcal; lớp cửa sổ đổi theo bề rộng (compact < 600, medium 600–839, expanded ≥ 840) và giữ ngày, người, khoảng đi chợ, tab khi đổi cỡ hay xoay (EXPERIENCE §Ăn uống › Cỡ màn, UX-DR528)
+**And** golden Windows bổ sung cho mọi màn còn thiếu ở medium và expanded
+
+**Given** dữ liệu sinh trong test: 4 hồ sơ, 2 năm thực đơn (≈ 35.000 món), 500 Thực phẩm, 400 lần cân
+**When** mở Hôm nay, đổi ngày, mở Cá nhân, mở Đi chợ khoảng Cuối tuần
+**Then** mỗi thao tác dựng xong ≤ 1 giây trong test hiệu năng (profile mode khi chạy được, nếu không thì đếm thời gian provider) [ASSUMPTION]; widget test đếm lần dựng cho thấy đổi trạng thái một món chỉ dựng lại dòng đó và thẻ người của nó (docs/riverpod-guide.md)
+
+**Given** semantics
+**When** dùng TalkBack / trình đọc màn hình web
+**Then** icon trạng thái món, ô Đã mua, biểu đồ cân (qua "Xem dạng bảng"), bảng 7 tuần đọc được đủ chữ; thứ tự tiêu điểm theo thứ tự nhìn; vùng chạm ≥ 48
+
+**Given** `integration_test/app_test.dart` (Emulator; web headless như CI; Android ở `--android-qa`)
+**When** chạy luồng UJ-8 đầy đủ với file mẫu giả
+**Then** bật Ăn uống → nhập file → Hôm nay đánh dấu, đổi lượng, phát sinh → Đi chợ, Đã mua, Gửi danh sách → ghi cân, bảng 7 tuần → đề xuất AI (tạo qua handler) → Áp dụng; `takeScreenshot` ở mỗi bước chính và ở bản web 1280 × 800, để GIF của CI cho thấy cả luồng

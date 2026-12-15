@@ -14,7 +14,7 @@
 
 **B. Quyền lợi Gói và vận hành.** Vuong muốn: gia đình mình dùng Premium miễn phí; thỉnh thoảng tặng Premium trong khuyến mãi; một trang quản trị có số người dùng, thời lượng và tần suất dùng app; cấp và thu hồi Premium, thu hồi khi phát hiện gian lận. PRD chỉ có Gói mua qua cửa hàng (FR-33); spine để "mô hình entitlement" ở Deferred; không có gì về quản trị.
 
-**Mockup:** `ux-designs/…/mockups/free-plan-ads.html` (chép từ `build/mockups/ads-placements.html`; ảnh PNG không chép). Mockup dùng tên tab cũ (Tổng quan, Thêm) và nhãn QC màu hổ phách; tài liệu theo tên tab hiện tại và nhãn trung tính (DESIGN O-13). Phần B chưa có mockup.
+**Mockup:** `ux-designs/…/mockups/free-plan-ads.html` (chép từ `build/mockups/ads-placements.html`; ảnh PNG không chép). Mockup dùng tên tab cũ (Tổng quan, Thêm) và nhãn QC màu hổ phách; tài liệu theo tên tab hiện tại và nhãn trung tính (DESIGN O-15). Phần B chưa có mockup.
 
 ## 2. Quyết định (Vuong, 11/12/2026)
 
@@ -47,7 +47,7 @@ Phần còn lại của B (nguồn `store` · `grant` · `promo`, claim `admin`,
 | 2.2–2.5 Epic khác | [x] | Epic 17 dùng port `HouseholdPlanReader` của Story 12.9; Epic 18 thay adapter `FreeHouseholdPlanReader` bằng adapter đọc `server/plan` (sau công tắc `plan_source_enabled`). Story 17.5 cần epic Trợ lý AI (chưa có). Màn mua Gói (FR-33) chưa có epic; Epic 18 chỉ dựng mô hình và webhook |
 | 3.1 PRD | [!] → [x] | FR-35 viết lại; FR-36, FR-40 thêm ý; FR-33 thêm câu về nguồn khác; FR-69, FR-70, FR-71 mới (§4.11); CR-11 mới; Q-ADS-1, Q-ADS-2, Q-ADM-1…Q-ADM-3 |
 | 3.2 Spine kiến trúc | [!] → [x] | AD-32 (quảng cáo), AD-33 (quyền lợi nhiều nguồn), AD-34 (quản trị); AD-5, AD-6, AD-17, AD-24 thêm ý; Stack, cây seed, đường dẫn Firestore, bảng năng lực; Deferred: AdMob và mô hình entitlement đã chốt |
-| 3.3 UX | [!] → [x] | EXPERIENCE: hai mục mới, màn S55–S60, UX-Q32…UX-Q35; DESIGN: 6 component mới, prose, O-13 |
+| 3.3 UX | [!] → [x] | EXPERIENCE: hai mục mới, màn S55–S60, UX-Q33…UX-Q35, UX-Q40; DESIGN: 6 component mới, prose, O-15 |
 | 3.4 Khác | [x] | Mockup đã chép. `firestore.rules`, Functions, `tool/admin/` do story sửa. Chính sách bảo mật (CR-2) phải thêm CR-4, CR-11 trước khi bật trên `prod` |
 | 4 Hướng đi | [x] | Điều chỉnh trực tiếp: thêm hai epic P3 sau công tắc, không rollback, không đổi MVP |
 
@@ -99,19 +99,19 @@ Phần còn lại của B (nguồn `store` · `grant` · `promo`, claim `admin`,
 - Component Patterns: 4 hàng quảng cáo + `admin-stat-tile`; State Patterns: 2 hàng quảng cáo.
 - **Mục mới "Quảng cáo ở Gói Miễn phí (P3)"**: màn không bao giờ có quảng cáo, ① Home, ② Sổ, ③ banner, ④ video, ✕ ẩn 24 giờ, "Bỏ quảng cáo", video có thưởng, offline, đồng ý, trình đọc màn hình, Vai trò.
 - **Mục mới "Gói, mã ưu đãi và trang quản trị (P3)"**: S23 hàng Gói, S55, câu kết quả đổi mã, Gói bị thu hồi, lối vào và khung trang quản trị, S56–S60, riêng tư của trang quản trị.
-- Responsive: hàng quảng cáo. Câu hỏi mở: UX-Q32…UX-Q35. Sổ giả định: hai hàng.
+- Responsive: hàng quảng cáo. Câu hỏi mở: UX-Q33…UX-Q35, UX-Q40. Sổ giả định: hai hàng.
 
 ### DESIGN.md
 
 - `updated` → 2026-12-11.
 - Frontmatter: thêm `ad-label`, `ad-native-card`, `ad-banner-slot`, `ad-interstitial`, `ad-rewarded-offer`, `admin-stat-tile` (trước `batch-action-bar`). Nhãn "QC" trung tính (`surface-container-highest` / `on-surface`), không dùng hổ phách của mockup.
-- Prose: nhóm "Quảng cáo Gói Miễn phí (P3, Epic 17)" và "Gói, mã ưu đãi và trang quản trị (P3, Epic 18)"; một hàng Do's/Don'ts; O-13.
+- Prose: nhóm "Quảng cáo Gói Miễn phí (P3, Epic 17)" và "Gói, mã ưu đãi và trang quản trị (P3, Epic 18)"; một hàng Do's/Don'ts; O-15.
 
 ### epics.md
 
 - Frontmatter `scope`; inventory FR-35 viết lại, FR-36, FR-40 cập nhật; FR-69, FR-70, FR-71, CR-11 mới.
 - UX-DR466…UX-DR472 (quảng cáo), UX-DR473…UX-DR480 (Gói, quản trị). Không trùng UX-DR456…UX-DR465 của PR #73.
-- Câu hỏi mở: UX-Q32…UX-Q35, O-13, Q-ADM-1…Q-ADM-3.
+- Câu hỏi mở: UX-Q33…UX-Q35, UX-Q40, O-15, Q-ADM-1…Q-ADM-3.
 - Bảng phủ FR: FR-33, FR-34 (phần máy chủ) → Epic 18; FR-35 → Epic 17; FR-40 → Story 17.5 (một phần); FR-69…FR-71 → Epic 18.
 - Epic List: khối "P3 — Ra mắt thương mại" với Epic 17 và Epic 18.
 - **Epic 17: Quảng cáo ở Gói Miễn phí**
@@ -149,7 +149,7 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
 - **Thứ tự khuyên:** 18.1 → 18.2 → 18.3 → 18.4 → 18.5 → 18.6 → 18.7; 17.1 → 17.2 → 17.3 → 17.4; 17.5 sau epic Trợ lý AI.
 - **An toàn khi merge:** mọi thứ sau công tắc Remote Config mặc định tắt: `ads_enabled`, `rewarded_enabled`, `plan_source_enabled`, `usage_markers_enabled`. Trang quản trị chỉ hiện với claim `admin`.
 - **Cổng trước khi bật trên `prod`** (mỗi việc là "Ask Vuong"):
-  - Quảng cáo: Epic 18 xong; màn Gói (để link "Bỏ quảng cáo" có đích); FR-47 (trang công khai), FR-48 (`app-ads.txt`); chính sách bảo mật có CR-4; tài khoản AdMob và ad unit `prod`; Vuong trả lời Q-ADS-1, Q-ADS-2, O-13.
+  - Quảng cáo: Epic 18 xong; màn Gói (để link "Bỏ quảng cáo" có đích); FR-47 (trang công khai), FR-48 (`app-ads.txt`); chính sách bảo mật có CR-4; tài khoản AdMob và ad unit `prod`; Vuong trả lời Q-ADS-1, Q-ADS-2, O-15.
   - Dấu ngày dùng và thống kê: Vuong trả lời Q-ADM-3 (Q-ADM-1 đã quyết: xử lý cốt lõi); chính sách bảo mật có CR-11.
   - Quản trị: chạy `tool/admin/set_admin_claim.ts` trên `prod` cho tài khoản Vuong.
   - Webhook RevenueCat trên `prod` chỉ khi có epic Gói trả phí (màn mua).
@@ -160,7 +160,7 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
   - Trang quản trị hiện số người dùng, DAU/WAU/MAU, nhóm tần suất, Premium theo nguồn; link GA4 cho thời lượng; không màn nào hiện dữ liệu sổ hay tên Hộ; mọi thao tác có nhật ký.
   - Mọi test (unit, widget, Command, Rules, `integration_test` với adapter giả) qua.
 - **Rủi ro:**
-  - Trung bình: AdMob có thể không chấp nhận nhãn "QC" (O-13) hay đòi bố cục native khác.
+  - Trung bình: AdMob có thể không chấp nhận nhãn "QC" (O-15) hay đòi bố cục native khác.
   - Thấp: `effectivePlan` hai bản lệch nhau; giảm bằng bộ ca JSON chung.
   - Thấp: sai lầm vận hành (thu hồi nhầm); giảm bằng lý do bắt buộc, đăng nhập lại, nhật ký.
 
@@ -171,10 +171,10 @@ Chạy `sprint_plan.py generate` (dry-run để lấy khoá, rồi chèn đúng 
 1. Các số tần suất chỉnh được qua Remote Config, mặc định đúng số đã chốt (bảng ở AD-32, kèm khoảng cho phép).
 2. Quảng cáo chỉ tải sau đồng ý S2 và luôn không cá nhân hoá (CR-4); mở cá nhân hoá là Q-ADS-1.
 3. SDK AdMob dùng Advertising ID, là ngoại lệ của AD-17 (Q-ADS-2).
-4. Nhãn "QC" trung tính, không hổ phách như mockup (O-13).
+4. Nhãn "QC" trung tính, không hổ phách như mockup (O-15).
 5. Thẻ Home chỉ hiện khi quảng cáo đã tải xong lúc dựng màn; tải muộn thì chờ lần mở sau.
 6. Thẻ ở Sổ đặt sau khối ngày thứ 8, 16, 24 có Giao dịch; Kỳ < 8 ngày có Giao dịch → không có; không có trong kết quả tìm kiếm / lọc.
-7. Banner ở cả hai mục của Tài khoản tiền; "danh sách Kỳ" = Sổ › Tuần / Tháng (UX-Q32); cả bố cục expanded.
+7. Banner ở cả hai mục của Tài khoản tiền; "danh sách Kỳ" = Sổ › Tuần / Tháng (UX-Q40); cả bố cục expanded.
 8. ✕ ẩn cả thẻ Home và thẻ Sổ 24 giờ, theo thiết bị.
 9. Link "Bỏ quảng cáo" ẩn tới khi có màn Gói; banner không có link.
 10. Video có thưởng: tối đa 3 lần/ngày, chờ máy chủ xác nhận tối đa 60 giây; callback SSV luôn trả 200.

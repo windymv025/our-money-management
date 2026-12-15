@@ -134,7 +134,7 @@ describe('leaveHousehold', () => {
         const membershipId = seeded.membershipIds[name]!;
         const previous = (await memberOf(seeded.hid, caller))!;
         const zonesBefore = await zonesOf(seeded);
-        assert.equal(zonesBefore[name]!.length, 8);
+        assert.equal(zonesBefore[name]!.length, 9);
 
         assert.deepEqual(await leave(seeded, caller), {});
 

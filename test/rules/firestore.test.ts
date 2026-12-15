@@ -159,6 +159,48 @@ describe('config/app', () => {
   });
 });
 
+describe('market_prices (Story 16.3, AD-31)', () => {
+  const SNAPSHOT = { schema_version: 1, gold: {}, fx: {}, sources: {} };
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/latest').set(SNAPSHOT);
+    });
+  });
+
+  it('can be read by a signed-in client', async () => {
+    await assertSucceeds(alice().firestore().doc('market_prices/latest').get());
+  });
+
+  it('cannot be read by a signed-out client', async () => {
+    await assertFails(signedOut().firestore().doc('market_prices/latest').get());
+  });
+
+  it('keeps the held prices of the server away from clients', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc('market_prices/pending').set({ gold: {}, fx: {} });
+    });
+    await assertFails(alice().firestore().doc('market_prices/pending').get());
+    await assertFails(alice().firestore().doc('market_prices/pending').set({ gold: {} }));
+  });
+
+  for (const [who, context] of CLIENTS) {
+    it(`cannot be written by a client (${who})`, async () => {
+      const ref = context().firestore().doc('market_prices/latest');
+      await assertFails(ref.set(SNAPSHOT));
+      await assertFails(ref.update({ schema_version: 2 }));
+      await assertFails(ref.delete());
+      await assertFails(context().firestore().doc('market_prices/new').set(SNAPSHOT));
+    });
+  }
+
+  it('can be written by the Admin SDK', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await assertSucceeds(admin.firestore().doc('market_prices/latest').set(SNAPSHOT));
+    });
+  });
+});
+
 describe('consents', () => {
   it('a signed-in client can get its own record', async () => {
     await assertSucceeds(alice().firestore().doc(`consents/${ALICE_CONSENT}`).get());
@@ -605,6 +647,55 @@ describe('users/{uid} (settings, Story 1.7)', () => {
       await seedUser('u-bov-victim', { book_opening_view: 'day' });
       await assertFails(userDoc('u-bov-victim', 'someone-else').set({ book_opening_view: 'calendar' }, { merge: true }));
       await assertFails(signedOut().firestore().doc('users/u-bov-victim').set({ book_opening_view: 'calendar' }, { merge: true }));
+    });
+  });
+
+  describe('category_icon_style (Story 4.21)', () => {
+    it('the owner can create it and change it between the three values', async () => {
+      await assertSucceeds(userDoc('u-cis-create').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await seedUser('u-cis', { locale: 'vi' });
+      const ref = userDoc('u-cis');
+      await assertSucceeds(ref.set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'mono' }, { merge: true }));
+      await assertSucceeds(ref.set({ category_icon_style: 'by_category' }, { merge: true }));
+      await assertSucceeds(ref.update({ category_icon_style: 'mono' }));
+      await assertSucceeds(ref.update({ category_icon_style: 'by_kind' }));
+    });
+
+    it('refuses another string or a non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { category_icon_style: 'x' },
+        { category_icon_style: 'BY_KIND' },
+        { category_icon_style: '' },
+        { category_icon_style: null },
+        { category_icon_style: 1 },
+        { category_icon_style: true },
+        { category_icon_style: ['mono'] },
+      ];
+      await seedUser('u-cis-invalid', { category_icon_style: 'mono' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-cis-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-cis-invalid').set(data, { merge: true }));
+        await assertFails(userDoc('u-cis-invalid').update(data));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-cis-remove', { locale: 'vi', category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's read or write and a signed-out write", async () => {
+      await seedUser('u-cis-victim', { category_icon_style: 'mono' });
+      await assertFails(userDoc('u-cis-victim', 'someone-else').get());
+      await assertFails(userDoc('u-cis-victim', 'someone-else').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-cis-victim').set({ category_icon_style: 'by_kind' }, { merge: true }));
+    });
+
+    it('refuses every write once deleted_at is set', async () => {
+      await seedUser('u-cis-deleted', { category_icon_style: 'mono', deleted_at: new Date() });
+      await assertFails(userDoc('u-cis-deleted').set({ category_icon_style: 'by_kind' }, { merge: true }));
+      await assertFails(userDoc('u-cis-deleted').update({ category_icon_style: 'by_kind' }));
     });
   });
 
@@ -1686,6 +1777,73 @@ describe('households/{hid}/currencies/{code} (Story 7.8)', () => {
   it('nobody deletes a currency', async () => {
     await assertFails(currency(OWNER, 'USD').delete());
   });
+
+  describe('rate_source and rate_source_at (Story 16.4)', () => {
+    const sourced = (value: string, extra: Record<string, unknown>) => ({ ...rate(value), ...extra });
+
+    it('the owner applies a market rate and then a manual one', async () => {
+      await assertSucceeds(
+        currency(OWNER, 'USD').set(
+          sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+        ),
+      );
+      await assertSucceeds(
+        currency(OWNER, 'USD').update(
+          sourced('25500', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(2_000_000) }),
+        ),
+      );
+      await assertSucceeds(currency(OWNER, 'USD').set(sourced('25000', { rate_source: 'manual' })));
+    });
+
+    it('refuses a bad rate_source and a rate_source_at that is not a timestamp', async () => {
+      for (const value of ['auto', 'MARKET', '', 1, null, true]) {
+        await assertFails(currency(OWNER, 'EUR').set(sourced('27000', { rate_source: value })));
+      }
+      for (const value of ['2026-12-08', 5, true, null]) {
+        await assertFails(
+          currency(OWNER, 'EUR').set(sourced('27000', { rate_source: 'market', rate_source_at: value })),
+        );
+      }
+    });
+
+    it('a non-owner cannot apply a market rate', async () => {
+      for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+        await assertFails(
+          currency(uid, 'USD').set(
+            sourced('25400', { rate_source: 'market', rate_source_at: Timestamp.fromMillis(1_000_000) }),
+          ),
+        );
+      }
+    });
+  });
+});
+
+describe('households/{hid}/settings/currency auto_apply_market_prices (Story 16.4)', () => {
+  before(seedHouseholds);
+
+  const currencySettings = (uid: string) => as(uid).doc(`households/${LIVE}/settings/currency`);
+  const flag = (value: unknown) => ({ auto_apply_market_prices: value, server_updated_at: serverTimestamp() });
+
+  it('the owner switches it on and off', async () => {
+    await assertSucceeds(currencySettings(OWNER).update(flag(true)));
+    await assertSucceeds(currencySettings(OWNER).update(flag(false)));
+  });
+
+  it('refuses a value that is not a bool', async () => {
+    for (const value of ['true', 1, null]) {
+      await assertFails(currencySettings(OWNER).update(flag(value)));
+    }
+  });
+
+  it('an editor, a viewer, a member who left or an outsider cannot change it', async () => {
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(currencySettings(uid).update(flag(true)));
+    }
+  });
+
+  it('refuses other keys next to it', async () => {
+    await assertFails(currencySettings(OWNER).update({ ...flag(true), extra: 1 }));
+  });
 });
 
 describe('households/{hid}/settings/display (Story 3.6)', () => {
@@ -1812,6 +1970,201 @@ describe('households/{hid}/settings/display carry_over_enabled (Story 8.4)', () 
       await assertFails(display(owner, hid).update(carry(bad)));
     }
     await assertFails(display(owner, hid).update({ ...carry(true), extra: 1 }));
+  });
+});
+
+describe('households/{hid}/settings/integrations (Story 14.1)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `integ-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function integrations(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/integrations`);
+  }
+  const mcp = (enabled: unknown): Record<string, unknown> => ({
+    mcp_enabled: enabled,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner creates the document and changes the switch', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(integrations(owner, hid).set(mcp(true), { merge: true }));
+    await assertSucceeds(integrations(owner, hid).set(mcp(false), { merge: true }));
+    await assertSucceeds(integrations(owner, hid).update(mcp(true)));
+  });
+
+  it('every active member reads it; an editor or a viewer cannot write it', async () => {
+    const hid = await freshHousehold();
+    await assertSucceeds(integrations(ROLE_UIDS.owner, hid).set(mcp(true), { merge: true }));
+    for (const uid of [ROLE_UIDS.owner, ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertSucceeds(integrations(uid, hid).get());
+    }
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(integrations(uid, hid).set(mcp(false), { merge: true }));
+      await assertFails(integrations(uid, hid).update(mcp(false)));
+    }
+    await assertFails(signedOut().firestore().doc(`households/${hid}/settings/integrations`).get());
+  });
+
+  it('refuses a value that is not a bool, other keys, a missing server time and a delete', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of ['true', 1, null]) {
+      await assertFails(integrations(owner, hid).set(mcp(bad), { merge: true }));
+    }
+    await assertFails(integrations(owner, hid).set({ ...mcp(true), extra: 1 }, { merge: true }));
+    await assertFails(integrations(owner, hid).set({ mcp_enabled: true }, { merge: true }));
+    await assertSucceeds(integrations(owner, hid).set(mcp(true), { merge: true }));
+    for (const bad of ['true', 1, null]) {
+      await assertFails(integrations(owner, hid).update(mcp(bad)));
+    }
+    await assertFails(integrations(owner, hid).update({ ...mcp(true), extra: 1 }));
+    await assertFails(integrations(owner, hid).delete());
+  });
+});
+
+describe('mcp_tokens (Story 14.1, AD-26)', () => {
+  const TOKEN = 'token-1';
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`mcp_tokens/${TOKEN}`).set({
+        uid: ALICE,
+        hid: 'h1',
+        token_hash: 'hash',
+        revoked_at: null,
+      });
+    });
+  });
+
+  for (const [who, context] of CLIENTS) {
+    it(`refuses every read and write (${who})`, async () => {
+      const db = context().firestore();
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).get());
+      await assertFails(db.collection('mcp_tokens').get());
+      await assertFails(db.collection('mcp_tokens').where('uid', '==', ALICE).get());
+      await assertFails(db.doc('mcp_tokens/token-new').set({ uid: ALICE }));
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).update({ revoked_at: 1 }));
+      await assertFails(db.doc(`mcp_tokens/${TOKEN}`).delete());
+    });
+  }
+});
+
+// OAuth state of the claude.ai connection (Story 14.5, AD-26): server only.
+describe('mcp_oauth_* (Story 14.5, AD-26)', () => {
+  const COLLECTIONS = ['mcp_oauth_clients', 'mcp_oauth_requests', 'mcp_oauth_codes', 'mcp_oauth_grants'];
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      for (const name of COLLECTIONS) {
+        await admin.firestore().doc(`${name}/doc-1`).set({ uid: ALICE, hid: 'h1', client_id: 'c1', revoked_at: null });
+      }
+    });
+  });
+
+  for (const [who, context] of CLIENTS) {
+    for (const name of COLLECTIONS) {
+      it(`refuses every read and write of ${name} (${who})`, async () => {
+        const db = context().firestore();
+        await assertFails(db.doc(`${name}/doc-1`).get());
+        await assertFails(db.collection(name).get());
+        await assertFails(db.collection(name).where('uid', '==', ALICE).get());
+        await assertFails(db.doc(`${name}/doc-new`).set({ uid: ALICE }));
+        await assertFails(db.doc(`${name}/doc-1`).update({ revoked_at: 1 }));
+        await assertFails(db.doc(`${name}/doc-1`).delete());
+      });
+    }
+  }
+});
+
+// Proposals of an AI in a private zone (Story 14.3, AD-26): only the holder
+// reads them; no client creates or deletes one; the holder resolves a pending
+// one with `status` and `resolved_at` alone.
+describe('private/{membershipId}/proposals (Story 14.3, AD-26)', () => {
+  let count = 0;
+  const PROPOSAL = 'prop-1';
+
+  async function freshZone(status = 'pending', expiresInMs = 60_000): Promise<{ hid: string; path: string }> {
+    const hid = `proposals-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    const path = `households/${hid}/private/${membershipIdOf(ROLE_UIDS.owner)}/proposals`;
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`${path}/${PROPOSAL}`).set({
+        id: PROPOSAL,
+        action: 'create',
+        status,
+        payload: { kind: 'expense', amount: 1000 },
+        token_id: 't1',
+        created_at: Timestamp.fromMillis(1),
+        expires_at: Timestamp.fromMillis(Date.now() + expiresInMs),
+        resolved_at: null,
+      });
+    });
+    return { hid, path };
+  }
+
+  const resolve = (status: unknown): Record<string, unknown> => ({ status, resolved_at: serverTimestamp() });
+
+  it('only the holder reads, even the owner of the household cannot read another zone', async () => {
+    const { hid, path } = await freshZone();
+    await assertSucceeds(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).get());
+    await assertSucceeds(as(ROLE_UIDS.owner).collection(path).get());
+    const other = `households/${hid}/private/${membershipIdOf(ROLE_UIDS.editor)}/proposals/${PROPOSAL}`;
+    await assertFails(as(ROLE_UIDS.owner).doc(other).get());
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer, ROLE_UIDS.left, ROLE_UIDS.removed, ROLE_UIDS.outsider]) {
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).get());
+      await assertFails(as(uid).collection(path).get());
+    }
+  });
+
+  it('no client creates or deletes one', async () => {
+    const { path } = await freshZone();
+    const data = { id: 'prop-new', action: 'create', status: 'pending', payload: {} };
+    for (const uid of [ROLE_UIDS.owner, ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(as(uid).doc(`${path}/prop-new`).set(data));
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).delete());
+    }
+  });
+
+  it('the holder resolves a pending one as confirmed or dismissed, with the server time', async () => {
+    for (const status of ['confirmed', 'dismissed']) {
+      const { path } = await freshZone();
+      await assertSucceeds(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve(status)));
+    }
+  });
+
+  it('refuses any other change', async () => {
+    const { path } = await freshZone();
+    const doc = as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`);
+    await assertFails(doc.update(resolve('expired')));
+    await assertFails(doc.update(resolve('pending')));
+    await assertFails(doc.update({ status: 'confirmed' }));
+    await assertFails(doc.update({ status: 'confirmed', resolved_at: Timestamp.fromMillis(5) }));
+    await assertFails(doc.update({ ...resolve('confirmed'), payload: { kind: 'expense', amount: 1 } }));
+    await assertFails(doc.update({ ...resolve('confirmed'), expires_at: Timestamp.fromMillis(9) }));
+    await assertFails(doc.update({ payload: { kind: 'expense', amount: 1 } }));
+  });
+
+  it('a resolved or expired one stays as it is', async () => {
+    for (const status of ['confirmed', 'dismissed', 'expired']) {
+      const { path } = await freshZone(status);
+      await assertFails(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve('dismissed')));
+    }
+  });
+
+  it('a pending one past its expiry can no longer be resolved, before the job marks it expired', async () => {
+    const { path } = await freshZone('pending', -60_000);
+    for (const status of ['confirmed', 'dismissed']) {
+      await assertFails(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve(status)));
+    }
+  });
+
+  it('another member cannot resolve it', async () => {
+    const { path } = await freshZone();
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer, ROLE_UIDS.outsider]) {
+      await assertFails(as(uid).doc(`${path}/${PROPOSAL}`).update(resolve('dismissed')));
+    }
   });
 });
 

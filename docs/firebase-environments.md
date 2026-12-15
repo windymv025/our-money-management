@@ -111,6 +111,11 @@ flutter run -d chrome --dart-define=FLAVOR=dev --dart-define=USE_EMULATOR=true
 npm ci --prefix functions && npm --prefix functions run build
 npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test --flavor dev"
 
+# The Functions Emulator has no Secret Manager: createMcpToken and the OAuth
+# Commands (Epic 14) need a local value in functions/.secret.local (not
+# committed), before the Emulator starts:
+echo "MCP_TOKEN_PEPPER=local-only-$(openssl rand -hex 24)" > functions/.secret.local
+
 # With --only, keep functions in the list, or S2 cannot save consent
 npx firebase-tools@15.37.0 emulators:exec --only auth,firestore,functions,storage --project demo-ourmoney "flutter test integration_test --flavor dev"
 ```
@@ -605,11 +610,14 @@ listener and timer. Screens and reports will read only this store.
 
 - **Channels:** delta listeners, `households/{hid}/accounts`,
   `/transactions`, `/account_groups`, `/categories`, `/history`,
-  `/templates`, `/recurring_rules`, `/budgets`, `/day_notes` and `/attachments` (shared book;
+  `/templates`, `/recurring_rules`, `/budgets`, `/day_notes`, `/events`,
+  `/event_guests` and `/attachments` (shared book;
   groups since
   Story 3.4, categories since Story 3.6, the edit history since Story 3.12,
   transaction templates since Story 3.14, recurring rules since Story 8.1,
-  budgets since Story 10.1, day notes since Story 11.3, receipt photos since Story 11.4),
+  budgets since Story 10.1, day notes since Story 11.3, receipt photos since Story 11.4,
+  events and their guests since Story 15.1; an income or expense may carry an `event_id` in
+  both zones),
   and `households/{hid}/private/{membershipId}/` `accounts`,
   `transactions`, `transfer_sides`, `history`, `templates`,
   `recurring_rules` and `attachments` (the signed-in member's private zone). No `limit`. An edit history entry's
@@ -1601,6 +1609,11 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
     call (`command_succeeded` plus `command_failed`). The alert fires when
     there are 5 failures or more **and** more than 5% of calls fail within
     10 minutes, and emails the address Vuong chooses.
+  - Secret `MCP_TOKEN_PEPPER` (Story 14.1, AD-26) on each project, before
+    `createMcpToken` is deployed there: a random value of at least 32 bytes
+    (`firebase functions:secrets:set MCP_TOKEN_PEPPER --project <project>`).
+    Never reuse a value between `dev` and `prod`, and never change it while
+    tokens exist: every token would stop working.
   - Secret Manager (`defineSecret`) and a least-privilege runtime service
     account per Command, added with the first Command that needs them.
   - Optional spend cap on the budgets (Cloud Billing "Budgets & caps"), which

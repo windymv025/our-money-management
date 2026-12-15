@@ -29,12 +29,16 @@ class QuickTileSection extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
-    return SettingsRow(
-      key: const ValueKey('settings-quick-tile'),
-      label: l10n.quickTileRowLabel,
-      helper: l10n.quickTileRowHelper,
-      icon: Symbols.dashboard_customize_rounded,
-      onTap: () => unawaited(_add(context, surface)),
+    return SettingsGroup(
+      rows: [
+        SettingsRow(
+          key: const ValueKey('settings-quick-tile'),
+          label: l10n.quickTileRowLabel,
+          helper: l10n.quickTileRowHelper,
+          icon: Symbols.dashboard_customize_rounded,
+          onTap: () => unawaited(_add(context, surface)),
+        ),
+      ],
     );
   }
 

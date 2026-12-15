@@ -201,4 +201,41 @@ void main() {
       expect(result?.written, 0);
     });
   });
+
+  test('counts the guests of an event as rows and writes their updates '
+      'after their restores (Story 15.6)', () async {
+    final writer = _Writer();
+    final guest = eventGuest('g1');
+    final plan = ImportPlan(
+      operations: [
+        LedgerOperation(EventGuestChange.update(before: guest, after: guest)),
+        LedgerOperation(AccountChange.create(account('new-a'))),
+        LedgerOperation(EventGuestChange.restore(guest)),
+        LedgerOperation(EventGuestChange.create(eventGuest('g2'))),
+        LedgerOperation(
+          TransactionChange.create(
+            expense('tx', amount: vnd(1), account: owned('a')),
+          ),
+        ),
+      ],
+      rowCount: 3,
+      duplicateCount: 0,
+      errors: const [],
+      newAccounts: const [],
+      newCategories: const [],
+    );
+    final progress = <int>[];
+
+    final result = await ImportRunner(
+      writer,
+      isOnline: () => true,
+    ).run(plan, onProgress: (written, _) => progress.add(written));
+
+    expect(result.status, ImportRunStatus.completed);
+    expect(result.written, 3);
+    expect([for (final call in writer.calls) call.length], [1, 3, 1]);
+    expect(writer.calls.first.single.primary, isA<AccountChange>());
+    expect(writer.calls.last.single.primary.op, WriteOp.update);
+    expect(progress, [0, 3, 3]);
+  });
 }

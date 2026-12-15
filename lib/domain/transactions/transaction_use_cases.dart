@@ -46,8 +46,18 @@ final class TransactionDraft {
     this.rates = const {},
     this.fxToMain,
     this.origin = TransactionOrigin.normal,
+    this.proposalId,
     this.attachments = AttachmentEdit.none,
+    this.eventId,
   });
+
+  /// The Đám tiệc this income or expense belongs to (Story 15.3), or `null`.
+  /// An edit takes it as given, so `null` takes the link off.
+  final String? eventId;
+
+  /// The AI proposal this transaction is made from (Story 14.4); set exactly
+  /// with `origin` [TransactionOrigin.ai].
+  final String? proposalId;
 
   /// The receipt photos this save attaches and removes (Story 11.4).
   final AttachmentEdit attachments;
@@ -266,6 +276,8 @@ final class RecordTransaction {
         tags: tags,
         fxToMain: fxToMain,
         origin: draft.origin,
+        proposalId: draft.proposalId,
+        eventId: draft.eventId,
       ),
       _ => Transaction.expense(
         id: id,
@@ -282,6 +294,8 @@ final class RecordTransaction {
         tags: tags,
         fxToMain: fxToMain,
         origin: draft.origin,
+        proposalId: draft.proposalId,
+        eventId: draft.eventId,
       ),
     };
     if (validateTransaction(transaction).isErr) {
@@ -384,6 +398,7 @@ final class UpdateTransaction {
     required LedgerSnapshot snapshot,
     required Transaction before,
     required TransactionDraft draft,
+    String? via,
   }) async {
     final (AccountRef? keptAccount, String? keptCategory) = switch (before) {
       Income(:final account, :final categoryId) ||
@@ -455,6 +470,7 @@ final class UpdateTransaction {
         categoryId: draft.categoryId,
         note: note,
         tags: tags,
+        eventId: draft.eventId,
       ),
       Expense() => before.copyWith(
         amount: draft.amount,
@@ -465,6 +481,7 @@ final class UpdateTransaction {
         categoryId: draft.categoryId,
         note: note,
         tags: tags,
+        eventId: draft.eventId,
       ),
       Transfer() => before,
     };
@@ -477,7 +494,7 @@ final class UpdateTransaction {
             after: after,
             overTombstone: snapshot.movedTransactionIds.contains(after.id),
           )
-        : TransactionChange.update(before: before, after: after);
+        : TransactionChange.update(before: before, after: after, via: via);
     final result = await _writer.write([
       LedgerOperation(
         change,
@@ -530,12 +547,13 @@ final class DeleteTransaction {
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required Transaction transaction,
+    String? via,
   }) async {
     if (transaction is Transfer || transaction.deletedAt != null) {
       return const Err(InvalidDataFailure());
     }
     final result = await _writer.write([
-      LedgerOperation(TransactionChange.delete(transaction)),
+      LedgerOperation(TransactionChange.delete(transaction, via: via)),
     ]);
     return switch (result) {
       Err(:final error) => Err(error),

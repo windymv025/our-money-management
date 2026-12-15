@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -350,4 +352,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('S17 compact light golden (Story 19.5)', (tester) async {
+    await _pump(tester, size: compactSize);
+    await _openTrend(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/reports_trend_compact.png',
+      ),
+    );
+  }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
 }

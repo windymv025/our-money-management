@@ -6,6 +6,7 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/events/event_totals.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -1041,6 +1042,125 @@ void main() {
       await pumpEventQueue();
       expect(store.current.loaded, isFalse);
       expect(LedgerChannel.sharedDayNotes.isPrivate, isFalse);
+    });
+  });
+
+  group('events and guests (Story 15.1)', () {
+    final saved = event('E', budget: vnd(1000000));
+    final guest = eventGuest('G', gift: vnd(500000));
+
+    test('an event overlay shows at once, goes with its synced version, and '
+        'a guest overlay does the same', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [EventChange.create(saved)]),
+        _batch('w2', _t2, [EventGuestChange.create(guest)]),
+      ]);
+      expect(store.current.snapshot.event('E'), saved);
+      expect(store.current.snapshot.eventGuests.single, guest);
+      source.emit(
+        LedgerSourceState(
+          events: {'E': saved},
+          eventStamps: {'E': EntryStamp('w1', _t2)},
+          eventGuests: {'G': guest},
+          eventGuestStamps: {'G': EntryStamp('w2', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.event('E'), saved);
+      expect(store.current.snapshot.eventGuests.single, guest);
+    });
+
+    test('an update shows over the synced event; a refused delete drops its '
+        'overlay', () async {
+      source.emit(
+        LedgerSourceState(
+          events: {'E': saved},
+          eventStamps: {'E': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      final edited = saved.copyWith(name: 'Đổi tên');
+      store.applyBatches([
+        _batch('w1', _t2, [EventChange.update(before: saved, after: edited)]),
+      ]);
+      expect(store.current.snapshot.event('E'), edited);
+      final refused = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w2', _t2.add(const Duration(seconds: 1)), [
+          EventChange.delete(edited.copyWith(deletedAt: _t2)),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.event('E')!.deletedAt, _t2);
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.event('E'), saved);
+    });
+
+    test('deleting an event hides its guests from the totals but keeps the '
+        'guests and the transactions as they are; a restore brings them '
+        'back', () async {
+      final spent = expense('t1', amount: vnd(4000), eventId: 'E');
+      source.emit(
+        LedgerSourceState(
+          accounts: {'A': account('A')},
+          transactions: {'t1': spent},
+          events: {'E': saved},
+          eventStamps: {'E': EntryStamp('w0', _t1)},
+          eventGuests: {'G': guest},
+          eventGuestStamps: {'G': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      EventTotals totals() => eventTotals(
+        store.current.snapshot.event('E')!,
+        store.current.snapshot,
+        mainCurrency: 'VND',
+      );
+      expect(totals().guestGiftTotal, vnd(500000));
+
+      store.applyBatches([
+        _batch('w1', _t2, [EventChange.delete(saved.copyWith(deletedAt: _t2))]),
+      ]);
+      // One document changed: the guest and the transaction are untouched.
+      expect(store.current.snapshot.eventGuests.single, guest);
+      expect(store.current.snapshot.transaction('t1'), spent);
+      expect(totals().guestGiftTotal, vnd(0));
+      expect(totals().spent, vnd(4000));
+
+      store.applyBatches([
+        _batch('w2', _t2.add(const Duration(seconds: 1)), [
+          EventChange.restore(saved),
+        ]),
+      ]);
+      expect(totals().guestGiftTotal, vnd(500000));
+    });
+
+    test('loaded waits for the events and guests channels too; they are '
+        'shared', () async {
+      for (final missing in [
+        LedgerChannel.sharedEvents,
+        LedgerChannel.sharedEventGuests,
+      ]) {
+        source.emit(
+          LedgerSourceState(
+            loadedChannels: {
+              for (final channel in LedgerChannel.values)
+                if (channel != missing) channel,
+            },
+          ),
+        );
+        await pumpEventQueue();
+        expect(store.current.loaded, isFalse);
+        expect(missing.isPrivate, isFalse);
+      }
+    });
+
+    test('a transaction overlay keeps its event ID', () {
+      final linked = expense('t1', amount: vnd(100), eventId: 'E');
+      store.applyBatches([
+        _batch('w1', _t2, [TransactionChange.create(linked)]),
+      ]);
+      expect(store.current.snapshot.transaction('t1'), linked);
     });
   });
 

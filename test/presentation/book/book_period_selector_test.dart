@@ -7,8 +7,10 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
@@ -94,34 +96,44 @@ void main() {
     expect(bookRow('tx-chi'), findsOneWidget);
   });
 
-  testWidgets('the selected view: a primary background and bold text, read '
-      '"selected"; the strip scrolls sideways', (tester) async {
+  testWidgets('the view switcher is a segmented control: the selected view '
+      'is bold and read "selected", i of n', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
 
     final day = find.byKey(const ValueKey('book-view-day'));
     final calendar = find.byKey(const ValueKey('book-view-calendar'));
+    final count = BookViewMode.values.length;
     expect(
       tester.getSemantics(day),
-      isSemantics(label: vi.bookViewDay, isButton: true, isSelected: true),
+      isSemantics(
+        label: vi.segmentedControlSelectedSpoken(vi.bookViewDay, 1, count),
+        isButton: true,
+        isSelected: true,
+      ),
     );
     expect(
       tester.getSemantics(calendar),
-      isSemantics(label: vi.bookViewCalendar, isButton: true),
+      isSemantics(
+        label: vi.segmentedControlItemSpoken(vi.bookViewCalendar, 2, count),
+        isButton: true,
+      ),
     );
     Text textOf(Finder segment) => tester.widget<Text>(
       find.descendant(of: segment, matching: find.byType(Text)),
     );
-    expect(textOf(day).style!.fontWeight, FontWeight.w800);
-    expect(textOf(calendar).style!.fontWeight, FontWeight.w500);
+    expect(
+      textOf(day).style!.fontWeight,
+      SegmentedControlTokens.selectedWeight,
+    );
+    expect(
+      textOf(calendar).style!.fontWeight,
+      SegmentedControlTokens.unselectedWeight,
+    );
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('book-view-switcher')),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is SingleChildScrollView &&
-              widget.scrollDirection == Axis.horizontal,
-        ),
+        matching: find.byType(SegmentedControl<BookViewMode>),
       ),
       findsOneWidget,
     );

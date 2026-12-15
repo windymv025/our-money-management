@@ -2,6 +2,7 @@
 // restorable for 30 days. Worked out from the ledger, never stored.
 
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/events/event.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_fee.dart';
@@ -20,6 +21,27 @@ const Duration restoreWindow = Duration(days: 30);
 bool canRestore(Transaction tx, DateTime now) {
   final deletedAt = tx.deletedAt;
   return deletedAt != null && now.isBefore(deletedAt.add(restoreWindow));
+}
+
+/// Whether [event] is deleted and may still be restored at [now]: within
+/// [restoreWindow] of `deletedAt` (Story 15.2).
+bool canRestoreEvent(Event event, DateTime now) {
+  final deletedAt = event.deletedAt;
+  return deletedAt != null && now.isBefore(deletedAt.add(restoreWindow));
+}
+
+/// The days left to restore [event] at [now], rounded up as
+/// [restoreDaysLeft]: 30 right after the delete, 0 once the window is over
+/// (or when [event] is not deleted).
+int eventRestoreDaysLeft(Event event, DateTime now) {
+  final deletedAt = event.deletedAt;
+  if (deletedAt == null) return 0;
+  final left = deletedAt.add(restoreWindow).difference(now);
+  if (left <= Duration.zero) return 0;
+  final days =
+      (left.inMicroseconds + Duration.microsecondsPerDay - 1) ~/
+      Duration.microsecondsPerDay;
+  return days > restoreWindow.inDays ? restoreWindow.inDays : days;
 }
 
 /// The days left to restore [tx] at [now], rounded up: 30 right after the

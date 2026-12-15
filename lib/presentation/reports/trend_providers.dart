@@ -158,6 +158,9 @@ TrendView? trendView(Ref ref) {
   final exclude = ref.watch(
     reportsSelectionProvider.select((choice) => choice.excludeAdjustments),
   );
+  final scope = ref.watch(
+    reportsSelectionProvider.select((choice) => choice.eventScope),
+  );
   final categoryId = ref.watch(reportsTrendCategoryProvider);
   final snapshot = ref.watch(bookSnapshotProvider);
   final points = periodTrend(
@@ -166,6 +169,7 @@ TrendView? trendView(Ref ref) {
     startDay: household.startDay,
     mainCurrency: household.currency,
     excludeAdjustments: exclude,
+    eventScope: scope,
     categoryId: categoryId,
   );
   CategoryKind? kind;

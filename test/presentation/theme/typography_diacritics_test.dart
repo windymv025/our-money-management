@@ -175,8 +175,10 @@ void main() {
     });
   }
 
-  test('currency tokens use tabular figures', () {
+  test('display and currency tokens use tabular figures', () {
     for (final style in [
+      AppTypography.displayLg,
+      AppTypography.displayLgMobile,
       AppTypography.currencyDisplay,
       AppTypography.currencyBody,
     ]) {

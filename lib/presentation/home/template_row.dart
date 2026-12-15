@@ -11,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/templates/template_labels.dart';
@@ -141,7 +142,7 @@ class _HomeTemplatesState extends ConsumerState<HomeTemplates> {
     } else if (templates.isEmpty) {
       content = Align(
         alignment: AlignmentDirectional.centerStart,
-        child: OutlinedButton.icon(
+        child: TonalButton.icon(
           key: const ValueKey('home-templates-create'),
           onPressed: () => unawaited(context.push<void>(AppRoutes.newTemplate)),
           icon: const Icon(Symbols.add_rounded),

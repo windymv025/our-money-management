@@ -9,6 +9,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/events/event_link.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
@@ -25,6 +26,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -53,6 +55,7 @@ String bookFilterFieldLabel(AppLocalizations l10n, BookFilterField field) =>
       BookFilterField.categories => l10n.bookFilterFieldCategories,
       BookFilterField.creators => l10n.bookFilterFieldCreators,
       BookFilterField.tags => l10n.bookFilterFieldTags,
+      BookFilterField.events => l10n.bookFilterFieldEvents,
       BookFilterField.kinds => l10n.bookFilterFieldKinds,
       BookFilterField.days => l10n.bookFilterFieldDays,
     };
@@ -134,9 +137,9 @@ final class BookFilterOption extends BookFilterItem {
 }
 
 /// The rows of the filter sheet and popover (DESIGN `book-toolbar`), in the
-/// order of FR-25: Loại · Danh mục · Tài khoản tiền · Quỹ · Người tạo · Tag,
-/// then "Khoảng thời gian". "Quỹ" and "Tài khoản tiền" are two views of the
-/// one account condition ([BookFilterField.accounts]).
+/// order of FR-25: Loại · Danh mục · Tài khoản tiền · Quỹ · Người tạo · Tag ·
+/// Đám tiệc, then "Khoảng thời gian". "Quỹ" and "Tài khoản tiền" are two
+/// views of the one account condition ([BookFilterField.accounts]).
 enum BookFilterRow {
   /// "Loại".
   kinds(BookFilterField.kinds),
@@ -156,6 +159,9 @@ enum BookFilterRow {
 
   /// "Tag".
   tags(BookFilterField.tags),
+
+  /// "Đám tiệc" (Story 15.3), after "Tag".
+  events(BookFilterField.events),
 
   /// "Khoảng thời gian" (Story 4.5), kept as the last row.
   days(BookFilterField.days);
@@ -396,6 +402,11 @@ String bookFilterValue(
         filter.tags.toList()
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
       );
+    case BookFilterField.events:
+      if (!filter.isSet(field)) return l10n.bookFilterAll;
+      final names = [for (final id in filter.eventIds) _eventName(labels, id)]
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return many(names);
     case BookFilterField.kinds:
       if (!filter.isSet(field)) return l10n.bookFilterAll;
       return [
@@ -411,6 +422,16 @@ String bookFilterValue(
       if (days == null) return _wholeRange(l10n, view);
       return bookFilterDaysText(l10n, labels.language, days);
   }
+}
+
+/// The name of event [id] as the filter shows it, "… (đã xoá)" when it is
+/// deleted; an event the snapshot does not have reads as its ID is unknown.
+String _eventName(BookLabels labels, String id) {
+  final event = labels.snapshot.event(id);
+  if (event == null) return labels.l10n.bookFilterFieldEvents;
+  return event.deletedAt == null
+      ? event.name
+      : labels.l10n.recordEventDeletedName(event.name);
 }
 
 String _memberName(BookLabels labels, String uid) =>
@@ -594,6 +615,26 @@ class BookFilterPicker {
         );
         if (chosen == null) return;
         notifier.setTags(chosen.whereType<String>().toSet());
+      case BookFilterField.events:
+        final today = view.today;
+        final shown = pickableEventsForFilter(snapshot, today, filter.eventIds);
+        final chosen = await _pick(
+          field,
+          [
+            for (final event in shown)
+              BookFilterOption(
+                value: event.id,
+                label: event.deletedAt == null
+                    ? event.name
+                    : l10n.recordEventDeletedName(event.name),
+                keyName: 'event-${event.id}',
+              ),
+          ],
+          filter.eventIds,
+          empty: l10n.bookFilterNoEvents,
+        );
+        if (chosen == null) return;
+        notifier.setEventIds(chosen.whereType<String>().toSet());
       case BookFilterField.kinds:
         final chosen = await _pick(field, [
           for (final kind in TransactionKind.values)
@@ -714,10 +755,10 @@ class BookFilterPicker {
 
 /// The `filter-chip`s of the book for [view], one for each condition that
 /// is on (no chip for a field that keeps everything), in the order of
-/// [BookFilterField]: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại ·
-/// Khoảng thời gian. A chip shows a `check`, what it keeps ("Tài khoản tiền:
-/// Techcombank +2") and its own ✕ ("Xoá bộ lọc Danh mục"). A tap opens the
-/// chip's sheet; Escape or closing it changes nothing and gives the focus
+/// [BookFilterField]: Tài khoản tiền · Danh mục · Người tạo · Tag · Đám tiệc ·
+/// Loại · Khoảng thời gian. A chip shows a `check`, what it keeps ("Tài khoản
+/// tiền: Techcombank +2") and its own ✕ ("Xoá bộ lọc Danh mục"). A tap opens
+/// the chip's sheet; Escape or closing it changes nothing and gives the focus
 /// back to the chip. The chips scroll sideways on compact and medium
 /// windows and wrap on expanded ones. With no condition on, nothing shows.
 class BookFilterChips extends ConsumerStatefulWidget {
@@ -1079,7 +1120,7 @@ class BookNoMatch extends ConsumerWidget {
       icon: Symbols.search_off_rounded,
       title: l10n.bookNoMatchTitle,
       body: l10n.bookNoMatchBody,
-      action: OutlinedButton(
+      action: TonalButton(
         key: const ValueKey('book-filter-clear-all'),
         onPressed: () => ref.read(bookFilterProvider.notifier).clearAll(),
         child: Text(l10n.bookFilterClearAll),

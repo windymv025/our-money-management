@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
 
 import '../../support/book_harness.dart';
@@ -172,7 +173,7 @@ void main() {
     );
     expect(find.text(vi.writeAccessLost), findsOneWidget);
     expect(tester.widget<FilledButton>(_save).onPressed, isNull);
-    expect(tester.widget<OutlinedButton>(_delete).onPressed, isNull);
+    expect(tester.widget<DangerTonalButton>(_delete).onPressed, isNull);
   });
 
   testWidgets('in English the title and the colours read in English', (

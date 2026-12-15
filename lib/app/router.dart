@@ -21,6 +21,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/public_delete_account_screen.dart';
@@ -35,6 +36,12 @@ import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/day_notes/day_note_form_screen.dart';
+import 'package:our_money/presentation/events/deleted_events_screen.dart';
+import 'package:our_money/presentation/events/event_detail_screen.dart';
+import 'package:our_money/presentation/events/event_form_screen.dart';
+import 'package:our_money/presentation/events/event_import_screen.dart';
+import 'package:our_money/presentation/events/events_screen.dart';
+import 'package:our_money/presentation/gold/gold_type_editor_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -44,11 +51,21 @@ import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meals_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
+import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
+import 'package:our_money/presentation/proposals/proposals_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/ai_connections_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -103,6 +120,19 @@ abstract final class AppRoutes {
   /// The location of S4 for the invite [code]: `/join/<code>`.
   static String joinWith(String code) => '$join/${Uri.encodeComponent(code)}';
 
+  /// S43: the page that asks to allow an AI app (OAuth), opened from
+  /// claude.ai with `?request=<id>`.
+  static const String mcpAuthorize = '/connect-ai';
+
+  /// Query parameter of [mcpAuthorize] holding the OAuth request ID.
+  static const String mcpRequestParameter = 'request';
+
+  /// The location of S43 for the OAuth request [requestId].
+  static String mcpAuthorizeWith(String requestId) => Uri(
+    path: mcpAuthorize,
+    queryParameters: {mcpRequestParameter: requestId},
+  ).toString();
+
   /// S8, the public account deletion page (Story 5.5): a root route,
   /// outside the shell, open whatever the sign-in, consent and household
   /// states, so a user without the app can delete their account on the web.
@@ -128,6 +158,20 @@ abstract final class AppRoutes {
 
   /// Path segment of [colorTheme] under S34.
   static const String colorThemeSegment = 'color-theme';
+
+  /// The AI connections screen (S41, Story 14.1), a child of S34.
+  static final String aiConnections =
+      '${AppDestination.settings.path}/$aiConnectionsSegment';
+
+  /// Path segment of [aiConnections] under S34.
+  static const String aiConnectionsSegment = 'ai-connections';
+
+  /// S42, "Đề xuất từ AI" (Story 14.4), under S34.
+  static final String proposals =
+      '${AppDestination.settings.path}/$proposalsSegment';
+
+  /// Path segment of [proposals] under S34.
+  static const String proposalsSegment = 'proposals';
 
   /// The import screen (S35, Story 9.1), a child of S34.
   static final String importFile =
@@ -184,6 +228,30 @@ abstract final class AppRoutes {
   /// The location of S25 for account [id]: `/money-account/edit/<id>`.
   static String editMoneyAccount(String id) =>
       '/money-account/edit/${Uri.encodeComponent(id)}';
+
+  /// S54, the gold type editor (Story 16.2), for a new gold type: a root
+  /// route, outside the shell. With the query `private=1` it is the private
+  /// variant. It pops with the code of the saved gold type.
+  static const String newGoldType = '/gold-type/new';
+
+  /// The query parameter of [newGoldType] for a private gold type.
+  static const String goldTypePrivateParameter = 'private';
+
+  /// Path parameter of the gold type code under [editGoldTypePath].
+  static const String goldTypeCodeParameter = 'goldTypeCode';
+
+  /// The route of S54 for an existing gold type.
+  static const String editGoldTypePath =
+      '/gold-type/edit/:$goldTypeCodeParameter';
+
+  /// The location of S54 for a new gold type; [private] for the variant of
+  /// the signed-in member.
+  static String newGoldTypeLocation({bool private = false}) =>
+      private ? '$newGoldType?$goldTypePrivateParameter=1' : newGoldType;
+
+  /// The location of S54 for the gold type [code].
+  static String editGoldType(String code) =>
+      '/gold-type/edit/${Uri.encodeComponent(code)}';
 
   /// The route of the balance adjustment of a money account (Story 3.13):
   /// a root route, outside the shell, next to [editMoneyAccountPath].
@@ -310,6 +378,11 @@ abstract final class AppRoutes {
     String? accountId,
     String? copyOfId,
     bool keepDate = false,
+    String? eventId,
+    String? eventCategoryId,
+    String? eventNote,
+    int? eventAmountMinor,
+    String? eventAccountId,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -320,12 +393,38 @@ abstract final class AppRoutes {
       transactionAccountParameter: ?accountId,
       transactionCopyParameter: ?copyOfId,
       if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
+      transactionEventParameter: ?eventId,
+      if (eventId != null) ...{
+        transactionEventCategoryParameter: ?eventCategoryId,
+        transactionEventNoteParameter: ?eventNote,
+        if (eventAmountMinor != null)
+          transactionEventAmountParameter: '$eventAmountMinor',
+        transactionEventAccountParameter: ?eventAccountId,
+      },
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the event a new transaction starts linked to (Story
+  /// 15.3, opened from S49).
+  static const String transactionEventParameter = 'event';
+
+  /// Query parameter of the category of the planned cost S49 "Ghi vào sổ"
+  /// opens S11 with.
+  static const String transactionEventCategoryParameter = 'eventCategory';
+
+  /// Query parameter of the note (the planned cost's name) S11 starts with.
+  static const String transactionEventNoteParameter = 'eventNote';
+
+  /// Query parameter of the amount in minor units S11 starts with.
+  static const String transactionEventAmountParameter = 'eventAmount';
+
+  /// Query parameter of the account S11 starts with when it opens from the
+  /// gold difference of S49 (Story 16.5).
+  static const String transactionEventAccountParameter = 'eventAccount';
 
   /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
   static const String transactionCopyParameter = 'copy';
@@ -444,6 +543,109 @@ abstract final class AppRoutes {
 
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
+
+  /// The events (S48, Story 15.2), under the household.
+  static final String events = AppDestination.events.path;
+
+  /// Path parameter of the event ID of S49 under [events].
+  static const String eventIdParameter = 'eventId';
+
+  /// Query parameter of the guest name S49 opens its Khách mời tab filtered
+  /// by (Story 15.4, the guest lookup of S48).
+  static const String eventGuestParameter = 'guest';
+
+  /// The location of S49 (the event detail) for event [id]:
+  /// `/household/events/<id>`, with the Khách mời tab filtered by
+  /// [guestQuery] when given.
+  static String eventDetail(String id, {String? guestQuery}) {
+    final path = '$events/${Uri.encodeComponent(id)}';
+    return guestQuery == null || guestQuery.isEmpty
+        ? path
+        : '$path?$eventGuestParameter=${Uri.encodeQueryComponent(guestQuery)}';
+  }
+
+  /// The route of the event form (S50) for a new event: a root route,
+  /// outside the shell.
+  static const String newEvent = '/events/new';
+
+  /// The route of the deleted events: a root route, outside the shell.
+  static const String deletedEvents = '/events/deleted';
+
+  /// The route of the event form (S50) for an existing event.
+  static const String editEventPath = '/events/edit/:$eventIdParameter';
+
+  /// The location of the event form for event [id]: `/events/edit/<id>`.
+  static String editEvent(String id) =>
+      '/events/edit/${Uri.encodeComponent(id)}';
+
+  /// The route of the Excel import of an event (Story 15.6): a root route,
+  /// outside the shell.
+  static const String eventImportPath = '/events/import/:$eventIdParameter';
+
+  /// The location of the Excel import of event [id]: `/events/import/<id>`.
+  static String eventImport(String id) =>
+      '/events/import/${Uri.encodeComponent(id)}';
+
+  /// Ăn uống (S70, Story 21.3), under the household: the Hôm nay tab.
+  static final String meals = AppDestination.meals.path;
+
+  /// The segment below [meals] of the Đi chợ tab.
+  static const String mealsShoppingSegment = 'shopping';
+
+  /// The segment below [meals] of the Cá nhân tab.
+  static const String mealsMeSegment = 'me';
+
+  /// The segment below [meals] of "Cài đặt Ăn uống" (S70).
+  static const String mealsSettingsSegment = 'settings';
+
+  /// The segment below [meals] of "Thực phẩm" (Story 21.5).
+  static const String mealsFoodsSegment = 'foods';
+
+  /// The segment below [meals] of "Thêm Thực phẩm" (Story 21.5).
+  static const String mealsNewFoodSegment = 'foods/new';
+
+  /// The segment below [meals] before the ID of a food (Story 21.5).
+  static const String mealsFoodSegment = 'foods';
+
+  /// The path parameter that holds the ID of a food.
+  static const String mealsFoodIdParameter = 'foodId';
+
+  /// The segment below [meals] of "Nhập từ Excel" (Story 21.6).
+  static const String mealsImportSegment = 'import';
+
+  /// The segment below [meals] of "Thêm người" (Story 21.4).
+  static const String mealsNewPersonSegment = 'people/new';
+
+  /// The segment below [meals] before the ID of a profile (S66, Story 21.4).
+  static const String mealsPersonSegment = 'people';
+
+  /// The path parameter that holds the ID of a profile.
+  static const String mealsProfileIdParameter = 'profileId';
+
+  /// The Đi chợ tab.
+  static final String mealsShopping = '$meals/$mealsShoppingSegment';
+
+  /// The Cá nhân tab.
+  static final String mealsMe = '$meals/$mealsMeSegment';
+
+  /// "Cài đặt Ăn uống" (S70).
+  static final String mealsSettings = '$meals/$mealsSettingsSegment';
+
+  /// "Thực phẩm".
+  static final String mealsFoods = '$meals/$mealsFoodsSegment';
+
+  /// "Thêm Thực phẩm".
+  static final String mealsNewFood = '$meals/$mealsNewFoodSegment';
+
+  /// "Nhập từ Excel".
+  static final String mealsImport = '$meals/$mealsImportSegment';
+
+  /// "Thêm người".
+  static final String mealsNewPerson = '$meals/$mealsNewPersonSegment';
+
+  /// The consent screen "Dữ liệu sức khoẻ của gia đình" (UX-DR525): a root
+  /// route, outside the shell.
+  static const String mealsConsent = '/meals/consent';
 
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
   /// and the edits it did not keep. A root route, outside the shell: Home
@@ -577,6 +779,19 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newGoldType,
+    builder: (_, state) => GoldTypeEditorScreen(
+      private:
+          state.uri.queryParameters[AppRoutes.goldTypePrivateParameter] == '1',
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editGoldTypePath,
+    builder: (_, state) => GoldTypeEditorScreen(
+      code: state.pathParameters[AppRoutes.goldTypeCodeParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.balanceAdjustmentPath,
     builder: (_, state) => BalanceAdjustmentScreen(
       accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
@@ -626,6 +841,27 @@ List<RouteBase> appRoutes() => [
       ruleId: state.pathParameters[AppRoutes.recurringIdParameter],
     ),
   ),
+  GoRoute(path: AppRoutes.newEvent, builder: (_, _) => const EventFormScreen()),
+  GoRoute(
+    path: AppRoutes.mealsConsent,
+    builder: (_, _) => const NutritionConsentScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.deletedEvents,
+    builder: (_, _) => const DeletedEventsScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.eventImportPath,
+    builder: (_, state) => EventImportScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter]!,
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editEventPath,
+    builder: (_, state) => EventFormScreen(
+      eventId: state.pathParameters[AppRoutes.eventIdParameter],
+    ),
+  ),
   GoRoute(
     path: AppRoutes.newDayNotePath,
     builder: (_, state) => DayNoteFormScreen(
@@ -665,6 +901,8 @@ List<RouteBase> appRoutes() => [
       copyKeepDate:
           state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
           '1',
+      eventId: state.uri.queryParameters[AppRoutes.transactionEventParameter],
+      eventPrefill: _eventPrefillOf(state.uri.queryParameters),
     ),
   ),
   GoRoute(
@@ -685,6 +923,12 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.deleteAccountDone,
     builder: (_, _) => const PublicDeleteAccountScreen(doneLink: true),
+  ),
+  GoRoute(
+    path: AppRoutes.mcpAuthorize,
+    builder: (_, state) => McpAuthorizeScreen(
+      requestId: state.uri.queryParameters[AppRoutes.mcpRequestParameter],
+    ),
   ),
   GoRoute(
     path: AppRoutes.join,
@@ -758,6 +1002,14 @@ List<RouteBase> appRoutes() => [
                     destination: child,
                     body: templatesBody,
                   ),
+                  AppDestination.events => DestinationPage(
+                    destination: child,
+                    body: eventsBody,
+                    actions: const [EventsMoreMenu()],
+                  ),
+                  AppDestination.meals => const MealsScreen(
+                    tab: MealsTab.today,
+                  ),
                   AppDestination.recurring => DestinationPage(
                     destination: child,
                     body: recurringBody,
@@ -776,9 +1028,80 @@ List<RouteBase> appRoutes() => [
                     ),
                   if (child == AppDestination.settings)
                     GoRoute(
+                      path: AppRoutes.aiConnectionsSegment,
+                      builder: (_, _) => const AiConnectionsScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.proposalsSegment,
+                      builder: (_, _) => const ProposalsScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
                       path: AppRoutes.importFileSegment,
                       builder: (_, _) => const ImportScreen(),
                     ),
+                  if (child == AppDestination.events)
+                    GoRoute(
+                      path: ':${AppRoutes.eventIdParameter}',
+                      builder: (_, state) => EventDetailScreen(
+                        eventId:
+                            state.pathParameters[AppRoutes.eventIdParameter]!,
+                        guestQuery: state
+                            .uri
+                            .queryParameters[AppRoutes.eventGuestParameter],
+                      ),
+                    ),
+                  if (child == AppDestination.meals) ...[
+                    GoRoute(
+                      path: AppRoutes.mealsShoppingSegment,
+                      builder: (_, _) =>
+                          const MealsScreen(tab: MealsTab.shopping),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsMeSegment,
+                      builder: (_, _) => const MealsScreen(tab: MealsTab.me),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsSettingsSegment,
+                      builder: (_, _) => const NutritionSettingsScreen(),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsFoodsSegment,
+                      builder: (_, _) => const NutritionFoodsScreen(),
+                    ),
+                    // `foods/new` comes before `foods/:foodId`.
+                    GoRoute(
+                      path: AppRoutes.mealsNewFoodSegment,
+                      builder: (_, _) => const NutritionFoodFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsFoodSegment}/'
+                          ':${AppRoutes.mealsFoodIdParameter}',
+                      builder: (_, state) => NutritionFoodFormScreen(
+                        foodId: state
+                            .pathParameters[AppRoutes.mealsFoodIdParameter],
+                      ),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsImportSegment,
+                      builder: (_, _) => const NutritionImportScreen(),
+                    ),
+                    GoRoute(
+                      path: AppRoutes.mealsNewPersonSegment,
+                      builder: (_, _) => const NutritionProfileFormScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsPersonSegment}/'
+                          ':${AppRoutes.mealsProfileIdParameter}',
+                      builder: (_, state) => NutritionProfileFormScreen(
+                        profileId: state
+                            .pathParameters[AppRoutes.mealsProfileIdParameter],
+                      ),
+                    ),
+                  ],
                   if (child == AppDestination.householdMembers)
                     GoRoute(
                       path: ':${AppRoutes.memberUidParameter}',
@@ -907,6 +1230,10 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   fails), or the consent state failed: S2, whatever was asked for.
 /// - Signed in with consent, on S4 (`/join`, `/join/<code>`): stay,
 ///   whatever the households.
+/// - Signed in with consent, on S43 (`/connect-ai`): stay, whatever the
+///   households.
+/// - Signed in with consent elsewhere, with a [pendingMcpRequest] (an S43
+///   link opened before sign-in): S43 with that request.
 /// - Signed in with consent elsewhere, with a [pendingInviteCode] (an invite
 ///   link opened before sign-in): S4 with that code; the splash screen
 ///   whose `from` location is S4 opens it too.
@@ -935,6 +1262,7 @@ String? authRedirect({
   required AsyncValue<String?> household,
   required Uri location,
   String? pendingInviteCode,
+  String? pendingMcpRequest,
   bool signingOut = false,
   bool? canRecord = true,
 }) {
@@ -957,7 +1285,10 @@ String? authRedirect({
   }
   final state = consent.hasError ? null : consent.value;
   if (requireConsent(state).isErr) return onConsent ? null : AppRoutes.consent;
-  if (onJoin) return null;
+  if (onJoin || isMcpAuthorizePath(path)) return null;
+  if (pendingMcpRequest != null) {
+    return AppRoutes.mcpAuthorizeWith(pendingMcpRequest);
+  }
   if (pendingInviteCode != null) return AppRoutes.joinWith(pendingInviteCode);
   if (onSplash) {
     // S4 asked for before the states were known (a reload of `/join`).
@@ -1016,6 +1347,23 @@ bool isDeleteAccountPath(String path) =>
 /// Whether [path] is S4: `/join` or below it.
 bool isJoinPath(String path) =>
     path == AppRoutes.join || path.startsWith('${AppRoutes.join}/');
+
+/// Whether [path] is S43: `/connect-ai`.
+bool isMcpAuthorizePath(String path) => path == AppRoutes.mcpAuthorize;
+
+/// Longest OAuth request ID the router keeps from a link.
+const int mcpRequestIdMaxLength = 128;
+
+/// The OAuth request ID of an S43 link [location] (`/connect-ai?request=<id>`),
+/// or `null` for any other location, a missing ID or one that is too long.
+String? mcpRequestOf(Uri location) {
+  if (!isMcpAuthorizePath(location.path)) return null;
+  final id = location.queryParameters[AppRoutes.mcpRequestParameter];
+  if (id == null || id.isEmpty || id.length > mcpRequestIdMaxLength) {
+    return null;
+  }
+  return id;
+}
 
 /// Longest invite code segment the router keeps from a link.
 const int joinCodeMaxLength = 64;
@@ -1156,12 +1504,24 @@ GoRouter router(Ref ref) {
           }
         });
       }
+      final pendingMcp = ref.read(pendingMcpRequestProvider);
+      final mcpRequest = mcpRequestOf(location);
+      // Like the invite code: only a new location keeps it, so a request
+      // S43 already took does not come back on a refresh.
+      if (mcpRequest != null && arrived && mcpRequest != pendingMcp) {
+        scheduleMicrotask(() {
+          if (ref.mounted) {
+            ref.read(pendingMcpRequestProvider.notifier).set(mcpRequest);
+          }
+        });
+      }
       final target = authRedirect(
         auth: auth.value,
         consent: consent.value,
         household: household.value,
         location: location,
         pendingInviteCode: code ?? pending,
+        pendingMcpRequest: mcpRequest ?? pendingMcp,
         signingOut: signingOut.value,
         canRecord: canRecord.value,
       );
@@ -1193,6 +1553,27 @@ GoRouter router(Ref ref) {
 /// day, otherwise `null` (the form then opens as usual).
 CalendarDay? calendarDayOfQuery(String? value) =>
     value == null ? null : CalendarDay.tryParse(value);
+
+/// The planned-cost prefill of the query of S11 (Story 15.3), or `null` when
+/// the query carries no event or no prefill value.
+EventCostPrefill? _eventPrefillOf(Map<String, String> query) {
+  if (query[AppRoutes.transactionEventParameter] == null) return null;
+  final category = query[AppRoutes.transactionEventCategoryParameter];
+  final note = query[AppRoutes.transactionEventNoteParameter];
+  final amount = int.tryParse(
+    query[AppRoutes.transactionEventAmountParameter] ?? '',
+  );
+  final account = query[AppRoutes.transactionEventAccountParameter];
+  if (category == null && note == null && amount == null && account == null) {
+    return null;
+  }
+  return EventCostPrefill(
+    note: note ?? '',
+    categoryId: category,
+    amountMinor: amount,
+    accountId: account,
+  );
+}
 
 /// The transfer prefill of the query of S11 (Story 7.2), or `null` when it
 /// names no account and no amount.

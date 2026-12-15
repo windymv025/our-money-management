@@ -28,6 +28,9 @@ enum BookFilterField {
   /// "Tag".
   tags,
 
+  /// "Đám tiệc": the events the transactions are linked to (Story 15.3).
+  events,
+
   /// "Loại": income, expense, transfer.
   kinds,
 
@@ -51,6 +54,7 @@ final class BookFilter {
     Set<String> categoryIds = const {},
     Set<String> creators = const {},
     Set<String> tags = const {},
+    Set<String> eventIds = const {},
     Set<TransactionKind> kinds = const {},
     this.days,
   }) : accountIds = Set.unmodifiable(accountIds),
@@ -58,6 +62,7 @@ final class BookFilter {
        categoryIds = Set.unmodifiable(categoryIds),
        creators = Set.unmodifiable(creators),
        tags = Set.unmodifiable(tags),
+       eventIds = Set.unmodifiable(eventIds),
        kinds = Set.unmodifiable(kinds);
 
   /// The text typed in the search field, as typed (it is trimmed when
@@ -79,6 +84,9 @@ final class BookFilter {
   /// The tags chosen.
   final Set<String> tags;
 
+  /// The IDs of the events (Đám tiệc) chosen.
+  final Set<String> eventIds;
+
   /// The kinds chosen.
   final Set<TransactionKind> kinds;
 
@@ -95,6 +103,7 @@ final class BookFilter {
     BookFilterField.categories => categoryIds.isNotEmpty,
     BookFilterField.creators => creators.isNotEmpty,
     BookFilterField.tags => tags.isNotEmpty,
+    BookFilterField.events => eventIds.isNotEmpty,
     BookFilterField.kinds => kinds.isNotEmpty,
     BookFilterField.days => days != null,
   };
@@ -128,6 +137,7 @@ final class BookFilter {
     Set<String>? categoryIds,
     Set<String>? creators,
     Set<String>? tags,
+    Set<String>? eventIds,
     Set<TransactionKind>? kinds,
     DayRange? days,
   }) => BookFilter(
@@ -137,6 +147,7 @@ final class BookFilter {
     categoryIds: categoryIds ?? this.categoryIds,
     creators: creators ?? this.creators,
     tags: tags ?? this.tags,
+    eventIds: eventIds ?? this.eventIds,
     kinds: kinds ?? this.kinds,
     days: days ?? this.days,
   );
@@ -149,6 +160,7 @@ final class BookFilter {
     categoryIds: field == BookFilterField.categories ? const {} : categoryIds,
     creators: field == BookFilterField.creators ? const {} : creators,
     tags: field == BookFilterField.tags ? const {} : tags,
+    eventIds: field == BookFilterField.events ? const {} : eventIds,
     kinds: field == BookFilterField.kinds ? const {} : kinds,
     days: field == BookFilterField.days ? null : days,
   );
@@ -167,6 +179,8 @@ final class BookFilter {
   ///   [categoryIds]; a transfer never matches;
   /// - creators: `createdBy` is one of [creators];
   /// - tags: at least one tag is one of [tags];
+  /// - events: an income or expense whose `eventId` is one of [eventIds]; a
+  ///   transfer never matches;
   /// - kinds: the kind is one of [kinds] (a transfer fee is an expense).
   ///
   /// The query is folded once, here.
@@ -200,6 +214,14 @@ final class BookFilter {
       if (tags.isNotEmpty && !transaction.tags.any(tags.contains)) {
         return false;
       }
+      if (eventIds.isNotEmpty) {
+        final matches = switch (transaction) {
+          Income(:final eventId) || Expense(:final eventId) =>
+            eventId != null && eventIds.contains(eventId),
+          Transfer() => false,
+        };
+        if (!matches) return false;
+      }
       if (byAccount) {
         final matches = switch (transaction) {
           Income(:final account) ||
@@ -222,7 +244,8 @@ final class BookFilter {
   }
 
   /// Whether any condition besides the query is set: day notes never meet
-  /// accounts, categories, tags, creators, kinds or days, so they are hidden.
+  /// accounts, categories, tags, events, creators, kinds or days, so they
+  /// are hidden.
   bool get hidesDayNotes => BookFilterField.values.any(isSet);
 
   /// Whether a day note meets the filter (Story 11.3): never when a
@@ -247,6 +270,7 @@ final class BookFilter {
       _sameSet(other.categoryIds, categoryIds) &&
       _sameSet(other.creators, creators) &&
       _sameSet(other.tags, tags) &&
+      _sameSet(other.eventIds, eventIds) &&
       _sameSet(other.kinds, kinds) &&
       other.days == days;
 
@@ -258,6 +282,7 @@ final class BookFilter {
     Object.hashAllUnordered(categoryIds),
     Object.hashAllUnordered(creators),
     Object.hashAllUnordered(tags),
+    Object.hashAllUnordered(eventIds),
     Object.hashAllUnordered(kinds),
     days,
   );
@@ -268,6 +293,7 @@ final class BookFilter {
       'BookFilter(query: $hasQuery, accounts: ${accountIds.length}, '
       'types: ${accountTypes.length}, categories: ${categoryIds.length}, '
       'creators: ${creators.length}, tags: ${tags.length}, '
+      'events: ${eventIds.length}, '
       'kinds: ${kinds.length}, days: ${days != null})';
 }
 

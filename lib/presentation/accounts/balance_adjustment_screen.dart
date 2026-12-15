@@ -134,6 +134,7 @@ class _BalanceAdjustmentScreenState
     final useCases = ref.read(transactionUseCasesProvider);
     final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
     final household = ref.read(currentHouseholdProvider).value;
+    final account = snapshot?.account(widget.accountId);
     final messenger = ScaffoldMessenger.of(context);
     final Result<void, Failure> result;
     if (useCases == null || snapshot == null || household == null) {
@@ -149,6 +150,11 @@ class _BalanceAdjustmentScreenState
         today: CalendarDay.localDateOf(now),
         now: now,
         categoryName: l10n.balanceAdjustmentCategoryName,
+        mainCurrency: household.mainCurrency,
+        fxToMain: account != null && account.currency != household.mainCurrency
+            ? (ref.read(goldTypesByCodeProvider)[account.currency]?.fxToMain ??
+                  ref.read(currencyRatesProvider).value?[account.currency])
+            : null,
         canManageCategories: household.can(
           HouseholdPermission.manageAccountsAndCategories,
         ),

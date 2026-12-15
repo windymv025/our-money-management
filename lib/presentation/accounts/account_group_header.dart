@@ -14,8 +14,9 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// Minimum height of an [AccountGroupHeader] (DESIGN `minHeight`).
 const double accountGroupHeaderMinHeight = 48;
 
-/// DESIGN `account-group-header`: the section [title] (`label-lg`,
-/// `on-surface-variant`), its [total] (`label-lg`; a negative total has `−`
+/// DESIGN `account-group-header`: the group title of a grouped list, outside
+/// its card: the section [title] (`group-title`, `group-title` colour), its
+/// [total] (`group-title`; a negative total has `−`
 /// and `expense-text`; none when `null`, as for the hidden categories of
 /// S30) and a chevron. The whole row is the button that collapses or opens
 /// the section; screen readers read it as a heading
@@ -55,13 +56,13 @@ class AccountGroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final style = AppTypography.labelLg;
+    final style = AppTypography.groupTitle;
     final total = this.total;
     Widget row(double width) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: accountGroupHeaderMinHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceXs,
+          horizontal: GroupedListTokens.titleInset,
           vertical: AppSpacing.spaceXs,
         ),
         child: Row(
@@ -69,7 +70,7 @@ class AccountGroupHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: style.copyWith(color: colors.onSurfaceVariant),
+                style: style.copyWith(color: colors.groupTitle),
               ),
             ),
             if (total != null) ...[

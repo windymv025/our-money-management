@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/reports/event_scope.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
@@ -16,6 +17,7 @@ import 'package:our_money/presentation/book/book_providers.dart'
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/budgets/budget_tab.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/common/segmented_tabs.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -23,15 +25,17 @@ import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/fund_flow_list.dart';
+import 'package:our_money/presentation/reports/reports_event_scope.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/share_list.dart';
 import 'package:our_money/presentation/reports/trend_providers.dart';
 import 'package:our_money/presentation/reports/trend_tab.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
-import 'package:our_money/presentation/theme/app_theme.dart';
-import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+
+export 'package:our_money/presentation/common/primary_tabs.dart'
+    show primaryTabIndicatorHeight;
 
 /// The content of the reports tab, for `DestinationPage(body:)`.
 Widget reportsBody(BuildContext context, EdgeInsets padding) =>
@@ -67,6 +71,9 @@ class ReportsMoreMenu extends ConsumerWidget {
           ref
               .read(reportsSelectionProvider.notifier)
               .setExcludeAdjustments(!excluded),
+        _ReportsMenuAction.events => unawaited(
+          showReportsEventScopeSheet(context, ref),
+        ),
       },
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -83,16 +90,46 @@ class ReportsMoreMenu extends ConsumerWidget {
             child: Text(l10n.reportsExcludeAdjustments),
           ),
         ),
+        PopupMenuItem(
+          key: const ValueKey('reports-events'),
+          value: _ReportsMenuAction.events,
+          child: Text(
+            l10n.reportsEventScopeMenu(
+              reportsEventScopeText(
+                l10n,
+                view.eventScope,
+                _eventName(ref, l10n, view.eventScope),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
-enum _ReportsMenuAction { export, adjustments }
+enum _ReportsMenuAction { export, adjustments, events }
 
-/// Height of the indicator under the selected top tab (DESIGN
-/// `primary-tabs`).
-const double primaryTabIndicatorHeight = 3;
+/// The name of the event [scope] holds ("… (đã xoá)" when deleted), or
+/// `null` for a scope without one.
+String? _eventName(WidgetRef ref, AppLocalizations l10n, EventScope scope) {
+  final id = scope.eventId;
+  if (id == null) return null;
+  final event = ref.read(bookSnapshotProvider).event(id);
+  if (event == null) return null;
+  return event.deletedAt == null
+      ? event.name
+      : l10n.recordEventDeletedName(event.name);
+}
+
+/// The top tabs of the reports, in order.
+List<PrimaryTabItem<ReportsPrimaryTab>> _primaryTabItems(
+  AppLocalizations l10n,
+) => [
+  PrimaryTabItem('report', l10n.reportsTabReport, ReportsPrimaryTab.report),
+  PrimaryTabItem('trend', l10n.reportsTabTrend, ReportsPrimaryTab.trend),
+  PrimaryTabItem('budget', l10n.reportsTabBudget, ReportsPrimaryTab.budget),
+];
 
 /// The name of the breakdown [tab].
 String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
@@ -193,14 +230,24 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     final primary = ref.watch(reportsPrimaryProvider);
     if (primary == ReportsPrimaryTab.trend) {
       return scroll([
-        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        PrimaryTabs<ReportsPrimaryTab>(
+          keyPrefix: 'reports',
+          tabs: _primaryTabItems(AppLocalizations.of(context)),
+          selected: primary,
+          onSelect: _selectPrimary,
+        ),
         const SizedBox(height: AppSpacing.spaceLg),
         const TrendTab(),
       ]);
     }
     if (primary == ReportsPrimaryTab.budget) {
       return scroll([
-        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        PrimaryTabs<ReportsPrimaryTab>(
+          keyPrefix: 'reports',
+          tabs: _primaryTabItems(AppLocalizations.of(context)),
+          selected: primary,
+          onSelect: _selectPrimary,
+        ),
         const SizedBox(height: AppSpacing.spaceLg),
         const BudgetTab(),
       ]);
@@ -339,7 +386,12 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         ];
     }
     return scroll([
-      _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+      PrimaryTabs<ReportsPrimaryTab>(
+        keyPrefix: 'reports',
+        tabs: _primaryTabItems(AppLocalizations.of(context)),
+        selected: primary,
+        onSelect: _selectPrimary,
+      ),
       const SizedBox(height: AppSpacing.spaceMd),
       ReportRangeSelector(
         range: view.range,
@@ -371,6 +423,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         onSelectKind: selection.selectCategoryKind,
         kindKeyPrefix: 'reports-kind',
       ),
+      const EventScopeNote(),
       if (!view.hasData)
         EmptyState(
           key: const ValueKey('reports-empty'),
@@ -392,145 +445,5 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         ...details,
       ],
     ]);
-  }
-}
-
-/// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in
-/// a row at least 48 tall, a thin `outline-variant` line under it. The
-/// [selected] tab is bold, with a [primaryTabIndicatorHeight] `primary` bar
-/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other tabs can
-/// be tapped to switch ([onSelect]), read "Xu hướng, tab 2 trên 3".
-class _PrimaryTabs extends StatelessWidget {
-  const new({required this.selected, required this.onSelect});
-
-  final ReportsPrimaryTab selected;
-  final ValueChanged<ReportsPrimaryTab> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final tabs = [
-      ('report', l10n.reportsTabReport, ReportsPrimaryTab.report),
-      ('trend', l10n.reportsTabTrend, ReportsPrimaryTab.trend),
-      ('budget', l10n.reportsTabBudget, ReportsPrimaryTab.budget),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, (id, name, tab)) in tabs.indexed)
-              Expanded(
-                child: _PrimaryTab(
-                  key: ValueKey('reports-tab-$id'),
-                  name: name,
-                  selected: tab == selected,
-                  onTap: tab == selected ? null : () => onSelect(tab),
-                  spoken: tab == selected
-                      ? l10n.reportsTabSelectedSpoken(
-                          name,
-                          index + 1,
-                          tabs.length,
-                        )
-                      : l10n.reportsTabAvailableSpoken(
-                          name,
-                          index + 1,
-                          tabs.length,
-                        ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PrimaryTab extends StatelessWidget {
-  const new({
-    super.key,
-    required this.name,
-    required this.selected,
-    required this.onTap,
-    required this.spoken,
-  });
-
-  final String name;
-  final bool selected;
-
-  /// Switches to the tab; `null` for the selected tab.
-  final VoidCallback? onTap;
-  final String spoken;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final text = Text(
-      name,
-      textAlign: TextAlign.center,
-      style: AppTypography.labelLg.copyWith(
-        color: selected ? colors.onSurface : colors.onSurfaceVariant,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
-    );
-    return Semantics(
-      container: true,
-      selected: selected,
-      label: spoken,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.minTouchTarget,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.spaceXs,
-                  vertical: AppSpacing.spaceSmMd,
-                ),
-                child: selected
-                    ? IntrinsicWidth(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            text,
-                            const SizedBox(height: AppSpacing.spaceXs),
-                            DecoratedBox(
-                              key: const ValueKey('reports-tab-indicator'),
-                              decoration: BoxDecoration(
-                                color: colors.primary,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(AppRadius.full),
-                                ),
-                              ),
-                              child: const SizedBox(
-                                height: primaryTabIndicatorHeight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.only(
-                          bottom:
-                              AppSpacing.spaceXs + primaryTabIndicatorHeight,
-                        ),
-                        child: text,
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

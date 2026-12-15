@@ -65,6 +65,7 @@ HistoryEntry historyEntry(
   Transaction? before,
   WriteOp op = WriteOp.update,
   bool rejectedVersion = false,
+  String? via,
 }) => HistoryEntry(
   id: id,
   transactionId: after.id,
@@ -73,6 +74,7 @@ HistoryEntry historyEntry(
   after: after,
   editedBy: by,
   editedAt: at,
+  via: via,
   rejectedVersion: rejectedVersion,
 );
 

@@ -53,20 +53,26 @@ void main() {
       test('text-field', () {
         final field = component('text-field');
         final decoration = theme.inputDecorationTheme;
-        expect(field['background'], 'transparent');
-        expect(decoration.filled, isFalse);
+        expect(field['background'], '{colors.surface-container-low}');
+        expect(decoration.filled, isTrue);
+        expect(field['border'], 'none');
+        expect(decoration.border?.borderSide, BorderSide.none);
+        expect(decoration.enabledBorder?.borderSide, BorderSide.none);
 
         OutlineInputBorder outline(InputBorder? border) =>
             border! as OutlineInputBorder;
         final radius = BorderRadius.circular(length(field['radius']));
         for (final (border, colour, width) in [
-          (decoration.enabledBorder, field['border'], field['borderWidth']),
           (
             decoration.focusedBorder,
             field['focusedBorder'],
             field['focusedBorderWidth'],
           ),
-          (decoration.errorBorder, field['errorBorder'], field['borderWidth']),
+          (
+            decoration.errorBorder,
+            field['errorBorder'],
+            field['errorBorderWidth'],
+          ),
           (
             decoration.focusedErrorBorder,
             field['errorBorder'],

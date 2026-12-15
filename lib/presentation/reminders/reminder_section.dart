@@ -48,10 +48,9 @@ class ReminderSection extends ConsumerWidget {
         web ? l10n.reminderDeniedWebHelper : l10n.reminderDeniedHelper,
       _ => web ? l10n.reminderWebHelper : l10n.reminderRowHelper,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroupHeading(l10n.reminderHeading),
+    return SettingsGroup(
+      title: l10n.reminderHeading,
+      rows: [
         SettingsRow(
           key: const ValueKey('settings-reminder'),
           label: l10n.reminderRowLabel,

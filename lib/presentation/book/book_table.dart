@@ -22,6 +22,7 @@ import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/events/event_chip.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
@@ -431,7 +432,7 @@ class _BookTableState extends ConsumerState<BookTable> {
     final caption = l10n.bookTableCaption(
       bookRangeText(l10n, language, view.filter.effectiveRange(view.range)),
     );
-    const radius = Radius.circular(AppRadius.md);
+    const radius = Radius.circular(AppRadius.lg);
     final padding = widget.padding;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -481,6 +482,7 @@ class _BookTableState extends ConsumerState<BookTable> {
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
                       borderRadius: const BorderRadius.all(radius),
+                      border: Border.all(color: colors.outlineVariant),
                       boxShadow: context.appElevation.level1,
                     ),
                     sliver: SliverMainAxisGroup(
@@ -795,6 +797,10 @@ class _TableRow extends StatelessWidget {
             for (final tag in labels.rowTagsOf(transaction)) ...[
               const SizedBox(height: AppSpacing.spaceXs),
               RowTag(tag),
+            ],
+            if (labels.eventOf(transaction) case final event?) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              EventChip(event),
             ],
           ],
         ),

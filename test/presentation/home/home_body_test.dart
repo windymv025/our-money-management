@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,8 @@ import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/hero_card.dart';
+import 'package:our_money/presentation/common/record_button.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -313,7 +316,7 @@ void main() {
 
       expect(
         tester.getSize(find.byType(PeriodCard)).height,
-        lessThanOrEqualTo(190),
+        lessThanOrEqualTo(270),
       );
       final eyebrow = find.byKey(const ValueKey('period-card-eyebrow'));
       expect(
@@ -372,19 +375,45 @@ void main() {
       }
     });
 
-    testWidgets('the remaining figure is primary, in currency-display', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
+    testWidgets(
+      'the Period card is a hero card with chips, a progress bar and a white '
+      'scope note (Story 19.4)',
+      (tester) async {
+        await _pumpHome(tester);
 
-      final figure = tester.widget<Text>(
-        _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
-      );
-      expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
-      expect(figure.style!.color, AppColors.defaultLight.primary);
-    });
+        expect(
+          find.descendant(
+            of: find.byType(PeriodCard),
+            matching: find.byType(HeroCard),
+          ),
+          findsOneWidget,
+        );
+        expect(_inPeriodCard(find.byType(HeroChip)), findsNWidgets(2));
+        expect(_inPeriodCard(find.byType(HeroProgress)), findsOneWidget);
+        final note = tester.widget<Text>(
+          _inPeriodCard(find.byKey(const ValueKey('scope-note-line'))),
+        );
+        expect(
+          note.style!.color,
+          heroForeground.withValues(alpha: HeroCardTokens.eyebrowOpacity),
+        );
+      },
+    );
 
-    testWidgets('the income and expense tiles: an unsigned 0 in on-surface, '
+    testWidgets(
+      'the remaining figure is white on the hero card, in currency-display',
+      (tester) async {
+        await _pumpHome(tester);
+
+        final figure = tester.widget<Text>(
+          _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
+        );
+        expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
+        expect(figure.style!.color, heroForeground);
+      },
+    );
+
+    testWidgets('the income and expense chips: an unsigned 0 in white, '
         'read after the tile label once', (tester) async {
       final handle = tester.ensureSemantics();
       await _pumpHome(tester);
@@ -397,7 +426,7 @@ void main() {
       expect(zeros, hasLength(3));
       // The remaining figure first, then the two tiles.
       for (final tile in zeros.skip(1)) {
-        expect(tile.style!.color, AppColors.defaultLight.onSurface);
+        expect(tile.style!.color, heroForeground);
       }
       expect(find.semantics.byLabel(RegExp(r'^Thu\s+0 đồng$')), findsOneWidget);
       expect(find.semantics.byLabel(RegExp(r'^Chi\s+0 đồng$')), findsOneWidget);
@@ -405,32 +434,35 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('income has + in income-text, expense − in expense-text', (
-      tester,
-    ) async {
-      setUpTestView(tester);
-      await tester.pumpWidget(
-        themedApp(
-          home: Scaffold(
-            body: PeriodCard(
-              period: currentPeriod(
-                startDay: 1,
-                today: DateTime.utc(2026, 11, 24),
+    testWidgets(
+      'income +, expense −, the remainder signed, all white on the hero',
+      (tester) async {
+        setUpTestView(tester);
+        await tester.pumpWidget(
+          themedApp(
+            home: Scaffold(
+              body: PeriodCard(
+                period: currentPeriod(
+                  startDay: 1,
+                  today: DateTime.utc(2026, 11, 24),
+                ),
+                currency: 'VND',
+                language: AppLanguage.vi,
+                income: 5000000,
+                expense: 392000,
               ),
-              currency: 'VND',
-              language: AppLanguage.vi,
-              income: 5000000,
-              expense: 392000,
             ),
           ),
-        ),
-      );
-      Color colorOf(String text) =>
-          tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
-      expect(colorOf('+5.000.000 ₫'), AppColors.defaultLight.incomeText);
-      expect(colorOf('−392.000 ₫'), AppColors.defaultLight.expenseText);
-      expect(colorOf('4.608.000 ₫'), AppColors.defaultLight.primary);
-    });
+        );
+        Color colorOf(String text) =>
+            tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
+        // On the hero card every figure is white; the sign carries the
+        // meaning.
+        expect(colorOf('+5.000.000 ₫'), heroForeground);
+        expect(colorOf('−392.000 ₫'), heroForeground);
+        expect(colorOf('+4.608.000 ₫'), heroForeground);
+      },
+    );
 
     testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '
         'tiền", which opens the money accounts', (tester) async {
@@ -502,59 +534,55 @@ void main() {
         final expense = find.byKey(const ValueKey('quick-record-expense'));
         final income = find.byKey(const ValueKey('quick-record-income'));
         final transfer = find.byKey(const ValueKey('quick-record-transfer'));
-        for (final (button, text) in [
-          (expense, vi.quickRecordExpense),
+        for (final (tile, text) in [
+          (expense, vi.quickEntryExpenseShort),
           (income, vi.quickRecordIncome),
-          (transfer, vi.recordKindTransfer),
+          (transfer, vi.quickEntryTransferShort),
         ]) {
           expect(
-            find.descendant(of: button, matching: find.text(text)),
+            find.descendant(of: tile, matching: find.text(text)),
             findsOneWidget,
           );
           expect(
-            tester.getSize(button).height,
-            greaterThanOrEqualTo(RecordButtonTokens.minHeight),
+            tester.getSize(tile).height,
+            greaterThanOrEqualTo(QuickEntryTileTokens.minHeight),
           );
         }
-        // At 360 the three do not fit on one line: the primary alone on
-        // line 1, Thu then Chuyển khoản on line 2.
-        expect(
-          tester.getTopLeft(expense).dy,
-          lessThan(tester.getTopLeft(income).dy),
-        );
-        expect(tester.getTopLeft(income).dy, tester.getTopLeft(transfer).dy);
-        expect(
-          tester.getTopLeft(income).dx,
-          lessThan(tester.getTopLeft(transfer).dx),
-        );
-        // Start-aligned, as wide as the label.
-        expect(tester.getTopLeft(income).dx, tester.getTopLeft(expense).dx);
-        expect(tester.getSize(expense).width, lessThan(200));
-        // Icons: add, add, swap_horiz, 20, in the colour of the label.
+        // One row of three equal tiles, `space-sm` apart, one height.
+        final rects = [
+          for (final tile in [expense, income, transfer]) tester.getRect(tile),
+        ];
+        expect(rects[0].top, rects[1].top);
+        expect(rects[1].top, rects[2].top);
+        expect(rects[0].width, closeTo(rects[1].width, 0.01));
+        expect(rects[1].width, closeTo(rects[2].width, 0.01));
+        expect(rects[0].height, rects[1].height);
+        expect(rects[1].height, rects[2].height);
+        expect(rects[1].left - rects[0].right, AppSpacing.spaceSm);
+        expect(rects[2].left - rects[1].right, AppSpacing.spaceSm);
+        // Glyphs: remove, add, sync_alt, 24, weight 400, in the DESIGN
+        // colours.
         final icons = [
-          for (final button in [expense, income, transfer])
+          for (final tile in [expense, income, transfer])
             tester.widget<Icon>(
-              find.descendant(of: button, matching: find.byType(Icon)),
+              find.descendant(of: tile, matching: find.byType(Icon)),
             ),
         ];
         expect(icons.map((icon) => icon.icon), [
+          Symbols.remove_rounded,
           Symbols.add_rounded,
-          Symbols.add_rounded,
-          Symbols.swap_horiz_rounded,
+          Symbols.sync_alt_rounded,
         ]);
         final colors = AppColors.defaultLight;
-        expect(icons[0].size, RecordButtonTokens.iconSize);
-        expect(icons[0].color, colors.onPrimary);
-        expect(icons[1].color, colors.primary);
+        for (final icon in icons) {
+          expect(icon.size, QuickEntryTileTokens.iconGlyphSize);
+          expect(icon.weight, QuickEntryTileTokens.iconGlyphWeight);
+        }
+        expect(icons[0].color, colors.surfaceContainerLowest);
+        expect(icons[1].color, colors.incomeText);
         expect(icons[2].color, colors.primary);
-        // No shared panel, gradient or arrows.
-        expect(
-          find.descendant(
-            of: find.byType(QuickRecordPanel),
-            matching: find.byType(DecoratedBox),
-          ),
-          findsNothing,
-        );
+        // The old buttons are gone.
+        expect(find.byType(RecordButton), findsNothing);
         for (final arrow in [
           Symbols.arrow_upward_rounded,
           Symbols.arrow_downward_rounded,
@@ -567,26 +595,43 @@ void main() {
             findsNothing,
           );
         }
-        // The primary has the primary fill; the secondary ones none, with a
-        // 1px outline border.
-        Material materialOf(Finder button) => tester.widget<Material>(
-          find.descendant(of: button, matching: find.byType(Material)).first,
+        // Chi: a tinted tile with a 40% border; Thu and Chuyển: no fill and
+        // an `outline-variant` border.
+        Material materialOf(Finder tile) => tester.widget<Material>(
+          find.descendant(of: tile, matching: find.byType(Material)).first,
         );
-        expect(materialOf(expense).color, colors.primary);
-        for (final button in [income, transfer]) {
-          final material = materialOf(button);
-          expect(material.color, Colors.transparent);
-          final side = (material.shape! as RoundedRectangleBorder).side;
-          expect(side.color, colors.outline);
-          expect(side.width, 1);
+        BorderSide sideOf(Finder tile) =>
+            (materialOf(tile).shape! as RoundedRectangleBorder).side;
+        expect(
+          materialOf(expense).color,
+          Color.alphaBlend(
+            colors.expense.withValues(
+              alpha: QuickEntryTileTokens.expenseTileBackgroundOpacity,
+            ),
+            colors.surfaceContainerLowest,
+          ),
+        );
+        expect(
+          sideOf(expense).color,
+          colors.expense.withValues(
+            alpha: QuickEntryTileTokens.expenseTileBorderOpacity,
+          ),
+        );
+        for (final tile in [income, transfer]) {
+          expect(materialOf(tile).color, colors.surfaceContainerLowest);
+          expect(sideOf(tile).color, colors.outlineVariant);
+        }
+        for (final tile in [expense, income, transfer]) {
+          expect(sideOf(tile).width, QuickEntryTileTokens.borderWidth);
         }
         final label = tester.widget<Text>(
           find.descendant(
             of: expense,
-            matching: find.text(vi.quickRecordExpense),
+            matching: find.text(vi.quickEntryExpenseShort),
           ),
         );
         expect(label.style?.fontSize, AppTypography.labelLg.fontSize);
+        expect(label.style?.color, colors.expenseText);
       });
 
       testWidgets('$name: the buttons read "Ghi khoản chi", "Ghi khoản thu" '
@@ -626,12 +671,77 @@ void main() {
     }
   });
 
+  testWidgets('dark: the tiles use the dark tint opacities', (tester) async {
+    await pumpShell(
+      tester,
+      brightness: Brightness.dark,
+      households: FakeHouseholdRepository.owner(testHousehold()),
+    );
+    final colors = AppColors.defaultDark;
+    Material materialOf(String key) => tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey('quick-record-$key')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(
+      materialOf('expense').color,
+      Color.alphaBlend(
+        colors.expense.withValues(
+          alpha: QuickEntryTileTokens.expenseTileBackgroundOpacityDark,
+        ),
+        colors.surfaceContainerLowest,
+      ),
+    );
+    expect(materialOf('income').color, colors.surfaceContainerLowest);
+    final circle = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('quick-record-income')),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is DecoratedBox &&
+                  (widget.decoration as BoxDecoration).shape == BoxShape.circle,
+            ),
+          )
+          .first,
+    );
+    expect(
+      (circle.decoration as BoxDecoration).color,
+      colors.income.withValues(alpha: QuickEntryTileTokens.tintOpacityDark),
+    );
+  });
+
+  group('"Ghi nhanh" goldens (Story 4.20)', () {
+    for (final (name, brightness, scale) in [
+      ('home_quick_entry_compact_light', Brightness.light, 1.0),
+      ('home_quick_entry_compact_dark', Brightness.dark, 1.0),
+      ('home_quick_entry_compact_200', Brightness.light, 2.0),
+    ]) {
+      testWidgets('$name golden', (tester) async {
+        await pumpShell(
+          tester,
+          brightness: brightness,
+          textScale: scale,
+          households: FakeHouseholdRepository.owner(testHousehold()),
+        );
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/${Platform.operatingSystem}/$name.png'),
+        );
+      }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
+    }
+  });
+
   group('"Chuyển khoản" in "Ghi nhanh" (Story 3.9)', () {
     for (final (name, household) in [
       ('the owner', testHousehold()),
       ('an editor', testHousehold(role: HouseholdRole.editor)),
     ]) {
-      testWidgets('$name: the third button, after Thu, with the swap icon', (
+      testWidgets('$name: the third tile, after Thu, with the swap icon', (
         tester,
       ) async {
         await _pumpHome(tester, household: household);
@@ -640,7 +750,7 @@ void main() {
         expect(
           find.descendant(
             of: transfer,
-            matching: find.text(vi.recordKindTransfer),
+            matching: find.text(vi.quickEntryTransferShort),
           ),
           findsOneWidget,
         );
@@ -652,29 +762,49 @@ void main() {
         final icon = tester.widget<Icon>(
           find.descendant(of: transfer, matching: find.byType(Icon)),
         );
-        expect(icon.icon, Symbols.swap_horiz_rounded);
-        expect(icon.size, RecordButtonTokens.iconSize);
+        expect(icon.icon, Symbols.sync_alt_rounded);
         expect(icon.color, AppColors.defaultLight.primary);
         // Opening S11 on the transfer tab: record_transfer_test.dart.
       });
     }
 
-    testWidgets('wide content: the three buttons on one line, start-aligned, '
-        'not stretched', (tester) async {
+    testWidgets('expanded: three equal tiles in one row, at most 640 wide, '
+        'start-aligned, the icon left of the full label', (tester) async {
       await _pumpHome(tester, size: expandedSize);
       final expense = find.byKey(const ValueKey('quick-record-expense'));
       final income = find.byKey(const ValueKey('quick-record-income'));
       final transfer = find.byKey(const ValueKey('quick-record-transfer'));
-      expect(tester.getTopLeft(expense).dy, tester.getTopLeft(income).dy);
-      expect(tester.getTopLeft(income).dy, tester.getTopLeft(transfer).dy);
+      final rects = [
+        for (final tile in [expense, income, transfer]) tester.getRect(tile),
+      ];
+      expect(rects[0].top, rects[1].top);
+      expect(rects[1].top, rects[2].top);
+      expect(rects[0].left, lessThan(rects[1].left));
+      expect(rects[1].left, lessThan(rects[2].left));
+      expect(rects[0].width, closeTo(rects[1].width, 0.01));
+      expect(rects[1].width, closeTo(rects[2].width, 0.01));
       expect(
-        tester.getTopLeft(expense).dx,
-        lessThan(tester.getTopLeft(income).dx),
+        rects[2].right - rects[0].left,
+        lessThanOrEqualTo(QuickEntryTileTokens.expandedMaxWidth),
       );
-      expect(
-        tester.getTopRight(transfer).dx - tester.getTopLeft(expense).dx,
-        lessThan(500),
-      );
+      for (final (tile, text) in [
+        (expense, vi.quickRecordExpense),
+        (income, vi.quickRecordIncome),
+        (transfer, vi.recordKindTransfer),
+      ]) {
+        final label = find.descendant(of: tile, matching: find.text(text));
+        expect(label, findsOneWidget);
+        expect(
+          tester.getSize(tile).height,
+          greaterThanOrEqualTo(QuickEntryTileTokens.expandedMinHeight),
+        );
+        // The icon circle is left of the label.
+        final icon = find.descendant(of: tile, matching: find.byType(Icon));
+        expect(
+          tester.getTopLeft(icon).dx,
+          lessThan(tester.getTopLeft(label).dx),
+        );
+      }
     });
 
     testWidgets('200% text at 360, in both languages: the three buttons do '
@@ -738,7 +868,9 @@ void main() {
       expect(card.income, 10000000);
       expect(card.expense, 370300);
       expect(
-        _inPeriodCard(find.text(formatMoney(vnd(9629700), AppLanguage.vi))),
+        _inPeriodCard(
+          find.text('+${formatMoney(vnd(9629700), AppLanguage.vi)}'),
+        ),
         findsOneWidget,
       );
       expect(_inPeriodCard(find.text(vi.scopeNoteLine)), findsOneWidget);
@@ -1395,7 +1527,7 @@ void main() {
     }
 
     testWidgets('compact: Period card, Ghi nhanh, Mẫu, recent rows, Số dư; '
-        'headings in label-lg, on-surface; sections 16 apart', (tester) async {
+        'headings in group-title; sections 16 apart', (tester) async {
       await pumpBook(tester, location: '/home');
       final order = sections();
       final tops = [for (final finder in order) tester.getTopLeft(finder).dy];
@@ -1407,14 +1539,18 @@ void main() {
         vi.homeBalancesHeading,
       ]) {
         final style = tester.widget<Text>(find.text(heading)).style!;
-        expect(style.fontSize, AppTypography.labelLg.fontSize, reason: heading);
-        expect(style.color, AppColors.defaultLight.onSurface, reason: heading);
+        expect(
+          style.fontSize,
+          AppTypography.groupTitle.fontSize,
+          reason: heading,
+        );
+        expect(style.color, AppColors.defaultLight.groupTitle, reason: heading);
       }
       expect(find.byKey(const ValueKey('home-right-column')), findsNothing);
     });
 
-    testWidgets('360 × 800: 2 recent rows whole and a 3rd started on the first '
-        'screen, before any scroll', (tester) async {
+    testWidgets('360 × 800: 1 recent row whole and a 2nd started on the first '
+        'screen, before any scroll (the hero card is taller)', (tester) async {
       await pumpBook(
         tester,
         location: '/home',
@@ -1433,12 +1569,12 @@ void main() {
         ),
       );
       expect(find.byType(TransactionRow), findsNWidgets(5));
-      // The bottom navigation covers the last 64 of the 800: the first two
-      // rows show whole and the third starts above it (about 30 short of
-      // whole; the 48 tall heading rows keep their touch targets).
+      // The bottom navigation covers the last 64 of the 800: the first row
+      // shows whole and the second starts above it (the hero card of the
+      // period is about 75 taller than the old card).
       final rows = find.byType(TransactionRow);
-      expect(tester.getBottomLeft(rows.at(1)).dy, lessThanOrEqualTo(736));
-      expect(tester.getTopLeft(rows.at(2)).dy, lessThan(736));
+      expect(tester.getBottomLeft(rows.at(0)).dy, lessThanOrEqualTo(736));
+      expect(tester.getTopLeft(rows.at(1)).dy, lessThan(736));
     });
 
     testWidgets('a viewer has no "Ghi nhanh"; the rest keeps its order', (
