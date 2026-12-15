@@ -78,7 +78,7 @@ void main() {
     test('dev: the dev web app on workers.dev', () {
       expect(
         webOriginOf(Flavor.dev),
-        Uri.parse('https://ourmoney-dev.minhvuongpham025.workers.dev'),
+        Uri.parse('https://ourmoney-dev.windymv.workers.dev'),
       );
     });
 
