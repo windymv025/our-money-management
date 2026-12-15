@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-16-2026 02:07
+last_updated: 12-16-2026 03:34
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -239,7 +239,7 @@ development_status:
   20-1-nút-sửa-danh-mục-trong-bảng-chọn-danh-mục: done
   20-2-url-máy-chủ-mcp-dạng-run-app-cho-claude-ai-ở-s41: done
   20-3-sổ-trang-chủ-tài-khoản-dòng-nhẹ-số-liệu-tính-sẵn: done
-  20-4-danh-sách-dài-dựng-lười-danh-mục-bảng-chọn-báo-cáo-bảng-sổ: backlog
+  20-4-danh-sách-dài-dựng-lười-danh-mục-bảng-chọn-báo-cáo-bảng-sổ: done
   epic-20-retrospective: optional
   epic-21: in-progress
   21-1-lõi-dữ-liệu-và-công-thức-ăn-uống: done
