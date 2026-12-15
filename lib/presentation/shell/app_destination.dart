@@ -50,6 +50,10 @@ enum AppDestination {
   /// Đám tiệc (S48), the events of the household (Story 15.2).
   events('/household/events', Symbols.celebration_rounded),
 
+  /// Ăn uống (S70, UX-DR510), the meals module of the household (Story
+  /// 21.3): the owner's switch while it is off, the module frame once on.
+  meals('/household/meals', Symbols.restaurant_rounded),
+
   /// The trash (S33).
   trash('/household/trash', Symbols.delete_rounded),
 
@@ -127,6 +131,7 @@ enum AppDestination {
     householdMembers => l10n.navHouseholdMembers,
     householdSettings => l10n.navHouseholdSettings,
     events => l10n.navEvents,
+    meals => l10n.navMeals,
     trash => l10n.navTrash,
     settings => l10n.navSettings,
   };
@@ -152,6 +157,7 @@ enum AppDestination {
     householdMembers => l10n.emptyHouseholdMembersTitle,
     householdSettings => l10n.emptyHouseholdSettingsTitle,
     events => l10n.eventsEmptyTitle,
+    meals => l10n.mealsEmptyTitle,
     trash => l10n.trashEmptyTitle,
     settings => l10n.emptySettingsTitle,
   };
@@ -170,6 +176,7 @@ enum AppDestination {
     householdMembers => l10n.emptyHouseholdMembersBody,
     householdSettings => l10n.emptyHouseholdSettingsBody,
     events => l10n.eventsEmptyBody,
+    meals => l10n.mealsEmptyBody,
     trash => l10n.trashEmptyBody,
     settings => l10n.emptySettingsBody,
   };

@@ -15,6 +15,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/nutrition/nutrition_export.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -22,6 +23,7 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../../support/ledger_fixtures.dart';
+import '../nutrition/nutrition_fixtures.dart' as nutrition;
 
 const String _me = 'membership-me';
 
@@ -588,8 +590,60 @@ void main() {
     });
   });
 
+  group('nutrition data (Story 23.4)', () {
+    String encodeWith(NutritionExport? data) => encodeLedgerJson(
+      LedgerSnapshot(),
+      household: _household,
+      memberNames: _members,
+      exportedAt: _exportedAt,
+      nutrition: data,
+    );
+
+    final withData = NutritionExport(
+      foods: [nutrition.food()],
+      profiles: [nutrition.profile()],
+      items: [nutrition.item()],
+    );
+
+    test('a household with nutrition data: the keys follow history', () {
+      final document = _document(encodeWith(withData));
+
+      expect(document['schema_version'], 4);
+      expect(document.keys.toList().sublist(document.length - 7), [
+        'history',
+        ...nutritionExportKeys,
+      ]);
+      expect(_array(document, 'nutrition_profiles'), hasLength(1));
+      expect(_array(document, 'nutrition_weights'), isEmpty);
+      expect(document['nutrition_settings'], isNull);
+    });
+
+    test('a household without: version 4 but no nutrition keys', () {
+      final document = _document(encodeWith(null));
+
+      expect(document['schema_version'], 4);
+      for (final key in nutritionExportKeys) {
+        expect(document.containsKey(key), isFalse);
+      }
+      expect(document.keys.last, 'history');
+      expect(_decode(encodeWith(null)).schemaVersion, 4);
+    });
+
+    test('a file with the nutrition keys reads back; they are skipped', () {
+      final read = _decode(encodeWith(withData));
+
+      expect(read.schemaVersion, 4);
+      expect(read.snapshot.transactions, isEmpty);
+    });
+
+    test('a file of version 3 still reads', () {
+      final document = _document(encodeWith(null))..['schema_version'] = 3;
+      expect(_decode(jsonEncode(document)).schemaVersion, 3);
+    });
+  });
+
   group('layout', () {
-    test('the root keys, in order, with the format and schema version 3', () {
+    test('the root keys, in order, with the format and schema version 4', () {
       final document = _document(_encode(_fullLedger()));
 
       expect(document.keys.toList(), [
@@ -612,8 +666,8 @@ void main() {
         'history',
       ]);
       expect(document['format'], 'ourmoney-export');
-      expect(document['schema_version'], 3);
-      expect(ledgerJsonSchemaVersion, 3);
+      expect(document['schema_version'], 4);
+      expect(ledgerJsonSchemaVersion, 4);
       expect(document['exported_at'], '2026-12-04T08:15:30.123Z');
     });
 
@@ -1072,7 +1126,7 @@ void main() {
       'a JSON array': '[]',
       'JSON null': 'null',
       'another format': edited((d) => d['format'] = 'money-manager'),
-      'schema_version 4': edited((d) => d['schema_version'] = 4),
+      'schema_version 5': edited((d) => d['schema_version'] = 5),
       'schema_version 0': edited((d) => d['schema_version'] = 0),
       'no schema_version': edited((d) => d.remove('schema_version')),
       'schema_version as text': edited((d) => d['schema_version'] = '1'),

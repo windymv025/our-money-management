@@ -22,6 +22,7 @@ import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -1089,6 +1090,12 @@ void main() {
                 // S21 since Story 2.3.
                 expect(find.byType(MembersScreenBody), findsOneWidget);
                 expect(find.text(l10n.membersHeading), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.meals) {
+                // Ăn uống while off, for the owner: S70 with its switch.
+                expect(find.byType(NutritionSettingsBody), findsOneWidget);
+                expect(find.text(l10n.mealsEnableLabel), findsOneWidget);
                 continue;
               }
               final emptyState = find.byType(EmptyState);

@@ -22,7 +22,7 @@ The module "Ăn uống" (Meals) imports the family's meal-planning workbook (PRD
 | B | Đơn vị | text (bát, bịch, chai, chén, cuốn, cái, cây, củ, g, gói, hộp, lon, ly, lá, lát, miếng, muỗng, muỗng canh, muỗng cà phê, mẹt, phần, quả, suất, trái, tép, tô, viên, xiên, đĩa, ổ) | `unit` |
 | C | Gram/đơn vị | number | `grams_per_unit` (1 when the unit is g or the cell is empty or 0) |
 | D | Kcal/100 g | number | `kcal_per_100g` |
-| E | Protein (g/100 g) | number | `protein_per_100g` |
+| E | Protein (g/100 g) | number (empty counts as 0) | `protein_per_100g` |
 | F | Carb (g/100 g) | number | `carb_per_100g` |
 | G | Fat (g/100 g) | number | `fat_per_100g` |
 | H | Nhóm | text: Dầu mỡ - Gia vị - Ăn vặt, Món ăn Việt, Rau củ, Sữa - Đồ uống, Thịt - Cá - Trứng, Tinh bột, Trái cây, Đậu - Hạt | `group` |
@@ -54,7 +54,7 @@ The module "Ăn uống" (Meals) imports the family's meal-planning workbook (PRD
 | J | Ghi chú | `note` |
 | K–Y | formulas | ignored |
 
-Rows with an empty date and an empty dish are skipped silently. Meal order within a day is breakfast, lunch, snack, dinner.
+Rows with an empty date and an empty dish are skipped silently. A bad row is reported with its sheet, row number and reason, and is not imported; the other rows are. Meal order within a day is breakfast, lunch, snack, dinner.
 
 ## `✏️ Hồ sơ <name>` (profile and weight log)
 
@@ -81,4 +81,4 @@ Weight log: rows 55–254, column B Ngày cân → `occurred_on`, column C Cân 
 
 ## Re-import and undo
 
-Each imported record gets a deterministic UUID v5 (spine AD-35), so importing the same file again creates nothing new. Records already in the app keep the app's version; for foods whose numbers differ, the preview offers "Keep the app's version" (default) or "Update from the file". Every record of one import carries the same `import_batch_id`, and "Undo import" soft-deletes them.
+Each imported record gets a deterministic UUID v5 (spine AD-35), so importing the same file again creates nothing new. Records already in the app keep the app's version; for foods whose numbers differ, the preview offers "Keep the app's version" (default) or "Update from the file". Every record of one import carries the same `import_batch_id`, and "Undo import" soft-deletes them (the foods an import only updated keep their own batch and stay changed). Importing the same file again after an undo restores the deleted records (within 30 days) instead of creating new ones.

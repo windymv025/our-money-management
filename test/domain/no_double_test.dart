@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// AD-10: money and rates are never a `double` in `lib/domain/`, generated
 /// files included. Comments and strings may mention one; code may not.
+///
+/// `lib/domain/nutrition/` is the one exception: grams, kcal and kilograms
+/// are not money and are `double` there (AD-35).
 
 /// A `double` in code: the type, `toDouble(`, the `num` type, a `/` division
 /// (also `/=`, but not `~/`), or a decimal literal such as `1.5` or `1e3`.
@@ -95,6 +98,9 @@ List<String> doubleUses(String path, String source) {
   ];
 }
 
+/// The folder of the Ăn uống module, where numbers are not money (AD-35).
+const String nutritionFolder = 'lib/domain/nutrition/';
+
 void main() {
   test('lib/domain/ never uses double', () {
     final files =
@@ -102,6 +108,10 @@ void main() {
             .listSync(recursive: true)
             .whereType<File>()
             .where((file) => file.path.endsWith('.dart'))
+            .where(
+              (file) =>
+                  !file.path.replaceAll(r'\', '/').startsWith(nutritionFolder),
+            )
             .toList()
           ..sort((a, b) => a.path.compareTo(b.path));
     expect(files, isNotEmpty);

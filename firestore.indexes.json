@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "nutrition_plan_items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "profile_id", "order": "ASCENDING" },
+        { "fieldPath": "occurred_on", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "note_suggestions",
       "queryScope": "COLLECTION",
       "fields": [

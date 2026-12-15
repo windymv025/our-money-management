@@ -11,6 +11,7 @@ import 'package:our_money/app/router.dart' show AppRoutes;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -235,7 +236,7 @@ class HubButton extends StatelessWidget {
 /// A row of the household hub (`householdHubBody`) that opens
 /// [destination]: a `settings-row` with its icon, its name
 /// ([AppDestination.compactLabel]) and a chevron.
-class HubLinkRow extends StatelessWidget {
+class HubLinkRow extends ConsumerWidget {
   /// Creates the row that opens [destination].
   const new({super.key, required this.destination});
 
@@ -243,9 +244,16 @@ class HubLinkRow extends StatelessWidget {
   final AppDestination destination;
 
   @override
-  Widget build(BuildContext context) => SettingsRow(
+  Widget build(BuildContext context, WidgetRef ref) => SettingsRow(
     icon: destination.icon,
     label: destination.compactLabel(AppLocalizations.of(context)),
-    onTap: () => unawaited(context.push(destination.path)),
+    // Ăn uống opens on the tab the member had last (UX-DR511).
+    onTap: () => unawaited(
+      context.push(
+        destination == AppDestination.meals
+            ? ref.read(mealsTabSelectionProvider).path
+            : destination.path,
+      ),
+    ),
   );
 }
