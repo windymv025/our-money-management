@@ -656,6 +656,12 @@ void main() {
       for (final locale in const [Locale('vi'), Locale('en')]) {
         await _openTab(tester, server, textScale: 2, locale: locale);
         expect(tester.takeException(), isNull, reason: '$locale bars');
+        // The list is lazy: the toggle below it is built once scrolled to.
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('budget-view-toggle')),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tapShown(
           tester,
           find.byKey(const ValueKey('budget-view-toggle')),

@@ -52,6 +52,7 @@ class _QuickRecordPanelState extends State<QuickRecordPanel> {
             openRecordForm(context, kind: kind, returnFocus: focusNode),
           ),
         );
+    // Kept: three tiles, as tall as the tallest label.
     final row = IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

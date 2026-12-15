@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
@@ -14,7 +13,9 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/proposals/proposals_providers.dart';
 import 'package:our_money/presentation/settings/ai_connections_providers.dart';
@@ -83,6 +84,21 @@ ValueKey<String> aiConnectionRowKey(String id) => ValueKey('ai-connection-$id');
 /// label "claude.ai".
 ValueKey<String> aiConnectionOauthLabelKey(String id) =>
     ValueKey('ai-connection-oauth-$id');
+
+/// Key of the group "Kết nối từ claude.ai".
+const ValueKey<String> aiConnectionsClaudeAiKey = ValueKey(
+  'ai-connections-claude-ai',
+);
+
+/// Key of the text that shows the server address in that group.
+const ValueKey<String> aiConnectionsServerUrlKey = ValueKey(
+  'ai-connections-server-url',
+);
+
+/// Key of the button that copies the server address.
+const ValueKey<String> aiConnectionsCopyUrlKey = ValueKey(
+  'ai-connections-copy-url',
+);
 
 /// Key of the button that revokes connection [id].
 ValueKey<String> aiConnectionRevokeKey(String id) =>
@@ -212,6 +228,8 @@ class _HouseholdConnections extends ConsumerWidget {
           title: l10n.aiConnectionsListHeading,
           rows: [_ConnectionList(householdId: household.id)],
         ),
+        // The address to paste into claude.ai (Story 20.2, UX-DR505).
+        if (enabled) const _ClaudeAiGroup(),
       ],
     );
   }
@@ -293,6 +311,65 @@ void _showFailure(BuildContext context, Failure failure) {
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// "Kết nối từ claude.ai": the server address to paste into a custom
+/// connector, a copy button and the steps as a note.
+class _ClaudeAiGroup extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final url = ref.watch(mcpServerUrlProvider);
+    return SettingsGroup(
+      key: aiConnectionsClaudeAiKey,
+      title: l10n.aiConnectionsClaudeAiTitle,
+      footer: l10n.aiConnectionsClaudeAiNote,
+      rows: [
+        // One label for screen readers that reads the whole address.
+        Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: '${l10n.aiConnectionsServerAddress}: $url',
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.spaceMd),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.aiConnectionsServerAddress,
+                  style: AppTypography.bodySm.copyWith(
+                    color: context.appColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.spaceXs),
+                SelectableText(
+                  url,
+                  key: aiConnectionsServerUrlKey,
+                  style: AppTypography.bodyMd.copyWith(fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      action: TonalButton(
+        key: aiConnectionsCopyUrlKey,
+        onPressed: () => unawaited(_copyUrl(context, url)),
+        child: Text(l10n.aiConnectionsCopyAddress),
+      ),
+    );
+  }
+
+  Future<void> _copyUrl(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final copied = AppLocalizations.of(context).aiConnectionsAddressCopied;
+    await Clipboard.setData(ClipboardData(text: url));
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(copied)));
+  }
 }
 
 /// The consent to `mcp` asked before the first connection (S41, and S43 when
@@ -605,7 +682,9 @@ class _ConnectionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final format = DateFormat.yMMMd(Localizations.localeOf(context).toString());
+    final format = dateYMMMdFormatOf(
+      Localizations.localeOf(context).toString(),
+    );
     final lastUsed = connection.lastUsedAt;
     final expires = l10n.aiConnectionsExpires(
       format.format(connection.expiresAt.toLocal()),

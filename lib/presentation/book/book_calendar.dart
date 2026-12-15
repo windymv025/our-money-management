@@ -274,6 +274,7 @@ class _GridWeek extends StatelessWidget {
   final ValueChanged<CalendarDay> onOpen;
   final ValueChanged<CalendarDay>? onMenu;
 
+  // Kept: the seven day cells of a week share the height of the tallest.
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
     child: Row(

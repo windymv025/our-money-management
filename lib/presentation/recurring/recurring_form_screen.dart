@@ -305,16 +305,15 @@ class _RecurringFormScreenState extends ConsumerState<RecurringFormScreen> {
   ) async {
     final kind = categoryKindOf(_kind);
     if (kind == null) return;
-    final router = GoRouter.of(context);
-    final id = await showCategoryPicker(
+    final id = await pickCategoryEditable(
       context,
+      ref,
       snapshot: snapshot,
       kind: kind,
       subcategoriesEnabled: household.subcategoriesEnabled,
       canManage: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _categoryId,
-      onOpenCategories: () =>
-          unawaited(router.push<void>(AppRoutes.categories)),
+      onAutoSelect: (id) => setState(() => _categoryId = id),
     );
     if (!mounted || id == null) return;
     setState(() => _categoryId = id);
@@ -330,8 +329,6 @@ class _RecurringFormScreenState extends ConsumerState<RecurringFormScreen> {
     final transfer = _kind == TransactionKind.transfer;
     final id = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: destination ? _toAccountId : _accountId,

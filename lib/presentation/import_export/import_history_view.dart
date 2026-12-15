@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/import_export/import_undo.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/import_export/import_undo_controller.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -32,10 +32,9 @@ class ImportHistoryView extends ConsumerWidget {
     final online = ref.watch(isOnlineProvider).value ?? true;
     final batches = importBatchesOf(ref.watch(bookSnapshotProvider));
     final locale = l10n.localeName;
-    String count(int value) =>
-        NumberFormat.decimalPattern(locale).format(value);
+    String count(int value) => decimalFormatOf(locale).format(value);
     String date(CalendarDay day) =>
-        DateFormat.yMd(locale).format(DateTime(day.year, day.month, day.day));
+        dateYMdFormatOf(locale).format(DateTime(day.year, day.month, day.day));
     ref.listen(importUndoControllerProvider, (previous, next) {
       if (next.phase != ImportUndoPhase.running || next.total == 0) return;
       final before = previous?.phase == ImportUndoPhase.running
@@ -150,7 +149,7 @@ class ImportHistoryView extends ConsumerWidget {
                 ),
                 subtitle: Text(
                   l10n.importHistoryAt(
-                    DateFormat.yMd(locale).format(batch.importedAt.toLocal()),
+                    dateYMdFormatOf(locale).format(batch.importedAt.toLocal()),
                   ),
                 ),
                 trailing: TextButton(
@@ -179,8 +178,7 @@ class ImportHistoryView extends ConsumerWidget {
         title: Text(l10n.importUndoConfirmTitle),
         content: Text(
           l10n.importUndoConfirmBody(
-            NumberFormat.decimalPattern(l10n.localeName)
-                .format(batch.liveCount),
+            decimalFormatOf(l10n.localeName).format(batch.liveCount),
           ),
           key: const ValueKey('import-undo-confirm-body'),
         ),

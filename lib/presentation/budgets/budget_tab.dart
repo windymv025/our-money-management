@@ -29,8 +29,8 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// The "Ngân sách" tab of the reports (S18, Stories 10.1 and 10.2), the
-/// children of the reports' scroll view under the top tabs. From the top:
+/// The "Ngân sách" tab of the reports (S18, Stories 10.1 and 10.2), a
+/// sliver of the reports' scroll view under the top tabs. From the top:
 ///
 /// - the period selector `‹ Kỳ 12/2026 ›` with its days ([BudgetPeriodChoice]);
 /// - for the owner, the text button "Sửa" at the end of that row (read "Sửa
@@ -63,15 +63,17 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
     final colors = context.appColors;
     final household = ref.watch(currentHouseholdProvider).value;
     final view = ref.watch(budgetViewProvider);
-    if (household == null || view == null) return const SizedBox.shrink();
-    final snapshot = ref.watch(bookSnapshotProvider);
+    if (household == null || view == null) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    final names = ref.watch(budgetCategoryNamesProvider);
     final language = ref.watch(appLanguageProvider);
     final progress = view.progress;
     final label = view.label;
     final canEdit = household.can(
       HouseholdPermission.manageAccountsAndCategories,
     );
-    String nameOf(String id) => snapshot.category(id)?.name ?? '';
+    final nameOf = names.nameOf;
     String day(DateTime date) =>
         formatDay(date.year, date.month, date.day, language);
 
@@ -79,7 +81,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
       final router = GoRouter.of(context);
       final id = await showCategoryPicker(
         context,
-        snapshot: snapshot,
+        snapshot: ref.read(bookSnapshotProvider),
         kind: CategoryKind.expense,
         subcategoriesEnabled: false,
         canManage: canEdit,
@@ -98,9 +100,11 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
 
     final hasCategories =
         progress.lines.isNotEmpty || progress.unset.isNotEmpty;
-    final bars = [
-      for (final line in progress.lines)
-        _TapRow(
+    Widget barRow(int index) {
+      final line = progress.lines[index];
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceMd),
+        child: _TapRow(
           key: ValueKey('budget-row-${line.categoryId}'),
           onTap: onTapOf(line.categoryId),
           child: BudgetBar(
@@ -114,10 +118,44 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
             copiedLabel: line.copied ? l10n.budgetCopiedLabel : null,
           ),
         ),
-    ];
+      );
+    }
 
-    return Column(
-      key: const ValueKey('budget-tab'),
+    Widget unsetRow(String id) => _TapRow(
+      key: ValueKey('budget-row-$id'),
+      onTap: onTapOf(id),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.spaceMd,
+            vertical: AppSpacing.spaceSm,
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.spaceSm,
+            children: [
+              Text(
+                nameOf(id),
+                style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+              ),
+              Text(
+                l10n.budgetNotSet,
+                key: ValueKey('budget-row-not-set-$id'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // The tab is a sliver of the reports' scroll view: the top part in a
+    // column, the long lists (bars, categories without a budget) lazy.
+    final top = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DecoratedBox(
@@ -249,87 +287,58 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                     child: Text(l10n.budgetEmptyAction),
                   )
                 : null,
-          )
-        else ...[
-          if (progress.lines.isNotEmpty) ...[
+          ),
+      ],
+    );
+    return SliverMainAxisGroup(
+      key: const ValueKey('budget-tab'),
+      slivers: [
+        SliverToBoxAdapter(child: top),
+        if (hasCategories) ...[
+          if (progress.lines.isNotEmpty)
             if (_table)
-              _BudgetTable(
-                key: const ValueKey('budget-table'),
-                progress: progress,
-                nameOf: nameOf,
-                currency: view.currency,
-                language: language,
+              SliverToBoxAdapter(
+                child: _BudgetTable(
+                  key: const ValueKey('budget-table'),
+                  progress: progress,
+                  nameOf: nameOf,
+                  currency: view.currency,
+                  language: language,
+                ),
               )
             else
-              GroupedListSection(
-                rows: [
-                  for (final bar in bars)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.spaceMd,
-                      ),
-                      child: bar,
-                    ),
-                ],
+              GroupedListSliver(
+                rowCount: progress.lines.length,
+                rowBuilder: (context, index) => barRow(index),
               ),
-          ],
           if (progress.unset.isNotEmpty) ...[
-            const SizedBox(height: GroupedListTokens.groupGap),
-            GroupedListSection(
-              title: l10n.budgetListHeading,
-              rows: [
-                for (final id in progress.unset)
-                  _TapRow(
-                    key: ValueKey('budget-row-$id'),
-                    onTap: onTapOf(id),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: AppSpacing.minTouchTarget,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.spaceMd,
-                          vertical: AppSpacing.spaceSm,
-                        ),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: AppSpacing.spaceSm,
-                          children: [
-                            Text(
-                              nameOf(id),
-                              style: AppTypography.bodyLg.copyWith(
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            Text(
-                              l10n.budgetNotSet,
-                              key: ValueKey('budget-row-not-set-$id'),
-                              style: AppTypography.bodyMd.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: GroupedListTokens.groupGap),
+                child: GroupedListHeading(l10n.budgetListHeading),
+              ),
+            ),
+            GroupedListSliver(
+              rowCount: progress.unset.length,
+              rowBuilder: (context, index) => unsetRow(progress.unset[index]),
             ),
           ],
-          if (progress.lines.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const ValueKey('budget-view-toggle'),
-                onPressed: () => setState(() => _table = !_table),
-                child: Text(
-                  _table ? l10n.budgetViewBars : l10n.budgetViewTable,
+          if (progress.lines.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey('budget-view-toggle'),
+                    onPressed: () => setState(() => _table = !_table),
+                    child: Text(
+                      _table ? l10n.budgetViewBars : l10n.budgetViewTable,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ],
         ],
       ],
     );

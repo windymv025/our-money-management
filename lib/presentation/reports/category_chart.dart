@@ -121,12 +121,14 @@ class ChartSlotMarker extends StatelessWidget {
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.sm)),
-        child: CustomPaint(
-          size: const Size.square(categoryMarkerSize),
-          painter: _MarkerPainter(
-            color: chartSlotColor(colors, slot),
-            hatched: slot.hatched,
-            hatchColor: colors.surfaceContainerLowest,
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: const Size.square(categoryMarkerSize),
+            painter: _MarkerPainter(
+              color: chartSlotColor(colors, slot),
+              hatched: slot.hatched,
+              hatchColor: colors.surfaceContainerLowest,
+            ),
           ),
         ),
       ),
@@ -411,11 +413,13 @@ class _CategoryChartState extends State<CategoryChart> {
             // A taller target than the bar itself.
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
-              child: CustomPaint(
-                size: Size(width, categoryBarHeight),
-                painter: _BarPainter(
-                  parts: parts,
-                  hatchColor: colors.surfaceContainerLowest,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(width, categoryBarHeight),
+                  painter: _BarPainter(
+                    parts: parts,
+                    hatchColor: colors.surfaceContainerLowest,
+                  ),
                 ),
               ),
             ),

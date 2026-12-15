@@ -23,6 +23,7 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/memo.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -99,7 +100,7 @@ class TrashBody extends ConsumerWidget {
     }
     final canRecord =
         current?.can(HouseholdPermission.recordTransactions) ?? false;
-    final uid = ref.watch(ledgerScopeProvider)?.uid;
+    final uid = ref.watch(ledgerScopeProvider.select((scope) => scope?.uid));
     final maxWidth = windowClassOf(context) == WindowClass.compact
         ? double.infinity
         : mediumMaxContentWidth;
@@ -135,15 +136,19 @@ class TrashBody extends ConsumerWidget {
               },
               itemBuilder: (context, index) {
                 final entry = entries[index];
+                final canRestore =
+                    canRecord &&
+                    uid != null &&
+                    canChangeTransaction(entry.transaction, uid);
                 return Padding(
                   key: ValueKey('trash-row-${entry.transaction.id}'),
                   padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-                  child: TrashRow(
-                    entry: entry,
-                    canRestore:
-                        canRecord &&
-                        uid != null &&
-                        canChangeTransaction(entry.transaction, uid),
+                  child: Memo(
+                    // A card is built again only when its own deleted
+                    // transaction changes, not for the others.
+                    inputs: (entry, canRestore),
+                    builder: (_) =>
+                        TrashRow(entry: entry, canRestore: canRestore),
                   ),
                 );
               },
@@ -256,13 +261,7 @@ class _TrashRowState extends ConsumerState<TrashRow> {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final language = ref.watch(appLanguageProvider);
-    final labels = BookLabels(
-      l10n: l10n,
-      language: language,
-      snapshot: ref.watch(bookSnapshotProvider),
-      memberNames: ref.watch(memberNamesProvider).value,
-      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
-    );
+    final labels = ref.watch(bookLabelSourceProvider).labels(l10n, language);
     final transaction = entry.transaction;
     final row = BookEntry(transaction, fee: entry.fee);
     final day = transaction.occurredOn;

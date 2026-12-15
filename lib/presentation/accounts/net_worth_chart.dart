@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -7,6 +8,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/common/hero_card.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/reports/category_chart.dart'
@@ -181,12 +183,14 @@ class _NetWorthChartState extends State<NetWorthChart> {
                         key: const ValueKey('net-worth-lines'),
                         height: netWorthChartHeight,
                         width: double.infinity,
-                        child: CustomPaint(
-                          painter: _LinesPainter(
-                            points: points,
-                            netColor: colors.primary,
-                            lineColor: colors.chartLine,
-                            baselineColor: colors.outlineVariant,
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _LinesPainter(
+                              points: points,
+                              netColor: colors.primary,
+                              lineColor: colors.chartLine,
+                              baselineColor: colors.outlineVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -566,6 +570,35 @@ class _Table extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The [NetWorthChart] of S24 over the trend of the open household
+/// ([netWorthSeriesProvider]): the only part of the screen that rebuilds when
+/// the trend changes. Nothing while there is no trend.
+class NetWorthTrendChart extends ConsumerWidget {
+  /// Creates the chart in the main currency [currency].
+  const new({super.key, required this.currency, required this.language});
+
+  /// The ISO 4217 code of the household's main currency.
+  final String currency;
+
+  /// The language of the numbers.
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final series = ref.watch(netWorthSeriesProvider);
+    if (series == null || series.points.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return NetWorthChart(
+      points: series.points,
+      currency: currency,
+      language: language,
+      open: ref.watch(netWorthChartOpenProvider),
+      onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
     );
   }
 }

@@ -46,6 +46,16 @@ final class AccountEntry {
 
   /// For a debit card: its linked account, when the snapshot has it.
   final Account? linked;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountEntry &&
+      other.account == account &&
+      other.balance == balance &&
+      other.linked == linked;
+
+  @override
+  int get hashCode => Object.hash(account, balance, linked);
 }
 
 /// One section of the money accounts screen (S24) and of Home's "Số dư":
@@ -79,6 +89,27 @@ final class AccountSection {
 
   /// Whether the section has no account.
   bool get isEmpty => entries.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountSection &&
+      other.kind == kind &&
+      other.key == key &&
+      other.group == group &&
+      other.total == total &&
+      _sameList(other.entries, entries);
+
+  @override
+  int get hashCode =>
+      Object.hash(kind, key, group, total, Object.hashAll(entries));
+}
+
+bool _sameList<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// The money accounts of a household as S24 and Home show them.
@@ -111,6 +142,22 @@ final class AccountLayout {
 
   /// Whether there is no live account at all.
   bool get isEmpty => !hasVisibleAccounts && hidden == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountLayout &&
+      other.hidden == hidden &&
+      other.total == total &&
+      _sameList(other.sections, sections) &&
+      _sameList(other.unpricedGold, unpricedGold);
+
+  @override
+  int get hashCode => Object.hash(
+    hidden,
+    total,
+    Object.hashAll(sections),
+    Object.hashAll(unpricedGold),
+  );
 }
 
 /// Orders two items by (`sortOrder`, name, id).

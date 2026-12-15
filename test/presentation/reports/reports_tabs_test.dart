@@ -162,6 +162,19 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 /// Scrolls [finder] into the middle of the view.
 Future<void> _show(WidgetTester tester, Finder finder) async {
+  // The rows of the lists are built lazily: scroll until the row exists.
+  if (finder.evaluate().isEmpty) {
+    final scrollable = find
+        .descendant(
+          of: find.byKey(const ValueKey('reports-body')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    // From the top: a widget above the window is not built either.
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+    await tester.pump();
+    await tester.scrollUntilVisible(finder, 300, scrollable: scrollable);
+  }
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
 }

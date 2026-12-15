@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -7,12 +13,13 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/household/private_fund_targets.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/accounts_providers.dart'
+    show accountBalancesProvider, accountLayoutProvider;
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -53,6 +60,10 @@ const double categoryGridMaxTextScale = 1.5;
 /// opens on a compact or medium window (Story 4.17).
 const double categorySheetInitialHeightFraction = 0.6;
 
+/// A picker sheet lists its items lazily (a sliver list) from this many
+/// items; a shorter one keeps a plain column that is as tall as it is.
+const int pickerLazyMinCount = 16;
+
 /// The category picker has a search field when it offers more categories
 /// than this (parents and subcategories together).
 const int categorySearchMinCount = 12;
@@ -92,12 +103,34 @@ class PickerSheetFrame extends StatelessWidget {
   const new({
     super.key,
     required this.title,
-    required this.child,
+    this.child,
+    this.itemCount,
+    this.itemBuilder,
+    this.slivers,
     this.action,
+    this.extraActions = const [],
     this.header,
     this.scrollController,
     this.fill = false,
-  });
+  }) : assert(
+         (child != null ? 1 : 0) +
+                 (itemCount != null && itemBuilder != null ? 1 : 0) +
+                 (slivers != null ? 1 : 0) ==
+             1,
+         'Give one of child, itemCount with itemBuilder, or slivers',
+       );
+
+  /// The content as slivers of one scroll view (always lazy), instead of
+  /// [child] or [itemBuilder].
+  final List<Widget>? slivers;
+
+  /// The number of items when the content is a list given by [itemBuilder]
+  /// instead of [child]: from [pickerLazyMinCount] they are built lazily as
+  /// they scroll into view, fewer are laid out as a column.
+  final int? itemCount;
+
+  /// Builds item `index` of the list of [itemCount] items.
+  final IndexedWidgetBuilder? itemBuilder;
 
   /// A widget between the title and the scrolling content (a search field),
   /// or `null`.
@@ -117,13 +150,43 @@ class PickerSheetFrame extends StatelessWidget {
   /// The button after the title, or `null` for "Đóng".
   final Widget? action;
 
-  /// The content under the title.
-  final Widget child;
+  /// Buttons between the title and [action] (or "Đóng"), none by default.
+  final List<Widget> extraActions;
+
+  /// The content under the title, or `null` when [itemBuilder] gives a list.
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    final count = itemCount;
+    final builder = itemBuilder;
+    final lazy = count != null && count >= pickerLazyMinCount;
+    final Widget scrolling;
+    if (slivers != null) {
+      scrolling = CustomScrollView(
+        controller: scrollController,
+        slivers: slivers!,
+      );
+    } else if (lazy && builder != null) {
+      scrolling = CustomScrollView(
+        controller: scrollController,
+        slivers: [SliverList.builder(itemCount: count, itemBuilder: builder)],
+      );
+    } else {
+      scrolling = SingleChildScrollView(
+        controller: scrollController,
+        child:
+            child ??
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < (count ?? 0); i++) builder!(context, i),
+              ],
+            ),
+      );
+    }
     return SafeArea(
       top: false,
       child: Padding(
@@ -151,6 +214,7 @@ class PickerSheetFrame extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.spaceSm),
+                ...extraActions,
                 action ??
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -164,19 +228,9 @@ class PickerSheetFrame extends StatelessWidget {
               const SizedBox(height: AppSpacing.spaceSm),
             ],
             if (fill)
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: scrollController,
-                  child: child,
-                ),
-              )
+              Expanded(child: scrolling)
             else
-              Flexible(
-                child: SingleChildScrollView(
-                  controller: scrollController,
-                  child: child,
-                ),
-              ),
+              Flexible(child: scrolling),
           ],
         ),
       ),
@@ -345,6 +399,10 @@ class PickerRow extends StatelessWidget {
 ///
 /// With nothing to choose, its empty state offers the owner
 /// ([canManage]) "Mở Danh mục", which closes it and runs [onOpenCategories].
+///
+/// With [onEditCategories] (and [canManage]) the title row has the button
+/// "Sửa Danh mục", which closes the picker and runs it; without it there is
+/// no button.
 Future<String?> showCategoryPicker(
   BuildContext context, {
   required LedgerSnapshot snapshot,
@@ -352,6 +410,7 @@ Future<String?> showCategoryPicker(
   required bool subcategoriesEnabled,
   required bool canManage,
   required VoidCallback onOpenCategories,
+  VoidCallback? onEditCategories,
   String? selectedId,
 }) => showAppModalBottomSheet<String>(
   context: context,
@@ -370,6 +429,7 @@ Future<String?> showCategoryPicker(
       canManage: canManage,
       selectedId: selectedId,
       onOpenCategories: onOpenCategories,
+      onEditCategories: onEditCategories,
       scrollController: controller,
     );
     // Compact and medium windows: at least 60% of the height at first,
@@ -398,6 +458,69 @@ Future<String?> showCategoryPicker(
   },
 );
 
+/// Opens the category picker of a form (S11, S31, S32) with the owner's
+/// button "Sửa Danh mục": a tap opens S30 on the segment of [kind], and on
+/// return the picker opens again from the fresh ledger. When exactly one
+/// category of [kind] a picker offers is new, [onAutoSelect] gets its ID and
+/// it is the chosen one. Returns the chosen category, or `null` when the
+/// picker is closed.
+Future<String?> pickCategoryEditable(
+  BuildContext context,
+  WidgetRef ref, {
+  required LedgerSnapshot snapshot,
+  required CategoryKind kind,
+  required bool subcategoriesEnabled,
+  required bool canManage,
+  required ValueChanged<String> onAutoSelect,
+  String? selectedId,
+}) async {
+  final router = GoRouter.of(context);
+  var current = snapshot;
+  var selected = selectedId;
+  String? autoSelected;
+  Set<String> offered(LedgerSnapshot of) => {
+    for (final entry in pickableCategories(
+      of,
+      kind,
+      subcategoriesEnabled: subcategoriesEnabled,
+    )) ...[entry.parent.id, for (final child in entry.children) child.id],
+  };
+  Set<String> known(LedgerSnapshot of) => {
+    for (final category in of.categories)
+      if (category.kind == kind) category.id,
+  };
+  while (true) {
+    var edit = false;
+    final id = await showCategoryPicker(
+      context,
+      snapshot: current,
+      kind: kind,
+      subcategoriesEnabled: subcategoriesEnabled,
+      canManage: canManage,
+      selectedId: selected,
+      onOpenCategories: () =>
+          unawaited(router.push<void>(AppRoutes.categories)),
+      onEditCategories: canManage ? () => edit = true : null,
+    );
+    if (!edit || id != null || !context.mounted) return id ?? autoSelected;
+    // Only an ID the ledger never had counts as new: not a category shown
+    // again, nor one that synced in while the picker was open.
+    final before = known(
+      ref.read(ledgerStoreProvider)?.current.snapshot ?? current,
+    );
+    await router.push<void>(AppRoutes.categoriesOf(kind));
+    if (!context.mounted) return null;
+    final fresh = ref.read(ledgerStoreProvider)?.current.snapshot;
+    if (fresh == null) return autoSelected;
+    current = fresh;
+    final added = offered(fresh).difference(before);
+    if (added.length == 1) {
+      selected = autoSelected = added.single;
+      onAutoSelect(added.single);
+    }
+  }
+}
+
 /// The category picker (DESIGN `picker-sheet`, categories): the parents in
 /// a grid of [categoryTileColumns] (rows from [categoryGridMaxTextScale]);
 /// a parent with no subcategory is chosen at once, one with subcategories
@@ -411,9 +534,14 @@ class CategoryPickerSheet extends StatefulWidget {
     required this.kind,
     required this.canManage,
     required this.onOpenCategories,
+    this.onEditCategories,
     this.selectedId,
     this.scrollController,
   });
+
+  /// Closes the sheet and opens S30 for the owner's button "Sửa Danh mục",
+  /// or `null` for no button.
+  final VoidCallback? onEditCategories;
 
   /// The controller of the scrolling list when the sheet is a
   /// [DraggableScrollableSheet] (the sheet then fills its height), or `null`.
@@ -525,7 +653,9 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
     final needle = foldForSearch(_query.text.trim()).text;
     final showSearch = widget.entries.isNotEmpty && _searchable;
     final searching = showSearch && needle.isNotEmpty;
-    final Widget content;
+    Widget? content;
+    var count = 0;
+    IndexedWidgetBuilder? itemAt;
     if (widget.entries.isEmpty) {
       final isExpense = widget.kind == CategoryKind.expense;
       content = EmptyState(
@@ -549,107 +679,120 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
       );
     } else if (searching) {
       final rows = _searchRows(needle);
-      content = rows.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
-              child: Text(
-                l10n.recordCategorySearchEmpty,
-                key: const ValueKey('category-picker-search-empty'),
-                style: AppTypography.bodyMd.copyWith(
-                  color: context.appColors.onSurfaceVariant,
-                ),
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: rows,
-            );
+      if (rows.isEmpty) {
+        content = Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
+          child: Text(
+            l10n.recordCategorySearchEmpty,
+            key: const ValueKey('category-picker-search-empty'),
+            style: AppTypography.bodyMd.copyWith(
+              color: context.appColors.onSurfaceVariant,
+            ),
+          ),
+        );
+      } else {
+        count = rows.length;
+        itemAt = (_, i) => rows[i];
+      }
     } else if (open != null) {
       final parent = open.parent;
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PickerRow(
+      // Row back, divider, "Chỉ (parent)", then the subcategories.
+      count = 3 + open.children.length;
+      itemAt = (_, i) {
+        if (i == 0) {
+          return PickerRow(
             key: const ValueKey('category-picker-back'),
             leading: const Icon(Symbols.chevron_left_rounded),
             title: parent.name,
             semanticsLabel: l10n.recordCategoryBack(parent.name),
             onTap: () => setState(() => _open = null),
-          ),
-          const Divider(height: AppSpacing.spaceSm),
-          PickerRow(
+          );
+        }
+        if (i == 1) return const Divider(height: AppSpacing.spaceSm);
+        if (i == 2) {
+          return PickerRow(
             key: const ValueKey('category-picker-only'),
             title: l10n.recordCategoryOnly(parent.name),
             selected: widget.selectedId == parent.id,
             onTap: () => _choose(parent.id),
-          ),
-          for (final child in open.children)
-            PickerRow(
-              key: ValueKey('category-picker-${child.id}'),
-              title: child.name,
-              selected: widget.selectedId == child.id,
-              onTap: () => _choose(child.id),
-            ),
-        ],
-      );
+          );
+        }
+        final child = open.children[i - 3];
+        return PickerRow(
+          key: ValueKey('category-picker-${child.id}'),
+          title: child.name,
+          selected: widget.selectedId == child.id,
+          onTap: () => _choose(child.id),
+        );
+      };
     } else if (MediaQuery.textScalerOf(context).scale(10) / 10 >=
         categoryGridMaxTextScale) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final entry in widget.entries)
-            PickerRow(
-              key: ValueKey('category-picker-${entry.parent.id}'),
-              leading: CategoryIcon(
-                entry.parent.name,
-                kind: transactionKindOfCategory(widget.kind),
-                iconKey: entry.parent.icon,
-              ),
-              title: entry.parent.name,
-              selected: _isSelected(entry),
-              trailing: entry.children.isEmpty
-                  ? null
-                  : const ExcludeSemantics(
-                      child: Icon(Symbols.chevron_right_rounded),
-                    ),
-              onTap: () => _tapParent(entry),
-            ),
-        ],
-      );
+      final entries = widget.entries;
+      count = entries.length;
+      itemAt = (_, i) {
+        final entry = entries[i];
+        return PickerRow(
+          key: ValueKey('category-picker-${entry.parent.id}'),
+          leading: CategoryIcon(
+            entry.parent.name,
+            kind: transactionKindOfCategory(widget.kind),
+            iconKey: entry.parent.icon,
+          ),
+          title: entry.parent.name,
+          selected: _isSelected(entry),
+          trailing: entry.children.isEmpty
+              ? null
+              : const ExcludeSemantics(
+                  child: Icon(Symbols.chevron_right_rounded),
+                ),
+          onTap: () => _tapParent(entry),
+        );
+      };
     } else {
       final entries = widget.entries;
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (
-            var start = 0;
-            start < entries.length;
-            start += categoryTileColumns
-          )
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = start; i < start + categoryTileColumns; i++)
-                  Expanded(
-                    child: i < entries.length
-                        ? _CategoryTile(
-                            key: ValueKey(
-                              'category-picker-${entries[i].parent.id}',
-                            ),
-                            category: entries[i].parent,
-                            selected: _isSelected(entries[i]),
-                            hasChildren: entries[i].children.isNotEmpty,
-                            onTap: () => _tapParent(entries[i]),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-              ],
-            ),
-        ],
-      );
+      count = (entries.length + categoryTileColumns - 1) ~/ categoryTileColumns;
+      itemAt = (_, row) {
+        final start = row * categoryTileColumns;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = start; i < start + categoryTileColumns; i++)
+              Expanded(
+                child: i < entries.length
+                    ? _CategoryTile(
+                        key: ValueKey(
+                          'category-picker-${entries[i].parent.id}',
+                        ),
+                        category: entries[i].parent,
+                        selected: _isSelected(entries[i]),
+                        hasChildren: entries[i].children.isNotEmpty,
+                        onTap: () => _tapParent(entries[i]),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        );
+      };
     }
+    final onEdit = widget.onEditCategories;
     return PickerSheetFrame(
       title: l10n.recordPickCategory,
+      extraActions: [
+        if (widget.canManage && onEdit != null)
+          IconButton(
+            key: const ValueKey('category-picker-edit'),
+            icon: const Icon(Symbols.edit_rounded),
+            tooltip: l10n.recordEditCategories,
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+              minHeight: kMinInteractiveDimension,
+            ),
+            onPressed: () {
+              Navigator.of(context).pop();
+              onEdit();
+            },
+          ),
+      ],
       fill: widget.scrollController != null,
       scrollController: widget.scrollController,
       header: showSearch
@@ -663,6 +806,8 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
               ),
             )
           : null,
+      itemCount: content == null ? count : null,
+      itemBuilder: content == null ? itemAt : null,
       child: content,
     );
   }
@@ -776,8 +921,6 @@ class _CategoryTile extends StatelessWidget {
 /// chosen now.
 Future<String?> showAccountPicker(
   BuildContext context, {
-  required LedgerSnapshot snapshot,
-  required String mainCurrency,
   required AppLanguage language,
   required bool canCreate,
   String? selectedId,
@@ -794,8 +937,6 @@ Future<String?> showAccountPicker(
   useSafeArea: true,
   constraints: pickerSheetConstraintsOf(context),
   builder: (_) => AccountPickerSheet(
-    snapshot: snapshot,
-    mainCurrency: mainCurrency,
     language: language,
     canCreate: canCreate,
     selectedId: selectedId,
@@ -827,12 +968,10 @@ Future<String?> showAccountPicker(
 /// khác" (Story 6.3) has one row per member: a decorative lock, "Quỹ riêng
 /// của `tên`" over "Ẩn tên Quỹ và Số dư", never a balance; it returns
 /// [memberFundChoice] of the member's membership.
-class AccountPickerSheet extends StatelessWidget {
+class AccountPickerSheet extends ConsumerWidget {
   /// Creates the picker.
   const new({
     super.key,
-    required this.snapshot,
-    required this.mainCurrency,
     required this.language,
     required this.canCreate,
     this.selectedId,
@@ -843,12 +982,6 @@ class AccountPickerSheet extends StatelessWidget {
     this.memberFunds = const [],
     this.selectedMemberFund,
   });
-
-  /// The ledger.
-  final LedgerSnapshot snapshot;
-
-  /// The household's main currency.
-  final String mainCurrency;
 
   /// The language of the amounts.
   final AppLanguage language;
@@ -878,14 +1011,16 @@ class AccountPickerSheet extends StatelessWidget {
   final String? selectedMemberFund;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final offers = this.offers;
+    // The layout and balances come from the providers S24 and Home share.
+    final layout = ref.watch(accountLayoutProvider);
     // Each section with the entries it lists; a section with none is left
     // out.
     final sections = <({AccountSection section, List<AccountEntry> entries})>[];
-    for (final section in accountLayout(snapshot, mainCurrency).sections) {
+    for (final section in layout?.sections ?? const <AccountSection>[]) {
       final entries = [
         for (final entry in section.entries)
           if (offers == null || offers(entry.account)) entry,
@@ -894,7 +1029,7 @@ class AccountPickerSheet extends StatelessWidget {
         sections.add((section: section, entries: entries));
       }
     }
-    final balances = accountBalances(snapshot);
+    final balances = ref.watch(accountBalancesProvider).byAccountId;
     Money balanceOf(AccountEntry entry) {
       final linked = entry.linked;
       if (entry.account.type == AccountType.debitCard && linked != null) {
@@ -903,7 +1038,10 @@ class AccountPickerSheet extends StatelessWidget {
       return entry.balance;
     }
 
-    final Widget content;
+    Widget? content;
+    // The items of the list, each built when it scrolls into view (a short
+    // list is laid out as a column by the frame).
+    final items = <Widget Function()>[];
     if (sections.isEmpty && memberFunds.isEmpty) {
       content = EmptyState(
         icon: AppDestination.accounts.icon,
@@ -920,103 +1058,105 @@ class AccountPickerSheet extends StatelessWidget {
             : null,
       );
     } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, (:section, :entries)) in sections.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceXs,
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  accountSectionTitle(l10n, section),
-                  style: AppTypography.labelMd.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
+      Widget heading(String text, {Key? key}) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceSm,
+          vertical: AppSpacing.spaceXs,
+        ),
+        child: Semantics(
+          header: true,
+          child: Text(
+            text,
+            key: key,
+            style: AppTypography.labelMd.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-            for (final entry in entries)
-              PickerRow(
-                key: ValueKey('account-picker-${entry.account.id}'),
-                title: entry.account.name,
-                subtitle: entry.account.id == disabledId
-                    ? disabledReason ?? _typeLine(l10n, entry)
-                    : _typeLine(l10n, entry),
-                // A private fund of the user: the badge in place of the type
-                // line (Story 6.1), unless the row says why it is off.
-                badge:
-                    showsPrivateFundBadge(entry.account) &&
-                        entry.account.id != disabledId
-                    ? const PrivateFundBadge()
-                    : null,
-                textSemanticsLabel:
-                    showsPrivateFundBadge(entry.account) &&
-                        entry.account.id != disabledId
-                    ? privateFundOwnerLabel(l10n, entry.account)
-                    : null,
-                selected: entry.account.id == selectedId,
-                enabled: entry.account.id != disabledId,
-                trailing: MoneyText(
-                  balanceOf(entry),
-                  language: language,
-                  textAlign: TextAlign.end,
-                  style: AppTypography.bodySm,
-                ),
-                onTap: () => Navigator.of(context).pop(entry.account.id),
+          ),
+        ),
+      );
+      for (final (index, (:section, :entries)) in sections.indexed) {
+        items.add(
+          () => Padding(
+            padding: EdgeInsets.only(top: index > 0 ? AppSpacing.spaceSm : 0),
+            child: heading(accountSectionTitle(l10n, section)),
+          ),
+        );
+        for (final entry in entries) {
+          items.add(
+            () => PickerRow(
+              key: ValueKey('account-picker-${entry.account.id}'),
+              title: entry.account.name,
+              subtitle: entry.account.id == disabledId
+                  ? disabledReason ?? _typeLine(l10n, entry)
+                  : _typeLine(l10n, entry),
+              // A private fund of the user: the badge in place of the type
+              // line (Story 6.1), unless the row says why it is off.
+              badge:
+                  showsPrivateFundBadge(entry.account) &&
+                      entry.account.id != disabledId
+                  ? const PrivateFundBadge()
+                  : null,
+              textSemanticsLabel:
+                  showsPrivateFundBadge(entry.account) &&
+                      entry.account.id != disabledId
+                  ? privateFundOwnerLabel(l10n, entry.account)
+                  : null,
+              selected: entry.account.id == selectedId,
+              enabled: entry.account.id != disabledId,
+              trailing: MoneyText(
+                balanceOf(entry),
+                language: language,
+                textAlign: TextAlign.end,
+                style: AppTypography.bodySm,
               ),
-          ],
-          if (memberFunds.isNotEmpty) ...[
-            if (sections.isNotEmpty) const SizedBox(height: AppSpacing.spaceSm),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceSm,
-                vertical: AppSpacing.spaceXs,
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  l10n.recordMemberFundsSection,
-                  key: const ValueKey('account-picker-member-funds'),
-                  style: AppTypography.labelMd.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
+              onTap: () => Navigator.of(context).pop(entry.account.id),
             ),
-            for (final target in memberFunds)
-              () {
-                final name = target.displayName ?? l10n.membersUnnamed;
-                return PickerRow(
-                  key: ValueKey('account-picker-member-${target.membershipId}'),
-                  leading: ExcludeSemantics(
-                    child: Icon(
-                      Symbols.lock_rounded,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  title: l10n.bookPrivateFundOf(name),
-                  subtitle: l10n.recordMemberFundSubtitle,
-                  semanticsLabel: l10n.recordMemberFundSpoken(name),
-                  selected: target.membershipId == selectedMemberFund,
-                  onTap: () =>
-                      Navigator.of(context)
-                          .pop(memberFundChoice(target.membershipId)),
-                );
-              }(),
-          ],
-          if (memberFunds.isEmpty &&
-              sections.every(
-                (listed) => listed.entries.every(
-                  (entry) => entry.account.id == disabledId,
+          );
+        }
+      }
+      if (memberFunds.isNotEmpty) {
+        items.add(
+          () => Padding(
+            padding: EdgeInsets.only(
+              top: sections.isNotEmpty ? AppSpacing.spaceSm : 0,
+            ),
+            child: heading(
+              l10n.recordMemberFundsSection,
+              key: const ValueKey('account-picker-member-funds'),
+            ),
+          ),
+        );
+        for (final target in memberFunds) {
+          items.add(() {
+            final name = target.displayName ?? l10n.membersUnnamed;
+            return PickerRow(
+              key: ValueKey('account-picker-member-${target.membershipId}'),
+              leading: ExcludeSemantics(
+                child: Icon(
+                  Symbols.lock_rounded,
+                  color: colors.onSurfaceVariant,
                 ),
-              )) ...[
-            const SizedBox(height: AppSpacing.spaceMd),
-            Text(
+              ),
+              title: l10n.bookPrivateFundOf(name),
+              subtitle: l10n.recordMemberFundSubtitle,
+              semanticsLabel: l10n.recordMemberFundSpoken(name),
+              selected: target.membershipId == selectedMemberFund,
+              onTap: () =>
+                  Navigator.of(context)
+                      .pop(memberFundChoice(target.membershipId)),
+            );
+          });
+        }
+      }
+      if (memberFunds.isEmpty &&
+          sections.every(
+            (listed) =>
+                listed.entries.every((entry) => entry.account.id == disabledId),
+          )) {
+        items.add(
+          () => Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.spaceMd),
+            child: Text(
               l10n.recordToNeedsAnother,
               key: const ValueKey('account-picker-needs-another'),
               textAlign: TextAlign.center,
@@ -1024,9 +1164,13 @@ class AccountPickerSheet extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            if (canCreate) ...[
-              const SizedBox(height: AppSpacing.spaceSm),
-              Center(
+          ),
+        );
+        if (canCreate) {
+          items.add(
+            () => Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
+              child: Center(
                 child: FilledButton(
                   key: const ValueKey('account-picker-create'),
                   onPressed: () =>
@@ -1034,13 +1178,15 @@ class AccountPickerSheet extends StatelessWidget {
                   child: Text(l10n.homeCreateMoneyAccount),
                 ),
               ),
-            ],
-          ],
-        ],
-      );
+            ),
+          );
+        }
+      }
     }
     return PickerSheetFrame(
       title: title ?? l10n.recordPickAccount,
+      itemCount: content == null ? items.length : null,
+      itemBuilder: content == null ? (_, i) => items[i]() : null,
       child: content,
     );
   }

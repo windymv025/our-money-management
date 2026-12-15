@@ -113,8 +113,6 @@ class _ProposalEditSheetState extends ConsumerState<ProposalEditSheet> {
     final current = destination ? _values.toAccountId : _values.accountId;
     final id = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: ref.read(appLanguageProvider),
       canCreate: false,
       selectedId: current,

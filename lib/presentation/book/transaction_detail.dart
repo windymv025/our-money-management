@@ -263,8 +263,6 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
     if (household == null || snapshot == null) return;
     final fundId = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: ref.read(appLanguageProvider),
       canCreate: false,
       title: l10n.transactionDetailRepin,

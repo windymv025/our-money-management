@@ -1,0 +1,44 @@
+# Epic 20 Context: Polish: quick Category edit, claude.ai connection and performance
+
+<!-- Generated from planning artifacts. Regenerate with compile-epic-context if planning docs change. -->
+
+## Goal
+
+Four polish items after Events (Epic 15) and Gold (Epic 16): the owner can edit Categories straight from the Category picker while recording (as in Money Manager), S41 shows the correct MCP server URL so claude.ai can connect through OAuth, and the app scrolls and updates smoothly on long lists. Runs unattended (`run_epic.sh 20 --batch`) after Story 9.5; each story stands alone and needs no "Ask Vuong" action (no `prod` deploy, no Rules, Functions or data changes).
+
+## Stories
+
+- Story 20.1: Edit Categories button in the Category picker
+- Story 20.2: run.app MCP server URL for claude.ai at S41
+- Story 20.3: Book, Home, Accounts: light rows, precomputed figures
+- Story 20.4: Long lists built lazily: Categories, pickers, Reports, Book table
+
+## Requirements & Constraints
+
+- Order 20.1 -> 20.2 -> 20.3 -> 20.4; 20.2 is independent. 20.4 needs 20.3 (`accountLayout`, `accountBalances`, formatter cache). 20.1 and 20.4 both touch `record/record_pickers.dart`, `PickerSheetFrame` and S30 (`categories/categories_screen.dart`): 20.4 must keep 20.1's edit button, S30 `kind` route parameter, return flow and tests.
+- 20.3 and 20.4 change no visuals or behavior: no DESIGN.md tokens, ARB strings, keys, semantics, focus order, flows or list order/content. Existing goldens must NOT be regenerated; if a change shifts an old golden, drop that change, keep the old code and note it in the spec as an ASSUMPTION. Existing behavior tests stay green; for lazy lists only the way off-screen rows are found may change (`scrollUntilVisible`/`dragUntilVisible`). Existing test and integration keys stay (`category-row-<id>`, `category-picker-<id>`, `category-icon-tile-<key>`, `reorder-category-<id>`, `reports-category-<id>`, `recurring-row-<id>`, `template-row-<id>`, ...).
+- The `BackdropFilter` blur of `app_top_bar.dart`, `app_bottom_nav.dart` and `bottom_action_bar.dart` must stay exactly as is (a constraint, not an optimization target).
+- No new packages. No changes to `LedgerStore`, `LedgerWriter`, Firestore, Rules, Functions or data model. `domain/` changes only for the formatter cache (20.3) and `==` on returned types.
+- 20.1 owner-only button (permission `manageAccountsAndCategories`, same as S30 `canManage`); hidden (not disabled) for Recorder, Viewer, suspended Recorder. Money Manager parity: pencil icon in the recording Category picker opens Category settings.
+- 20.2 FR-58: MCP URL is `https://mcp-<project number>.asia-southeast1.run.app` (claude.ai OAuth works only on the function's own host; via `cloudfunctions.net` the metadata loses `/mcp` and `/authorize` returns 404; personal tokens `om_pat_...` work on both). Project numbers: dev 1082539481188, prod 1029321711137 (equal to `messagingSenderId` in `firebase_options_<flavor>.dart`; a test guards the drift). Update `docs/mcp.md` accordingly.
+- Tests: every feature ships unit tests; widget tests; new Windows goldens listed per story (Linux in epic QA); `integration_test` step with `takeScreenshot` per story. Performance tests count rebuilds (`debugOnRebuildDirtyWidgets`-style hook or `@visibleForTesting` counter) and lazy building (200 items at 390x844 builds far fewer than 200, last item reachable by scrolling).
+
+## Technical Decisions
+
+- Follow `docs/riverpod-guide.md`: figures computed in derived providers (one value per provider), narrow watches with `.select`, rows never watch whole-ledger providers, lazy lists, formatters created once per language, no stray `IntrinsicHeight`/`LayoutBuilder`/`TextPainter` in rows. Each new derived provider gets a unit test with `ProviderContainer` and in-memory ledger, including "unrelated change does not notify" via `container.listen`. Provider return values need value `==` (freezed, record or custom).
+- 20.1: `PickerSheetFrame` gets an `extraActions` slot before "Close"; `showCategoryPicker` gets optional `onEditCategories` (absent means no button). Button key `category-picker-edit`, icon `Symbols.edit_rounded`, tooltip "Sua Danh muc" via new ARB entries (vi, en). Tapping it `push`es S30 (`/household/categories?kind=expense|income`, missing/unknown means expense; `CategoriesBody.initialKind`); fee Category opens the expense segment. Form state is untouched. On return, the picker reopens from a fresh `ledgerStoreProvider` read; exactly one newly created Category of that kind (and pickable) is auto-selected, otherwise selection unchanged (ASSUMPTION). Reopening does not count as the Story 4.17 auto-open. Only S11, S31 (Template form), S32 (Recurring form) get the button; Book bulk edit, Budgets, S50, AI proposal edit and Book filter do not. Expanded layout: push S30 over the `record-form-panel` dialog.
+- 20.2: `mcpServerUrlFor` takes the project number; constants `devFirebaseProjectNumber` / `prodFirebaseProjectNumber` replace the project-id constants; `mcpServerUrl` provider picks by flavor. S41 adds a "Connect from claude.ai" group (URL row with selectable text, tonal "Copy" button, snackbar, note text) shown only when AI connection is enabled; `token-reveal`, Claude Code command and Claude Desktop config use the new URL. No Functions/Rules/OAuth/`config/app.web_origin` changes.
+- 20.3: cache `NumberFormat`/`DateFormat` per `AppLanguage` and pattern (`money_format.dart`, `day_format.dart`; also `NumberFormat(`/`DateFormat(` created in `build` under `lib/presentation/`), output identical. `TransactionRow` stops watching `bookSnapshotProvider`, `ledgerStateProvider`, member/fund-owner name providers and whole `pendingIdsProvider`: labels built once per list (derived provider with value `==`, or passed down), per-row state via `.select` by id. Same for S33 Trash rows. Book Day list: outer list rebuilds only when the day list changes; each day block gets its transactions via a per-day provider; `findChildIndexCallback` uses a key-to-index map. Bounded LRU cache (~512) for text measurement in rows with identical layout. Try removing the whole-block `ClipRRect` in `day_group.dart` only if goldens stay identical. Home, S24 and S26 read from derived providers (`accountLayout`, `accountBalances`, period income/expense totals, `netWorthTrend` in its own `ConsumerWidget` with `RepaintBoundary`, deletable-accounts table, S26 family keyed by `(accountId, Day/Month/Year mode, range)`); screens do not watch `ledgerStateProvider`.
+- 20.4: `PickerSheetFrame` supports lazy sliver/builder content while keeping the sheet's `scrollController`; Category picker (grid, large-text list, search results, subcategories) and `AccountPickerSheet` (using 20.3 providers) lazy; keys `category-picker-<id>`, `-back`, `-only`, `-search`, `-edit` unchanged. Icon picker becomes `CustomScrollView` with a header plus `SliverGrid.builder` per group, search debounced 200 ms (ASSUMPTION) rebuilding only the grid. `DuotoneIcon`: fold layer opacity into the paint color and `FocusRing`: shared highlight-mode listener plus `OverlayPortal`, each only if goldens are unchanged. S30: flattened lazy rows (`SliverList.builder`), reorder mode uses `ReorderableListView.builder`/`SliverReorderableList` with no nested `shrinkWrap`. Reports breakdown lists lazy; drop per-row `GlobalKey`, scroll to a row by index then `Scrollable.ensureVisible`; `RepaintBoundary` around chart `CustomPaint`s. `upcomingOccurrences` and Budget figures move to derived, unit-tested providers; S32, S31 and Budget lists lazy. S14 Book table: O(1) key-to-index, at most one intrinsic-height measure per row, keep pinned columns, selection, shortcuts and goldens. Remove other `IntrinsicHeight`/`IntrinsicWidth` where goldens and tests do not change; one-line comment where kept.
+
+## UX & Interaction Patterns
+
+- Picker sheet title row: edit icon button (>= 48x48, same font size per theme) directly before "Close"; present in grid, list (large text), searching, subcategory and empty states (beside the existing "Open Categories" button).
+- Back (system, button, Esc on web) from S30 returns to the form; the picker reopens in the same kind. S30 opened from Settings -> Categories behaves as before (default expense segment, no return to a form).
+- S41 copy button feedback is a snackbar "Address copied"; URL text wraps at 200% text scale; all strings via ARB `vi` and `en`.
+- No manual profiling is required; optional DevTools measurement results go in the epic retrospective.
+
+## Cross-Story Dependencies
+
+- 20.4 depends on 20.3 providers (`accountLayout`, `accountBalances`) and formatter cache, and on 20.1's picker button, S30 `kind`/`initialKind` and return flow (its tests must stay green).
+- 20.1 changes existing Category picker goldens deliberately (adds the button; list them in the spec); 20.2 does the same for S41 goldens. 20.3 and 20.4 must not regenerate any golden.

@@ -269,16 +269,18 @@ class _TrendTabState extends ConsumerState<TrendTab> {
                           key: const ValueKey('trend-bars'),
                           height: trendChartHeight,
                           width: double.infinity,
-                          child: CustomPaint(
-                            painter: _TrendPainter(
-                              points: points,
-                              showIncome: showIncome,
-                              showExpense: showExpense,
-                              showRemaining: showRemaining,
-                              incomeColor: colors.income,
-                              expenseColor: colors.expense,
-                              lineColor: colors.primary,
-                              baselineColor: colors.outlineVariant,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _TrendPainter(
+                                points: points,
+                                showIncome: showIncome,
+                                showExpense: showExpense,
+                                showRemaining: showRemaining,
+                                incomeColor: colors.income,
+                                expenseColor: colors.expense,
+                                lineColor: colors.primary,
+                                baselineColor: colors.outlineVariant,
+                              ),
                             ),
                           ),
                         ),

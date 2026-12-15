@@ -25,4 +25,22 @@ void main() {
     expect(formatDayMonth(1, 5, AppLanguage.en), 'Jan 5');
     expect(formatDayMonth(2, 29, AppLanguage.en), 'Feb 29');
   });
+
+  test('each language builds its formatters once', () {
+    for (final language in AppLanguage.values) {
+      expect(
+        identical(dayFormatOfForTest(language), dayFormatOfForTest(language)),
+        isTrue,
+      );
+      expect(
+        identical(
+          dayMonthFormatOfForTest(language),
+          dayMonthFormatOfForTest(language),
+        ),
+        isTrue,
+      );
+    }
+    expect(formatDay(2026, 11, 24, AppLanguage.vi), '24/11/2026');
+    expect(formatDay(2026, 11, 24, AppLanguage.en), 'Nov 24, 2026');
+  });
 }

@@ -156,6 +156,7 @@ class _HomeTemplatesState extends ConsumerState<HomeTemplates> {
         scrollDirection: Axis.horizontal,
         // Room for the chips' shadow.
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+        // Kept: a scroll view has no height to stretch the chips to.
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,9 @@ const int categoryIconPickerColumns = 6;
 
 /// Columns of the icon grid on a medium or expanded window.
 const int categoryIconPickerWideColumns = 8;
+
+/// How long the icon grid waits after the last key before it filters.
+const Duration categoryIconSearchDebounce = Duration(milliseconds: 150);
 
 /// The key of the tile of icon [key] in the picker.
 ValueKey<String> categoryIconTileKey(String key) =>
@@ -106,14 +111,32 @@ class CategoryIconPickerSheet extends StatefulWidget {
 class _CategoryIconPickerSheetState extends State<CategoryIconPickerSheet> {
   final TextEditingController _query = TextEditingController();
 
+  /// The query the grid is filtered by: it follows the field after the user
+  /// stops typing for [categoryIconSearchDebounce], so a burst of keys
+  /// filters once and the rest of the sheet never rebuilds.
+  final ValueNotifier<String> _applied = ValueNotifier('');
+
+  /// Waits [categoryIconSearchDebounce] after each key (a plain timer, so it
+  /// runs whatever the ticker mode is).
+  Timer? _debounce;
+
   @override
   void initState() {
     super.initState();
-    _query.addListener(() => setState(() {}));
+    _query.addListener(() {
+      if (_query.text == _applied.value) return;
+      _debounce?.cancel();
+      _debounce = Timer(
+        categoryIconSearchDebounce,
+        () => _applied.value = _query.text,
+      );
+    });
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _applied.dispose();
     _query.dispose();
     super.dispose();
   }
@@ -123,99 +146,109 @@ class _CategoryIconPickerSheetState extends State<CategoryIconPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: PickerSheetFrame(
+        title: l10n.categoryIconPickerTitle,
+        header: TextField(
+          key: categoryIconSearchKey,
+          controller: _query,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            labelText: l10n.categoryIconPickerSearch,
+            prefixIcon: const Icon(Symbols.search_rounded),
+          ),
+        ),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _NoIconTile(
+              key: categoryIconNoneKey,
+              selected: widget.current == null,
+              onTap: () => _choose(null),
+            ),
+          ),
+          ValueListenableBuilder<String>(
+            valueListenable: _applied,
+            builder: (context, query, _) => _iconGroups(context, query),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The groups of icons that match [query]: a heading and a lazy grid each.
+  Widget _iconGroups(BuildContext context, String query) {
+    final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final columns = windowClassOf(context) == WindowClass.compact
         ? categoryIconPickerColumns
         : categoryIconPickerWideColumns;
-    final groups = <Widget>[];
+    final slivers = <Widget>[];
     for (final MapEntry(key: group, value: keys)
         in categoryIconGroups.entries) {
       final tiles = [
         for (final key in keys)
-          if (categoryIconMatches(key, categoryIcons[key]!, _query.text)) key,
+          if (categoryIconMatches(key, categoryIcons[key]!, query)) key,
       ];
       if (tiles.isEmpty) continue;
-      groups
+      slivers
         ..add(
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.spaceMd,
-              bottom: AppSpacing.spaceXs,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(
-                categoryIconGroupLabel(l10n, group),
-                style: AppTypography.labelLg.copyWith(
-                  color: colors.onSurfaceVariant,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.spaceMd,
+                bottom: AppSpacing.spaceXs,
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  categoryIconGroupLabel(l10n, group),
+                  style: AppTypography.labelLg.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
           ),
         )
         ..add(
-          GridView.count(
-            crossAxisCount: columns,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: AppSpacing.spaceXs,
-            crossAxisSpacing: AppSpacing.spaceXs,
-            children: [
-              for (final key in tiles)
-                Center(
-                  child: _IconTile(
-                    key: categoryIconTileKey(key),
-                    entry: categoryIcons[key]!,
-                    family: categoryIconFamilyOf(key),
-                    kind: widget.kind,
-                    selected: key == widget.current,
-                    onTap: () => _choose(key),
-                  ),
+          SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisSpacing: AppSpacing.spaceXs,
+              crossAxisSpacing: AppSpacing.spaceXs,
+            ),
+            itemCount: tiles.length,
+            itemBuilder: (context, i) {
+              final key = tiles[i];
+              return Center(
+                child: _IconTile(
+                  key: categoryIconTileKey(key),
+                  entry: categoryIcons[key]!,
+                  family: categoryIconFamilyOf(key),
+                  kind: widget.kind,
+                  selected: key == widget.current,
+                  onTap: () => _choose(key),
                 ),
-            ],
+              );
+            },
           ),
         );
     }
-    final empty = groups.isEmpty;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: PickerSheetFrame(
-        title: l10n.categoryIconPickerTitle,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: categoryIconSearchKey,
-              controller: _query,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                labelText: l10n.categoryIconPickerSearch,
-                prefixIcon: const Icon(Symbols.search_rounded),
-              ),
+    if (slivers.isEmpty) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
+          child: Text(
+            l10n.categoryIconPickerEmpty,
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            _NoIconTile(
-              key: categoryIconNoneKey,
-              selected: widget.current == null,
-              onTap: () => _choose(null),
-            ),
-            if (empty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.spaceMd,
-                ),
-                child: Text(
-                  l10n.categoryIconPickerEmpty,
-                  style: AppTypography.bodyMd.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ...groups,
-          ],
+          ),
         ),
-      ),
-    );
+      );
+    }
+    return SliverMainAxisGroup(slivers: slivers);
   }
 }
 

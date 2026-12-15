@@ -275,6 +275,7 @@ import 'package:our_money/presentation/settings/ai_connections_screen.dart'
         aiConnectionsCreateConfirmKey,
         aiConnectionsCreateKey,
         aiConnectionsNameFieldKey,
+        aiConnectionsServerUrlKey,
         aiConnectionsSwitchKey,
         tokenRevealDoneKey,
         tokenRevealKey,
@@ -1198,6 +1199,11 @@ void main() {
       householdId: householdId,
       connectivity: connectivity,
     );
+    _expectHub(tester, l10n);
+
+    // Story 20.1: "Sửa Danh mục" in the category picker, a category made
+    // on S30, back to the picker with it chosen; it ends on the hub.
+    await _categoryPickerEdit(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
@@ -5220,6 +5226,24 @@ Future<void> _categories(
   ], _viExpenseCategories);
   await takeScreenshot(binding, tester, '19a-categories');
 
+  // The list builds its rows as they scroll into view: the last one is
+  // reached by scrolling, then the list goes back to the top.
+  final categoriesScroll = find
+      .descendant(
+        of: find.byType(CategoriesBody),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  await tester.scrollUntilVisible(
+    find.text(_viExpenseCategories.last),
+    200,
+    scrollable: categoriesScroll,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, 'categories_scrolled_end');
+  await tester.drag(categoriesScroll, const Offset(0, 5000));
+  await tester.pumpAndSettle();
+
   // 2. "Thêm Danh mục con" on "Ăn uống": "Đi chợ" shows under it.
   final foodId = _categoryIdOf(tester, food);
   await _tap(tester, find.byKey(ValueKey('category-add-child-$foodId')));
@@ -5626,6 +5650,103 @@ Future<void> _recordTransactions(
       .read(routerProvider)
       .go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 20.1: the owner opens S11, types an amount, the picker opens by
+/// itself, "Sửa Danh mục" opens S30 on the expense segment, a new category
+/// is made, and on return the picker has it chosen; the form is then
+/// discarded. Ends on the hub.
+Future<void> _categoryPickerEdit(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  const name = 'Cà phê sáng';
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final categories = find.byType(CategoryPickerSheet);
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(8).name, AmountKey.tripleZero.name]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-$key')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  final screenReader = MediaQuery.accessibleNavigationOf(
+    tester.element(find.byType(RecordFormScreen)),
+  );
+  if (screenReader) {
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  }
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('category-picker-edit')),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_edit_button');
+
+  // "Sửa Danh mục": S30 on the expense segment, over the form.
+  await _tap(tester, find.byKey(const ValueKey('category-picker-edit')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  expect(find.byType(CategoryPickerSheet), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('categories-create')));
+  await _pumpUntilFound(tester, find.byType(CategoryFormScreen));
+  await tester.enterText(
+    find.byKey(const ValueKey('category-form-name')),
+    name,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('category-form-save')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  // The list builds rows as they scroll into view; the new one is last.
+  await tester.scrollUntilVisible(
+    find.text(name),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(CategoriesBody),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byType(BackButton));
+
+  // Back on the form: the picker is open again, with the new category chosen.
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: categories, matching: find.text(name)),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_after_edit');
+  await _tap(tester, find.text(l10n.commonClose));
+  await _pumpUntil(tester, () => categories.evaluate().isEmpty);
+  expect(
+    tester
+        .widget<RecordPickerField>(
+          find.byKey(const ValueKey('record-form-category')),
+        )
+        .value,
+    name,
+  );
+  // The form is discarded, so the totals of the later steps stay as they are.
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
+  await _tap(tester, find.text(l10n.discardChangesDiscard));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  expect(
+    snapshot.categories.where(
+      (category) => category.name == name && category.deletedAt == null,
+    ),
+    hasLength(1),
+  );
+  await tester.pump(const Duration(seconds: 5));
+  await openHub(tester, l10n);
 }
 
 /// Story 3.9 on the Emulator, from the hub of [householdId] (the accounts
@@ -6251,6 +6372,39 @@ Future<void> _editDeleteRestore(
   expect(edited['created_by']!['stringValue'], expense.createdBy);
   expect(edited['kind']!['stringValue'], 'expense');
   await takeScreenshot(binding, tester, '23b-edited-detail');
+
+  // 2b. Story 20.3: back in the book the row shows the new note and amount,
+  // and S12 opens again from it.
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await tester.scrollUntilVisible(
+    row(expense.id),
+    200,
+    scrollable: bookList.first,
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(of: row(expense.id), matching: find.text('Chợ sáng')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: row(expense.id),
+      matching: find.text(
+        formatSignedMoney(
+          const Money(400000, 'VND'),
+          AmountTone.expense,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'book_after_edit_perf');
+  // The "saved" snackbar of the edit may cover the row until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  await _tap(tester, row(expense.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
 
   // 3. "Xoá" → confirm: the row leaves the book, the document is deleted.
   // The "saved" snackbar covers the delete button until it goes.
@@ -11874,6 +12028,14 @@ Future<void> _aiConnections(
   await _pumpUntilFound(tester, find.byKey(aiConnectionsCreateKey));
   expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
   await takeScreenshot(binding, tester, '29b-ai-connections-on');
+
+  // The claude.ai group shows the run.app address of the dev project.
+  await tester.ensureVisible(find.byKey(aiConnectionsServerUrlKey));
+  expect(
+    find.text('https://mcp-1082539481188.asia-southeast1.run.app'),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'ai_connections_claude_ai');
 
   // CI web does not build functions/ (and the Functions Emulator has no
   // Secret Manager there), so `recordConsent` and `createMcpToken` are not
