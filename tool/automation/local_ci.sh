@@ -76,6 +76,12 @@ if [ "$LANE" != 0 ]; then
   export FIRESTORE_EMULATOR_HOST=127.0.0.1:$FIRESTORE_PORT
   export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:$((9099 + LANE))
   export FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:$((9199 + LANE))
+  # The Storage Emulator keeps its uploads in <temp>/firebase/storage/blobs
+  # and deletes that folder when it stops, so a lane with the shared temp
+  # folder would lose the uploads of another lane's running Emulator: each
+  # lane other than 0 gets its own temp folder, next to the worktrees.
+  LANE_TMP=$(dirname "$ROOT")/automation/tmp-lane$LANE
+  mkdir -p "$LANE_TMP" && export TEMP=$LANE_TMP TMP=$LANE_TMP TMPDIR=$LANE_TMP
 fi
 
 # firebase.lane<n>.json: firebase.json with every Emulator port shifted by n,
