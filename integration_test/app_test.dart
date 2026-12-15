@@ -275,6 +275,7 @@ import 'package:our_money/presentation/settings/ai_connections_screen.dart'
         aiConnectionsCreateConfirmKey,
         aiConnectionsCreateKey,
         aiConnectionsNameFieldKey,
+        aiConnectionsServerUrlKey,
         aiConnectionsSwitchKey,
         tokenRevealDoneKey,
         tokenRevealKey,
@@ -11971,6 +11972,14 @@ Future<void> _aiConnections(
   await _pumpUntilFound(tester, find.byKey(aiConnectionsCreateKey));
   expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
   await takeScreenshot(binding, tester, '29b-ai-connections-on');
+
+  // The claude.ai group shows the run.app address of the dev project.
+  await tester.ensureVisible(find.byKey(aiConnectionsServerUrlKey));
+  expect(
+    find.text('https://mcp-1082539481188.asia-southeast1.run.app'),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'ai_connections_claude_ai');
 
   // CI web does not build functions/ (and the Functions Emulator has no
   // Secret Manager there), so `recordConsent` and `createMcpToken` are not

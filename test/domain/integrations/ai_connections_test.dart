@@ -1,5 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/integrations/ai_connections.dart';
+
+const String _runAppUrl = 'https://mcp-1029321711137.asia-southeast1.run.app';
+
+String _optionsFile(String flavor) =>
+    'lib/services/impl/firebase/firebase_options_$flavor.dart';
 
 void main() {
   group('isMcpTokenLabel', () {
@@ -23,32 +30,40 @@ void main() {
     expect(maxLiveMcpTokens, 5);
   });
 
-  test('the server address names the project and the region', () {
+  test('the server address is the run.app host of the project number', () {
     expect(
-      mcpServerUrlFor(devFirebaseProjectId),
-      'https://asia-southeast1-ourmoney-dev.cloudfunctions.net/mcp',
+      mcpServerUrlFor(devFirebaseProjectNumber),
+      'https://mcp-1082539481188.asia-southeast1.run.app',
     );
     expect(
-      mcpServerUrlFor(prodFirebaseProjectId),
-      'https://asia-southeast1-ourmoney-prod.cloudfunctions.net/mcp',
+      mcpServerUrlFor(prodFirebaseProjectNumber),
+      'https://mcp-1029321711137.asia-southeast1.run.app',
     );
+  });
+
+  test('the project numbers are the sender IDs of the Firebase options', () {
+    Set<String> senderIds(String file) =>
+        RegExp(r"messagingSenderId:\s*'(\d+)'")
+            .allMatches(File(file).readAsStringSync())
+            .map((m) => m.group(1)!)
+            .toSet();
+
+    expect(senderIds(_optionsFile('dev')), {devFirebaseProjectNumber});
+    expect(senderIds(_optionsFile('prod')), {prodFirebaseProjectNumber});
   });
 
   test('the Claude Code command holds the address and the code', () {
     expect(
-      claudeCodeCommand(url: 'https://x/mcp', token: 'om_pat_abc'),
-      'claude mcp add --transport http ourmoney https://x/mcp '
+      claudeCodeCommand(url: _runAppUrl, token: 'om_pat_abc'),
+      'claude mcp add --transport http ourmoney $_runAppUrl '
       '--header "Authorization: Bearer om_pat_abc"',
     );
   });
 
   test('the Claude Desktop entry holds the address and the code', () {
-    final config = claudeDesktopConfig(
-      url: 'https://x/mcp',
-      token: 'om_pat_abc',
-    );
+    final config = claudeDesktopConfig(url: _runAppUrl, token: 'om_pat_abc');
     expect(config, contains('"mcp-remote"'));
-    expect(config, contains('"https://x/mcp"'));
+    expect(config, contains('"$_runAppUrl"'));
     expect(config, contains('"Authorization: Bearer om_pat_abc"'));
     expect(config.split('\n').first, '{');
     expect(config.split('\n').last, '}');

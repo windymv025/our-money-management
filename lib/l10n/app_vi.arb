@@ -8301,6 +8301,26 @@
   "@aiConnectionsCopied": {
     "description": "S41: snackbar after copying."
   },
+  "aiConnectionsClaudeAiTitle": "Kết nối từ claude.ai",
+  "@aiConnectionsClaudeAiTitle": {
+    "description": "S41: title of the group that shows the server address for claude.ai."
+  },
+  "aiConnectionsServerAddress": "Địa chỉ máy chủ",
+  "@aiConnectionsServerAddress": {
+    "description": "S41: label of the row that shows the MCP server address."
+  },
+  "aiConnectionsCopyAddress": "Sao chép",
+  "@aiConnectionsCopyAddress": {
+    "description": "S41: button that copies the server address."
+  },
+  "aiConnectionsAddressCopied": "Đã sao chép địa chỉ",
+  "@aiConnectionsAddressCopied": {
+    "description": "S41: snackbar after copying the server address."
+  },
+  "aiConnectionsClaudeAiNote": "Trên claude.ai (bản web): Customize › Connectors › Add custom connector, dán địa chỉ này, đăng nhập OurMoney rồi chọn Cho phép. App Claude trên điện thoại dùng connector đã thêm trên web. Tài khoản Claude của tổ chức (Team, Enterprise) có thể bị quản trị viên tắt connector tự thêm; khi đó dùng tài khoản Claude cá nhân.",
+  "@aiConnectionsClaudeAiNote": {
+    "description": "S41: note under the claude.ai group."
+  },
   "aiConnectionsClaudeCodeHeading": "Claude Code",
   "@aiConnectionsClaudeCodeHeading": {
     "description": "S41: heading of the Claude Code instructions."

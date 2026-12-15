@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +19,7 @@ import '../../support/fake_ai_connections_repository.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 
-const String _serverUrl = 'https://example.test/mcp';
+const String _serverUrl = 'https://mcp-1082539481188.asia-southeast1.run.app';
 
 McpConnection _connection(String id, {DateTime? lastUsedAt}) => McpConnection(
   id: id,
@@ -44,6 +46,9 @@ void main() {
     WidgetTester tester, {
     HouseholdRole role = HouseholdRole.owner,
     bool enabled = true,
+    Size size = compactSize,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
     bool mcpConsent = true,
     List<McpConnection> connections = const [],
     FakeAiConnectionsRepository? repository,
@@ -54,6 +59,9 @@ void main() {
     await pumpShell(
       tester,
       location: AppRoutes.aiConnections,
+      size: size,
+      textScale: textScale,
+      brightness: brightness,
       households: FakeHouseholdRepository.owner(testHousehold(role: role)),
       overrides: [
         aiConnectionsRepositoryProvider.overrideWithValue(fake),
@@ -331,6 +339,7 @@ void main() {
           FakeAiConnectionsRepository(),
         ),
         consentStateProvider.overrideWith((ref) => Stream.value(_consent())),
+        mcpServerUrlProvider.overrideWithValue(_serverUrl),
       ],
     );
     final row = find.byKey(const ValueKey('settings-ai-connections'));
@@ -384,4 +393,81 @@ void main() {
       expect(key(aiConnectionRowKey('g1')), findsNothing);
     },
   );
+
+  void mockClipboard(WidgetTester tester, void Function(String?) onCopy) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          onCopy((call.arguments as Map)['text'] as String?);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+  }
+
+  testWidgets('the claude.ai group shows only while the switch is on', (
+    tester,
+  ) async {
+    await pump(tester, enabled: false);
+    expect(key(aiConnectionsClaudeAiKey), findsNothing);
+    expect(find.text(vi.aiConnectionsClaudeAiTitle), findsNothing);
+
+    await tester.tap(key(aiConnectionsSwitchKey));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key(aiConnectionsClaudeAiKey));
+    expect(key(aiConnectionsClaudeAiKey), findsOneWidget);
+    expect(find.text(vi.aiConnectionsClaudeAiTitle), findsOneWidget);
+    expect(find.text(vi.aiConnectionsServerAddress), findsOneWidget);
+    expect(find.text(vi.aiConnectionsClaudeAiNote), findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(key(aiConnectionsServerUrlKey)).data,
+      _serverUrl,
+    );
+  });
+
+  testWidgets('copy puts the exact address on the clipboard', (tester) async {
+    await pump(tester);
+    String? copied;
+    mockClipboard(tester, (text) => copied = text);
+    await tester.ensureVisible(key(aiConnectionsCopyUrlKey));
+    await tester.tap(key(aiConnectionsCopyUrlKey));
+    await tester.pumpAndSettle();
+    expect(copied, _serverUrl);
+    expect(find.text(vi.aiConnectionsAddressCopied), findsOneWidget);
+  });
+
+  testWidgets('the address row reads the whole address aloud', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    await tester.ensureVisible(key(aiConnectionsServerUrlKey));
+    expect(
+      find.bySemanticsLabel('${vi.aiConnectionsServerAddress}: $_serverUrl'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  for (final (name, brightness, scale) in [
+    ('ai_connections_claude_ai_compact', Brightness.light, 1.0),
+    ('ai_connections_claude_ai_dark', Brightness.dark, 1.0),
+    ('ai_connections_claude_ai_200', Brightness.light, 2.0),
+  ]) {
+    testWidgets('S41 golden $name', (tester) async {
+      await pump(tester, brightness: brightness, textScale: scale);
+      await tester.ensureVisible(key(aiConnectionsCopyUrlKey));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${Platform.operatingSystem}/$name.png'),
+      );
+    }, skip: Platform.operatingSystem != 'windows');
+  }
 }
