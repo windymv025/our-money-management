@@ -12481,18 +12481,26 @@ Future<void> _mealsDesktop(
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_personal');
 
+  // The window returns to the phone size on Home, a tab of the shell: the
+  // pages outside the shell move between the sidebar and the bottom bar, and
+  // the web semantics tree rejects that update.
   stage('leave the module at the desktop size');
   keepStore.close();
-  router.go(AppRoutes.household);
-  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('home-right-column')),
+  );
   stage('back to the phone size');
   // As the expanded frame step does: the web semantics tree needs a handle
   // while the window changes size.
   final semantics = tester.ensureSemantics();
   tester.view.resetPhysicalSize();
   await tester.pumpAndSettle();
-  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  await _pumpUntilFound(tester, find.byType(AppBottomNav));
   semantics.dispose();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
 /// Story 23.3: S61 shows the banner of a meal plan proposal written as the
