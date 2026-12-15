@@ -127,6 +127,25 @@ void main() {
     expect(mealRange(MealRangePreset.custom, monday).isErr, isTrue);
   });
 
+  test('a custom range over the day limit is an error', () {
+    final from = MealCode(monday, MealType.breakfast);
+    MealCode at(int days) => MealCode(monday.addDays(days), MealType.dinner);
+    final last = mealRange(
+      MealRangePreset.custom,
+      monday,
+      from: from,
+      to: at(shoppingRangeMaxDays - 1),
+    );
+    final over = mealRange(
+      MealRangePreset.custom,
+      monday,
+      from: from,
+      to: at(shoppingRangeMaxDays),
+    );
+    expect(last.isOk, isTrue);
+    expect(over.isErr, isTrue);
+  });
+
   test('contains is inclusive at both ends', () {
     final range = ShoppingRange(
       MealCode(monday, MealType.dinner),

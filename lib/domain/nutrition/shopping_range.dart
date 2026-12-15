@@ -96,10 +96,14 @@ enum MealRangePreset {
   custom,
 }
 
+/// The longest range the shopping list builds, in days.
+const shoppingRangeMaxDays = 62;
+
 /// The range of [preset] from [baseDate] (FR-76).
 ///
 /// For [MealRangePreset.custom] pass [from] and [to]; a missing end or a
-/// range that ends before it starts is an [InvalidDataFailure].
+/// range that ends before it starts or spans over [shoppingRangeMaxDays] days
+/// is an [InvalidDataFailure].
 Result<ShoppingRange, Failure> mealRange(
   MealRangePreset preset,
   CalendarDay baseDate, {
@@ -143,6 +147,12 @@ Result<ShoppingRange, Failure> mealRange(
       range = ShoppingRange(from, to);
   }
   if (range.last.compareTo(range.first) < 0) {
+    return const Err(InvalidDataFailure());
+  }
+  if (range.last.day.utcMidnight
+          .difference(range.first.day.utcMidnight)
+          .inDays >=
+      shoppingRangeMaxDays) {
     return const Err(InvalidDataFailure());
   }
   return Ok(range);

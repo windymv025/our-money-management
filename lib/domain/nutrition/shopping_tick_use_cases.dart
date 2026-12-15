@@ -35,19 +35,19 @@ final class NutritionTickUseCases {
               rangeKey: rangeKey,
               foodId: foodId,
               bought: true,
-              editedAt: DateTime.fromMillisecondsSinceEpoch(0),
+              editedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
             ),
           )
         : TickChange.update(stored.copyWith(bought: !stored.bought));
     final written = await writer.write([change]);
     return switch (written) {
-      Ok(:final value) => Ok(
-        value
-            .expand((batch) => batch.changes)
-            .whereType<TickChange>()
-            .first
-            .tick,
-      ),
+      Ok(:final value) => switch (value
+          .expand((batch) => batch.changes)
+          .whereType<TickChange>()
+          .firstOrNull) {
+        final TickChange written => Ok(written.tick),
+        null => const Err(NotFoundFailure()),
+      },
       Err(:final error) => Err(error),
     };
   }

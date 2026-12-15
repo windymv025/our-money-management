@@ -62,7 +62,8 @@ final class PersonIntake {
   /// The plan week of the day, or `null` before the start day.
   final int? weekNumber;
 
-  /// The kcal of the week from its first day to the day shown.
+  /// The kcal of the week as its row of the 7-week table shows it: the plan
+  /// for a planned day, else what was eaten up to today.
   final double weekKcal;
 
   /// The kcal target of the week.
