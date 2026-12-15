@@ -12,6 +12,8 @@ import 'package:our_money/domain/proposals/proposal_card.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_providers.dart';
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_views.dart';
 import 'package:our_money/presentation/proposals/proposal_card_view.dart';
 import 'package:our_money/presentation/proposals/proposal_edit_sheet.dart';
 import 'package:our_money/presentation/proposals/proposals_providers.dart';
@@ -206,11 +208,17 @@ class _ProposalsBodyState extends ConsumerState<ProposalsBody> {
     final household = shownHouseholdOf(state);
     final snapshot = ref.watch(ledgerStateProvider).value?.snapshot;
     final uid = ref.watch(ledgerScopeProvider.select((scope) => scope?.uid));
-    if (household == null || snapshot == null || uid == null) {
+    if (household == null || uid == null) {
       return const SizedBox.shrink();
     }
     final proposals = ref.watch(visibleProposalsProvider);
-    if (proposals.isEmpty) {
+    final mealPlans = ref.watch(visibleMealPlansProvider);
+    // Transaction cards wait for the ledger: show nothing meanwhile rather
+    // than the empty state.
+    if (snapshot == null && proposals.isNotEmpty && mealPlans.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    if (proposals.isEmpty && mealPlans.isEmpty) {
       return Padding(
         padding: widget.padding,
         child: Center(
@@ -225,14 +233,21 @@ class _ProposalsBodyState extends ConsumerState<ProposalsBody> {
       );
     }
     final canRecord = household.can(HouseholdPermission.recordTransactions);
+    // Meal plans need no ledger; the transaction cards wait for it.
     final cards = [
-      for (final proposal in proposals)
-        buildProposalCard(proposal, snapshot, uid: uid, canRecord: canRecord),
+      if (snapshot != null)
+        for (final proposal in proposals)
+          buildProposalCard(proposal, snapshot, uid: uid, canRecord: canRecord),
     ];
     final bulk = cards.where((card) => card.appliesInBulk).length;
     return ListView(
       padding: widget.padding.add(const EdgeInsets.all(AppSpacing.spaceMd)),
       children: [
+        // A meal plan is previewed on S68; "Xác nhận tất cả" skips it.
+        for (final plan in mealPlans) ...[
+          MealPlanProposalCard(key: mealPlanCardKey(plan.id), proposal: plan),
+          const SizedBox(height: AppSpacing.spaceSm),
+        ],
         if (bulk > 0 && cards.length > 1) ...[
           Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -250,7 +265,7 @@ class _ProposalsBodyState extends ConsumerState<ProposalsBody> {
           ProposalCardView(
             key: ValueKey('proposal-card-${card.proposal.id}'),
             card: card,
-            snapshot: snapshot,
+            snapshot: snapshot!,
             values: _edited[card.proposal.id] ?? card.values,
             reviewed: _reviewed.contains(card.proposal.id),
             busy: _busy.contains(card.proposal.id) || _confirmingAll,

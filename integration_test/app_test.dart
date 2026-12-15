@@ -186,6 +186,10 @@ import 'package:our_money/presentation/nutrition/meal_food_picker.dart'
     show mealsPickerFoodKey;
 import 'package:our_money/presentation/nutrition/meal_item_sheet.dart'
     show mealsItemSheetKey, mealsStatusKey;
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_screen.dart'
+    show mealPlanApplyKey;
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_views.dart'
+    show mealPlanBannerKey;
 import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey, mealsMenuKey, mealsMoreKey;
 import 'package:our_money/presentation/nutrition/meals_today_card.dart'
@@ -1347,6 +1351,12 @@ void main() {
     // Story 22.4: the Thâm hụt and Bảng 7 tuần cards of the Cá nhân tab show
     // the deficit and the current week; it ends on the hub.
     await _mealsDeficit(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 23.3: a meal plan proposal from an AI (written as the `mcp`
+    // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
+    // puts the items in the plan; it ends on the hub.
+    await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12319,6 +12329,101 @@ Future<void> _mealsDeficit(
   expect(find.byKey(mealsWeekKey(1)), findsOneWidget);
   expect(find.byKey(mealsWeeksTotalKey), findsOneWidget);
   await takeScreenshot(binding, tester, 'meals_week_table');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 23.3: S61 shows the banner of a meal plan proposal written as the
+/// `mcp` function would, S68 previews its day, and Áp dụng puts the item in the
+/// plan (`origin: ai`) and marks the proposal `confirmed`.
+Future<void> _mealsAiProposal(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final scope = container.read(ledgerScopeProvider)!;
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
+  final proposalId = newId();
+  final tomorrow = DateTime.now().add(const Duration(days: 1));
+  final day = CalendarDay(tomorrow.year, tomorrow.month, tomorrow.day);
+  final now = DateTime.now().toUtc();
+  final proposalPath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}'
+      '/proposals/$proposalId';
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  await rest.set(proposalPath, {
+    'id': proposalId,
+    'action': 'meal_plan',
+    'target_id': profile.id,
+    'target_zone': null,
+    'base_edited_at': null,
+    'payload': {
+      'mode': 'add',
+      'items': [
+        {
+          'occurred_on': day.iso,
+          'meal': 'dinner',
+          'food_id': food.id,
+          'quantity': 1,
+        },
+      ],
+      'note': 'Bữa tối nhẹ',
+    },
+    'client_name': 'Claude Code',
+    'token_id': 'e2e-token',
+    'created_at': now,
+    'expires_at': now.add(const Duration(days: 7)),
+    'status': 'pending',
+    'resolved_at': null,
+  });
+
+  router.go(AppRoutes.meals);
+  final banner = find.byKey(mealPlanBannerKey);
+  await _pumpUntilFound(tester, banner);
+  await _tap(tester, banner);
+  await _pumpUntilFound(tester, find.byKey(mealPlanApplyKey));
+  await takeScreenshot(binding, tester, 'meals_ai_preview');
+  await _tap(tester, find.byKey(mealPlanApplyKey));
+  await _pumpUntilFound(tester, find.text(l10n.mealPlanApplied(1)));
+  await takeScreenshot(binding, tester, 'meals_ai_applied');
+
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? proposal;
+  while (true) {
+    proposal = await rest.get(proposalPath);
+    if (proposal?['status'] == 'confirmed' ||
+        DateTime.now().isAfter(deadline)) {
+      break;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(proposal?['status'], 'confirmed');
+  expect(
+    container
+        .read(nutritionStateProvider)
+        .value!
+        .items
+        .values
+        .where((item) => item.proposalId == proposalId),
+    hasLength(1),
+  );
 
   keepStore.close();
   router.go(AppRoutes.household);
