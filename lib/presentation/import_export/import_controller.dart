@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/import_export/money_manager_backup_reader.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -27,6 +28,12 @@ enum ImportSource {
 
   /// A Money Manager Excel export (Story 9.2).
   moneyManager,
+
+  /// A Money Manager backup file, `.mmbak` (Story 9.5).
+  moneyManagerBackup;
+
+  /// Whether the source is a Money Manager file, export or backup.
+  bool get isMoneyManager => this != template;
 }
 
 /// Where the import screen (S35) stands.
@@ -205,7 +212,11 @@ class ImportController extends _$ImportController {
         state.phase == ImportPhase.importing) {
       return;
     }
-    final file = await ref.read(importFilePickerProvider).pickSpreadsheet();
+    final picker = ref.read(importFilePickerProvider);
+    final source = state.source;
+    final file = source == ImportSource.moneyManagerBackup
+        ? await picker.pickBackup()
+        : await picker.pickSpreadsheet();
     if (file == null || !ref.mounted) return;
     try {
       await ref.read(householdGoldTypesProvider.future);
@@ -213,11 +224,16 @@ class ImportController extends _$ImportController {
     } on Object {
       // A failed stream must not leave the work stuck: use the types known.
     }
-    if (!ref.mounted) return;
-    final source = state.source;
+    // The owner may have chosen another source while the dialog was open:
+    // the file was picked for the old one.
+    if (!ref.mounted || state.source != source) return;
     state = ImportState(source: source, phase: ImportPhase.reading);
     // Reading runs a frame later, so "Đang đọc file…" shows first.
     await Future<void>.delayed(Duration.zero);
+    if (source == ImportSource.moneyManagerBackup) {
+      await _readBackup(file.bytes, l10n);
+      return;
+    }
     if (source == ImportSource.moneyManager) {
       _readMoneyManager(file.bytes, l10n);
       return;
@@ -261,8 +277,37 @@ class ImportController extends _$ImportController {
     } on Object {
       parsed = const Err(ImportFileProblem.unreadable);
     }
+    _previewMoneyManager(parsed, ImportSource.moneyManager, l10n);
+  }
+
+  /// Reads a backup in memory (the file never leaves the device) and
+  /// shows the preview.
+  Future<void> _readBackup(Uint8List bytes, AppLocalizations l10n) async {
+    Result<ParsedMoneyManager, ImportFileProblem> parsed;
+    try {
+      parsed = switch (await readMoneyManagerBackup(bytes)) {
+        Ok(:final value) => parseMoneyManagerBackup(value),
+        Err(:final error) => Err(error),
+      };
+    } on Object {
+      // A crafted file: the same answer as a file that cannot be read.
+      parsed = const Err(ImportFileProblem.unreadable);
+    }
+    // The owner may have left the source while the file was being read.
+    if (!ref.mounted ||
+        state.phase != ImportPhase.reading ||
+        state.source != ImportSource.moneyManagerBackup) {
+      return;
+    }
+    _previewMoneyManager(parsed, ImportSource.moneyManagerBackup, l10n);
+  }
+
+  void _previewMoneyManager(
+    Result<ParsedMoneyManager, ImportFileProblem> parsed,
+    ImportSource source,
+    AppLocalizations l10n,
+  ) {
     if (!ref.mounted) return;
-    const source = ImportSource.moneyManager;
     final household = ref.read(currentHouseholdProvider).value;
     switch (parsed) {
       case Err(:final error):
@@ -274,7 +319,7 @@ class ImportController extends _$ImportController {
       case Ok(:final value)
           when household != null &&
               value.mainCurrency != household.mainCurrency:
-        state = const ImportState(
+        state = ImportState(
           source: source,
           phase: ImportPhase.rejected,
           problem: ImportFileProblem.otherMainCurrency,
@@ -290,7 +335,7 @@ class ImportController extends _$ImportController {
               ),
               l10n,
             ) ??
-            const ImportState(source: source);
+            ImportState(source: source);
     }
   }
 
@@ -417,7 +462,7 @@ class ImportController extends _$ImportController {
     final file = base.moneyManager;
     var parsed = base.parsed;
     MoneyManagerConversion? conversion;
-    if (base.source == ImportSource.moneyManager && file != null) {
+    if (base.source.isMoneyManager && file != null) {
       conversion = convertMoneyManager(
         file,
         mainCurrency: household.mainCurrency,
@@ -451,7 +496,9 @@ class ImportController extends _$ImportController {
         adjustmentCategoryName: l10n.balanceAdjustmentCategoryName,
         accountSetups: conversion?.setups ?? const {},
         mapping: base.mapping,
-        source: conversion == null ? importTemplateSource : moneyManagerSource,
+        source: file == null || conversion == null
+            ? importTemplateSource
+            : file.source,
         now: ref.read(appClockProvider)(),
       ),
     );

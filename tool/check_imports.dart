@@ -1,5 +1,5 @@
 // Checks the layering rules of AD-1: only `lib/data/` and `lib/services/impl/`
-// may import the Firebase, Sentry, AdMob or RevenueCat SDKs, and
+// may import the Firebase, Sentry, AdMob, RevenueCat or SQLite SDKs, and
 // `lib/domain/` stays pure Dart (no Flutter, `material_ui` or `dart:ui`).
 // It also keeps the Flutter `Icons.*` set out of `lib/`: icons come from
 // `material_symbols_icons` (Story 4.8, UX-DR28), and `OutlinedButton` out of
@@ -11,10 +11,11 @@
 
 import 'dart:io';
 
-/// Packages that only `lib/data/` and `lib/services/impl/` may import.
+/// Packages that only `lib/data/` and `lib/services/impl/` may import (the
+/// SQLite reader of a Money Manager backup, Story 9.5, lives in `lib/data/`).
 final RegExp forbiddenPackage = RegExp(
   r'^(firebase_\w+|cloud_firestore\w*|cloud_functions\w*|google_mobile_ads|'
-  r'purchases_\w*flutter|sentry(_\w+)?)$',
+  r'purchases_\w*flutter|sentry(_\w+)?|sqlite3(_\w+)?)$',
 );
 
 /// Packages that `lib/domain/` may not import: it is pure Dart.

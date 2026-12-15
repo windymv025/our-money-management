@@ -151,6 +151,8 @@ class _ImportBody extends ConsumerWidget {
                           ImportSource.template => l10n.importSourceTemplate,
                           ImportSource.moneyManager =>
                             l10n.importSourceMoneyManager,
+                          ImportSource.moneyManagerBackup =>
+                            l10n.importSourceMoneyManagerBackup,
                         },
                         onSelected: controller.selectSource,
                       ),
@@ -235,11 +237,11 @@ class _ImportBody extends ConsumerWidget {
     switch (state.phase) {
       case ImportPhase.idle:
         return [
-          pick(
-            state.source == ImportSource.moneyManager
-                ? l10n.importPickExportFile
-                : l10n.importPickFile,
-          ),
+          pick(switch (state.source) {
+            ImportSource.template => l10n.importPickFile,
+            ImportSource.moneyManager => l10n.importPickExportFile,
+            ImportSource.moneyManagerBackup => l10n.importPickBackupFile,
+          }),
         ];
       case ImportPhase.reading:
         return [
@@ -255,7 +257,7 @@ class _ImportBody extends ConsumerWidget {
               ImportFileProblem.otherMainCurrency =>
                 l10n.importOtherMainCurrency,
               _ => l10n.importWrongFormat(
-                state.source == ImportSource.moneyManager
+                state.source.isMoneyManager
                     ? l10n.importSourceMoneyManager
                     : l10n.importSourceTemplate,
               ),
@@ -263,6 +265,14 @@ class _ImportBody extends ConsumerWidget {
             key: const ValueKey('import-rejected'),
             color: colors.error,
           ),
+          if (state.source == ImportSource.moneyManagerBackup &&
+              state.problem != ImportFileProblem.otherMainCurrency) ...[
+            const SizedBox(height: AppSpacing.spaceXs),
+            message(
+              l10n.importBackupHowTo,
+              key: const ValueKey('import-backup-howto'),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceSm),
           pick(l10n.importChooseAnother),
         ];
@@ -301,7 +311,7 @@ class _ImportBody extends ConsumerWidget {
             l10n.importDone(count(state.written)),
             key: const ValueKey('import-done'),
           ),
-          if (state.source == ImportSource.moneyManager) ...[
+          if (state.source.isMoneyManager) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             RedoChecklistView(state: state),
           ],
@@ -387,10 +397,42 @@ class _ImportBody extends ConsumerWidget {
       if (state.conversion case final conversion?
           when conversion.checkRows.isNotEmpty)
         line(
-          l10n.importPreviewCheck(count(conversion.checkRows.length)),
+          state.source == ImportSource.moneyManagerBackup
+              ? l10n.importPreviewCheckBackup(
+                  count(conversion.checkRows.length),
+                )
+              : l10n.importPreviewCheck(count(conversion.checkRows.length)),
           key: const ValueKey('import-preview-check'),
           color: colors.onSurfaceVariant,
         ),
+      if (state.moneyManager?.backup case final backup?) ...[
+        if (backup.deletedRows > 0)
+          line(
+            l10n.importPreviewBackupDeleted(count(backup.deletedRows)),
+            key: const ValueKey('import-preview-backup-deleted'),
+            color: colors.onSurfaceVariant,
+          ),
+        if (backup.heldBackRows > 0)
+          line(
+            l10n.importPreviewBackupHeldBack(
+              count(backup.heldBackRows),
+              count(backup.heldBackAccounts),
+            ),
+            key: const ValueKey('import-preview-backup-held-back'),
+            color: colors.onSurfaceVariant,
+          ),
+        if (backup.otherVersion)
+          line(
+            l10n.importPreviewBackupVersion(backup.version.toString()),
+            key: const ValueKey('import-preview-backup-version'),
+            color: colors.onSurfaceVariant,
+          ),
+        line(
+          l10n.importPreviewBackupEdited,
+          key: const ValueKey('import-preview-backup-edited'),
+          color: colors.onSurfaceVariant,
+        ),
+      ],
       if (plan.newAccounts.isNotEmpty) ...[
         _Heading(l10n.importNewAccountsHeading),
         for (final entry in plan.newAccounts) ...[
@@ -413,7 +455,9 @@ class _ImportBody extends ConsumerWidget {
             _AccountSetup(
               key: ValueKey('import-setup-${entry.key}'),
               account: setup,
-              choice: state.choices[entry.key] ?? const MoneyManagerChoice(),
+              choice:
+                  state.choices[entry.key] ??
+                  MoneyManagerChoice(type: setup.suggestedType),
               language: ref.watch(appLanguageProvider),
               groups: [
                 for (final group in snapshot.accountGroups)
@@ -492,20 +536,25 @@ class _SourceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    if (source == ImportSource.moneyManager) {
+    if (source.isMoneyManager) {
+      final backup = source == ImportSource.moneyManagerBackup;
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.spaceSm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.importSourceMoneyManager,
+              backup
+                  ? l10n.importSourceMoneyManagerBackup
+                  : l10n.importSourceMoneyManager,
               key: const ValueKey('import-source'),
               style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
             ),
             const SizedBox(height: AppSpacing.spaceXs),
             Text(
-              l10n.importSourceMoneyManagerHint,
+              backup
+                  ? l10n.importSourceMoneyManagerBackupHint
+                  : l10n.importSourceMoneyManagerHint,
               style: AppTypography.bodyMd.copyWith(
                 color: colors.onSurfaceVariant,
               ),

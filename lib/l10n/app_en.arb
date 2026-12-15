@@ -1689,6 +1689,65 @@
   "@importPickExportFile": {
     "description": "S35 button that opens the file picker for the Money Manager source."
   },
+  "importSourceMoneyManagerBackup": "Money Manager — backup file (.mmbak)",
+  "@importSourceMoneyManagerBackup": {
+    "description": "S35 source name: the Money Manager backup file."
+  },
+  "importSourceMoneyManagerBackupHint": "Pick the Money Manager backup file (Settings › Backup). It is read on this device and never uploaded. It holds the accounts, groups, categories, transfers, fees and tags, so you do not type any balance.",
+  "@importSourceMoneyManagerBackupHint": {
+    "description": "S35 explanation under the Money Manager backup source."
+  },
+  "importPickBackupFile": "Choose the Money Manager backup",
+  "@importPickBackupFile": {
+    "description": "S35 button that opens the file picker for the backup source."
+  },
+  "importBackupHowTo": "To make a backup file: open Money Manager, go to Settings › Backup, then pick the .mmbak file it creates.",
+  "@importBackupHowTo": {
+    "description": "S35 hint under the wrong-format error of the backup source."
+  },
+  "importPreviewCheckBackup": "{count} rows need a check: transfers between two currencies and the other kind of balance change of Money Manager",
+  "@importPreviewCheckBackup": {
+    "description": "S35 preview: backup rows to check; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupDeleted": "{count} rows Money Manager marked as deleted will be skipped",
+  "@importPreviewBackupDeleted": {
+    "description": "S35 preview: backup rows with IS_DEL = 1; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupHeldBack": "{count} rows of {accounts} accounts in a unit you created (such as gold) are left out, not imported",
+  "@importPreviewBackupHeldBack": {
+    "description": "S35 preview: rows in a user-made currency that are left out; counts are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "accounts": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupVersion": "The file is version {version}, not the checked version 19: look over the preview with care",
+  "@importPreviewBackupVersion": {
+    "description": "S35 preview: another backup version than 19.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupEdited": "Rows edited in Money Manager after the last import are not updated",
+  "@importPreviewBackupEdited": {
+    "description": "S35 preview: edited rows are not updated on a second import."
+  },
   "importOtherMainCurrency": "The main currency of this file is not the household's main currency, so it cannot be imported.",
   "@importOtherMainCurrency": {
     "description": "S35 error for a Money Manager file with another main currency."

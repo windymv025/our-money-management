@@ -50,6 +50,8 @@ import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
+import 'package:our_money/data/import_export/sqlite_loader_io.dart'
+    if (dart.library.js_interop) 'package:our_money/data/import_export/sqlite_loader_web.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
@@ -316,6 +318,7 @@ import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:sqlite3/common.dart' show InMemoryFileSystem;
 
 import 'support/fake_app_shortcuts.dart';
 import 'support/fake_photo_picker.dart';
@@ -1969,6 +1972,9 @@ class _KeptPicker implements ImportFilePicker {
 
   @override
   Future<PickedFile?> pickSpreadsheet() async => file;
+
+  @override
+  Future<PickedFile?> pickBackup() async => file;
 }
 
 /// A Safari tab on an iPhone where S5 has not shown yet; remembers
@@ -8558,8 +8564,113 @@ Future<void> _importFromMoneyManager(
   expect(find.text(l10n.importPreviewRows('3')), findsOneWidget);
   expect(find.text(l10n.importPreviewDuplicates('3')), findsNothing);
 
+  // Story 9.5: the backup source reads by content. A file that is not a
+  // Money Manager backup is refused, with the way to make one. (The full
+  // backup run needs the SQLite fixture on the device: epic QA.)
+  final backupSegment = find.descendant(
+    of: key('import-source-choice'),
+    matching: find.text(l10n.importSourceMoneyManagerBackup),
+  );
+  await tester.ensureVisible(backupSegment);
+  await _tap(tester, backupSegment);
+  picker.file = PickedFile(
+    name: 'not-a-backup.mmbak',
+    bytes: Uint8List.fromList(List.filled(64, 7)),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-backup-howto'));
+  expect(
+    find.text(l10n.importWrongFormat(l10n.importSourceMoneyManager)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '48-import-backup-refused');
+
+  // A real backup (built in memory: two accounts' worth of the tables the
+  // import reads) is previewed, imported and undone.
+  picker.file = PickedFile(
+    name: 'money-manager.mmbak',
+    bytes: await _moneyManagerBackupBytes(),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewRows('2')), findsOneWidget);
+  expect(imported().length, before, reason: 'nothing is written yet');
+  await takeScreenshot(binding, tester, '49-import-backup-preview');
+  await _tap(tester, key('import-run'));
+  await _pumpUntilFound(tester, key('import-done'));
+  expect(find.text(l10n.importDone('2')), findsOneWidget);
+  expect(imported().length, before + 2);
+  await takeScreenshot(binding, tester, '50-import-backup-done');
+  final backupBatch = imported().last.importBatchId!;
+  await _tap(tester, key('import-finish'));
+  await _tap(tester, key('import-undo-$backupBatch'));
+  await _pumpUntilFound(tester, key('import-undo-confirm'));
+  await _tap(tester, key('import-undo-confirm'));
+  await _pumpUntil(
+    tester,
+    () =>
+        key('import-leftovers').evaluate().isNotEmpty ||
+        key('import-undone').evaluate().isNotEmpty,
+  );
+  if (key('import-leftovers').evaluate().isNotEmpty) {
+    await _tap(tester, key('import-leftovers-keep'));
+  }
+  await _pumpUntil(tester, () => imported().length == before);
+
   router.go(AppRoutes.household);
   await tester.pumpAndSettle();
+}
+
+/// A small Money Manager backup (`.mmbak`, Story 9.5), written as a SQLite
+/// file in memory: one account, an income and an expense.
+Future<Uint8List> _moneyManagerBackupBytes() async {
+  final sqlite = await loadSqlite();
+  final vfs = InMemoryFileSystem(name: 'e2e-backup');
+  sqlite.registerVirtualFileSystem(vfs);
+  const path = '/e2e.mmbak';
+  try {
+    sqlite.open(path, vfs: vfs.name)
+      ..execute('CREATE TABLE ASSETGROUP (uid TEXT, TYPE INTEGER)')
+      ..execute(
+        'CREATE TABLE ASSETS (uid TEXT, NIC_NAME VARCHAR, groupUid TEXT, '
+        'currencyUid TEXT)',
+      )
+      ..execute(
+        'CREATE TABLE ZCATEGORY (uid TEXT, NAME VARCHAR, TYPE INTEGER, '
+        'STATUS INTEGER, pUid TEXT, C_IS_DEL INTEGER)',
+      )
+      ..execute(
+        'CREATE TABLE CURRENCY (uid VARCHAR, ISO VARCHAR, MAIN_ISO VARCHAR, '
+        'RATE REAL, IS_MAIN_CURRENCY INTEGER)',
+      )
+      ..execute(
+        'CREATE TABLE INOUTCOME (AID INTEGER, uid TEXT, assetUid TEXT, '
+        'ctgUid TEXT, toAssetUid TEXT, ZCONTENT VARCHAR, ZDATE VARCHAR, '
+        'WDATE VARCHAR, DO_TYPE VARCHAR, ZMONEY VARCHAR, txUidTrans TEXT, '
+        'ZDATA VARCHAR, IN_ZMONEY VARCHAR, txUidFee TEXT, IS_DEL INTEGER)',
+      )
+      ..execute("INSERT INTO ASSETGROUP VALUES ('1', 1)")
+      ..execute(
+        "INSERT INTO ASSETS VALUES ('a1', 'Ví sao lưu', '1', 'VND_VND')",
+      )
+      ..execute(
+        "INSERT INTO ZCATEGORY VALUES ('c1', 'Lương sao lưu', 0, 0, NULL, 0), "
+        "('c2', 'Ăn sao lưu', 1, 0, NULL, 0)",
+      )
+      ..execute("INSERT INTO CURRENCY VALUES ('VND_VND', 'VND', 'VND', 1, 1.0)")
+      ..execute(
+        'INSERT INTO INOUTCOME VALUES '
+        "(1, 'tx1', 'a1', 'c1', '', 'từ sao lưu', '1790818200000', "
+        "'2026-10-01', '0', '5000000.0', '', '', '5000000.0', NULL, 0), "
+        "(2, 'tx2', 'a1', 'c2', '', '', '1790904600000', "
+        "'2026-10-02', '1', '120000.0', '', '', '120000.0', NULL, 0)",
+      )
+      ..execute('PRAGMA user_version = 19')
+      ..close();
+    return Uint8List.fromList(vfs.fileData[path]!);
+  } finally {
+    sqlite.unregisterVirtualFileSystem(vfs);
+  }
 }
 
 /// Stories 5.1 and 5.2, the export sheet (S19) from its three ways in;

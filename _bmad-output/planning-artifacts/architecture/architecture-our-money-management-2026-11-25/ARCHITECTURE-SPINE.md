@@ -675,7 +675,7 @@ Thêm 11/12/2026 (phần B của proposal; Vuong chốt: trang quản trị có 
 | quick_actions (thêm 07/12/2026: lối tắt biểu tượng app, AD-28; kiểm tra pub.dev 07/12/2026) | 1.1.1 |
 | firebase_messaging (thêm 09/12/2026 ở Story 12.3: token Web Push; Story 12.9 dùng lại cho topic thông báo chung, AD-29; kiểm pub.dev 09/12/2026) | 17.1.0 (cùng dòng FlutterFire với firebase_core 5.2.0) |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
-| sqlite3 (thêm 11/12/2026: đọc file sao lưu Money Manager `.mmbak`, Story 9.5; FFI trên Android, WASM trên web; chỉ `lib/data/`; kèm `sqlite3_flutter_libs` chỉ khi bản `sqlite3` được chọn chưa tự mang thư viện native) | chọn và kiểm pub.dev trong Story 9.5 |
+| sqlite3 (thêm 11/12/2026: đọc file sao lưu Money Manager `.mmbak`, Story 9.5; chỉ `lib/data/import_export/`; chốt 15/12/2026, kiểm pub.dev: 3.9.3 tự mang thư viện native qua native-assets hook nên **không cần** `sqlite3_flutter_libs`; trên web nạp `web/sqlite3.wasm` (bản phát hành 3.9.3, ~740 KB) bằng `WasmSqlite3.loadFromUrl` chỉ khi đọc file sao lưu; file mở chỉ-đọc từ byte trong bộ nhớ qua `InMemoryFileSystem`, không ghi ra đĩa; kéo thêm `typed_data` làm phụ thuộc trực tiếp cho `Uint8Buffer`) | 3.9.3 (`typed_data` 1.4.0) |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
@@ -880,7 +880,7 @@ tool/admin/       set_admin_claim.ts (P3, AD-34; chạy trên prod là việc "A
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
 | ~~Quảng cáo AdMob~~ | Đã chốt 11/12/2026 ở AD-32 (port `AdsService`, hàm tần suất thuần, khoá Remote Config, SSV qua Command). Còn để sau: hình dạng đầy đủ của `ai_usage` (chốt cùng Trợ lý AI); quảng cáo cá nhân hoá (PRD Q-ADS-1); Advertising ID (PRD Q-ADS-2); form UMP khi phát hành ngoài VN |
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
-| Phiên bản `sqlite3` và cách nạp WASM trên web (file `sqlite3.wasm` trong `web/`, kích thước tải thêm) | Story 9.5; AD-15, AD-25 đã chốt nơi đọc và quy tắc chỉ-đọc trên máy. Chỉ tải WASM khi người dùng chọn nguồn `.mmbak` |
+| ~~Phiên bản `sqlite3` và cách nạp WASM trên web~~ | Đã chốt 15/12/2026 ở bảng Stack (Story 9.5) |
 | ~~Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động)~~ | Đã chốt 08/12/2026 ở AD-31: hàm máy chủ lấy giá vào ảnh chụp chung, Chủ hộ áp dụng. Nguồn đã chọn (Vuong xác nhận 08/12, PRD Q-GOLD-1): Vietcombank + ExchangeRate-API dự phòng; SJC + một nơi bán dự phòng; Story 16.3 kiểm điều khoản từng nguồn trước khi bật trên `prod` |
 | Ăn uống: cửa sổ tải dữ liệu, outbox riêng, Lịch sử sửa, đồng bộ Health Connect/thiết bị đeo, cơ sở dữ liệu thực phẩm có sẵn | Ngoài P1 (AD-35 tải toàn bộ, không outbox); xem lại khi một Hộ vượt 20.000 món hoặc có yêu cầu |
 | Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
