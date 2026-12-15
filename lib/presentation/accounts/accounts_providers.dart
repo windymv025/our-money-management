@@ -62,7 +62,7 @@ final class AccountBalanceTable {
       other is AccountBalanceTable && mapEquals(other.byAccountId, byAccountId);
 
   @override
-  int get hashCode => Object.hashAll(byAccountId.keys);
+  int get hashCode => Object.hashAllUnordered(byAccountId.keys);
 }
 
 /// The balances of the accounts of the open household.

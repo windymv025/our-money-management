@@ -204,7 +204,7 @@ final class BudgetCategoryNames {
       other is BudgetCategoryNames && mapEquals(other.byId, byId);
 
   @override
-  int get hashCode => Object.hashAll(byId.keys);
+  int get hashCode => Object.hashAllUnordered(byId.keys);
 }
 
 /// The names of the categories of the open household.

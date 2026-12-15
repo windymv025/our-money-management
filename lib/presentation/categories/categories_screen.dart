@@ -81,6 +81,15 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
   late CategoryKind _kind = widget.initialKind;
   bool _reordering = false;
 
+  @override
+  void didUpdateWidget(CategoriesBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The route can be rebuilt with another `?kind=` while its state stays.
+    if (oldWidget.initialKind != widget.initialKind) {
+      _kind = widget.initialKind;
+    }
+  }
+
   /// Runs [action] with the category use cases and the ledger now, and
   /// shows the failure in a snackbar.
   Future<void> _run(

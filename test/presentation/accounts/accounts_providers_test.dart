@@ -69,6 +69,18 @@ Transaction _amount(Transaction transaction, int minor) =>
     transaction.copyWith(amount: Money(minor, transaction.amount.currency));
 
 void main() {
+  test('AccountBalanceTable hashes equal tables alike in any key order', () {
+    final a = AccountBalanceTable(const {
+      'a': Money(1, 'VND'),
+      'b': Money(2, 'VND'),
+    });
+    final b = AccountBalanceTable(const {
+      'b': Money(2, 'VND'),
+      'a': Money(1, 'VND'),
+    });
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+  });
   group('accountLayoutProvider', () {
     test('is the layout of the pure function', () async {
       final ledger = TestLedger(bookLedger());
