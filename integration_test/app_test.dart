@@ -5654,7 +5654,8 @@ Future<void> _recordTransactions(
 
 /// Story 20.1: the owner opens S11, types an amount, the picker opens by
 /// itself, "Sửa Danh mục" opens S30 on the expense segment, a new category
-/// is made, and on return the picker has it chosen. Ends on the hub.
+/// is made, and on return the picker has it chosen; the form is then
+/// discarded. Ends on the hub.
 Future<void> _categoryPickerEdit(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -5701,7 +5702,18 @@ Future<void> _categoryPickerEdit(
   await tester.pumpAndSettle();
   await _tap(tester, find.byKey(const ValueKey('category-form-save')));
   await _pumpUntilFound(tester, find.byType(CategoriesBody));
-  await _pumpUntilFound(tester, find.text(name));
+  // The list builds rows as they scroll into view; the new one is last.
+  await tester.scrollUntilVisible(
+    find.text(name),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(CategoriesBody),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
   await _tap(tester, find.byType(BackButton));
 
   // Back on the form: the picker is open again, with the new category chosen.
@@ -5721,24 +5733,18 @@ Future<void> _categoryPickerEdit(
         .value,
     name,
   );
-  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
-  final accounts = find.byType(AccountPickerSheet);
-  await _pumpUntilFound(tester, accounts);
-  await _tap(
-    tester,
-    find.descendant(of: accounts, matching: find.text('Ví E2E')),
-  );
-  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  // The form is discarded, so the totals of the later steps stay as they are.
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
+  await _tap(tester, find.text(l10n.discardChangesDiscard));
   await _pumpUntilFound(tester, find.byType(HomeBody));
   final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
-  final created = snapshot.categories.singleWhere(
-    (category) => category.name == name && category.deletedAt == null,
+  expect(
+    snapshot.categories.where(
+      (category) => category.name == name && category.deletedAt == null,
+    ),
+    hasLength(1),
   );
-  final saved = await _readTransactionWhere(
-    householdId,
-    (doc) => doc['category_id']?['stringValue'] == created.id,
-  );
-  expect(saved['kind']!['stringValue'], 'expense');
   await tester.pump(const Duration(seconds: 5));
   await openHub(tester, l10n);
 }
@@ -6369,7 +6375,14 @@ Future<void> _editDeleteRestore(
 
   // 2b. Story 20.3: back in the book the row shows the new note and amount,
   // and S12 opens again from it.
-  await showBookRow(expense.id);
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await tester.scrollUntilVisible(
+    row(expense.id),
+    200,
+    scrollable: bookList.first,
+  );
+  await tester.pumpAndSettle();
   expect(
     find.descendant(of: row(expense.id), matching: find.text('Chợ sáng')),
     findsOneWidget,
