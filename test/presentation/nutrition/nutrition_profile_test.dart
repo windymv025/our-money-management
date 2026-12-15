@@ -18,11 +18,13 @@ import 'package:our_money/domain/nutrition/weight_entry.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_deficit_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_format.dart';
 import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
+import 'package:our_money/presentation/nutrition/nutrition_week_table_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart';
 
 import '../../domain/nutrition/nutrition_fixtures.dart' as fixtures;
@@ -453,7 +455,9 @@ void main() {
   });
 
   group('the Cá nhân tab', () {
-    testWidgets('shows the Mục tiêu card and the empty cards', (tester) async {
+    testWidgets('shows the Mục tiêu, weight, deficit and weekly cards', (
+      tester,
+    ) async {
       await pump(
         tester,
         location: AppRoutes.mealsMe,
@@ -462,9 +466,8 @@ void main() {
       expect(find.byKey(mealsTargetsCardKey), findsOneWidget);
       expect(find.byKey(mealsTargetsDailyKey), findsOneWidget);
       expect(find.byKey(mealsWeightCardKey), findsOneWidget);
-      for (final name in ['deficit', 'weeks']) {
-        expect(find.byKey(mealsPersonalCardKey(name)), findsOneWidget);
-      }
+      expect(find.byKey(mealsDeficitCardKey), findsOneWidget);
+      expect(find.byKey(mealsWeekTableKey), findsOneWidget);
       expect(find.byKey(mealsEmptyKey), findsNothing);
       expect(find.byKey(mealsTargetsEditKey), findsOneWidget);
       expect(find.byKey(mealsPeopleAddKey), findsOneWidget);

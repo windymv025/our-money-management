@@ -27,6 +27,7 @@ import 'package:our_money/domain/nutrition/shopping_range.dart';
 import 'package:our_money/domain/nutrition/shopping_tick.dart';
 import 'package:our_money/domain/nutrition/shopping_tick_use_cases.dart';
 import 'package:our_money/domain/nutrition/shopping_ticks.dart';
+import 'package:our_money/domain/nutrition/week_table.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
 import 'package:our_money/domain/nutrition/weight_rules.dart';
 import 'package:our_money/domain/nutrition/weight_use_cases.dart';
@@ -177,6 +178,40 @@ WeightChartData? weightChartOf(Ref ref, String id) {
   );
   if (profile == null || plan == null || weights == null) return null;
   return weightChartData(weights.values, profile, plan);
+}
+
+/// The weekly table of the live profile [id]: [weekTablePageSize] weeks from
+/// week [fromWeek], or `null` with no profile. Computed here, never in a
+/// `build` of a widget.
+@riverpod
+WeekTable? weekTableOf(Ref ref, String id, int fromWeek) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  if (profile == null || profile.deletedAt != null) return null;
+  final weights = ref.watch(
+    nutritionStateProvider.select((state) => readyNutrition(state)?.weights),
+  );
+  return weekTable(
+    profile: profile,
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    weights: weights?.values ?? const [],
+    fromWeek: fromWeek,
+    today: ref.watch(appTodayProvider),
+  );
+}
+
+/// The deficit of the live profile [id] up to today, or `null` with no
+/// profile or before its start day.
+@riverpod
+DeficitToDate? deficitOf(Ref ref, String id) {
+  final profile = ref.watch(nutritionProfileProvider(id));
+  if (profile == null || profile.deletedAt != null) return null;
+  return deficitToDate(
+    profile: profile,
+    byDay: ref.watch(mealsItemsByDayProvider),
+    foods: ref.watch(mealsFoodsByIdProvider),
+    today: ref.watch(appTodayProvider),
+  );
 }
 
 /// The `membership_id` of the signed-in member in the open household.

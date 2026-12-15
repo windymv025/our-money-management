@@ -4,6 +4,7 @@ import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_totals.dart';
+import 'package:our_money/domain/nutrition/week_table.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 
 /// The visible items of a household grouped by day (AD-35): built once per
@@ -111,20 +112,21 @@ PersonIntake personIntake({
   required CalendarDay today,
 }) {
   final isPlan = day.compareTo(today) > 0;
-  Nutrients shown(CalendarDay on) {
-    final totals = dayTotals(byDay[on] ?? const [], foods, profile.id, on);
-    return on.compareTo(today) > 0 ? totals.plan : totals.actual;
-  }
-
   final totals = dayTotals(byDay[day] ?? const [], foods, profile.id, day);
   final nutrients = isPlan ? totals.plan : totals.actual;
   final week = planWeekOf(profile, day);
-  var weekKcal = 0.0;
-  if (week != null) {
-    for (var on = week.start; on.compareTo(day) <= 0; on = on.addDays(1)) {
-      weekKcal += shown(on).kcal;
-    }
-  }
+  // The week line is the weekly table's row of the week, so both agree.
+  final row = week == null
+      ? null
+      : weekTable(
+          profile: profile,
+          byDay: byDay,
+          foods: foods,
+          weights: const [],
+          fromWeek: week.number,
+          count: 1,
+          today: today,
+        ).rows.first;
   return PersonIntake(
     profileId: profile.id,
     isPlan: isPlan,
@@ -134,7 +136,7 @@ PersonIntake personIntake({
     dailyTarget: plan.dailyTarget,
     proteinTarget: plan.proteinG,
     weekNumber: week?.number,
-    weekKcal: weekKcal,
+    weekKcal: row == null ? 0 : (isPlan ? row.planKcal : row.actualKcal),
     weekTarget: plan.weeklyTarget,
   );
 }

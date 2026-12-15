@@ -192,6 +192,7 @@ import 'package:our_money/presentation/nutrition/meals_today_card.dart'
     show mealsTodayCardKey;
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart'
     show mealsConsentAcceptKey;
+import 'package:our_money/presentation/nutrition/nutrition_deficit_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart'
     show mealsFoodFieldKey, mealsFoodSaveKey;
 import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart'
@@ -241,6 +242,7 @@ import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart'
     show mealsTargetsDailyKey;
 import 'package:our_money/presentation/nutrition/nutrition_today_tab.dart'
     show mealsDayNextKey, mealsIntakeKey, mealsRowKey;
+import 'package:our_money/presentation/nutrition/nutrition_week_table_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_weight_card.dart'
     show mealsWeightAddKey, mealsWeightCardKey;
 import 'package:our_money/presentation/nutrition/weight_chart.dart'
@@ -1340,6 +1342,11 @@ void main() {
     // Story 22.3: on the Cá nhân tab one weigh-in is logged, and the weight
     // chart appears with it; it ends on the hub.
     await _mealsWeight(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 22.4: the Thâm hụt and Bảng 7 tuần cards of the Cá nhân tab show
+    // the deficit and the current week; it ends on the hub.
+    await _mealsDeficit(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12278,6 +12285,40 @@ Future<void> _mealsWeight(
   await _pumpUntilFound(tester, find.byKey(mealsWeightChartKey));
   expect(container.read(weightLogOfProvider(shown.id)), hasLength(1));
   await takeScreenshot(binding, tester, 'meals_weight_chart');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 22.4: the Thâm hụt card and the Bảng 7 tuần card of the Cá nhân tab.
+/// The earlier weight step left a weigh-in; the weekly table has the weeks of
+/// the plan and the row "Cả kế hoạch".
+Future<void> _mealsDeficit(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  router.go(AppRoutes.mealsMe);
+  await _pumpUntilFound(tester, find.byKey(mealsDeficitCardKey));
+  await takeScreenshot(binding, tester, 'meals_deficit');
+  await tester.ensureVisible(find.byKey(mealsWeekTableKey));
+  await tester.pumpAndSettle();
+  expect(find.byKey(mealsWeekKey(1)), findsOneWidget);
+  expect(find.byKey(mealsWeeksTotalKey), findsOneWidget);
+  await takeScreenshot(binding, tester, 'meals_week_table');
 
   keepStore.close();
   router.go(AppRoutes.household);
