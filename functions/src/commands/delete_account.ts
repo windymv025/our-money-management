@@ -496,7 +496,8 @@ export async function runAccountDeletion(
       if (
         typeof householdId === "string" &&
         UUID_V7.test(householdId) &&
-        typeof profileId === "string"
+        typeof profileId === "string" &&
+        UUID_V7.test(profileId)
       ) {
         await runProfilePurge(db, householdId, profileId);
       }

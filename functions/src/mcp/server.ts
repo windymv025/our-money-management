@@ -127,7 +127,17 @@ export async function createMcpServer(db: Firestore, ctx: McpContext): Promise<M
 
   // The Ăn uống tools only exist while the household turned the module and its AI tools on (AD-36).
   // A failed read leaves them out, so the ledger tools keep working.
-  const nutrition = await nutritionAiEnabled(db, ctx).catch(() => false);
+  const nutrition = await nutritionAiEnabled(db, ctx).catch(() => {
+    mcpLog.write({
+      severity: 'WARNING',
+      message: 'mcp_tool_call',
+      token_id: ctx.tokenId,
+      tool: 'nutrition_flags',
+      result: 'error',
+      duration_ms: 0,
+    });
+    return false;
+  });
   if (nutrition) registerNutritionTools(server, db, ctx);
 
   if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) {
