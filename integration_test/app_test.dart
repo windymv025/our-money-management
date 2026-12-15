@@ -12364,8 +12364,10 @@ Future<void> _expectNoFlutterErrors(
   final errors = <String>{};
   var current = 'start';
   FlutterError.onError = (details) {
-    final message = details.exceptionAsString().split('\n').first;
-    errors.add('$current: $message');
+    final message = details.exceptionAsString().replaceAll('\n', ' ');
+    errors.add(
+      '$current: ${message.length > 700 ? message.substring(0, 700) : message}',
+    );
   };
   try {
     await body((name) => current = name);
@@ -12451,7 +12453,6 @@ Future<void> _mealsDesktop(
     timeout: const Duration(seconds: 30),
   );
   final ratio = tester.view.devicePixelRatio;
-  final originalSize = tester.view.physicalSize;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
@@ -12485,7 +12486,7 @@ Future<void> _mealsDesktop(
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
   stage('back to the phone size');
-  tester.view.physicalSize = originalSize;
+  tester.view.resetPhysicalSize();
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
