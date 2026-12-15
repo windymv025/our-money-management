@@ -26,6 +26,10 @@
 // Every live `mcp_tokens` document of the member for the household gets
 // `revoked_at` in the same commit (Story 14.1, AD-26).
 //
+// The nutrition profiles linked to the membership get a tombstone and a job
+// (`purge_nutrition`) in the same commit; the caller's `afterCommit` runs the
+// jobs (nutrition/purge_profile.ts, Story 23.4).
+//
 // The note suggestions are deleted at once too (the same exception): they
 // hold the notes of the household's transactions, which the member may no
 // longer see, and only that member reads them. A device still offline may
@@ -35,6 +39,7 @@ import { FieldValue, type DocumentReference, type Firestore } from 'firebase-adm
 
 import type { CommandWrites } from '../command/define_command.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { readLinkedProfileRefs, writePurgeTombstones } from '../nutrition/purge_profile.ts';
 import { readUnrevokedTokens, revokeTokens } from './mcp_token_store.ts';
 import { isMemberUid } from './request_checks.ts';
 
@@ -121,6 +126,11 @@ export async function endMembership(end: EndMembership): Promise<void> {
   // The AI connections of this membership end with it (Story 14.1, AD-26).
   const tokens = await readUnrevokedTokens(db, writes, { uid, hid: householdId });
 
+  // The nutrition profiles linked to this membership are purged with it
+  // (Story 23.4): tombstone and job here, the hard delete after the commit.
+  const profileRefs =
+    membershipId === undefined ? [] : await readLinkedProfileRefs(db, writes, householdId, membershipId);
+
   // Every read is done: the writes follow.
   const ended = { status, ended_at: FieldValue.serverTimestamp() };
   writes.update(memberRef, ended);
@@ -129,4 +139,11 @@ export async function endMembership(end: EndMembership): Promise<void> {
   if (zoneRef !== undefined) writes.delete(zoneRef);
   for (const doc of suggestions.docs) writes.delete(doc.ref);
   revokeTokens(writes, tokens);
+  writePurgeTombstones(
+    db,
+    writes,
+    householdId,
+    uid,
+    profileRefs.map((ref) => ref.id),
+  );
 }

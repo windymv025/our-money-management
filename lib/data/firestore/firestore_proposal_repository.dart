@@ -6,6 +6,9 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart'
     show ledgerZonePath;
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/services/error_reporter.dart';
 
@@ -73,6 +76,63 @@ AiProposal? aiProposalFrom(Map<String, Object?> data) {
   );
 }
 
+/// The [MealPlanProposal] stored in [data] (`action: meal_plan`), or `null`
+/// when it is not one or does not look like one. A malformed item makes the
+/// whole proposal `null`: the app never applies half of a plan.
+MealPlanProposal? mealPlanProposalFrom(Map<String, Object?> data) {
+  final id = data['id'];
+  final created = _timeOf(data['created_at']);
+  final expires = _timeOf(data['expires_at']);
+  final payload = data['payload'];
+  final profileId = data['target_id'];
+  if (data['action'] != mealPlanActionWire ||
+      id is! String ||
+      profileId is! String ||
+      created == null ||
+      expires == null ||
+      payload is! Map) {
+    return null;
+  }
+  final mode = MealPlanMode.fromWire(payload['mode']);
+  final rawItems = payload['items'];
+  if (mode == null || rawItems is! List || rawItems.isEmpty) return null;
+  final items = <ProposedMealItem>[];
+  for (final raw in rawItems) {
+    if (raw is! Map) return null;
+    final day = raw['occurred_on'];
+    final quantity = raw['quantity'];
+    final food = raw['food_id'];
+    final meal = MealType.fromWire(raw['meal']);
+    final parsedDay = day is String ? CalendarDay.tryParse(day) : null;
+    if (parsedDay == null || meal == null || food is! String) return null;
+    if (quantity is! num || !quantity.isFinite || quantity <= 0) return null;
+    final cooking = raw['cooking'];
+    final note = raw['note'];
+    items.add(
+      ProposedMealItem(
+        day: parsedDay,
+        meal: meal,
+        foodId: food,
+        quantity: quantity.toDouble(),
+        cooking: cooking is String ? cooking : null,
+        note: note is String ? note : null,
+      ),
+    );
+  }
+  final note = payload['note'];
+  final client = data['client_name'];
+  return MealPlanProposal(
+    id: id,
+    profileId: profileId,
+    mode: mode,
+    items: items,
+    note: note is String && note.isNotEmpty ? note : null,
+    clientName: client is String ? client : '',
+    createdAt: created,
+    expiresAt: expires,
+  );
+}
+
 /// [ProposalRepository] on `households/{hid}/private/{membershipId}/proposals`.
 ///
 /// Reads the `pending` ones; marks one `confirmed` or `dismissed` with
@@ -133,6 +193,29 @@ class FirestoreProposalRepository implements ProposalRepository {
     } on Object {
       // Firebase did not start (or the device is not signed in yet): there
       // is nothing to show. Not reported: Home watches this on every start.
+      return Stream.value(const []);
+    }
+  }
+
+  @override
+  Stream<List<MealPlanProposal>> watchPendingMealPlans(
+    String householdId,
+    String membershipId,
+  ) {
+    try {
+      return _proposals(
+        householdId,
+        membershipId,
+      ).where('status', isEqualTo: 'pending').snapshots().map((snapshot) {
+        final proposals = [
+          for (final doc in snapshot.docs) ?mealPlanProposalFrom(doc.data()),
+        ];
+        return proposals..sort((a, b) {
+          final byTime = b.createdAt.compareTo(a.createdAt);
+          return byTime != 0 ? byTime : b.id.compareTo(a.id);
+        });
+      });
+    } on Object {
       return Stream.value(const []);
     }
   }

@@ -25,6 +25,7 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { runRunningPurgeJobs } from '../nutrition/purge_profile.ts';
 import { endMembership, storedMembershipId } from './end_membership.ts';
 import { ownerCannotLeave } from './member_checks.ts';
 import { hasExactKeys, isPlainObject, UUID_V7 } from './request_checks.ts';
@@ -77,4 +78,5 @@ export const leaveHousehold = defineCommand<LeaveHouseholdRequest, Record<string
     });
     return {};
   },
+  afterCommit: ({ db, data }) => runRunningPurgeJobs(db, data.householdId),
 });

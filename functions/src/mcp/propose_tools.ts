@@ -110,7 +110,7 @@ export function rejectUnsupported(args: object): void {
 }
 
 /** The role must be able to record, as the app checks it (FR-5). */
-function requireRecorder(ctx: McpContext): void {
+export function requireRecorder(ctx: McpContext): void {
   if (!hasPermission(ctx.access, 'record_transactions')) {
     throw new McpToolInputError('Your role in this household cannot record transactions.');
   }
@@ -227,7 +227,7 @@ async function checkFields(db: Firestore, ctx: McpContext, fields: Fields, check
 }
 
 /** Refuses a new proposal when the member already has the most that may wait. */
-async function requireRoomForProposal(db: Firestore, ctx: McpContext): Promise<void> {
+export async function requireRoomForProposal(db: Firestore, ctx: McpContext): Promise<void> {
   const pending = await zoneRef(db, ctx).collection('proposals').where('status', '==', 'pending').count().get();
   if (pending.data().count >= ctx.maxPendingProposals) {
     throw new McpToolInputError(
@@ -237,12 +237,12 @@ async function requireRoomForProposal(db: Firestore, ctx: McpContext): Promise<v
 }
 
 /** Writes the proposal and its audit row in one batch. */
-async function storeProposal(
+export async function storeProposal(
   db: Firestore,
   ctx: McpContext,
   tool: string,
   proposal: {
-    readonly action: 'create' | 'edit' | 'delete';
+    readonly action: 'create' | 'edit' | 'delete' | 'meal_plan';
     readonly target_id: string | null;
     readonly target_zone: 'shared' | 'private' | null;
     readonly base_edited_at: Timestamp | null;

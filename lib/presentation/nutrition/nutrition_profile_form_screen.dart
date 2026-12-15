@@ -29,6 +29,7 @@ import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/nutrition/nutrition_format.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
@@ -79,6 +80,9 @@ const ValueKey<String> mealsProfileOfflineKey = ValueKey(
 
 /// Key of the "Xoá hồ sơ" button of the danger zone.
 const ValueKey<String> mealsProfileDeleteKey = ValueKey('meals-profile-delete');
+
+/// Key of the "Xoá hẳn hồ sơ và dữ liệu" button of the danger zone.
+const ValueKey<String> mealsProfilePurgeKey = ValueKey('meals-profile-purge');
 
 /// Key of the confirm button of the delete dialog.
 const ValueKey<String> mealsProfileDeleteConfirmKey = ValueKey(
@@ -485,6 +489,44 @@ class _NutritionProfileFormScreenState
     }
   }
 
+  /// Deletes the profile and its data for good after the name is typed
+  /// (Story 23.4). The server decides who may; the button shows for the owner
+  /// and the member the profile is linked to.
+  Future<void> _purge() async {
+    final stored = _stored;
+    if (stored == null || _busy || _closing) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) =>
+          NutritionProfilePurgeDialog(profileName: stored.displayName),
+    );
+    if (confirmed != true || !mounted) return;
+    final useCases = ref.read(nutritionProfileUseCasesProvider);
+    if (useCases == null) {
+      _showFailure(const NotFoundFailure());
+      return;
+    }
+    // Closing first, so the "profile is gone" view does not flash when the
+    // store drops the profile before this call returns.
+    _closing = true;
+    setState(() => _busy = true);
+    final result = await useCases.purge(stored);
+    if (!mounted) return;
+    switch (result) {
+      case Ok():
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l10n.mealsProfilePurged)));
+        _leave();
+      case Err(:final error):
+        _closing = false;
+        setState(() => _busy = false);
+        _showFailure(error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -588,6 +630,7 @@ class _NutritionProfileFormScreenState
       consentStateProvider.select((state) => state.value != null),
     );
     final ownId = ref.watch(ownMembershipIdProvider);
+    final isOwner = ref.watch(isHouseholdOwnerProvider);
     final existing = ref.watch(
       nutritionStateProvider.select((state) => readyNutrition(state)?.profiles),
     );
@@ -951,20 +994,35 @@ class _NutritionProfileFormScreenState
             ),
           );
       }
-      if (canWrite) {
+      final shown = _stored;
+      final canPurge =
+          shown != null &&
+          shown.deletedAt == null &&
+          (isOwner || (ownId != null && shown.membershipId == ownId));
+      if (canWrite || canPurge) {
         children
           ..add(_gap(GroupedListTokens.dangerZoneGap))
           ..add(
             DangerZone(
               actions: [
-                DangerZoneAction(
-                  title: l10n.mealsProfileDeleteAction,
-                  description: l10n.mealsProfileDeleteConsequence,
-                  buttonLabel: l10n.mealsProfileDeleteAction,
-                  icon: const Icon(Symbols.delete_rounded),
-                  buttonKey: mealsProfileDeleteKey,
-                  onPressed: enabled ? () => unawaited(_delete()) : null,
-                ),
+                if (canWrite)
+                  DangerZoneAction(
+                    title: l10n.mealsProfileDeleteAction,
+                    description: l10n.mealsProfileDeleteConsequence,
+                    buttonLabel: l10n.mealsProfileDeleteAction,
+                    icon: const Icon(Symbols.delete_rounded),
+                    buttonKey: mealsProfileDeleteKey,
+                    onPressed: enabled ? () => unawaited(_delete()) : null,
+                  ),
+                if (canPurge)
+                  DangerZoneAction(
+                    title: l10n.mealsProfilePurgeAction,
+                    description: l10n.mealsProfilePurgeConsequence,
+                    buttonLabel: l10n.mealsProfilePurgeConfirm,
+                    icon: const Icon(Symbols.delete_forever_rounded),
+                    buttonKey: mealsProfilePurgeKey,
+                    onPressed: enabled ? () => unawaited(_purge()) : null,
+                  ),
               ],
             ),
           );

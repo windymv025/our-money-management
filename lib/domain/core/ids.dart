@@ -144,3 +144,9 @@ String nutritionProfileImportId(String hid, String normalizedSheetName) =>
 /// two devices that tick the same row write the same document.
 String nutritionTickId(String hid, String rangeKey, String foodId) =>
     _deterministicId('nutrition_tick', [hid, rangeKey, foodId]);
+
+/// ID of the meal plan item a meal plan proposal creates at [index] (Story
+/// 23.3, AD-36): the proposal ID and the position of the item, so applying
+/// the same proposal twice writes the same documents.
+String nutritionProposalItemId(String proposalId, int index) =>
+    _deterministicId('nutrition_proposal_item', [proposalId, '$index']);

@@ -40,6 +40,9 @@ import {
 import {
   assertNoNames,
   auditRowsOf,
+  existingPaths,
+  SEED_PROFILE_NAME,
+  seedNutritionProfile,
   householdDoc,
   memberOf,
   membershipOf,
@@ -318,6 +321,28 @@ describe("deleteAccount", () => {
       logs.map((entry) => entry.message),
       ["command_succeeded"],
     );
+  });
+
+  it("purges the profiles linked to the user in a household that stays; others stay (Story 23.4)", async () => {
+    const me = await newUser();
+    const { owned, member } = await seedFamily(me);
+    const inOwned = await seedNutritionProfile(owned.hid, owned.membershipIds.owner);
+    const inMember = await seedNutritionProfile(member.hid, member.membershipIds.me);
+    const unlinked = await seedNutritionProfile(owned.hid, undefined);
+    const others = await seedNutritionProfile(owned.hid, owned.membershipIds.editor);
+    const paths = (p: typeof inOwned) => [p.profilePath, ...p.itemPaths, ...p.weightPaths];
+
+    assert.deepEqual(await remove(me, { [owned.hid]: owned.uids.editor! }), {});
+
+    assert.deepEqual(await existingPaths(paths(inOwned)), []);
+    assert.deepEqual(await existingPaths(paths(inMember)), []);
+    assert.equal((await existingPaths(paths(unlinked))).length, 5);
+    assert.equal((await existingPaths(paths(others))).length, 5);
+    const job = (await jobOf(me))!;
+    assert.equal(job.status, "done");
+    assert.equal(job.nutrition_profiles, undefined);
+    assert.ok(!JSON.stringify(await auditRowsOf(me)).includes(SEED_PROFILE_NAME));
+    assert.ok(!JSON.stringify(logs).includes(SEED_PROFILE_NAME));
   });
 
   it("a new owner chosen by the user", async () => {

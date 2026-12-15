@@ -130,4 +130,34 @@ void main() {
     expect(seen.last.enabled, isFalse);
     expect(seen.last.consentId, 'consent-1');
   });
+
+  test('the AI switch changes only ai_enabled', () async {
+    await enableNutrition(
+      backend,
+      _scope,
+      settings: null,
+      policyVersion: 3,
+      locale: 'vi',
+    );
+    final on = await setNutritionAi(backend, _scope, enabled: true);
+    await settle();
+    expect(on, isA<Ok<void, Failure>>());
+    expect(seen.last.aiEnabled, isTrue);
+    expect(seen.last.enabled, isTrue);
+    expect(seen.last.consentId, 'consent-1');
+
+    await setNutritionAi(backend, _scope, enabled: false);
+    await settle();
+    expect(seen.last.aiEnabled, isFalse);
+    expect(seen.last.enabled, isTrue);
+  });
+
+  test('a refused AI switch write is returned', () async {
+    backend.failure = const PermissionDeniedFailure();
+    final result = await setNutritionAi(backend, _scope, enabled: true);
+    expect(
+      (result as Err<void, Failure>).error,
+      isA<PermissionDeniedFailure>(),
+    );
+  });
 }

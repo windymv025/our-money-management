@@ -14,6 +14,7 @@ export { leaveHousehold } from './commands/leave_household.ts';
 export { approveMcpAuthorization, cleanupMcpOAuth, describeMcpAuthorization } from './commands/mcp_authorization.ts';
 export { createMcpToken, listMcpTokens, revokeMcpToken } from './commands/mcp_tokens.ts';
 export { mcp } from './commands/mcp.ts';
+export { purgeNutritionProfile } from './commands/purge_nutrition_profile.ts';
 export { recordConsent } from './commands/record_consent.ts';
 export { redeemInvite } from './commands/redeem_invite.ts';
 export { refreshMarketPrices } from './commands/refresh_market_prices.ts';

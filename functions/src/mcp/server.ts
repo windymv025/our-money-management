@@ -12,6 +12,8 @@ import { hasPermission } from '../command/household_access.ts';
 import type { McpContext } from './auth.ts';
 import { mcpLog } from './log.ts';
 import { proposeDelete, proposeEdit, proposeTransaction, UNSUPPORTED_FIELDS } from './propose_tools.ts';
+import { proposeMealPlan } from '../nutrition/propose_meal_plan.ts';
+import { listFoods, listMealPlan, listMealProfiles, nutritionAiEnabled } from '../nutrition/nutrition_tools.ts';
 import { listAccounts, listCategories, listTransactions, McpToolInputError } from './read_tools.ts';
 
 /** Name and version the server reports to a client. */
@@ -63,7 +65,7 @@ async function logged(
 }
 
 /** The server for one request of [ctx]. */
-export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
+export async function createMcpServer(db: Firestore, ctx: McpContext): Promise<McpServer> {
   const server = new McpServer(SERVER_INFO);
 
   server.registerTool(
@@ -123,9 +125,80 @@ export function createMcpServer(db: Firestore, ctx: McpContext): McpServer {
       }),
   );
 
-  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
+  // The Ăn uống tools only exist while the household turned the module and its AI tools on (AD-36).
+  // A failed read leaves them out, so the ledger tools keep working.
+  const nutrition = await nutritionAiEnabled(db, ctx).catch(() => {
+    mcpLog.write({
+      severity: 'WARNING',
+      message: 'mcp_tool_call',
+      token_id: ctx.tokenId,
+      tool: 'nutrition_flags',
+      result: 'error',
+      duration_ms: 0,
+    });
+    return false;
+  });
+  if (nutrition) registerNutritionTools(server, db, ctx);
+
+  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) {
+    registerProposeTools(server, db, ctx);
+    if (nutrition) registerMealPlanProposal(server, db, ctx);
+  }
 
   return server;
+}
+
+/** The read tools of Ăn uống (Story 23.1): open to every role, like the ledger read tools. */
+function registerNutritionTools(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'list_foods',
+    {
+      description:
+        'Lists the household foods (meals module) that are not deleted: ID, name, short name, unit, grams per unit, ' +
+        'kcal, protein, carb and fat per 100 g, group, favorite and how it is bought (cook or ready_made).',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_foods', async () => {
+        const foods = await listFoods(db, ctx);
+        return { rows: foods.length, payload: { foods } };
+      }),
+  );
+
+  server.registerTool(
+    'list_meal_profiles',
+    {
+      description:
+        'Lists the meal profiles that are not deleted: ID, display name, the typed fields and the computed targets ' +
+        '(minimum kcal, TDEE, daily and weekly kcal target, protein, fat and carb grams, expected date, assessment).',
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      logged(ctx, 'list_meal_profiles', async () => {
+        const profiles = await listMealProfiles(db, ctx);
+        return { rows: profiles.length, payload: { profiles } };
+      }),
+  );
+
+  server.registerTool(
+    'list_meal_plan',
+    {
+      description:
+        'Lists the planned meal items by day (occurred_on, YYYY-MM-DD), at most 31 days and 2000 items per call, ' +
+        'with status, unplanned flag and kcal and protein worked out. Leave profile_id out for every profile.',
+      inputSchema: {
+        profile_id: z.string().optional().describe('ID from list_meal_profiles.'),
+        from: z.string().describe('First day, YYYY-MM-DD.'),
+        to: z.string().describe('Last day, YYYY-MM-DD, at most 31 days from the first.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    (args) =>
+      logged(ctx, 'list_meal_plan', async () => {
+        const plan = await listMealPlan(db, ctx, args);
+        return { rows: plan.items.length, payload: plan };
+      }),
+  );
 }
 
 /** Shapes for the inputs a proposal does not support yet, so they are refused, not dropped. */
@@ -201,5 +274,42 @@ function registerProposeTools(server: McpServer, db: Firestore, ctx: McpContext)
     },
     ({ target_id: targetId }) =>
       logged(ctx, 'propose_delete', async () => ({ rows: 1, payload: await proposeDelete(db, ctx, targetId) })),
+  );
+}
+
+/** `propose_meal_plan` (Story 23.2): only with the Ăn uống flags on and the right to propose. */
+function registerMealPlanProposal(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'propose_meal_plan',
+    {
+      description:
+        'Proposes a meal plan of 1 to 7 different days (from today to 30 days ahead, Vietnam time, at most 60 items) ' +
+        'for one profile. Use IDs from list_meal_profiles and list_foods. mode add keeps the days as they are and adds ' +
+        'the items; mode replace replaces the planned items of those days. quantity is in the unit of the food. ' +
+        'Answers with the kcal of each day next to the daily target. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        profile_id: z.string().describe('ID from list_meal_profiles.'),
+        mode: z.enum(['add', 'replace']).describe('add or replace.'),
+        items: z
+          .array(
+            z.object({
+              occurred_on: z.string().describe('Day, YYYY-MM-DD.'),
+              meal: z.enum(['breakfast', 'lunch', 'snack', 'dinner']),
+              food_id: z.string().describe('ID from list_foods.'),
+              quantity: z.number().describe('Above 0, at most 10000, in the unit of the food.'),
+              cooking: z.string().optional().describe('How it is cooked, at most 80 characters.'),
+              note: z.string().optional().describe('Note, at most 500 characters.'),
+            }),
+          )
+          .describe('The meal items, at most 60.'),
+        note: z.string().optional().describe('A note for the member, at most 500 characters.'),
+      },
+    },
+    (args) =>
+      logged(ctx, 'propose_meal_plan', async () => ({
+        rows: args.items.length,
+        payload: await proposeMealPlan(db, ctx, args),
+      })),
   );
 }

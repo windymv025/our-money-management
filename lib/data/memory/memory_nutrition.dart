@@ -70,6 +70,21 @@ final class MemoryNutritionServer {
     return true;
   }
 
+  /// Deletes the profile [profileId] for good, with every plan item and
+  /// weight of it, as the `purgeNutritionProfile` Command does (Story 23.4).
+  /// Returns whether the profile was there.
+  bool purgeProfile(String profileId) {
+    final found = _docs[nutritionProfilesCollection]!.remove(profileId) != null;
+    _docs[nutritionPlanItemsCollection]!.removeWhere(
+      (_, data) => data[PlanItemFields.profileId] == profileId,
+    );
+    _docs[nutritionWeightsCollection]!.removeWhere(
+      (_, data) => data[WeightFields.profileId] == profileId,
+    );
+    _changes.add(null);
+    return found;
+  }
+
   static (String, String) _split(String path) {
     final segments = path.split('/');
     return (segments[segments.length - 2], segments.last);
@@ -277,6 +292,33 @@ final class MemoryNutritionBackend implements NutritionBackend {
       createdBy: scope.uid,
     );
     _settings.add(_current);
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void, Failure>> setAiEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+  }) async {
+    final error = failure;
+    if (error != null) return Err(error);
+    _current = _current.copyWith(
+      editedAt: _clock().toUtc(),
+      aiEnabled: enabled,
+    );
+    _settings.add(_current);
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void, Failure>> purgeProfile(
+    NutritionScope scope,
+    String profileId,
+  ) async {
+    if (!_online) return const Err(NetworkRequiredFailure());
+    final error = failure;
+    if (error != null) return Err(error);
+    if (!server.purgeProfile(profileId)) return const Err(NotFoundFailure());
     return const Ok(null);
   }
 
