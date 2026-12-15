@@ -96,7 +96,10 @@ class _MealPlanProposalBodyState extends ConsumerState<MealPlanProposalBody> {
   Future<void> _apply(MealPlanView view) async {
     final useCases = ref.read(mealPlanProposalUseCasesProvider);
     final scope = ref.read(ledgerScopeProvider);
-    if (_busy || useCases == null || scope == null) return;
+    // Without the stored items (deleted ones too) an apply could bring back
+    // an item the member deleted, so it waits for the store.
+    final stored = readyNutrition(ref.read(nutritionStateProvider));
+    if (_busy || useCases == null || scope == null || stored == null) return;
     setState(() => _busy = true);
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -111,7 +114,7 @@ class _MealPlanProposalBodyState extends ConsumerState<MealPlanProposalBody> {
       items: [for (final day in view.proposal.days) ...?byDay[day]],
       foods: ref.read(mealsFoodsByIdProvider),
       profile: view.profile,
-      storedIds: ref.read(nutritionStateProvider).value?.items.keys.toSet(),
+      storedIds: stored.items.keys.toSet(),
     );
     if (!mounted) return;
     setState(() => _busy = false);
