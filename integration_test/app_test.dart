@@ -1367,12 +1367,16 @@ void main() {
     _expectHub(tester, l10n);
 
     // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
-    await _expectNoFlutterErrors(() => _mealsDesktop(tester, binding));
+    await _expectNoFlutterErrors(
+      (stage) => _mealsDesktop(tester, binding, stage),
+    );
     _expectHub(tester, l10n);
 
     // Story 23.4: the owner deletes a profile for good on S66 by typing
     // its name; the store no longer holds it; it ends on the hub.
-    await _expectNoFlutterErrors(() => _mealsPurge(tester, binding, l10n));
+    await _expectNoFlutterErrors(
+      (stage) => _mealsPurge(tester, binding, l10n, stage),
+    );
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12353,14 +12357,18 @@ Future<void> _mealsDeficit(
 
 /// Runs [body] and fails with the first line of every Flutter error it raised,
 /// so a layout or build error in a step names itself.
-Future<void> _expectNoFlutterErrors(Future<void> Function() body) async {
+Future<void> _expectNoFlutterErrors(
+  Future<void> Function(void Function(String) stage) body,
+) async {
   final previous = FlutterError.onError;
   final errors = <String>{};
+  var current = 'start';
   FlutterError.onError = (details) {
-    errors.add(details.exceptionAsString().split('\n').first);
+    final message = details.exceptionAsString().split('\n').first;
+    errors.add('$current: $message');
   };
   try {
-    await body();
+    await body((name) => current = name);
   } finally {
     FlutterError.onError = previous;
   }
@@ -12375,6 +12383,7 @@ Future<void> _mealsPurge(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
   AppLocalizations l10n,
+  void Function(String) stage,
 ) async {
   if (!await _commandIsLoaded(purgeNutritionProfileCommand)) return;
   final container = ProviderScope.containerOf(
@@ -12394,6 +12403,7 @@ Future<void> _mealsPurge(
   }
   final before = container.read(liveProfilesProvider).length;
 
+  stage('open the profile');
   router.go(mealsPersonRoute(target.id));
   await _pumpUntilFound(tester, find.byKey(mealsProfilePurgeKey));
   await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
@@ -12406,6 +12416,7 @@ Future<void> _mealsPurge(
     target.displayName,
   );
   await takeScreenshot(binding, tester, 'meals_purge');
+  stage('purge');
   await _tap(tester, find.byKey(mealsProfilePurgeConfirmKey));
   await _pumpUntil(
     tester,
@@ -12427,6 +12438,7 @@ Future<void> _mealsPurge(
 Future<void> _mealsDesktop(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
+  void Function(String) stage,
 ) async {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
@@ -12439,6 +12451,7 @@ Future<void> _mealsDesktop(
     timeout: const Duration(seconds: 30),
   );
   final ratio = tester.view.devicePixelRatio;
+  final originalSize = tester.view.physicalSize;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpAndSettle();
@@ -12449,23 +12462,27 @@ Future<void> _mealsDesktop(
     WindowClass.expanded,
   );
 
+  stage('today');
   router.go(AppRoutes.meals);
   await _pumpUntilFound(tester, find.byKey(mealsDayNextKey));
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_today');
 
+  stage('shopping');
   router.go(AppRoutes.mealsShopping);
   await _pumpUntilFound(tester, find.byKey(mealsShoppingRangeKey));
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_shopping');
 
+  stage('personal');
   router.go(AppRoutes.mealsMe);
   await _pumpUntilFound(tester, find.byKey(mealsWeightCardKey));
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_personal');
 
+  stage('back to the phone size');
   keepStore.close();
-  tester.view.resetPhysicalSize();
+  tester.view.physicalSize = originalSize;
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
