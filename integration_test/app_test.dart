@@ -1969,6 +1969,9 @@ class _KeptPicker implements ImportFilePicker {
 
   @override
   Future<PickedFile?> pickSpreadsheet() async => file;
+
+  @override
+  Future<PickedFile?> pickBackup() async => file;
 }
 
 /// A Safari tab on an iPhone where S5 has not shown yet; remembers
@@ -8557,6 +8560,27 @@ Future<void> _importFromMoneyManager(
   await _pumpUntilFound(tester, key('import-run'));
   expect(find.text(l10n.importPreviewRows('3')), findsOneWidget);
   expect(find.text(l10n.importPreviewDuplicates('3')), findsNothing);
+
+  // Story 9.5: the backup source reads by content. A file that is not a
+  // Money Manager backup is refused, with the way to make one. (The full
+  // backup run needs the SQLite fixture on the device: epic QA.)
+  final backupSegment = find.descendant(
+    of: key('import-source-choice'),
+    matching: find.text(l10n.importSourceMoneyManagerBackup),
+  );
+  await tester.ensureVisible(backupSegment);
+  await _tap(tester, backupSegment);
+  picker.file = PickedFile(
+    name: 'not-a-backup.mmbak',
+    bytes: Uint8List.fromList(List.filled(64, 7)),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-backup-howto'));
+  expect(
+    find.text(l10n.importWrongFormat(l10n.importSourceMoneyManager)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '48-import-backup-refused');
 
   router.go(AppRoutes.household);
   await tester.pumpAndSettle();

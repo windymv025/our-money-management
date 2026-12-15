@@ -20,6 +20,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/import_undo.dart';
 import 'package:our_money/domain/import_export/ledger_export.dart';
+import 'package:our_money/domain/import_export/money_manager_backup_dump.dart';
 import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -35,6 +36,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 
+part 'money_manager_backup.dart';
 part 'money_manager_import.dart';
 
 /// Why a file is not an import template.
@@ -158,6 +160,11 @@ final class TemplateRow {
     required this.tags,
     this.adjustment = false,
     this.rawKey,
+    this.instantMs,
+    this.feeCategory = '',
+    this.feeSubcategory = '',
+    this.categoryHidden = false,
+    this.subcategoryHidden = false,
   });
 
   /// The 1-based row number in the sheet.
@@ -216,6 +223,23 @@ final class TemplateRow {
   /// the row keeps (Money Manager): it stands for the row in [fingerprint],
   /// so what the owner chooses in the preview never changes an ID.
   final String? rawKey;
+
+  /// The instant of the row in epoch milliseconds (UTC), when the file has
+  /// it; the transaction then keeps it as `occurred_at` (Story 9.5).
+  final int? instantMs;
+
+  /// The category of the fee of a transfer, when the file names one.
+  final String feeCategory;
+
+  /// The subcategory of the fee of a transfer.
+  final String feeSubcategory;
+
+  /// Whether a category this row makes is made hidden (a category the file
+  /// marks as deleted but a row still uses).
+  final bool categoryHidden;
+
+  /// Whether a subcategory this row makes is made hidden.
+  final bool subcategoryHidden;
 
   /// The text that tells this row from every other row of the file, made of
   /// what is typed: the same typed row gives the same text in any run. It
@@ -1037,13 +1061,16 @@ final class _Planner {
         return const Err(ImportRowProblem.missingRate);
       }
     }
-    final occurredAt = DateTime(
-      row.day.year,
-      row.day.month,
-      row.day.day,
-      row.hour,
-      row.minute,
-    ).toUtc();
+    final instant = row.instantMs;
+    final occurredAt = instant != null
+        ? DateTime.fromMillisecondsSinceEpoch(instant, isUtc: true)
+        : DateTime(
+            row.day.year,
+            row.day.month,
+            row.day.day,
+            row.hour,
+            row.minute,
+          ).toUtc();
     LedgerOperation operation;
     switch (row.kind) {
       case TransactionKind.transfer:
@@ -1167,7 +1194,29 @@ final class _Planner {
     }
     final feeMinor = _minorOf(row.fee, amount.currency);
     if (feeMinor == null) return const Err(ImportRowProblem.badFee);
-    final feeCategory = _feeCategory(pending);
+    final feeCategory = row.feeCategory.isEmpty
+        ? _feeCategory(pending)
+        : _category(
+            TemplateRow(
+              row: row.row,
+              day: row.day,
+              hour: row.hour,
+              minute: row.minute,
+              kind: TransactionKind.expense,
+              amount: row.fee,
+              currency: row.currency,
+              account: row.account,
+              toAccount: '',
+              fxRate: '',
+              toAmount: '',
+              fee: '',
+              category: row.feeCategory,
+              subcategory: row.feeSubcategory,
+              note: '',
+              tags: const [],
+            ),
+            pending,
+          );
     final fee = Transaction.expense(
       id: transferFeeId(id),
       amount: Money(feeMinor, amount.currency),
@@ -1249,7 +1298,13 @@ final class _Planner {
         : CategoryKind.expense;
     final subcategory = context.subcategoriesEnabled ? row.subcategory : '';
     final topKey = importCategoryKey(kind, row.category);
-    final top = _topCategory(kind, row.category, topKey, pending);
+    final top = _topCategory(
+      kind,
+      row.category,
+      topKey,
+      pending,
+      hidden: row.categoryHidden,
+    );
     if (subcategory.isEmpty) return top;
     final childKey = importCategoryKey(kind, row.category, subcategory);
     final mapped = _mappedCategory(childKey, kind);
@@ -1268,6 +1323,7 @@ final class _Planner {
       name: subcategory,
       kind: kind,
       parentId: top,
+      hidden: row.subcategoryHidden,
     );
     if (subcategory.length > categoryNameMaxLength) pending.badName = true;
     pending.categories[childKey] = child;
@@ -1284,8 +1340,9 @@ final class _Planner {
     CategoryKind kind,
     String name,
     String key,
-    _Pending pending,
-  ) {
+    _Pending pending, {
+    bool hidden = false,
+  }) {
     final mapped = _mappedCategory(key, kind);
     if (mapped != null) return mapped;
     for (final top in _tops) {
@@ -1293,7 +1350,7 @@ final class _Planner {
     }
     final made = _newCategories[key] ?? pending.categories[key];
     if (made != null) return made.id;
-    final top = Category(id: newId(), name: name, kind: kind);
+    final top = Category(id: newId(), name: name, kind: kind, hidden: hidden);
     if (name.length > categoryNameMaxLength) pending.badName = true;
     pending.categories[key] = top;
     pending.categoryNames[key] = ImportNewName(

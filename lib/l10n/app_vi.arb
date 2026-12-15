@@ -6568,6 +6568,65 @@
   "@importPickExportFile": {
     "description": "S35 button that opens the file picker for the Money Manager source."
   },
+  "importSourceMoneyManagerBackup": "Money Manager — file sao lưu (.mmbak)",
+  "@importSourceMoneyManagerBackup": {
+    "description": "S35 source name: the Money Manager backup file."
+  },
+  "importSourceMoneyManagerBackupHint": "Chọn file sao lưu của Money Manager (Cài đặt › Sao lưu). File được đọc ngay trên máy này và không bao giờ được tải lên. File có đủ Tài khoản tiền, nhóm, Danh mục, Chuyển khoản, phí và Tag, nên không phải gõ Số dư.",
+  "@importSourceMoneyManagerBackupHint": {
+    "description": "S35 explanation under the Money Manager backup source."
+  },
+  "importPickBackupFile": "Chọn file sao lưu của Money Manager",
+  "@importPickBackupFile": {
+    "description": "S35 button that opens the file picker for the backup source."
+  },
+  "importBackupHowTo": "Để tạo file sao lưu: mở Money Manager, vào Cài đặt › Sao lưu, rồi chọn file .mmbak vừa tạo.",
+  "@importBackupHowTo": {
+    "description": "S35 hint under the wrong-format error of the backup source."
+  },
+  "importPreviewCheckBackup": "{count} dòng cần kiểm tra: chuyển khoản giữa hai tiền tệ và dòng đổi số dư loại khác của Money Manager",
+  "@importPreviewCheckBackup": {
+    "description": "S35 preview: backup rows to check; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupDeleted": "{count} dòng Money Manager đã đánh dấu xoá sẽ bị bỏ qua",
+  "@importPreviewBackupDeleted": {
+    "description": "S35 preview: backup rows with IS_DEL = 1; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupHeldBack": "{count} dòng của {accounts} Tài khoản tiền dùng đơn vị tự tạo (như vàng) được để lại, chưa nhập",
+  "@importPreviewBackupHeldBack": {
+    "description": "S35 preview: rows in a user-made currency that are left out; counts are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "accounts": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupVersion": "File có phiên bản {version}, khác phiên bản 19 đã kiểm: kiểm tra kỹ bản xem trước",
+  "@importPreviewBackupVersion": {
+    "description": "S35 preview: another backup version than 19.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupEdited": "Dòng đã sửa ở Money Manager sau lần nhập trước sẽ không được cập nhật",
+  "@importPreviewBackupEdited": {
+    "description": "S35 preview: edited rows are not updated on a second import."
+  },
   "importOtherMainCurrency": "Tiền chính trong file này khác Tiền chính của Hộ, nên chưa nhập được.",
   "@importOtherMainCurrency": {
     "description": "S35 error for a Money Manager file with another main currency."

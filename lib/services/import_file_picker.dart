@@ -25,4 +25,9 @@ abstract interface class ImportFilePicker {
   /// Opens the system file picker for `.xlsx` files; returns the file, or
   /// `null` when the user cancels or the file cannot be read. Never throws.
   Future<PickedFile?> pickSpreadsheet();
+
+  /// Opens the system file picker for a Money Manager backup (`.mmbak`,
+  /// Story 9.5). The file is told by its content, not by its name, so any
+  /// file can be chosen. Same contract as [pickSpreadsheet].
+  Future<PickedFile?> pickBackup();
 }
