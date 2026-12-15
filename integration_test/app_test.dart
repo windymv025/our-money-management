@@ -12480,11 +12480,13 @@ Future<void> _mealsDesktop(
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_personal');
 
-  stage('back to the phone size');
+  stage('leave the module at the desktop size');
   keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  stage('back to the phone size');
   tester.view.physicalSize = originalSize;
   await tester.pumpAndSettle();
-  router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
