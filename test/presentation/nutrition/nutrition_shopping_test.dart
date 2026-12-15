@@ -488,6 +488,11 @@ void main() {
       await _expectGolden('meals_shopping_meal_compact');
     });
 
+    testWidgets('shopping medium', (tester) async {
+      await _pump(tester, size: const Size(768, 1024));
+      await _expectGolden('meals_shopping_medium');
+    });
+
     testWidgets('shopping expanded', (tester) async {
       await _pump(tester, size: const Size(1200, 900));
       expect(

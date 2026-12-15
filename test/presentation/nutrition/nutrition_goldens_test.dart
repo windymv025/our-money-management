@@ -250,4 +250,70 @@ void main() {
     await _pump(tester, AppRoutes.meals, size: expandedSize, enabled: true);
     await _expectGolden('nutrition_shell_expanded');
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  // Story 23.5: the screens above also have a medium (768 x 1024) and an
+  // expanded golden.
+  const mediumSize = Size(768, 1024);
+  final wide =
+      <({String name, String route, Size size, bool profile, bool foods})>[
+        for (final (suffix, size) in [
+          ('medium', mediumSize),
+          ('expanded', expandedSize),
+        ]) ...[
+          (
+            name: 'nutrition_settings_$suffix',
+            route: AppRoutes.meals,
+            size: size,
+            profile: false,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_consent_$suffix',
+            route: AppRoutes.mealsConsent,
+            size: size,
+            profile: false,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_profile_form_$suffix',
+            route: AppRoutes.mealsNewPerson,
+            size: size,
+            profile: true,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_food_form_$suffix',
+            route: AppRoutes.mealsNewFood,
+            size: size,
+            profile: false,
+            foods: true,
+          ),
+        ],
+        (
+          name: 'nutrition_targets_medium',
+          route: AppRoutes.mealsMe,
+          size: mediumSize,
+          profile: true,
+          foods: false,
+        ),
+        (
+          name: 'nutrition_foods_medium',
+          route: AppRoutes.mealsFoods,
+          size: mediumSize,
+          profile: false,
+          foods: true,
+        ),
+      ];
+  for (final golden in wide) {
+    testWidgets('golden ${golden.name}', (tester) async {
+      await _pump(
+        tester,
+        golden.route,
+        size: golden.size,
+        withProfile: golden.profile,
+        withFoods: golden.foods,
+      );
+      await _expectGolden(golden.name);
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+  }
 }

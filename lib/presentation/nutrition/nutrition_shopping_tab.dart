@@ -169,22 +169,29 @@ class MealsShoppingTab extends ConsumerWidget {
         ),
       );
     }
+    // The range, the view switch and the actions scroll with the list, so a
+    // short window or large text never overflows them.
+    if (body == null) {
+      return Padding(
+        padding: top,
+        child: _ShoppingColumn(
+          bottom: padding.bottom,
+          children: [
+            header,
+            ...byMeal
+                ? _mealSections(context, list!, names, bought)
+                : _groupSections(context, list!, names, bought),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: top,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          Expanded(
-            child:
-                body ??
-                _ShoppingColumn(
-                  bottom: padding.bottom,
-                  children: byMeal
-                      ? _mealSections(context, list!, names, bought)
-                      : _groupSections(context, list!, names, bought),
-                ),
-          ),
+          Expanded(child: body),
         ],
       ),
     );

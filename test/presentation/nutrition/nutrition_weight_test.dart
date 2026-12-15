@@ -360,6 +360,12 @@ void main() {
       await _expectGolden('meals_weight_compact_200');
     }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
+    testWidgets('medium', (tester) async {
+      await _pump(tester, size: const Size(768, 1024));
+      await _scrollToWeight(tester);
+      await _expectGolden('meals_weight_medium');
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
     testWidgets('expanded', (tester) async {
       await _pump(tester, size: expandedSize);
       await _scrollToWeight(tester);

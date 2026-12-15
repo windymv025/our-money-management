@@ -287,6 +287,8 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
+import 'package:our_money/presentation/shell/window_class.dart'
+    show WindowClass;
 import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_review_screen.dart';
@@ -1362,6 +1364,10 @@ void main() {
     // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
     // puts the items in the plan; it ends on the hub.
     await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
+    await _mealsDesktop(tester, binding);
     _expectHub(tester, l10n);
 
     // Story 23.4: the owner deletes the profile of "Người B" for good on S66
@@ -12388,6 +12394,50 @@ Future<void> _mealsPurge(
   );
   expect(container.read(liveProfilesProvider), hasLength(before - 1));
 
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 23.5: the same module in a 1280 x 800 window, the size of the web
+/// run in CI: Hôm nay, Đi chợ and Cá nhân with the sidebar, so the GIF shows
+/// the expanded layout.
+Future<void> _mealsDesktop(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (container.read(liveProfilesProvider).isEmpty) return;
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
+  expect(
+    WindowClass.fromWidth(
+      MediaQuery.sizeOf(tester.element(find.byType(Scaffold).first)).width,
+    ),
+    WindowClass.expanded,
+  );
+
+  router.go(AppRoutes.meals);
+  await _pumpUntilFound(tester, find.byKey(mealsDayNextKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_today');
+
+  router.go(AppRoutes.mealsShopping);
+  await _pumpUntilFound(tester, find.byKey(mealsShoppingRangeKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_shopping');
+
+  router.go(AppRoutes.mealsMe);
+  await _pumpUntilFound(tester, find.byKey(mealsWeightCardKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_personal');
+
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

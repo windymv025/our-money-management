@@ -256,6 +256,15 @@ void main() {
       await expectGolden('meals_ai_preview_compact_200');
     }, skip: skip);
 
+    testWidgets('S68 medium', (tester) async {
+      await pump(
+        tester,
+        location: AppRoutes.mealsProposal('prop1'),
+        size: const Size(768, 1024),
+      );
+      await expectGolden('meals_ai_preview_medium');
+    }, skip: skip);
+
     testWidgets('S68 expanded', (tester) async {
       await pump(
         tester,

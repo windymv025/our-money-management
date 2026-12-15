@@ -170,6 +170,18 @@ final class MealRowPart {
   final ItemStatus status;
 
   @override
+  bool operator ==(Object other) =>
+      other is MealRowPart &&
+      other.itemId == itemId &&
+      other.profileId == profileId &&
+      other.quantity == quantity &&
+      other.kcal == kcal &&
+      other.status == status;
+
+  @override
+  int get hashCode => Object.hash(itemId, profileId, quantity, kcal, status);
+
+  @override
   String toString() => 'MealRowPart($itemId)';
 }
 
@@ -225,6 +237,30 @@ final class MealRow {
         ? first
         : ItemStatus.open;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MealRow &&
+      other.foodId == foodId &&
+      other.name == name &&
+      other.unit == unit &&
+      other.cooking == cooking &&
+      other.foodDeleted == foodDeleted &&
+      other.unplanned == unplanned &&
+      other.parts.length == parts.length &&
+      Iterable<int>.generate(parts.length)
+          .every((index) => other.parts[index] == parts[index]);
+
+  @override
+  int get hashCode => Object.hash(
+    foodId,
+    name,
+    unit,
+    cooking,
+    foodDeleted,
+    unplanned,
+    Object.hashAll(parts),
+  );
 
   @override
   String toString() => 'MealRow($foodId)';
