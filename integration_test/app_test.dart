@@ -12365,11 +12365,20 @@ Future<void> _mealsPurge(
     tester.element(find.byType(OurMoneyApp)),
   );
   final router = container.read(routerProvider);
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
   final target = container
       .read(liveProfilesProvider)
       .where((profile) => profile.displayName == 'Người B')
       .firstOrNull;
-  if (target == null) return;
+  if (target == null) {
+    keepStore.close();
+    return;
+  }
   final before = container.read(liveProfilesProvider).length;
 
   router.go(mealsPersonRoute(target.id));
@@ -12394,6 +12403,7 @@ Future<void> _mealsPurge(
   );
   expect(container.read(liveProfilesProvider), hasLength(before - 1));
 
+  keepStore.close();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
@@ -12409,7 +12419,12 @@ Future<void> _mealsDesktop(
     tester.element(find.byType(OurMoneyApp)),
   );
   final router = container.read(routerProvider);
-  if (container.read(liveProfilesProvider).isEmpty) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
   final ratio = tester.view.devicePixelRatio;
   tester.view.physicalSize = const Size(1280, 800) * ratio;
   addTearDown(tester.view.resetPhysicalSize);
@@ -12436,6 +12451,7 @@ Future<void> _mealsDesktop(
   expect(tester.takeException(), isNull);
   await takeScreenshot(binding, tester, 'meals_desktop_personal');
 
+  keepStore.close();
   tester.view.resetPhysicalSize();
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
