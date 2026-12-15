@@ -1367,12 +1367,12 @@ void main() {
     _expectHub(tester, l10n);
 
     // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
-    await _mealsDesktop(tester, binding);
+    await _expectNoFlutterErrors(() => _mealsDesktop(tester, binding));
     _expectHub(tester, l10n);
 
-    // Story 23.4: the owner deletes the profile of "Người B" for good on S66
-    // by typing its name; the store no longer holds it; it ends on the hub.
-    await _mealsPurge(tester, binding, l10n);
+    // Story 23.4: the owner deletes a profile for good on S66 by typing
+    // its name; the store no longer holds it; it ends on the hub.
+    await _expectNoFlutterErrors(() => _mealsPurge(tester, binding, l10n));
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12351,10 +12351,26 @@ Future<void> _mealsDeficit(
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
-/// Story 23.4: the owner opens the profile of "Người B" (made by the import),
-/// deletes it for good with the typed name, and the store no longer holds it
-/// while the other profile stays. Skipped where `purgeNutritionProfile` is not
-/// loaded (CI web does not build functions/).
+/// Runs [body] and fails with the first line of every Flutter error it raised,
+/// so a layout or build error in a step names itself.
+Future<void> _expectNoFlutterErrors(Future<void> Function() body) async {
+  final previous = FlutterError.onError;
+  final errors = <String>{};
+  FlutterError.onError = (details) {
+    errors.add(details.exceptionAsString().split('\n').first);
+  };
+  try {
+    await body();
+  } finally {
+    FlutterError.onError = previous;
+  }
+  expect(errors, isEmpty);
+}
+
+/// Story 23.4: the owner opens the profile made by the earlier steps (the
+/// import's "Người B" is undone by then), deletes it for good with the typed
+/// name, and the store no longer holds it. Skipped where
+/// `purgeNutritionProfile` is not loaded (CI web does not build functions/).
 Future<void> _mealsPurge(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -12371,13 +12387,10 @@ Future<void> _mealsPurge(
     () => container.read(liveProfilesProvider).isNotEmpty,
     timeout: const Duration(seconds: 30),
   );
-  final target = container
-      .read(liveProfilesProvider)
-      .where((profile) => profile.displayName == 'Người B')
-      .firstOrNull;
+  final target = container.read(liveProfilesProvider).firstOrNull;
   if (target == null) {
     keepStore.close();
-    return;
+    fail('The nutrition store holds no profile to delete.');
   }
   final before = container.read(liveProfilesProvider).length;
 
