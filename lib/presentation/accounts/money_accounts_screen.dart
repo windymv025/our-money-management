@@ -6,7 +6,6 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
-import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
@@ -14,7 +13,6 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
-import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -23,7 +21,6 @@ import 'package:our_money/presentation/accounts/net_worth_chart.dart';
 import 'package:our_money/presentation/accounts/price_strip.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
-import 'package:our_money/presentation/book/transaction_row.dart' show todayOf;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -234,11 +231,13 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
     final l10n = AppLocalizations.of(context);
     final padding = widget.padding;
     final household = ref.watch(currentHouseholdProvider);
-    final ledger = ref.watch(ledgerStateProvider);
-    final state = ledger.value;
-    if (household.isLoading ||
-        ledger.isLoading ||
-        (state != null && !state.loaded)) {
+    final loading = ref.watch(
+      ledgerStateProvider.select(
+        (ledger) =>
+            ledger.isLoading || (ledger.value != null && !ledger.value!.loaded),
+      ),
+    );
+    if (household.isLoading || loading) {
       return Padding(
         padding: padding,
         child: const Center(child: CircularProgressIndicator()),
@@ -247,16 +246,8 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
     final current = shownHouseholdOf(household);
     final canManage =
         current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
-    final layout = current == null || state == null
-        ? null
-        : accountLayout(
-            state.snapshot,
-            current.mainCurrency,
-            goldTypes: ref.watch(goldTypesByCodeProvider),
-          );
-    final deletedCount = canManage && state != null
-        ? deletedAccounts(state.snapshot).length
-        : 0;
+    final layout = current == null ? null : ref.watch(accountLayoutProvider);
+    final deletedCount = canManage ? ref.watch(deletedAccountCountProvider) : 0;
     final deletedEntry = deletedCount == 0
         ? null
         : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);
@@ -302,6 +293,9 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         run: _run,
       );
     }
+    final groupsInUse = canManage
+        ? ref.watch(accountGroupsInUseProvider).ids
+        : const <String>{};
     return SingleChildScrollView(
       padding: padding.copyWith(
         top: padding.top + AppSpacing.spaceSmMd,
@@ -314,18 +308,9 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              NetWorthChart(
-                points: netWorthTrend(
-                  state!.snapshot,
-                  current!.mainCurrency,
-                  startDay: current.periodStartDay,
-                  today: todayOf(ref),
-                  goldTypes: ref.watch(goldTypesByCodeProvider),
-                ),
-                currency: current.mainCurrency,
+              NetWorthTrendChart(
+                currency: current!.mainCurrency,
                 language: language,
-                open: ref.watch(netWorthChartOpenProvider),
-                onToggle: ref.read(netWorthChartOpenProvider.notifier).toggle,
               ),
               const PriceStrip(),
               const SizedBox(height: AppSpacing.spaceSm),
@@ -341,11 +326,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                           group: group,
                           // Hidden accounts are not in the section but still
                           // keep the group from being deleted.
-                          canDelete: !state.snapshot.accounts.any(
-                            (account) =>
-                                account.deletedAt == null &&
-                                account.groupId == group.id,
-                          ),
+                          canDelete: !groupsInUse.contains(group.id),
                           onRename: () => unawaited(_renameGroup(group)),
                           onDelete: () => unawaited(_deleteGroup(group)),
                         ),

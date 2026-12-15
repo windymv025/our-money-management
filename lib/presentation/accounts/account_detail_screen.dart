@@ -23,6 +23,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -265,27 +266,30 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
       bottom: padding.bottom + AppSpacing.spaceXl,
     );
     final household = ref.watch(currentHouseholdProvider);
-    final ledgerState = ref.watch(ledgerStateProvider);
-    if (household.isLoading || isLedgerLoading(ledgerState)) {
+    final loading = ref.watch(ledgerStateProvider.select(isLedgerLoading));
+    if (household.isLoading || loading) {
       return SingleChildScrollView(
         padding: scrollPadding,
         child: const BookSkeleton(),
       );
     }
     final current = shownHouseholdOf(household);
-    final snapshot = ledgerState.value?.snapshot;
-    final account = snapshot?.account(widget.accountId);
-    if (current == null ||
-        snapshot == null ||
-        account == null ||
-        account.deletedAt != null) {
-      return EmptyState(
-        key: const ValueKey('account-detail-gone'),
-        icon: AppDestination.accounts.icon,
-        title: l10n.accountDetailGoneTitle,
-        body: l10n.accountDetailGoneBody,
-        padding: padding,
-      );
+    // Only this account's own record, not the whole ledger: the figures
+    // below come from providers keyed by the account and the range.
+    final account = ref.watch(
+      bookSnapshotProvider.select(
+        (snapshot) => snapshot.account(widget.accountId),
+      ),
+    );
+    Widget gone() => EmptyState(
+      key: const ValueKey('account-detail-gone'),
+      icon: AppDestination.accounts.icon,
+      title: l10n.accountDetailGoneTitle,
+      body: l10n.accountDetailGoneBody,
+      padding: padding,
+    );
+    if (current == null || account == null || account.deletedAt != null) {
+      return gone();
     }
     final language = ref.watch(appLanguageProvider);
     final startDay = current.periodStartDay;
@@ -294,12 +298,14 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     final canRecord = current.can(HouseholdPermission.recordTransactions);
 
     final header = <Widget>[
-      _AccountHeader(
-        account: account,
-        snapshot: snapshot,
-        language: language,
-        today: today,
-        canPay: current.can(HouseholdPermission.recordTransactions),
+      Consumer(
+        builder: (context, ref, _) => _AccountHeader(
+          account: account,
+          snapshot: ref.watch(bookSnapshotProvider),
+          language: language,
+          today: today,
+          canPay: current.can(HouseholdPermission.recordTransactions),
+        ),
       ),
       const SizedBox(height: AppSpacing.spaceSm),
       _ModeSwitcher(
@@ -314,7 +320,10 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     switch (_mode) {
       case AccountDetailMode.day:
         final period = periodRangeOf(_periodDay ?? today, startDay: startDay);
-        final view = accountDays(snapshot, account, range: period);
+        final view = ref.watch(
+          accountDaysViewProvider(widget.accountId, period),
+        );
+        if (view == null) return gone();
         totals = view.totals;
         header.add(
           _RangeNavigator(
@@ -338,13 +347,10 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
         ];
       case AccountDetailMode.month:
         final year = _year ?? yearOf(today, startDay: startDay);
-        final view = accountMonths(
-          snapshot,
-          account,
-          year: year,
-          startDay: startDay,
-          today: today,
+        final view = ref.watch(
+          accountMonthsViewProvider(widget.accountId, year, startDay, today),
         );
+        if (view == null) return gone();
         totals = view.totals;
         header.add(
           _RangeNavigator(
@@ -366,12 +372,10 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
             ),
         ];
       case AccountDetailMode.year:
-        final view = accountYears(
-          snapshot,
-          account,
-          startDay: startDay,
-          today: today,
+        final view = ref.watch(
+          accountYearsViewProvider(widget.accountId, startDay, today),
         );
+        if (view == null) return gone();
         totals = view.totals;
         items = [
           for (final row in view.rows)

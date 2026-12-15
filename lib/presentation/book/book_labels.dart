@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/events/event_link.dart';
@@ -23,6 +24,70 @@ const String bookMetaSeparator = ' • ';
 
 /// What the cell of a missing value shows in the book table.
 const String bookTableNoValue = '—';
+
+/// What [BookLabels] looks up, built once for a whole list (the provider
+/// `bookLabelSourceProvider`): the ledger [snapshot] and the member names.
+///
+/// Two sources are `==` when the accounts, categories and events of their
+/// snapshots, and both name maps, are equal, which is all a label reads. So
+/// editing a transaction, or a members stream that sends the same names
+/// again, does not change the source and rebuilds no row.
+@immutable
+final class BookLabelSource {
+  /// Creates the source of [snapshot] and the names.
+  const new({
+    required this.snapshot,
+    required this.memberNames,
+    required this.fundOwnerNames,
+  });
+
+  /// The ledger names are looked up in.
+  final LedgerSnapshot snapshot;
+
+  /// See [BookLabels.memberNames].
+  final Map<String, String?>? memberNames;
+
+  /// See [BookLabels.fundOwnerNames].
+  final Map<String, String?>? fundOwnerNames;
+
+  /// The labels of this source in [l10n] and [language].
+  BookLabels labels(AppLocalizations l10n, AppLanguage language) => BookLabels(
+    l10n: l10n,
+    language: language,
+    snapshot: snapshot,
+    memberNames: memberNames,
+    fundOwnerNames: fundOwnerNames,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is BookLabelSource &&
+      mapEquals(other.memberNames, memberNames) &&
+      mapEquals(other.fundOwnerNames, fundOwnerNames) &&
+      _sameItems(other.snapshot.accounts, snapshot.accounts) &&
+      _sameItems(other.snapshot.categories, snapshot.categories) &&
+      _sameItems(other.snapshot.events, snapshot.events);
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(snapshot.accounts),
+    Object.hashAll(snapshot.categories),
+    Object.hashAll(snapshot.events),
+    memberNames?.length,
+    fundOwnerNames?.length,
+  );
+}
+
+bool _sameItems(Iterable<Object> a, Iterable<Object> b) {
+  final left = a.iterator;
+  final right = b.iterator;
+  while (true) {
+    final hasLeft = left.moveNext();
+    if (hasLeft != right.moveNext()) return false;
+    if (!hasLeft) return true;
+    if (left.current != right.current) return false;
+  }
+}
 
 /// The names and labels of the transactions of the book, as the rows
 /// (S13, Home), the book table (S14) and the details (S12) show and read

@@ -24,6 +24,7 @@ import 'package:our_money/domain/reports/carry_over.dart';
 import 'package:our_money/domain/settings/user_settings.dart'
     show BookOpeningView;
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'book_providers.g.dart';
@@ -780,6 +781,17 @@ List<BookEntry>? recentEntries(Ref ref) {
 @riverpod
 LedgerSnapshot bookSnapshot(Ref ref) =>
     ref.watch(ledgerStateProvider).value?.snapshot ?? LedgerSnapshot();
+
+/// The names the rows of a list look labels up in ([BookLabelSource]): the
+/// ledger and the member names, `==` by the accounts, categories, events
+/// and names only, so a row watching it is not rebuilt by an edit of a
+/// transaction or by a members stream that repeats the same names.
+@riverpod
+BookLabelSource bookLabelSource(Ref ref) => BookLabelSource(
+  snapshot: ref.watch(bookSnapshotProvider),
+  memberNames: ref.watch(memberNamesProvider).value,
+  fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
+);
 
 /// The expense of each account over the range of the book (its "Tổng
 /// kết", [expenseByAccount]): empty while there is no household shown or

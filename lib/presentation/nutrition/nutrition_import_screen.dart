@@ -18,6 +18,7 @@ import 'package:our_money/domain/nutrition/profile_use_cases.dart'
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/account_deletion_controller.dart'
     show membersOfHouseholdProvider;
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
@@ -1121,7 +1122,7 @@ class _History extends ConsumerWidget {
                 _HistoryRow(
                   batch: batch,
                   at: l10n.mealsImportHistoryAt(
-                    DateFormat.yMd(locale).format(batch.importedAt.toLocal()),
+                    dateYMdFormatOf(locale).format(batch.importedAt.toLocal()),
                   ),
                   size: l10n.mealsImportHistoryRow(batch.liveCount),
                   enabled: !offline,

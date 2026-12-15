@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -12,6 +11,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/import_export/import_undo.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
@@ -29,12 +29,8 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-final Map<String, NumberFormat> _countFormats = {};
-
 String _count(String locale, int value) =>
-    (_countFormats[locale] ??= NumberFormat.decimalPattern(
-      locale,
-    )).format(value);
+    decimalFormatOf(locale).format(value);
 
 /// "Nhập từ Excel" for one event (Story 15.6, FR-65, UX-DR501): a root route
 /// outside the navigation shell, behind a [WriteAccessGate] of
@@ -807,7 +803,7 @@ class EventImportHistory extends ConsumerWidget {
             ),
             subtitle: Text(
               l10n.eventsExcelHistoryAt(
-                DateFormat.yMd(locale).format(batch.importedAt.toLocal()),
+                dateYMdFormatOf(locale).format(batch.importedAt.toLocal()),
               ),
             ),
             trailing: TextButton(

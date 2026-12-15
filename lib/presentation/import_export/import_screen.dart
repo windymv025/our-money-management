@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -16,6 +15,7 @@ import 'package:our_money/domain/settings/user_settings.dart' show AppLanguage;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -100,8 +100,7 @@ class _ImportBody extends ConsumerWidget {
     final controller = ref.read(importControllerProvider.notifier);
     final online = ref.watch(isOnlineProvider).value ?? true;
     final locale = l10n.localeName;
-    String count(int value) =>
-        NumberFormat.decimalPattern(locale).format(value);
+    String count(int value) => decimalFormatOf(locale).format(value);
     ref.listen(importControllerProvider, (previous, next) {
       if (next.phase != ImportPhase.importing || next.total == 0) return;
       final before = previous?.phase == ImportPhase.importing

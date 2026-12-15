@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +34,7 @@ import 'package:our_money/presentation/book/day_note_card.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/memo.dart';
 import 'package:our_money/presentation/common/record_button.dart';
 import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
@@ -751,56 +753,82 @@ class _BookDayListState extends State<_BookDayList> {
         return Padding(
           key: _keyOf(day),
           padding: const EdgeInsets.only(top: DayGroup.dayGroupGap),
-          child: DayGroup(
-            header: DayGroupHeader(
-              key: ValueKey('book-day-${day.day.iso}'),
-              day: day.day,
-              today: view.today,
-              income: day.book?.income ?? 0,
-              expense: day.book?.expense ?? 0,
-              currency: view.currency,
-              language: widget.language,
-              onRecord: widget.canRecord
-                  ? (focus) => unawaited(
-                      openRecordForm(
-                        context,
-                        kind: TransactionKind.expense,
-                        date: day.day,
-                        returnFocus: focus,
-                      ),
-                    )
-                  : null,
+          // A block is built again only when its own day changes: editing
+          // a transaction of one day leaves the rows of the others alone.
+          child: Memo(
+            inputs: (
+              day,
+              widget.language,
+              widget.canRecord,
+              widget.selectable,
+              view.today,
+              view.currency,
             ),
-            rows: [
-              for (final note in day.notes)
-                DayNoteCard(note: note, editable: widget.canRecord),
-              for (final entry in day.book?.entries ?? const <BookEntry>[])
-                KeyedSubtree(
-                  key: ValueKey('book-row-${entry.transaction.id}'),
-                  child: TransactionRow(
-                    entry: entry,
-                    moment: TransactionRowMoment.time,
-                    selectable: widget.selectable,
-                  ),
-                ),
-            ],
+            builder: (context) => _dayBlock(context, day, view),
           ),
         );
       },
     );
   }
 
+  Widget _dayBlock(BuildContext context, _DayItem day, BookView view) =>
+      DayGroup(
+        header: DayGroupHeader(
+          key: ValueKey('book-day-${day.day.iso}'),
+          day: day.day,
+          today: view.today,
+          income: day.book?.income ?? 0,
+          expense: day.book?.expense ?? 0,
+          currency: view.currency,
+          language: widget.language,
+          onRecord: widget.canRecord
+              ? (focus) => unawaited(
+                  openRecordForm(
+                    context,
+                    kind: TransactionKind.expense,
+                    date: day.day,
+                    returnFocus: focus,
+                  ),
+                )
+              : null,
+        ),
+        rows: [
+          for (final note in day.notes)
+            DayNoteCard(note: note, editable: widget.canRecord),
+          for (final entry in day.book?.entries ?? const <BookEntry>[])
+            KeyedSubtree(
+              key: ValueKey('book-row-${entry.transaction.id}'),
+              child: TransactionRow(
+                entry: entry,
+                moment: TransactionRowMoment.time,
+                selectable: widget.selectable,
+              ),
+            ),
+        ],
+      );
+
   static Key _keyOf(_DayItem day) => ValueKey('book-group-${day.day.iso}');
 }
 
 /// One day block of the day list: the day, its transactions (`null` for a day
 /// with a note and no transaction) and its notes, oldest first.
+@immutable
 class _DayItem {
   const new(this.day, this.book, this.notes);
 
   final CalendarDay day;
   final BookDay? book;
   final List<DayNote> notes;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DayItem &&
+      other.day == day &&
+      other.book == book &&
+      listEquals(other.notes, notes);
+
+  @override
+  int get hashCode => Object.hash(day, book, Object.hashAll(notes));
 }
 
 /// [days] with the days of [notes] that have no transaction, newest first;

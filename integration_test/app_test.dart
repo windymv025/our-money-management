@@ -6350,6 +6350,32 @@ Future<void> _editDeleteRestore(
   expect(edited['kind']!['stringValue'], 'expense');
   await takeScreenshot(binding, tester, '23b-edited-detail');
 
+  // 2b. Story 20.3: back in the book the row shows the new note and amount,
+  // and S12 opens again from it.
+  await showBookRow(expense.id);
+  expect(
+    find.descendant(of: row(expense.id), matching: find.text('Chợ sáng')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: row(expense.id),
+      matching: find.text(
+        formatSignedMoney(
+          const Money(400000, 'VND'),
+          AmountTone.expense,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'book_after_edit_perf');
+  // The "saved" snackbar of the edit may cover the row until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  await _tap(tester, row(expense.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+
   // 3. "Xoá" → confirm: the row leaves the book, the document is deleted.
   // The "saved" snackbar covers the delete button until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);

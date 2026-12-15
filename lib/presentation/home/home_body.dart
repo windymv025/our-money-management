@@ -6,13 +6,11 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
-import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/household/permissions.dart';
-import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/book_days.dart';
-import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group.dart';
@@ -129,7 +127,7 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
 /// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
 /// left empty. The Period card shows the income and expense of the current
-/// period without transfers ([incomeExpenseTotals]; 0 until the ledger
+/// period without transfers ([homePeriodTotalsProvider]; 0 until the ledger
 /// has loaded). While the household loads there is a progress ring; when there
 /// is none or it cannot be read ([shownHouseholdOf]), Home's own empty
 /// state.
@@ -176,25 +174,14 @@ class HomeBody extends ConsumerWidget {
     final toReview = ref.watch(
       syncReviewProvider.select((review) => review.count),
     );
-    final ledgerState = ref.watch(ledgerStateProvider);
-    final ledger = ledgerState.value;
     // No state yet, or a ledger still on its first load.
-    final ledgerLoading = isLedgerLoading(ledgerState);
-    final layout = ledger == null
-        ? null
-        : accountLayout(
-            ledger.snapshot,
-            current.mainCurrency,
-            goldTypes: ref.watch(goldTypesByCodeProvider),
-          );
-    final totals = ledger == null || !ledger.loaded
-        ? (income: 0, expense: 0)
-        : incomeExpenseTotals(
-            ledger.snapshot,
-            from: _dayOf(period.start),
-            to: _dayOf(period.end),
-            mainCurrency: current.mainCurrency,
-          );
+    final ledgerLoading = ref.watch(
+      ledgerStateProvider.select(isLedgerLoading),
+    );
+    // Figures come from providers: a change that moves none of them (a
+    // note edited) rebuilds nothing here.
+    final layout = ref.watch(accountLayoutProvider);
+    final totals = ref.watch(homePeriodTotalsProvider);
     final left = <Widget>[
       PeriodCard(
         period: period,
@@ -443,6 +430,3 @@ class _NoMoneyAccounts extends StatelessWidget {
     );
   }
 }
-
-/// The calendar day of [day], a UTC midnight of a [Period].
-CalendarDay _dayOf(DateTime day) => CalendarDay(day.year, day.month, day.day);

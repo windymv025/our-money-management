@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
@@ -14,6 +13,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/cached_formats.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -682,7 +682,9 @@ class _ConnectionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final format = DateFormat.yMMMd(Localizations.localeOf(context).toString());
+    final format = dateYMMMdFormatOf(
+      Localizations.localeOf(context).toString(),
+    );
     final lastUsed = connection.lastUsedAt;
     final expires = l10n.aiConnectionsExpires(
       format.format(connection.expiresAt.toLocal()),

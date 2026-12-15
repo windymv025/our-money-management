@@ -21,6 +21,7 @@ import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/text_width_cache.dart';
 import 'package:our_money/presentation/events/event_chip.dart';
 import 'package:our_money/presentation/gold/gold_labels.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -295,14 +296,12 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final language = ref.watch(appLanguageProvider);
-    final labels = BookLabels(
-      l10n: l10n,
-      language: language,
-      snapshot: ref.watch(bookSnapshotProvider),
-      memberNames: ref.watch(memberNamesProvider).value,
-      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
+    // The names of the whole list, equal while no name changes (not the
+    // ledger): an edit of a transaction rebuilds only the row it changed.
+    final labels = ref.watch(bookLabelSourceProvider).labels(l10n, language);
+    final pending = ref.watch(
+      pendingIdsProvider.select((ids) => isEntryPending(entry, ids)),
     );
-    final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
     final sync = ref.watch(
       syncReviewProvider.select((review) => syncRowStateOf(review, entry)),
     );
@@ -317,7 +316,10 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         ref.watch(rowSelectionProvider.select((s) => s.ids.contains(id)));
     final blocked =
         canSelect &&
-        rowBlocked(transaction, ref.watch(ledgerScopeProvider)?.uid);
+        rowBlocked(
+          transaction,
+          ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+        );
     final selection = ref.read(rowSelectionProvider.notifier);
     final tap = selecting
         ? (blocked ? () {} : () => selection.toggle(id))
@@ -561,18 +563,18 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     );
   }
 
-  /// How wide [text] is drawn in [style] on one line, at the text size now.
-  static double _textWidth(BuildContext context, String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final result = painter.width;
-    painter.dispose();
-    return result;
-  }
+  /// How wide [text] is drawn in [style] on one line, at the text size now
+  /// (measured once per text, style and text size: [rowTextWidths]).
+  static double _textWidth(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) => rowTextWidths.widthOf(
+    text,
+    style,
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+  );
 
   /// How wide the amount (or the fee line, whichever is wider) is drawn.
   double _amountWidth(
@@ -581,19 +583,8 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     AppLanguage language,
   ) {
     final transaction = entry.transaction;
-    double width(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final result = painter.width;
-      painter.dispose();
-      return result;
-    }
-
-    var widest = width(
+    var widest = _textWidth(
+      context,
       formatSignedMoney(
         transaction.amount,
         amountToneOfTransaction(transaction),
@@ -603,7 +594,8 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     );
     final fee = entry.fee;
     if (fee != null) {
-      final feeWidth = width(
+      final feeWidth = _textWidth(
+        context,
         AppLocalizations.of(context).bookRowFee(
           formatSignedMoney(fee.amount, AmountTone.expense, language),
         ),

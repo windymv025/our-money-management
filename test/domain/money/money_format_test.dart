@@ -288,4 +288,18 @@ void main() {
       }
     });
   });
+
+  test('each language builds its number format once', () {
+    for (final language in AppLanguage.values) {
+      expect(
+        identical(
+          numberFormatOfForTest(language),
+          numberFormatOfForTest(language),
+        ),
+        isTrue,
+      );
+    }
+    expect(formatMoney(const Money(-1500, 'VND'), vi), '${minus}1.500$nbsp₫');
+    expect(formatMoney(const Money(150050, 'USD'), en), r'US$1,500.50');
+  });
 }
