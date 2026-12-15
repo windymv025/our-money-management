@@ -311,7 +311,7 @@ origin is the page's own, so preview and production builds each link to
 themselves. Builds that are not on the web (Android) take it from the
 `WEB_ORIGIN` dart-define, for example
 `--dart-define=WEB_ORIGIN=https://ourmoney.example`. Without it, `dev` links
-to `https://ourmoney-dev.minhvuongpham025.workers.dev` and `prod` has no
+to `https://ourmoney-dev.windymv.workers.dev` and `prod` has no
 origin, so `prod` Android invites carry only the code until the production
 domain (Q1) is chosen.
 
@@ -1543,7 +1543,7 @@ Console status (2026-11-28):
   (no email link) and Google providers; public-facing names "OurMoney Dev"
   and "OurMoney"; email templates in Vietnamese.
 - [x] Authorized domains on `dev`: the defaults plus
-  `ourmoney-dev.minhvuongpham025.workers.dev`. The list takes no wildcard,
+  `ourmoney-dev.windymv.workers.dev`. The list takes no wildcard,
   so Google sign-in on a `pr-<number>` preview works only after that
   preview's domain is added; email sign-in works everywhere.
 - [x] SHA-1 and SHA-256 of the local debug keystore on the `dev` Android
@@ -1574,7 +1574,9 @@ Console status (2026-11-28):
   production-domain reCAPTCHA key on `prod`, then enforce Firestore and
   Storage on `prod` (the console offers Enforce only after an app is
   registered).
-- [x] Cloudflare account with the `minhvuongpham025.workers.dev` subdomain;
+- [x] Cloudflare account with the `windymv.workers.dev` subdomain (renamed
+  on 15/12/2026; the dev web moved with it and `config/app.web_origin` on
+  `dev` was updated);
   GitHub secret `CLOUDFLARE_ACCOUNT_ID` set.
 - [x] Cloudflare API token from the "Edit Cloudflare Workers" template;
   GitHub secret `CLOUDFLARE_API_TOKEN`. Renew it before it expires.

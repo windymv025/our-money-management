@@ -5,6 +5,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 
 /// What a proposal asks for.
 enum ProposalAction {
@@ -158,6 +159,14 @@ abstract interface class ProposalRepository {
     String membershipId,
   );
 
+  /// The `pending` meal plan proposals (`action: meal_plan`, Story 23.3) of
+  /// [membershipId], newest first, then every change. Expired ones are
+  /// included: filter with [MealPlanProposal.isExpiredAt].
+  Stream<List<MealPlanProposal>> watchPendingMealPlans(
+    String householdId,
+    String membershipId,
+  );
+
   /// Marks proposal [id] `confirmed`. Works offline: the write waits in the
   /// Firestore queue.
   Future<Result<void, Failure>> markConfirmed(
@@ -189,6 +198,12 @@ final class NoProposalRepository implements ProposalRepository {
 
   @override
   Stream<List<AiProposal>> watchPending(
+    String householdId,
+    String membershipId,
+  ) => Stream.value(const []);
+
+  @override
+  Stream<List<MealPlanProposal>> watchPendingMealPlans(
     String householdId,
     String membershipId,
   ) => Stream.value(const []);

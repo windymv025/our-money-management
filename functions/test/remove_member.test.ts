@@ -8,7 +8,7 @@ import { randomInt } from 'node:crypto';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import functionsTest from 'firebase-functions-test';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -16,9 +16,13 @@ import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import { leaveHousehold } from '../src/commands/leave_household.ts';
 import { redeemInvite } from '../src/commands/redeem_invite.ts';
 import { parseRemoveMemberRequest, removeMember } from '../src/commands/remove_member.ts';
+import { purgeJobRef } from '../src/nutrition/purge_profile.ts';
 import {
   assertNoNames,
   auditRowsOf,
+  existingPaths,
+  SEED_PROFILE_NAME,
+  seedNutritionProfile,
   householdDoc,
   memberOf,
   membershipOf,
@@ -149,6 +153,25 @@ describe('removeMember', () => {
 
   after(() => {
     testEnv.cleanup();
+  });
+
+  it('purges the profile linked to the removed member, its items and weights; others stay (Story 23.4)', async () => {
+    const seeded = await seedFamily();
+    const owner = seeded.uids.owner!;
+    const mine = await seedNutritionProfile(seeded.hid, seeded.membershipIds.viewer);
+    const unlinked = await seedNutritionProfile(seeded.hid, undefined);
+    const others = await seedNutritionProfile(seeded.hid, seeded.membershipIds.editor);
+
+    assert.deepEqual(await remove(seeded, owner, seeded.uids.viewer!), {});
+
+    assert.deepEqual(await existingPaths([mine.profilePath, ...mine.itemPaths, ...mine.weightPaths]), []);
+    assert.equal((await existingPaths([unlinked.profilePath, ...unlinked.itemPaths, ...unlinked.weightPaths])).length, 5);
+    assert.equal((await existingPaths([others.profilePath, ...others.itemPaths, ...others.weightPaths])).length, 5);
+    const job = (await purgeJobRef(getFirestore(), seeded.hid, mine.profileId).get()).data()!;
+    assert.equal(job.status, 'done');
+    const rows = await auditRowsOf(owner);
+    assert.ok(!JSON.stringify(rows).includes(SEED_PROFILE_NAME));
+    assert.ok(!JSON.stringify(logs).includes(SEED_PROFILE_NAME));
   });
 
   describe('by the owner', () => {

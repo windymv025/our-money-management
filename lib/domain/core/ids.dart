@@ -95,3 +95,58 @@ String budgetId(String categoryId, String periodLabel) =>
 /// [role] is for example `fee` or `history:{write_id}`.
 String companionId(String primaryId, String role) =>
     _deterministicId('companion', [primaryId, role]);
+
+/// ID of a food imported from the family workbook (Story 21.6, AD-35): the
+/// household and the normalized name of the food.
+String nutritionFoodImportId(String hid, String normalizedName) =>
+    _deterministicId('nutrition_food', [hid, normalizedName]);
+
+/// ID of a meal plan item imported from the workbook: the household, the
+/// profile, the day (`YYYY-MM-DD`), the meal, the food and the position of the
+/// row among those with the same four values.
+String nutritionItemImportId(
+  String hid,
+  String profileId,
+  String occurredOn,
+  String meal,
+  String foodId,
+  int order,
+) => _deterministicId('nutrition_item', [
+  hid,
+  profileId,
+  occurredOn,
+  meal,
+  foodId,
+  '$order',
+]);
+
+/// ID of a weight entry imported from the workbook: the household, the
+/// profile, the day and the position among the weighings of that day.
+String nutritionWeightImportId(
+  String hid,
+  String profileId,
+  String occurredOn,
+  int order,
+) => _deterministicId('nutrition_weight', [
+  hid,
+  profileId,
+  occurredOn,
+  '$order',
+]);
+
+/// ID of a profile created from a workbook person: the household and the
+/// normalized name of the sheet.
+String nutritionProfileImportId(String hid, String normalizedSheetName) =>
+    _deterministicId('nutrition_profile', [hid, normalizedSheetName]);
+
+/// ID of the shopping tick ("Đã mua") of [foodId] in the shopping range
+/// [rangeKey] (Story 22.2, AD-7): the household, the range and the food, so
+/// two devices that tick the same row write the same document.
+String nutritionTickId(String hid, String rangeKey, String foodId) =>
+    _deterministicId('nutrition_tick', [hid, rangeKey, foodId]);
+
+/// ID of the meal plan item a meal plan proposal creates at [index] (Story
+/// 23.3, AD-36): the proposal ID and the position of the item, so applying
+/// the same proposal twice writes the same documents.
+String nutritionProposalItemId(String proposalId, int index) =>
+    _deterministicId('nutrition_proposal_item', [proposalId, '$index']);

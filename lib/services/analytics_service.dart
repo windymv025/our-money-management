@@ -20,7 +20,17 @@ abstract interface class AnalyticsService {
     AnnouncementEvent event, {
     required String announcementId,
   });
+
+  /// Logs that the shopping list was shared (Story 22.2): the one parameter
+  /// `row_count`, never a food name. Never throws.
+  Future<void> logShoppingShared({required int rowCount});
 }
+
+/// The Analytics event of sharing the shopping list.
+const String shoppingSharedEventName = 'shopping_list_shared';
+
+/// The one parameter of [shoppingSharedEventName].
+const String shoppingRowCountParameter = 'row_count';
 
 /// The events about an announcement (Story 12.9, FR-61).
 enum AnnouncementEvent {

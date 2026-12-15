@@ -17,7 +17,7 @@ void main() {
       );
       expect(
         defaultPrivacyPolicyUrl(Uri.parse(devWebOrigin)),
-        Uri.parse('https://ourmoney-dev.minhvuongpham025.workers.dev/privacy/'),
+        Uri.parse('https://ourmoney-dev.windymv.workers.dev/privacy/'),
       );
     });
 
@@ -82,7 +82,7 @@ void main() {
     test('Android dev: the privacy page of the dev web app', () async {
       expect(
         await urlFor(flavor: Flavor.dev),
-        Uri.parse('https://ourmoney-dev.minhvuongpham025.workers.dev/privacy/'),
+        Uri.parse('https://ourmoney-dev.windymv.workers.dev/privacy/'),
       );
     });
 
