@@ -476,8 +476,6 @@ Future<void> runBatchAction(
       if (household == null) return;
       final id = await showAccountPicker(
         context,
-        snapshot: snapshot,
-        mainCurrency: household.mainCurrency,
         language: ref.read(appLanguageProvider),
         canCreate: false,
         title: l10n.bookBatchAccount,

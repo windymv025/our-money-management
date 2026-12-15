@@ -108,6 +108,7 @@ class AmountKeypad extends StatelessWidget {
                 children: [
                   for (final (index, row) in rows.indexed) ...[
                     if (index > 0) const SizedBox(height: keypadGap),
+                    // Kept: the keys of a row share the height of the tallest.
                     IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

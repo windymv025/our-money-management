@@ -212,7 +212,15 @@ class _BookTableState extends ConsumerState<BookTable> {
     super.dispose();
   }
 
-  GlobalKey _keyOf(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
+  /// The id of the transaction of each key of [_rowKeys], so that a key is
+  /// looked up in one step ([bookRowIndexOfKey]).
+  final Map<Key, String> _idByKey = {};
+
+  GlobalKey _keyOf(String id) => _rowKeys.putIfAbsent(id, () {
+    final key = GlobalKey();
+    _idByKey[key] = id;
+    return key;
+  });
 
   /// Focuses row [index] (by its transaction, so it stays on it when rows
   /// come or go above it).
@@ -421,6 +429,12 @@ class _BookTableState extends ConsumerState<BookTable> {
       for (final (index, entry) in _entries.indexed)
         entry.transaction.id: index,
     };
+    // Forget the keys of rows that are gone.
+    _rowKeys.removeWhere((id, key) {
+      final gone = !_indexById.containsKey(id);
+      if (gone) _idByKey.remove(key);
+      return gone;
+    });
     // The focused row follows its transaction; when it is gone, the row
     // now at its place.
     final kept = _indexById[_selectedId];
@@ -515,13 +529,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                         ),
                         SliverList.builder(
                           itemCount: _entries.length,
-                          findChildIndexCallback: (key) {
-                            for (final MapEntry(key: id, :value)
-                                in _rowKeys.entries) {
-                              if (value == key) return _indexById[id];
-                            }
-                            return null;
-                          },
+                          findChildIndexCallback: (key) =>
+                              bookRowIndexOfKey(key, _idByKey, _indexById),
                           itemBuilder: (context, index) {
                             final entry = _entries[index];
                             return _TableRow(
@@ -559,6 +568,20 @@ class _BookTableState extends ConsumerState<BookTable> {
       },
     );
   }
+}
+
+/// The place of the row with [key] in the table now: the transaction of the
+/// key ([idByKey]) looked up in [indexById]; `null` when the key is not a
+/// row's or its row is gone. A hash lookup, so the list finds each of its
+/// rows in one step when rows come, go or move.
+@visibleForTesting
+int? bookRowIndexOfKey(
+  Key key,
+  Map<Key, String> idByKey,
+  Map<String, int> indexById,
+) {
+  final id = idByKey[key];
+  return id == null ? null : indexById[id];
 }
 
 /// The widths of the columns that scroll sideways when [available] is
@@ -608,11 +631,10 @@ class _LinkedRowState extends State<_LinkedRow> {
     Widget cells = SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: widget.cells,
-        ),
+      // The row's height is the tight one the IntrinsicHeight below gives.
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: widget.cells,
       ),
     );
     if (widget.scrollbar) {
@@ -626,6 +648,8 @@ class _LinkedRowState extends State<_LinkedRow> {
         ),
       );
     }
+    // The one IntrinsicHeight of a row: the cells, the leading cell and the
+    // amount cell share the height of the tallest.
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

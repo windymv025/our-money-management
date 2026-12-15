@@ -942,6 +942,7 @@ class _FilterChip extends StatelessWidget {
         ],
       ),
     );
+    // Kept: the chip and its ✕ are as tall as the taller of the two.
     return IntrinsicHeight(child: chip);
   }
 }

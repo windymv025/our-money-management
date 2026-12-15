@@ -158,3 +158,97 @@ class GroupedList extends StatelessWidget {
     ],
   );
 }
+
+/// A [GroupedListSection] card for a long list: the same card (fill, border,
+/// shadow, corners, hairlines between rows) as a sliver, whose rows are
+/// built only as they scroll into view. It has no title, footer or action;
+/// put those in their own slivers.
+class GroupedListSliver extends StatelessWidget {
+  /// Creates the card of [rowCount] rows, row `i` built by [rowBuilder].
+  const new({
+    super.key,
+    required this.rowCount,
+    required this.rowBuilder,
+    this.dividerInsetStart = GroupedListTokens.textInset,
+  });
+
+  /// The number of rows.
+  final int rowCount;
+
+  /// Builds row `index`.
+  final IndexedWidgetBuilder rowBuilder;
+
+  /// Where the hairline between two rows starts, as in
+  /// [GroupedListSection.dividerInsetStart].
+  final double dividerInsetStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.lg));
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: radius,
+        border: Border.all(color: colors.outlineVariant),
+        boxShadow: context.appElevation.level1,
+      ),
+      sliver: SliverList.separated(
+        itemCount: rowCount,
+        // A row keeps its own ink layer: the card is painted by the sliver.
+        itemBuilder: (context, index) {
+          Widget row = Material(
+            type: MaterialType.transparency,
+            child: rowBuilder(context, index),
+          );
+          // The first and last rows follow the card's rounded corners, so
+          // ink does not spill past them.
+          if (index == 0 || index == rowCount - 1) {
+            row = ClipRRect(
+              borderRadius: BorderRadius.vertical(
+                top: index == 0 ? radius.topLeft : Radius.zero,
+                bottom: index == rowCount - 1 ? radius.bottomLeft : Radius.zero,
+              ),
+              child: row,
+            );
+          }
+          return row;
+        },
+        separatorBuilder: (context, _) => Divider(
+          height: GroupedListTokens.dividerHeight,
+          thickness: GroupedListTokens.dividerHeight,
+          indent: dividerInsetStart,
+          color: colors.outlineVariant,
+        ),
+      ),
+    );
+  }
+}
+
+/// The title line of a group, as [GroupedListSection] draws it, for a card
+/// made of slivers ([GroupedListSliver]): a heading for screen readers.
+class GroupedListHeading extends StatelessWidget {
+  /// Creates the heading showing [title].
+  const new(this.title, {super.key});
+
+  /// The group title.
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(
+      start: GroupedListTokens.titleInset,
+      end: GroupedListTokens.titleInset,
+      bottom: AppSpacing.spaceSm,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: AppTypography.groupTitle.copyWith(
+          color: context.appColors.groupTitle,
+        ),
+      ),
+    ),
+  );
+}

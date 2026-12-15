@@ -253,131 +253,164 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
       );
     }
 
-    return SingleChildScrollView(
-      padding: padding.copyWith(
-        top: padding.top + AppSpacing.spaceSmMd,
-        bottom: padding.bottom + AppSpacing.spaceXl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...header,
-          if (canManage) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            Wrap(
-              spacing: AppSpacing.spaceSm,
-              runSpacing: AppSpacing.spaceXs,
-              children: [
-                FilledButton.icon(
-                  key: const ValueKey('categories-create'),
-                  onPressed: _openNew,
-                  icon: const Icon(Symbols.add_rounded),
-                  label: Text(l10n.categoryCreate),
+    // The rows of each card, flattened: a parent, then its subcategories.
+    final activeLines = <_Line>[
+      for (final node in tree.active) ...[
+        _Line(node.parent),
+        for (final child in node.children) _Line(child, parent: node.parent),
+      ],
+    ];
+    final hiddenLines = <_Line>[
+      for (final entry in tree.hidden) ...[
+        _Line(entry.category, hiddenParent: entry.parent, hidden: true),
+        for (final child in entry.children)
+          _Line(child, parent: entry.category),
+      ],
+    ];
+
+    Widget rowOf(_Line line) {
+      final parent = line.parent;
+      if (parent != null) return childRow(parent, line.category);
+      final category = line.category;
+      final hiddenParent = line.hiddenParent;
+      final hidden = line.hidden;
+      return CategoryRow(
+        key: ValueKey('category-row-${category.id}'),
+        title: hiddenParent == null
+            ? category.name
+            : '${hiddenParent.name}$categoryLabelSeparator${category.name}',
+        onTap: editOf(category),
+        menu: menuOf(category),
+        action: !canManage
+            ? null
+            : hidden
+            ? TextButton(
+                key: ValueKey('category-unhide-${category.id}'),
+                onPressed: () => _unhide(category),
+                child: Text(
+                  l10n.accountUnhide,
+                  semanticsLabel: l10n.categoryUnhideLabel(category.name),
                 ),
-                if (tree.active.isNotEmpty)
-                  TonalButton.icon(
-                    key: const ValueKey('categories-reorder'),
-                    onPressed: () => setState(() => _reordering = true),
-                    icon: const Icon(Symbols.swap_vert_rounded),
-                    label: Text(l10n.moneyAccountsReorder),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppSpacing.spaceSm),
-          if (tree.active.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceXs,
-                vertical: AppSpacing.spaceSm,
-              ),
-              child: Text(
-                _kind == CategoryKind.expense
-                    ? l10n.categoriesAllHiddenExpense
-                    : l10n.categoriesAllHiddenIncome,
-                key: const ValueKey('categories-all-hidden'),
-                style: AppTypography.bodyMd.copyWith(
-                  color: colors.onSurfaceVariant,
+              )
+            : TextButton(
+                key: ValueKey('category-add-child-${category.id}'),
+                onPressed: () => _openNew(parentId: category.id),
+                child: Text(
+                  l10n.categoryAddChild,
+                  semanticsLabel: l10n.categoryAddChildLabel(category.name),
                 ),
               ),
-            ),
-          if (tree.active.isNotEmpty)
-            GroupedListSection(
-              rows: [
-                for (final node in tree.active) ...[
-                  CategoryRow(
-                    key: ValueKey('category-row-${node.parent.id}'),
-                    title: node.parent.name,
-                    onTap: editOf(node.parent),
-                    menu: menuOf(node.parent),
-                    action: canManage
-                        ? TextButton(
-                            key: ValueKey(
-                              'category-add-child-${node.parent.id}',
+      );
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: padding.copyWith(
+            top: padding.top + AppSpacing.spaceSmMd,
+            bottom: padding.bottom + AppSpacing.spaceXl,
+          ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...header,
+                    if (canManage) ...[
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      Wrap(
+                        spacing: AppSpacing.spaceSm,
+                        runSpacing: AppSpacing.spaceXs,
+                        children: [
+                          FilledButton.icon(
+                            key: const ValueKey('categories-create'),
+                            onPressed: _openNew,
+                            icon: const Icon(Symbols.add_rounded),
+                            label: Text(l10n.categoryCreate),
+                          ),
+                          if (tree.active.isNotEmpty)
+                            TonalButton.icon(
+                              key: const ValueKey('categories-reorder'),
+                              onPressed: () =>
+                                  setState(() => _reordering = true),
+                              icon: const Icon(Symbols.swap_vert_rounded),
+                              label: Text(l10n.moneyAccountsReorder),
                             ),
-                            onPressed: () => _openNew(parentId: node.parent.id),
-                            child: Text(
-                              l10n.categoryAddChild,
-                              semanticsLabel: l10n.categoryAddChildLabel(
-                                node.parent.name,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  for (final child in node.children)
-                    childRow(node.parent, child),
-                ],
-              ],
-            ),
-          if (tree.hidden.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.spaceSm),
-            AccountGroupHeader(
-              key: ValueKey('account-group-header-$hiddenKey'),
-              title: l10n.accountSectionHidden(tree.hidden.length),
-              language: language,
-              collapsed: hiddenCollapsed,
-              onToggle: () =>
-                  ref.read(collapsedGroupsProvider.notifier).toggle(hiddenKey),
-            ),
-            if (!hiddenCollapsed)
-              GroupedListSection(
-                rows: [
-                  for (final entry in tree.hidden) ...[
-                    CategoryRow(
-                      key: ValueKey('category-row-${entry.category.id}'),
-                      title: entry.parent == null
-                          ? entry.category.name
-                          : '${entry.parent!.name}'
-                                '$categoryLabelSeparator'
-                                '${entry.category.name}',
-                      onTap: editOf(entry.category),
-                      menu: menuOf(entry.category),
-                      action: canManage
-                          ? TextButton(
-                              key: ValueKey(
-                                'category-unhide-${entry.category.id}',
-                              ),
-                              onPressed: () => _unhide(entry.category),
-                              child: Text(
-                                l10n.accountUnhide,
-                                semanticsLabel: l10n.categoryUnhideLabel(
-                                  entry.category.name,
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    for (final child in entry.children)
-                      childRow(entry.category, child),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    if (tree.active.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceXs,
+                          vertical: AppSpacing.spaceSm,
+                        ),
+                        child: Text(
+                          _kind == CategoryKind.expense
+                              ? l10n.categoriesAllHiddenExpense
+                              : l10n.categoriesAllHiddenIncome,
+                          key: const ValueKey('categories-all-hidden'),
+                          style: AppTypography.bodyMd.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                   ],
-                ],
+                ),
               ),
-          ],
-        ],
-      ),
+              if (activeLines.isNotEmpty)
+                GroupedListSliver(
+                  rowCount: activeLines.length,
+                  rowBuilder: (context, i) => rowOf(activeLines[i]),
+                ),
+              if (tree.hidden.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
+                    child: AccountGroupHeader(
+                      key: ValueKey('account-group-header-$hiddenKey'),
+                      title: l10n.accountSectionHidden(tree.hidden.length),
+                      language: language,
+                      collapsed: hiddenCollapsed,
+                      onToggle: () => ref
+                          .read(collapsedGroupsProvider.notifier)
+                          .toggle(hiddenKey),
+                    ),
+                  ),
+                ),
+                if (!hiddenCollapsed)
+                  GroupedListSliver(
+                    rowCount: hiddenLines.length,
+                    rowBuilder: (context, i) => rowOf(hiddenLines[i]),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// One row of a card of S30: a [category] with the [parent] it is a
+/// subcategory of, or a top-level category (hidden ones may carry their
+/// [hiddenParent], shown as "Parent › Child").
+class _Line {
+  const new(
+    this.category, {
+    this.parent,
+    this.hiddenParent,
+    this.hidden = false,
+  });
+
+  final Category category;
+  final Category? parent;
+  final Category? hiddenParent;
+
+  /// Whether the row is in the "Đã ẩn" card, with "Bỏ ẩn".
+  final bool hidden;
 }
 
 /// The owner's menu of a category row: "Xoá" (Story 3.18).
@@ -533,8 +566,9 @@ class _ReorderView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final parents = [for (final node in tree.active) node.parent];
-    return ReorderableListView(
+    return ReorderableListView.builder(
       buildDefaultDragHandles: false,
+      itemCount: tree.active.length,
       padding: padding.copyWith(
         top: padding.top + AppSpacing.spaceSmMd,
         bottom: padding.bottom + AppSpacing.spaceXl,
@@ -563,46 +597,47 @@ class _ReorderView extends StatelessWidget {
         ),
       ),
       onReorderItem: (from, to) => _move(null, parents, from, to),
-      children: [
-        for (final (index, node) in tree.active.indexed)
-          Column(
-            key: ValueKey('reorder-category-${node.parent.id}'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ReorderRow(
-                index: index,
-                count: parents.length,
-                title: node.parent.name,
-                heading: true,
-                onMove: (from, to) => _move(null, parents, from, to),
-              ),
-              if (node.children.isNotEmpty)
-                ReorderableListView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  onReorderItem: (from, to) =>
-                      _move(node.parent.id, node.children, from, to),
-                  children: [
-                    for (final (childIndex, child) in node.children.indexed)
-                      Padding(
-                        key: ValueKey('reorder-category-${child.id}'),
-                        padding: const EdgeInsetsDirectional.only(
-                          start: AppSpacing.spaceMd,
-                        ),
-                        child: ReorderRow(
-                          index: childIndex,
-                          count: node.children.length,
-                          title: child.name,
-                          onMove: (from, to) =>
-                              _move(node.parent.id, node.children, from, to),
-                        ),
+      itemBuilder: (context, index) {
+        final node = tree.active[index];
+        return Column(
+          key: ValueKey('reorder-category-${node.parent.id}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ReorderRow(
+              index: index,
+              count: parents.length,
+              title: node.parent.name,
+              heading: true,
+              onMove: (from, to) => _move(null, parents, from, to),
+            ),
+            if (node.children.isNotEmpty)
+              // The subcategories of one parent: a short list of its own.
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorderItem: (from, to) =>
+                    _move(node.parent.id, node.children, from, to),
+                children: [
+                  for (final (childIndex, child) in node.children.indexed)
+                    Padding(
+                      key: ValueKey('reorder-category-${child.id}'),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.spaceMd,
                       ),
-                  ],
-                ),
-            ],
-          ),
-      ],
+                      child: ReorderRow(
+                        index: childIndex,
+                        count: node.children.length,
+                        title: child.name,
+                        onMove: (from, to) =>
+                            _move(node.parent.id, node.children, from, to),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 }

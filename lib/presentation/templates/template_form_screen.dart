@@ -310,8 +310,6 @@ class _TemplateFormScreenState extends ConsumerState<TemplateFormScreen> {
     final transfer = _kind == TransactionKind.transfer;
     final id = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: destination ? _toAccountId : _accountId,

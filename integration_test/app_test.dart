@@ -5226,6 +5226,24 @@ Future<void> _categories(
   ], _viExpenseCategories);
   await takeScreenshot(binding, tester, '19a-categories');
 
+  // The list builds its rows as they scroll into view: the last one is
+  // reached by scrolling, then the list goes back to the top.
+  final categoriesScroll = find
+      .descendant(
+        of: find.byType(CategoriesBody),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  await tester.scrollUntilVisible(
+    find.text(_viExpenseCategories.last),
+    200,
+    scrollable: categoriesScroll,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, 'categories_scrolled_end');
+  await tester.drag(categoriesScroll, const Offset(0, 5000));
+  await tester.pumpAndSettle();
+
   // 2. "Thêm Danh mục con" on "Ăn uống": "Đi chợ" shows under it.
   final foodId = _categoryIdOf(tester, food);
   await _tap(tester, find.byKey(ValueKey('category-add-child-$foodId')));

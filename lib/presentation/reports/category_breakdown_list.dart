@@ -10,6 +10,7 @@ import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
+import 'package:our_money/presentation/reports/reveal_row.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -60,6 +61,9 @@ ValueKey<String> reportsSubcategoryKey(
 /// and scrolls to it (a part of the chart tapped). Above
 /// `periodRowStackedTextScale` the name and the amount stack; text wraps,
 /// nothing shrinks or is cut. A breakdown without rows says [emptyText].
+///
+/// It is a sliver of the scroll view of the reports: the rows are built
+/// as they scroll into view.
 class CategoryBreakdownList extends StatefulWidget {
   /// Creates the list of [breakdown].
   const new({
@@ -112,7 +116,6 @@ class CategoryBreakdownList extends StatefulWidget {
 /// The state of a [CategoryBreakdownList]: which rows are open.
 class CategoryBreakdownListState extends State<CategoryBreakdownList> {
   final Set<String> _open = {};
-  final Map<String, GlobalKey> _rowKeys = {};
 
   @override
   void didUpdateWidget(CategoryBreakdownList oldWidget) {
@@ -129,15 +132,15 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
     if (row.children.isNotEmpty && !_open.contains(categoryId)) {
       setState(() => _open.add(categoryId));
     }
+    final index = widget.breakdown.rows.indexOf(row);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _rowKeys[categoryId]?.currentContext;
-      if (!mounted || target == null || !target.mounted) return;
-      final reduce = reduceMotionOf(context);
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.2,
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+      if (!mounted) return;
+      revealRow(
+        context,
+        key: reportsCategoryKey(categoryId),
+        index: index,
+        estimatedRowExtent: categoryRowMinHeight + 1,
+        reduceMotion: reduceMotionOf(context),
       );
     });
     // Without a row to open there is no setState: make sure a frame comes.
@@ -155,35 +158,36 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
     final colors = context.appColors;
     final breakdown = widget.breakdown;
     final stacked = reportsTextStacked(context);
-    final ids = {for (final row in breakdown.rows) row.categoryId};
-    _rowKeys.removeWhere((id, _) => !ids.contains(id));
     if (breakdown.rows.isEmpty) {
-      return GroupedListSection(
-        title: widget.heading,
-        rows: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.spaceMd),
-            child: Text(
-              widget.emptyText,
-              key: const ValueKey('reports-kind-empty'),
-              style: AppTypography.bodyMd.copyWith(
-                color: colors.onSurfaceVariant,
+      return SliverToBoxAdapter(
+        child: GroupedListSection(
+          title: widget.heading,
+          rows: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceMd),
+              child: Text(
+                widget.emptyText,
+                key: const ValueKey('reports-kind-empty'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
-    return GroupedListSection(
-      title: widget.heading,
-      rows: [
-        for (final row in breakdown.rows)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KeyedSubtree(
-                key: _rowKeys.putIfAbsent(row.categoryId, GlobalKey.new),
-                child: _CategoryRow(
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: GroupedListHeading(widget.heading)),
+        GroupedListSliver(
+          rowCount: breakdown.rows.length,
+          rowBuilder: (context, index) {
+            final row = breakdown.rows[index];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CategoryRow(
                   key: reportsCategoryKey(row.categoryId),
                   row: row,
                   kind: breakdown.kind,
@@ -197,50 +201,54 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
                       ? null
                       : () => _toggle(row.categoryId),
                 ),
-              ),
-              if (_open.contains(row.categoryId))
-                for (final line in row.children)
-                  _SubcategoryLine(
-                    key: reportsSubcategoryKey(row.categoryId, line),
-                    name: line.parentOwn
-                        ? AppLocalizations.of(context)
-                              .reportsParentOnly(widget.nameOf(line.categoryId))
-                        : widget.nameOf(line.categoryId),
-                    money: Money(line.amount, widget.currency),
-                    tone: categoryAmountTone(breakdown.kind),
-                    language: widget.language,
-                    stacked: stacked,
-                  ),
-              if (widget.onTrend case final onTrend?
-                  when !row.isAccount &&
-                      (row.children.isEmpty || _open.contains(row.categoryId)))
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: AppSpacing.spaceMd + subcategoryIndent,
+                if (_open.contains(row.categoryId))
+                  for (final line in row.children)
+                    _SubcategoryLine(
+                      key: reportsSubcategoryKey(row.categoryId, line),
+                      name: line.parentOwn
+                          ? AppLocalizations.of(
+                              context,
+                            ).reportsParentOnly(widget.nameOf(line.categoryId))
+                          : widget.nameOf(line.categoryId),
+                      money: Money(line.amount, widget.currency),
+                      tone: categoryAmountTone(breakdown.kind),
+                      language: widget.language,
+                      stacked: stacked,
                     ),
-                    child: Semantics(
-                      container: true,
-                      button: true,
-                      label: AppLocalizations.of(
-                        context,
-                      ).trendViewCategorySpoken(widget.nameOf(row.categoryId)),
-                      excludeSemantics: true,
-                      onTap: () => onTrend(row.categoryId),
-                      child: TextButton.icon(
-                        key: ValueKey('reports-trend-${row.categoryId}'),
-                        onPressed: () => onTrend(row.categoryId),
-                        icon: const Icon(Symbols.trending_up_rounded),
-                        label: Text(
-                          AppLocalizations.of(context).trendViewCategory,
+                if (widget.onTrend case final onTrend?
+                    when !row.isAccount &&
+                        (row.children.isEmpty ||
+                            _open.contains(row.categoryId)))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.spaceMd + subcategoryIndent,
+                      ),
+                      child: Semantics(
+                        container: true,
+                        button: true,
+                        label: AppLocalizations.of(context)
+                            .trendViewCategorySpoken(
+                              widget.nameOf(row.categoryId),
+                            ),
+                        excludeSemantics: true,
+                        onTap: () => onTrend(row.categoryId),
+                        child: TextButton.icon(
+                          key: ValueKey('reports-trend-${row.categoryId}'),
+                          onPressed: () => onTrend(row.categoryId),
+                          icon: const Icon(Symbols.trending_up_rounded),
+                          label: Text(
+                            AppLocalizations.of(context).trendViewCategory,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

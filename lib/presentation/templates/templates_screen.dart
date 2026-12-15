@@ -12,11 +12,14 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show ledgerNamesProvider;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/templates/template_labels.dart';
+import 'package:our_money/presentation/templates/templates_providers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -51,11 +54,13 @@ class TemplatesBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final household = ref.watch(currentHouseholdProvider);
-    final ledger = ref.watch(ledgerStateProvider);
-    final state = ledger.value;
-    if (household.isLoading ||
-        ledger.isLoading ||
-        (state != null && !state.loaded)) {
+    final loading = ref.watch(
+      ledgerStateProvider.select(
+        (ledger) =>
+            ledger.isLoading || (ledger.value != null && !ledger.value!.loaded),
+      ),
+    );
+    if (household.isLoading || loading) {
       return Padding(
         padding: padding,
         child: const Center(child: CircularProgressIndicator()),
@@ -65,8 +70,7 @@ class TemplatesBody extends ConsumerWidget {
         shownHouseholdOf(household)
             ?.can(HouseholdPermission.recordTransactions) ??
         false;
-    final snapshot = state?.snapshot ?? LedgerSnapshot();
-    final templates = liveTemplates(snapshot);
+    final templates = ref.watch(templateListProvider).items;
     void openNew() => unawaited(context.push<void>(AppRoutes.newTemplate));
 
     if (templates.isEmpty) {
@@ -87,48 +91,56 @@ class TemplatesBody extends ConsumerWidget {
     }
 
     final language = ref.watch(appLanguageProvider);
-    return SingleChildScrollView(
-      padding: padding.copyWith(
-        top: padding.top + AppSpacing.spaceSmMd,
-        bottom: padding.bottom + AppSpacing.spaceXl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (canWrite) ...[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
-                key: const ValueKey('templates-create'),
-                onPressed: openNew,
-                icon: const Icon(Symbols.add_rounded),
-                label: Text(l10n.templateCreate),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
-          GroupedListSection(
-            dividerInsetStart:
-                GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
-            rows: [
-              for (final template in templates)
-                TemplateListRow(
-                  key: ValueKey('template-row-${template.id}'),
-                  template: template,
-                  snapshot: snapshot,
-                  language: language,
-                  onTap: canWrite
-                      ? () => unawaited(
-                          context.push<void>(
-                            AppRoutes.editTemplate(template.id),
-                          ),
-                        )
-                      : null,
+    final snapshot = ref.watch(ledgerNamesProvider).snapshot;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: padding.copyWith(
+            top: padding.top + AppSpacing.spaceSmMd,
+            bottom: padding.bottom + AppSpacing.spaceXl,
+          ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (canWrite)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FilledButton.icon(
+                        key: const ValueKey('templates-create'),
+                        onPressed: openNew,
+                        icon: const Icon(Symbols.add_rounded),
+                        label: Text(l10n.templateCreate),
+                      ),
+                    ),
+                  ),
                 ),
+              GroupedListSliver(
+                dividerInsetStart:
+                    GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
+                rowCount: templates.length,
+                rowBuilder: (context, index) {
+                  final template = templates[index];
+                  return TemplateListRow(
+                    key: ValueKey('template-row-${template.id}'),
+                    template: template,
+                    snapshot: snapshot,
+                    language: language,
+                    onTap: canWrite
+                        ? () => unawaited(
+                            context.push<void>(
+                              AppRoutes.editTemplate(template.id),
+                            ),
+                          )
+                        : null,
+                  );
+                },
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

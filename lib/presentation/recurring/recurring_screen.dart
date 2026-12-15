@@ -13,13 +13,15 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
-import 'package:our_money/domain/recurring/recurring_use_cases.dart';
-import 'package:our_money/domain/recurring/upcoming_occurrences.dart';
+import 'package:our_money/domain/recurring/upcoming_occurrences.dart'
+    show UpcomingOccurrence;
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_input_controller.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show ledgerNamesProvider;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
@@ -27,6 +29,7 @@ import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart'
     show amountToneOf;
 import 'package:our_money/presentation/recurring/recurring_labels.dart';
+import 'package:our_money/presentation/recurring/recurring_providers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/templates/template_labels.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -63,11 +66,13 @@ class RecurringBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final household = ref.watch(currentHouseholdProvider);
-    final ledger = ref.watch(ledgerStateProvider);
-    final state = ledger.value;
-    if (household.isLoading ||
-        ledger.isLoading ||
-        (state != null && !state.loaded)) {
+    final loading = ref.watch(
+      ledgerStateProvider.select(
+        (ledger) =>
+            ledger.isLoading || (ledger.value != null && !ledger.value!.loaded),
+      ),
+    );
+    if (household.isLoading || loading) {
       return Padding(
         padding: padding,
         child: const Center(child: CircularProgressIndicator()),
@@ -77,8 +82,7 @@ class RecurringBody extends ConsumerWidget {
         shownHouseholdOf(household)
             ?.can(HouseholdPermission.recordTransactions) ??
         false;
-    final snapshot = state?.snapshot ?? LedgerSnapshot();
-    final rules = liveRecurringRules(snapshot);
+    final rules = ref.watch(recurringRulesProvider).items;
     void openNew() => unawaited(context.push<void>(AppRoutes.newRecurring));
 
     if (rules.isEmpty) {
@@ -99,67 +103,84 @@ class RecurringBody extends ConsumerWidget {
     }
 
     final language = ref.watch(appLanguageProvider);
-    final upcoming = upcomingOccurrences(snapshot, ref.watch(appTodayProvider));
-    return SingleChildScrollView(
-      padding: padding.copyWith(
-        top: padding.top + AppSpacing.spaceSmMd,
-        bottom: padding.bottom + AppSpacing.spaceXl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (canWrite) ...[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
-                key: const ValueKey('recurring-create'),
-                onPressed: openNew,
-                icon: const Icon(Symbols.add_rounded),
-                label: Text(l10n.recurringCreate),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-          ],
-          GroupedListSection(
-            dividerInsetStart:
-                GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
-            rows: [
-              for (final rule in rules)
-                RecurringListRow(
-                  key: ValueKey('recurring-row-${rule.id}'),
-                  rule: rule,
-                  snapshot: snapshot,
-                  language: language,
-                  onTap: canWrite
-                      ? () => unawaited(
-                          context.push<void>(AppRoutes.editRecurring(rule.id)),
-                        )
-                      : null,
-                ),
-            ],
+    final snapshot = ref.watch(ledgerNamesProvider).snapshot;
+    final upcoming = ref.watch(upcomingRecurringProvider).items;
+    const dividerInset =
+        GroupedListTokens.textInset + GroupedListTokens.leadingSlot;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: padding.copyWith(
+            top: padding.top + AppSpacing.spaceSmMd,
+            bottom: padding.bottom + AppSpacing.spaceXl,
           ),
-          if (upcoming.isNotEmpty) ...[
-            const SizedBox(height: GroupedListTokens.groupGap),
-            GroupedListSection(
-              title: l10n.recurringUpcomingTitle,
-              dividerInsetStart:
-                  GroupedListTokens.textInset + GroupedListTokens.leadingSlot,
-              rows: [
-                for (final occurrence in upcoming)
-                  _UpcomingRow(
-                    key: ValueKey(
-                      'recurring-upcoming-${occurrence.transactionId}',
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (canWrite)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FilledButton.icon(
+                        key: const ValueKey('recurring-create'),
+                        onPressed: openNew,
+                        icon: const Icon(Symbols.add_rounded),
+                        label: Text(l10n.recurringCreate),
+                      ),
                     ),
-                    occurrence: occurrence,
+                  ),
+                ),
+              GroupedListSliver(
+                dividerInsetStart: dividerInset,
+                rowCount: rules.length,
+                rowBuilder: (context, index) {
+                  final rule = rules[index];
+                  return RecurringListRow(
+                    key: ValueKey('recurring-row-${rule.id}'),
+                    rule: rule,
                     snapshot: snapshot,
                     language: language,
-                    canWrite: canWrite,
+                    onTap: canWrite
+                        ? () => unawaited(
+                            context.push<void>(
+                              AppRoutes.editRecurring(rule.id),
+                            ),
+                          )
+                        : null,
+                  );
+                },
+              ),
+              if (upcoming.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      top: GroupedListTokens.groupGap,
+                    ),
+                    child: GroupedListHeading(l10n.recurringUpcomingTitle),
                   ),
+                ),
+                GroupedListSliver(
+                  dividerInsetStart: dividerInset,
+                  rowCount: upcoming.length,
+                  rowBuilder: (context, index) {
+                    final occurrence = upcoming[index];
+                    return _UpcomingRow(
+                      key: ValueKey(
+                        'recurring-upcoming-${occurrence.transactionId}',
+                      ),
+                      occurrence: occurrence,
+                      snapshot: snapshot,
+                      language: language,
+                      canWrite: canWrite,
+                    );
+                  },
+                ),
               ],
-            ),
-          ],
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

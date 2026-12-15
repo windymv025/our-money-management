@@ -49,9 +49,13 @@ class DuotoneIcon extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.center,
     children: [
-      Opacity(
-        opacity: duotoneSecondaryOpacity,
-        child: Icon(glyph.secondary, size: size, color: secondaryColor),
+      // The opacity is baked into the colour: no layer per icon.
+      Icon(
+        glyph.secondary,
+        size: size,
+        color: secondaryColor.withValues(
+          alpha: secondaryColor.a * duotoneSecondaryOpacity,
+        ),
       ),
       Icon(glyph.primary, size: size, color: color),
     ],

@@ -782,6 +782,16 @@ List<BookEntry>? recentEntries(Ref ref) {
 LedgerSnapshot bookSnapshot(Ref ref) =>
     ref.watch(ledgerStateProvider).value?.snapshot ?? LedgerSnapshot();
 
+/// The account, category and event names of the open household, for the
+/// rows of a list that label by name (S31, S32): [BookLabelSource] without
+/// member names, `==` by those names only.
+@riverpod
+BookLabelSource ledgerNames(Ref ref) => BookLabelSource(
+  snapshot: ref.watch(bookSnapshotProvider),
+  memberNames: null,
+  fundOwnerNames: null,
+);
+
 /// The names the rows of a list look labels up in ([BookLabelSource]): the
 /// ledger and the member names, `==` by the accounts, categories, events
 /// and names only, so a row watching it is not rebuilt by an edit of a

@@ -1716,8 +1716,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _touchedOtherField = true;
     final id = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _accountId,
@@ -1750,8 +1748,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final accountId = _accountId;
     final id = await showAccountPicker(
       context,
-      snapshot: snapshot,
-      mainCurrency: household.mainCurrency,
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _toAccountId,
