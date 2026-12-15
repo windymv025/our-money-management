@@ -12442,6 +12442,10 @@ Future<void> _mealsDesktop(
   IntegrationTestWidgetsFlutterBinding binding,
   void Function(String) stage,
 ) async {
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there and the module stays off with no profile: the rest runs where it
+  // is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
   );
