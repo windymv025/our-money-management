@@ -481,6 +481,7 @@
   "recordNoCategoriesOwnerBody": "Create a category or show a hidden one to record.",
   "recordNoCategoriesOthersBody": "Ask the owner to show a category again.",
   "recordOpenCategories": "Open categories",
+  "recordEditCategories": "Edit categories",
   "recordNoAccountsOthersBody": "The owner hasn't created a money account yet. Ask them to create one to start recording.",
   "homeQuickRecordHeading": "Quick add",
   "quickRecordExpense": "Add expense",

@@ -127,6 +127,7 @@ Future<GoRouter> pumpRecord(
   String location = '/home',
   Size size = compactSize,
   double textScale = 1,
+  Brightness brightness = Brightness.light,
   Locale locale = fallbackLocale,
   bool subcategoriesEnabled = true,
   ConnectivityService? connectivity,
@@ -140,6 +141,7 @@ Future<GoRouter> pumpRecord(
   location: location,
   size: size,
   textScale: textScale,
+  brightness: brightness,
   locale: locale,
   households:
       households ??

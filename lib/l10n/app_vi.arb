@@ -2513,6 +2513,10 @@
   "@recordOpenCategories": {
     "description": "Button of the empty category picker that opens the categories screen (S30)."
   },
+  "recordEditCategories": "Sửa Danh mục",
+  "@recordEditCategories": {
+    "description": "Tooltip and screen reader label of the owner's button in the category picker that opens the categories screen (S30)."
+  },
   "recordNoAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền nào. Nhờ Chủ hộ tạo để bắt đầu ghi.",
   "@recordNoAccountsOthersBody": {
     "description": "Explanation of the empty money account picker, for the members who cannot create accounts."

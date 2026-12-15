@@ -61,7 +61,14 @@ const double categoryRowMinHeight = 48;
 /// category shows an empty state.
 class CategoriesBody extends ConsumerStatefulWidget {
   /// Creates S30's content, keeping [padding] clear of the bars.
-  const new({super.key, this.padding = EdgeInsets.zero});
+  const new({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    this.initialKind = CategoryKind.expense,
+  });
+
+  /// The segment shown first.
+  final CategoryKind initialKind;
 
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
@@ -71,7 +78,7 @@ class CategoriesBody extends ConsumerStatefulWidget {
 }
 
 class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
-  CategoryKind _kind = CategoryKind.expense;
+  late CategoryKind _kind = widget.initialKind;
   bool _reordering = false;
 
   /// Runs [action] with the category use cases and the ledger now, and

@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -94,6 +100,7 @@ class PickerSheetFrame extends StatelessWidget {
     required this.title,
     required this.child,
     this.action,
+    this.extraActions = const [],
     this.header,
     this.scrollController,
     this.fill = false,
@@ -116,6 +123,9 @@ class PickerSheetFrame extends StatelessWidget {
 
   /// The button after the title, or `null` for "Đóng".
   final Widget? action;
+
+  /// Buttons between the title and [action] (or "Đóng"), none by default.
+  final List<Widget> extraActions;
 
   /// The content under the title.
   final Widget child;
@@ -151,6 +161,7 @@ class PickerSheetFrame extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.spaceSm),
+                ...extraActions,
                 action ??
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -345,6 +356,10 @@ class PickerRow extends StatelessWidget {
 ///
 /// With nothing to choose, its empty state offers the owner
 /// ([canManage]) "Mở Danh mục", which closes it and runs [onOpenCategories].
+///
+/// With [onEditCategories] (and [canManage]) the title row has the button
+/// "Sửa Danh mục", which closes the picker and runs it; without it there is
+/// no button.
 Future<String?> showCategoryPicker(
   BuildContext context, {
   required LedgerSnapshot snapshot,
@@ -352,6 +367,7 @@ Future<String?> showCategoryPicker(
   required bool subcategoriesEnabled,
   required bool canManage,
   required VoidCallback onOpenCategories,
+  VoidCallback? onEditCategories,
   String? selectedId,
 }) => showAppModalBottomSheet<String>(
   context: context,
@@ -370,6 +386,7 @@ Future<String?> showCategoryPicker(
       canManage: canManage,
       selectedId: selectedId,
       onOpenCategories: onOpenCategories,
+      onEditCategories: onEditCategories,
       scrollController: controller,
     );
     // Compact and medium windows: at least 60% of the height at first,
@@ -398,6 +415,69 @@ Future<String?> showCategoryPicker(
   },
 );
 
+/// Opens the category picker of a form (S11, S31, S32) with the owner's
+/// button "Sửa Danh mục": a tap opens S30 on the segment of [kind], and on
+/// return the picker opens again from the fresh ledger. When exactly one
+/// category of [kind] a picker offers is new, [onAutoSelect] gets its ID and
+/// it is the chosen one. Returns the chosen category, or `null` when the
+/// picker is closed.
+Future<String?> pickCategoryEditable(
+  BuildContext context,
+  WidgetRef ref, {
+  required LedgerSnapshot snapshot,
+  required CategoryKind kind,
+  required bool subcategoriesEnabled,
+  required bool canManage,
+  required ValueChanged<String> onAutoSelect,
+  String? selectedId,
+}) async {
+  final router = GoRouter.of(context);
+  var current = snapshot;
+  var selected = selectedId;
+  String? autoSelected;
+  Set<String> offered(LedgerSnapshot of) => {
+    for (final entry in pickableCategories(
+      of,
+      kind,
+      subcategoriesEnabled: subcategoriesEnabled,
+    )) ...[entry.parent.id, for (final child in entry.children) child.id],
+  };
+  Set<String> known(LedgerSnapshot of) => {
+    for (final category in of.categories)
+      if (category.kind == kind) category.id,
+  };
+  while (true) {
+    var edit = false;
+    final id = await showCategoryPicker(
+      context,
+      snapshot: current,
+      kind: kind,
+      subcategoriesEnabled: subcategoriesEnabled,
+      canManage: canManage,
+      selectedId: selected,
+      onOpenCategories: () =>
+          unawaited(router.push<void>(AppRoutes.categories)),
+      onEditCategories: canManage ? () => edit = true : null,
+    );
+    if (!edit || id != null || !context.mounted) return id ?? autoSelected;
+    // Only an ID the ledger never had counts as new: not a category shown
+    // again, nor one that synced in while the picker was open.
+    final before = known(
+      ref.read(ledgerStoreProvider)?.current.snapshot ?? current,
+    );
+    await router.push<void>(AppRoutes.categoriesOf(kind));
+    if (!context.mounted) return null;
+    final fresh = ref.read(ledgerStoreProvider)?.current.snapshot;
+    if (fresh == null) return autoSelected;
+    current = fresh;
+    final added = offered(fresh).difference(before);
+    if (added.length == 1) {
+      selected = autoSelected = added.single;
+      onAutoSelect(added.single);
+    }
+  }
+}
+
 /// The category picker (DESIGN `picker-sheet`, categories): the parents in
 /// a grid of [categoryTileColumns] (rows from [categoryGridMaxTextScale]);
 /// a parent with no subcategory is chosen at once, one with subcategories
@@ -411,9 +491,14 @@ class CategoryPickerSheet extends StatefulWidget {
     required this.kind,
     required this.canManage,
     required this.onOpenCategories,
+    this.onEditCategories,
     this.selectedId,
     this.scrollController,
   });
+
+  /// Closes the sheet and opens S30 for the owner's button "Sửa Danh mục",
+  /// or `null` for no button.
+  final VoidCallback? onEditCategories;
 
   /// The controller of the scrolling list when the sheet is a
   /// [DraggableScrollableSheet] (the sheet then fills its height), or `null`.
@@ -648,8 +733,25 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
         ],
       );
     }
+    final onEdit = widget.onEditCategories;
     return PickerSheetFrame(
       title: l10n.recordPickCategory,
+      extraActions: [
+        if (widget.canManage && onEdit != null)
+          IconButton(
+            key: const ValueKey('category-picker-edit'),
+            icon: const Icon(Symbols.edit_rounded),
+            tooltip: l10n.recordEditCategories,
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+              minHeight: kMinInteractiveDimension,
+            ),
+            onPressed: () {
+              Navigator.of(context).pop();
+              onEdit();
+            },
+          ),
+      ],
       fill: widget.scrollController != null,
       scrollController: widget.scrollController,
       header: showSearch

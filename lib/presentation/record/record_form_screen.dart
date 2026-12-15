@@ -1617,16 +1617,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final kind = categoryKindOf(_kind);
     if (kind == null) return false;
     if (!automatic) _touchedOtherField = true;
-    final router = GoRouter.of(context);
-    final id = await showCategoryPicker(
+    final id = await pickCategoryEditable(
       context,
+      ref,
       snapshot: snapshot,
       kind: kind,
       subcategoriesEnabled: household.subcategoriesEnabled,
       canManage: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _categoryId,
-      onOpenCategories: () =>
-          unawaited(router.push<void>(AppRoutes.categories)),
+      onAutoSelect: (id) => _update(() => _categoryId = id),
     );
     if (!mounted || id == null) return false;
     _update(() => _categoryId = id);
@@ -1690,16 +1689,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     LedgerSnapshot snapshot,
     CurrentHousehold household,
   ) async {
-    final router = GoRouter.of(context);
-    final id = await showCategoryPicker(
+    final id = await pickCategoryEditable(
       context,
+      ref,
       snapshot: snapshot,
       kind: CategoryKind.expense,
       subcategoriesEnabled: household.subcategoriesEnabled,
       canManage: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _feeCategoryId,
-      onOpenCategories: () =>
-          unawaited(router.push<void>(AppRoutes.categories)),
+      onAutoSelect: (id) => _update(() => _feeCategoryId = id),
     );
     if (!mounted || id == null) return;
     _update(() => _feeCategoryId = id);

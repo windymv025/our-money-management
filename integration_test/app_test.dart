@@ -1200,6 +1200,11 @@ void main() {
     );
     _expectHub(tester, l10n);
 
+    // Story 20.1: "Sửa Danh mục" in the category picker, a category made
+    // on S30, back to the picker with it chosen; it ends on the hub.
+    await _categoryPickerEdit(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
     // on the hub.
     await _recordTransfer(tester, binding, l10n, householdId: householdId);
@@ -5628,12 +5633,104 @@ Future<void> _recordTransactions(
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
+/// Story 20.1: the owner opens S11, types an amount, the picker opens by
+/// itself, "Sửa Danh mục" opens S30 on the expense segment, a new category
+/// is made, and on return the picker has it chosen. Ends on the hub.
+Future<void> _categoryPickerEdit(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  const name = 'Cà phê sáng';
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final categories = find.byType(CategoryPickerSheet);
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(8).name, AmountKey.tripleZero.name]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-$key')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  final screenReader = MediaQuery.accessibleNavigationOf(
+    tester.element(find.byType(RecordFormScreen)),
+  );
+  if (screenReader) {
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  }
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('category-picker-edit')),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_edit_button');
+
+  // "Sửa Danh mục": S30 on the expense segment, over the form.
+  await _tap(tester, find.byKey(const ValueKey('category-picker-edit')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  expect(find.byType(CategoryPickerSheet), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('categories-create')));
+  await _pumpUntilFound(tester, find.byType(CategoryFormScreen));
+  await tester.enterText(
+    find.byKey(const ValueKey('category-form-name')),
+    name,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('category-form-save')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  await _pumpUntilFound(tester, find.text(name));
+  await _tap(tester, find.byType(BackButton));
+
+  // Back on the form: the picker is open again, with the new category chosen.
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: categories, matching: find.text(name)),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_after_edit');
+  await _tap(tester, find.text(l10n.commonClose));
+  await _pumpUntil(tester, () => categories.evaluate().isEmpty);
+  expect(
+    tester
+        .widget<RecordPickerField>(
+          find.byKey(const ValueKey('record-form-category')),
+        )
+        .value,
+    name,
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  final accounts = find.byType(AccountPickerSheet);
+  await _pumpUntilFound(tester, accounts);
+  await _tap(
+    tester,
+    find.descendant(of: accounts, matching: find.text('Ví E2E')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final created = snapshot.categories.singleWhere(
+    (category) => category.name == name && category.deletedAt == null,
+  );
+  final saved = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['category_id']?['stringValue'] == created.id,
+  );
+  expect(saved['kind']!['stringValue'], 'expense');
+  await tester.pump(const Duration(seconds: 5));
+  await openHub(tester, l10n);
+}
+
 /// Story 3.9 on the Emulator, from the hub of [householdId] (the accounts
 /// of the steps before, "Ví E2E" the last one used): Home's "Chuyển khoản"
 /// opens S11 on the transfer tab; 2.000.000 on the keypad, "Nguồn" "Ví
 /// E2E", "Đích" Techcombank (with "Ví E2E" off in its picker), ⇄ twice,
 /// then a fee of 3.300 in the default fee category "Phí"; saved with its
 /// snackbar, the transfer and its fee expense on the server in one batch.
+
 Future<void> _recordTransfer(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,

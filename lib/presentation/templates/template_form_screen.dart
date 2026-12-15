@@ -286,16 +286,15 @@ class _TemplateFormScreenState extends ConsumerState<TemplateFormScreen> {
   ) async {
     final kind = categoryKindOf(_kind);
     if (kind == null) return;
-    final router = GoRouter.of(context);
-    final id = await showCategoryPicker(
+    final id = await pickCategoryEditable(
       context,
+      ref,
       snapshot: snapshot,
       kind: kind,
       subcategoriesEnabled: household.subcategoriesEnabled,
       canManage: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _categoryId,
-      onOpenCategories: () =>
-          unawaited(router.push<void>(AppRoutes.categories)),
+      onAutoSelect: (id) => setState(() => _categoryId = id),
     );
     if (!mounted || id == null) return;
     setState(() => _categoryId = id);
