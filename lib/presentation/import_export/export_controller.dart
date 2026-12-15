@@ -9,12 +9,14 @@ import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/ledger_export.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/nutrition/nutrition_export.dart';
 import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'export_controller.g.dart';
@@ -188,6 +190,10 @@ class ExportController extends _$ExportController {
         memberNames: memberNames,
         exportedAt: now,
         goldTypes: ref.read(goldTypesByCodeProvider).values.toList(),
+        nutrition: nutritionExportOf(
+          readyNutrition(ref.read(nutritionStateProvider)),
+          ref.read(nutritionSettingsProvider).value,
+        ),
       );
       shared = await sharer.share([ledgerJsonFile(json, today: today)]);
     } on Object {

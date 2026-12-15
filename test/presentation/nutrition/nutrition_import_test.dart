@@ -515,6 +515,15 @@ void main() {
       await golden('nutrition_import_preview_compact_200');
     }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
+    testWidgets('preview medium', (tester) async {
+      await pump(tester, size: const Size(768, 1024));
+      await pick(tester, errors);
+      await tap(tester, find.byKey(mealsImportConsentKey('nguoi a')));
+      await tap(tester, find.byKey(mealsImportConsentKey('nguoi c')));
+      await tap(tester, find.byKey(mealsImportNextKey));
+      await golden('nutrition_import_preview_medium');
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
     testWidgets('preview expanded', (tester) async {
       await pump(tester, size: expandedSize);
       await pick(tester, errors);

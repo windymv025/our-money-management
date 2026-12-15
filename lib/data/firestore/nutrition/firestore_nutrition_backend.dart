@@ -206,6 +206,71 @@ final class FirestoreNutritionBackend implements NutritionBackend {
     }
   }
 
+  @override
+  Future<Result<void, Failure>> setAiEnabled(
+    NutritionScope scope, {
+    required bool enabled,
+  }) async {
+    try {
+      final write = _firestore()
+          .doc(nutritionSettingsPath(scope.householdId))
+          .set(nutritionAiSettingsData(enabled), SetOptions(merge: true));
+      // Offline the write is queued but its future waits for the server.
+      await write.timeout(const Duration(seconds: 5));
+      return const Ok(null);
+    } on TimeoutException {
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      return Err(
+        error.code == 'permission-denied'
+            ? const PermissionDeniedFailure()
+            : const SyncRejectedFailure(),
+      );
+    } on Object {
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
+  @override
+  Future<Result<void, Failure>> purgeProfile(
+    NutritionScope scope,
+    String profileId,
+  ) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
+    try {
+      final functions =
+          _functionsOverride ??
+          FirebaseFunctions.instanceFor(region: functionsRegion);
+      await functions
+          .httpsCallable(purgeNutritionProfileCommand)
+          .call<Object?>(
+            purgeNutritionProfilePayload(
+              householdId: scope.householdId,
+              profileId: profileId,
+            ),
+          );
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      if (isCommandNetworkErrorCode(error.code) ||
+          isWebOfflineError(
+            isWeb: isWeb,
+            code: error.code,
+            message: error.message,
+          )) {
+        return const Err(NetworkRequiredFailure());
+      }
+      return Err(switch (error.code) {
+        'permission-denied' => const PermissionDeniedFailure(),
+        'not-found' => const NotFoundFailure(),
+        _ => const SyncRejectedFailure(),
+      });
+    } on Object {
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
   static final NutritionSettings _off = NutritionSettings(
     editedAt: DateTime.utc(1970),
   );
@@ -233,6 +298,16 @@ Map<String, Object> nutritionConsentPayload({
   if (subjectProfileId != null) 'subject_is_self': subjectIsSelf,
 };
 
+/// The name of the Command that deletes a nutrition profile for good.
+const String purgeNutritionProfileCommand = 'purgeNutritionProfile';
+
+/// The request data of `purgeNutritionProfile`: exactly the household and the
+/// profile.
+Map<String, Object> purgeNutritionProfilePayload({
+  required String householdId,
+  required String profileId,
+}) => {'household_id': householdId, 'profile_id': profileId};
+
 /// The `consent_id` of the `recordConsent` answer, or `null` when it is
 /// missing.
 String? nutritionConsentIdFrom(Object? data) {
@@ -249,5 +324,11 @@ Map<String, Object> nutritionSettingsData({
 }) => {
   NutritionSettingsFields.enabled: enabled,
   NutritionSettingsFields.consentId: ?consentId,
+  'server_updated_at': FieldValue.serverTimestamp(),
+};
+
+/// The fields written to `settings/nutrition` (merged) by the AI switch.
+Map<String, Object> nutritionAiSettingsData(bool enabled) => {
+  NutritionSettingsFields.aiEnabled: enabled,
   'server_updated_at': FieldValue.serverTimestamp(),
 };

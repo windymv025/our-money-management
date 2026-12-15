@@ -40,9 +40,10 @@ describe('expireDueProposals', () => {
     await a.doc('confirmed').set(proposal('confirmed', -48));
     await a.doc('dismissed').set(proposal('dismissed', -48));
     await b.doc('due').set(proposal('pending', -100));
+    await b.doc('meal-plan').set({ ...proposal('pending', -2), action: 'meal_plan', target_id: 'profile-1' });
 
     const count = await expireDueProposals(db, NOW);
-    assert.ok(count >= 2);
+    assert.ok(count >= 3);
 
     const expired = await Promise.all([a.doc('due').get(), b.doc('due').get()]);
     for (const doc of expired) {
@@ -50,6 +51,7 @@ describe('expireDueProposals', () => {
       assert.equal((doc.get('resolved_at') as Timestamp).toMillis(), NOW.getTime());
       assert.deepEqual(doc.get('payload'), { amount: 1000 });
     }
+    assert.equal((await b.doc('meal-plan').get()).get('status'), 'expired');
     assert.equal((await a.doc('later').get()).get('status'), 'pending');
     assert.equal((await a.doc('confirmed').get()).get('status'), 'confirmed');
     assert.equal((await a.doc('dismissed').get()).get('status'), 'dismissed');

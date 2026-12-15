@@ -186,6 +186,10 @@ import 'package:our_money/presentation/nutrition/meal_food_picker.dart'
     show mealsPickerFoodKey;
 import 'package:our_money/presentation/nutrition/meal_item_sheet.dart'
     show mealsItemSheetKey, mealsStatusKey;
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_screen.dart'
+    show mealPlanApplyKey;
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_views.dart'
+    show mealPlanBannerKey;
 import 'package:our_money/presentation/nutrition/meals_screen.dart'
     show mealsEmptyKey, mealsMenuKey, mealsMoreKey;
 import 'package:our_money/presentation/nutrition/meals_today_card.dart'
@@ -211,12 +215,17 @@ import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart'
         mealsImportPickKey,
         mealsImportRunKey,
         mealsImportUndoConfirmKey;
+import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart'
+    show mealsPersonRoute;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
     show
         mealsProfileConsentKey,
         mealsProfileFieldKey,
+        mealsProfilePurgeKey,
         mealsProfileSaveKey,
         mealsProfileSexKey;
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart'
+    show mealsProfilePurgeConfirmKey, mealsProfilePurgeNameKey;
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
     show
         liveFoodsProvider,
@@ -278,6 +287,8 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
+import 'package:our_money/presentation/shell/window_class.dart'
+    show WindowClass;
 import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_review_screen.dart';
@@ -1561,6 +1572,25 @@ void main() {
       await _mealsDeficit(tester, binding, l10n, householdId: householdId);
       _expectHub(tester, l10n);
     });
+
+    // Story 23.3: a meal plan proposal from an AI (written as the `mcp`
+    // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
+    // puts the items in the plan; it ends on the hub.
+    await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
+    await _expectNoFlutterErrors(
+      (stage) => _mealsDesktop(tester, binding, stage),
+    );
+    _expectHub(tester, l10n);
+
+    // Story 23.4: the owner deletes a profile for good on S66 by typing
+    // its name; the store no longer holds it; it ends on the hub.
+    await _expectNoFlutterErrors(
+      (stage) => _mealsPurge(tester, binding, l10n, stage),
+    );
+    _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
     // shows on the Home banner and on S42; Xác nhận puts the transaction in
@@ -12625,6 +12655,253 @@ Future<void> _mealsDeficit(
   expect(find.byKey(mealsWeekKey(1)), findsOneWidget);
   expect(find.byKey(mealsWeeksTotalKey), findsOneWidget);
   await takeScreenshot(binding, tester, 'meals_week_table');
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Runs [body] and fails with the first line of every Flutter error it raised,
+/// so a layout or build error in a step names itself.
+Future<void> _expectNoFlutterErrors(
+  Future<void> Function(void Function(String) stage) body,
+) async {
+  final previous = FlutterError.onError;
+  final errors = <String>{};
+  var current = 'start';
+  FlutterError.onError = (details) {
+    final message = details.exceptionAsString().replaceAll('\n', ' ');
+    errors.add(
+      '$current: ${message.length > 700 ? message.substring(0, 700) : message}',
+    );
+  };
+  try {
+    await body((name) => current = name);
+  } finally {
+    FlutterError.onError = previous;
+  }
+  expect(errors, isEmpty);
+}
+
+/// Story 23.4: the owner opens the profile made by the earlier steps (the
+/// import's "Người B" is undone by then), deletes it for good with the typed
+/// name, and the store no longer holds it. Skipped where
+/// `purgeNutritionProfile` is not loaded (CI web does not build functions/).
+Future<void> _mealsPurge(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  void Function(String) stage,
+) async {
+  if (!await _commandIsLoaded(purgeNutritionProfileCommand)) return;
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final target = container.read(liveProfilesProvider).firstOrNull;
+  if (target == null) {
+    keepStore.close();
+    fail('The nutrition store holds no profile to delete.');
+  }
+  final before = container.read(liveProfilesProvider).length;
+
+  stage('open the profile');
+  router.go(mealsPersonRoute(target.id));
+  await _pumpUntilFound(tester, find.byKey(mealsProfilePurgeKey));
+  await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(mealsProfilePurgeKey));
+  await _pumpUntilFound(tester, find.byKey(mealsProfilePurgeNameKey));
+  await _enterText(
+    tester,
+    find.byKey(mealsProfilePurgeNameKey),
+    target.displayName,
+  );
+  await takeScreenshot(binding, tester, 'meals_purge');
+  stage('purge');
+  await _tap(tester, find.byKey(mealsProfilePurgeConfirmKey));
+  await _pumpUntil(
+    tester,
+    () => container
+        .read(liveProfilesProvider)
+        .every((profile) => profile.id != target.id),
+    timeout: const Duration(seconds: 30),
+  );
+  expect(container.read(liveProfilesProvider), hasLength(before - 1));
+
+  keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 23.5: the same module in a 1280 x 800 window, the size of the web
+/// run in CI: Hôm nay, Đi chợ and Cá nhân with the sidebar, so the GIF shows
+/// the expanded layout.
+Future<void> _mealsDesktop(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  void Function(String) stage,
+) async {
+  // CI web does not build functions/, so `recordConsent` is not loaded
+  // there and the module stays off with no profile: the rest runs where it
+  // is (Android, a local web run).
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () => container.read(liveProfilesProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
+  expect(
+    WindowClass.fromWidth(
+      MediaQuery.sizeOf(tester.element(find.byType(Scaffold).first)).width,
+    ),
+    WindowClass.expanded,
+  );
+
+  stage('today');
+  router.go(AppRoutes.meals);
+  await _pumpUntilFound(tester, find.byKey(mealsDayNextKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_today');
+
+  stage('shopping');
+  router.go(AppRoutes.mealsShopping);
+  await _pumpUntilFound(tester, find.byKey(mealsShoppingRangeKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_shopping');
+
+  stage('personal');
+  router.go(AppRoutes.mealsMe);
+  await _pumpUntilFound(tester, find.byKey(mealsWeightCardKey));
+  expect(tester.takeException(), isNull);
+  await takeScreenshot(binding, tester, 'meals_desktop_personal');
+
+  // The window returns to the phone size on Home, a tab of the shell: the
+  // pages outside the shell move between the sidebar and the bottom bar, and
+  // the web semantics tree rejects that update.
+  stage('leave the module at the desktop size');
+  keepStore.close();
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('home-right-column')),
+  );
+  stage('back to the phone size');
+  // As the expanded frame step does: the web semantics tree needs a handle
+  // while the window changes size.
+  final semantics = tester.ensureSemantics();
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.byType(AppBottomNav));
+  semantics.dispose();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 23.3: S61 shows the banner of a meal plan proposal written as the
+/// `mcp` function would, S68 previews its day, and Áp dụng puts the item in the
+/// plan (`origin: ai`) and marks the proposal `confirmed`.
+Future<void> _mealsAiProposal(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  if (!await _commandIsLoaded(recordConsentCommand)) return;
+  final keepStore = container.listen(nutritionStateProvider, (_, _) {});
+  await _pumpUntil(
+    tester,
+    () =>
+        container.read(liveProfilesProvider).isNotEmpty &&
+        container.read(liveFoodsProvider).isNotEmpty,
+    timeout: const Duration(seconds: 30),
+  );
+  final scope = container.read(ledgerScopeProvider)!;
+  final profile = container.read(liveProfilesProvider).first;
+  final food = container.read(liveFoodsProvider).first;
+  final proposalId = newId();
+  final tomorrow = DateTime.now().add(const Duration(days: 1));
+  final day = CalendarDay(tomorrow.year, tomorrow.month, tomorrow.day);
+  final now = DateTime.now().toUtc();
+  final proposalPath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}'
+      '/proposals/$proposalId';
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  await rest.set(proposalPath, {
+    'id': proposalId,
+    'action': 'meal_plan',
+    'target_id': profile.id,
+    'target_zone': null,
+    'base_edited_at': null,
+    'payload': {
+      'mode': 'add',
+      'items': [
+        {
+          'occurred_on': day.iso,
+          'meal': 'dinner',
+          'food_id': food.id,
+          'quantity': 1,
+        },
+      ],
+      'note': 'Bữa tối nhẹ',
+    },
+    'client_name': 'Claude Code',
+    'token_id': 'e2e-token',
+    'created_at': now,
+    'expires_at': now.add(const Duration(days: 7)),
+    'status': 'pending',
+    'resolved_at': null,
+  });
+
+  router.go(AppRoutes.meals);
+  final banner = find.byKey(mealPlanBannerKey);
+  await _pumpUntilFound(tester, banner);
+  await _tap(tester, banner);
+  await _pumpUntilFound(tester, find.byKey(mealPlanApplyKey));
+  await takeScreenshot(binding, tester, 'meals_ai_preview');
+  await _tap(tester, find.byKey(mealPlanApplyKey));
+  await _pumpUntilFound(tester, find.text(l10n.mealPlanApplied(1)));
+  await takeScreenshot(binding, tester, 'meals_ai_applied');
+
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Object?>? proposal;
+  while (true) {
+    proposal = await rest.get(proposalPath);
+    if (proposal?['status'] == 'confirmed' ||
+        DateTime.now().isAfter(deadline)) {
+      break;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(proposal?['status'], 'confirmed');
+  expect(
+    container
+        .read(nutritionStateProvider)
+        .value!
+        .items
+        .values
+        .where((item) => item.proposalId == proposalId),
+    hasLength(1),
+  );
 
   keepStore.close();
   router.go(AppRoutes.household);

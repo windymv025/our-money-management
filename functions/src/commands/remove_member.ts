@@ -28,6 +28,7 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { runRunningPurgeJobs } from '../nutrition/purge_profile.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { endMembership, storedMembershipId } from './end_membership.ts';
 import { cannotChangeMember, memberNotFound } from './member_checks.ts';
@@ -93,4 +94,5 @@ export const removeMember = defineCommand<RemoveMemberRequest, Record<string, ne
     });
     return {};
   },
+  afterCommit: ({ db, data }) => runRunningPurgeJobs(db, data.householdId),
 });
