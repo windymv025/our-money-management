@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -551,7 +552,7 @@ class _KcalBar extends StatelessWidget {
 
 /// One meal: its title (outside the card, with its kcal) over the rows, or
 /// "Chưa có món".
-class _MealGroupView extends ConsumerWidget {
+class _MealGroupView extends ConsumerStatefulWidget {
   const new({
     required this.group,
     required this.names,
@@ -563,7 +564,29 @@ class _MealGroupView extends ConsumerWidget {
   final bool showParts;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MealGroupView> createState() => _MealGroupViewState();
+}
+
+/// What a built row was built from, and the row.
+typedef _BuiltRow = ({
+  MealRow row,
+  Map<String, String> names,
+  bool showParts,
+  ItemEditRight access,
+  bool hasOwnProfile,
+  Widget widget,
+});
+
+class _MealGroupViewState extends ConsumerState<_MealGroupView> {
+  /// The rows built last time by item ID. A row whose inputs are the same
+  /// keeps its widget, so one changed item builds that row only.
+  Map<String, _BuiltRow> _built = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    final names = widget.names;
+    final showParts = widget.showParts;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final colors = context.appColors;
@@ -588,6 +611,45 @@ class _MealGroupView extends ConsumerWidget {
       return any ? ItemEditRight.full : ItemEditRight.none;
     }
 
+    final built = <String, _BuiltRow>{};
+    Widget rowWidget(MealRow row) {
+      final itemId = row.parts.first.itemId;
+      final access = accessOf(row);
+      final hasOwnProfile = right.ownProfileId != null;
+      final last = _built[itemId];
+      if (last != null &&
+          last.row == row &&
+          last.showParts == showParts &&
+          last.access == access &&
+          last.hasOwnProfile == hasOwnProfile &&
+          mapEquals(last.names, names)) {
+        built[itemId] = last;
+        return last.widget;
+      }
+      final widget = MealItemRow(
+        key: mealsRowKey(itemId),
+        row: row,
+        names: names,
+        showParts: showParts,
+        access: access,
+        hasOwnProfile: hasOwnProfile,
+      );
+      built[itemId] = (
+        row: row,
+        names: names,
+        showParts: showParts,
+        access: access,
+        hasOwnProfile: hasOwnProfile,
+        widget: widget,
+      );
+      return widget;
+    }
+
+    final rows = group.rows.isEmpty
+        ? null
+        : [for (final row in group.rows) rowWidget(row)];
+    _built = built;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
       child: GroupedList(
@@ -598,29 +660,19 @@ class _MealGroupView extends ConsumerWidget {
               mealName(l10n, group.meal),
               formatWhole(group.kcal, locale),
             ),
-            rows: group.rows.isEmpty
-                ? [
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.spaceMd),
-                      child: Text(
-                        l10n.mealsMealEmpty,
-                        style: AppTypography.bodyMd.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+            rows:
+                rows ??
+                [
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                    child: Text(
+                      l10n.mealsMealEmpty,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                  ]
-                : [
-                    for (final row in group.rows)
-                      MealItemRow(
-                        key: mealsRowKey(row.parts.first.itemId),
-                        row: row,
-                        names: names,
-                        showParts: showParts,
-                        access: accessOf(row),
-                        hasOwnProfile: right.ownProfileId != null,
-                      ),
-                  ],
+                  ),
+                ],
           ),
         ],
       ),

@@ -75,6 +75,14 @@ bool nutritionEnabled(Ref ref) => ref.watch(
   ),
 );
 
+/// Whether the owner let the AI tools use the meals (`ai_enabled`, AD-36).
+@riverpod
+bool nutritionAiEnabled(Ref ref) => ref.watch(
+  nutritionSettingsProvider.select(
+    (settings) => !settings.isLoading && (settings.value?.aiEnabled ?? false),
+  ),
+);
+
 /// Whether the signed-in member owns the open household.
 @riverpod
 bool isHouseholdOwner(Ref ref) => ref.watch(

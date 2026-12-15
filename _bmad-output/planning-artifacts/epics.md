@@ -2101,6 +2101,8 @@ Kiểm tra: 58 FR P1 đều có epic (FR-72…FR-79 → Epic 21–23 thêm 13/12
 
 Epic 20 (thêm 13/12/2026) không thêm FR: Story 20.1 mở rộng FR-12, Story 20.2 sửa URL của FR-58, Story 20.3 và 20.4 là hiệu năng (NFR-5) trên các màn của FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26, không đổi hành vi.
 
+Epic 20 (thêm 13/12/2026) không thêm FR: Story 20.1 mở rộng FR-12, Story 20.2 sửa URL của FR-58, Story 20.3 và 20.4 là hiệu năng (NFR-5) trên các màn của FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26, không đổi hành vi.
+
 ## Epic List
 
 Phạm vi: P1, theo năm tầng Q14; mỗi epic chỉ dựa vào các epic trước nó. Cấu trúc đã qua Advanced Elicitation (War Room + Focus Group, 26/11/2026), áp 7 điều chỉnh P1–P7.

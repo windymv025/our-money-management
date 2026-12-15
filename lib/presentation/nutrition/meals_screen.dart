@@ -9,6 +9,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/primary_tabs.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_views.dart';
 import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
@@ -105,6 +106,7 @@ class MealsFrame extends ConsumerWidget {
             },
           ),
         ),
+        const MealPlanBanner(),
         Expanded(
           child: hasProfiles && tab == MealsTab.today
               ? MealsTodayTab(padding: padding.copyWith(top: 0))

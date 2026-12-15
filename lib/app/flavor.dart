@@ -73,7 +73,7 @@ Uri playStoreListing(Flavor flavor) => Uri.https(
 const String _webOriginDefine = String.fromEnvironment('WEB_ORIGIN');
 
 /// The web app of `dev` (Cloudflare Workers).
-const String devWebOrigin = 'https://ourmoney-dev.minhvuongpham025.workers.dev';
+const String devWebOrigin = 'https://ourmoney-dev.windymv.workers.dev';
 
 /// The address of the web app of [flavor] that invite links lead to, for an
 /// app that does not run on the web: [define] (the `WEB_ORIGIN`

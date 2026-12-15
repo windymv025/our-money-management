@@ -1065,6 +1065,8 @@ Cả dọc và ngang; lớp đổi theo bề rộng hiện tại, trạng thái 
 
 **Hiệu năng (Epic 20; Vuong yêu cầu 12/12/2026).** App phải nhanh và mượt trên điện thoại tầm trung với sổ nhiều năm (NFR-5). Mọi danh sách dài (Sổ, kết quả tìm/lọc, "Giao dịch gần đây", S24, S26, S33, S30, bảng chọn Danh mục / Tài khoản tiền / icon, Báo cáo, S31, S32, Ngân sách, S14) chỉ dựng phần trong tầm nhìn; một thay đổi (ghi, sửa, đồng bộ xong) chỉ dựng lại phần hiển thị nó; ô tìm của bộ chọn icon lọc sau khi ngừng gõ ~200 ms `[ASSUMPTION]`. Tối ưu **không đổi gì người dùng thấy**: không thiết kế lại, thứ tự, nội dung, tiêu điểm, nhãn đọc, chạm và phím tắt giữ nguyên. **Thanh trên, thanh dưới và `{components.bottom-action-bar}` giữ nền mờ (làm mờ nội dung cuộn phía sau) đúng như hiện nay** — quyết định của Vuong, không đổi để lấy hiệu năng.
 
+**Hiệu năng (Epic 20; Vuong yêu cầu 12/12/2026).** App phải nhanh và mượt trên điện thoại tầm trung với sổ nhiều năm (NFR-5). Mọi danh sách dài (Sổ, kết quả tìm/lọc, "Giao dịch gần đây", S24, S26, S33, S30, bảng chọn Danh mục / Tài khoản tiền / icon, Báo cáo, S31, S32, Ngân sách, S14) chỉ dựng phần trong tầm nhìn; một thay đổi (ghi, sửa, đồng bộ xong) chỉ dựng lại phần hiển thị nó; ô tìm của bộ chọn icon lọc sau khi ngừng gõ ~200 ms `[ASSUMPTION]`. Tối ưu **không đổi gì người dùng thấy**: không thiết kế lại, thứ tự, nội dung, tiêu điểm, nhãn đọc, chạm và phím tắt giữ nguyên. **Thanh trên, thanh dưới và `{components.bottom-action-bar}` giữ nền mờ (làm mờ nội dung cuộn phía sau) đúng như hiện nay** — quyết định của Vuong, không đổi để lấy hiệu năng.
+
 ## Câu hỏi mở
 
 Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến trúc hay không ở §Sổ giả định.

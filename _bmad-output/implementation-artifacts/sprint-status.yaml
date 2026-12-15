@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-15-2026 07:51
+last_updated: 12-15-2026 13:10
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -259,12 +259,12 @@ development_status:
   22-4-thâm-hụt-calo-và-bảng-7-tuần: done
   epic-22-retrospective: optional
 
-  epic-23: backlog
-  23-1-công-cụ-mcp-đọc-dữ-liệu-ăn-uống: backlog
-  23-2-đề-xuất-thực-đơn-từ-ai-qua-mcp: backlog
-  23-3-xem-trước-và-áp-dụng-thực-đơn-ai: backlog
-  23-4-quyền-với-dữ-liệu-sức-khoẻ-ăn-uống: backlog
-  23-5-responsive-hiệu-năng-và-automation-cả-module: backlog
+  epic-23: in-progress
+  23-1-công-cụ-mcp-đọc-dữ-liệu-ăn-uống: done
+  23-2-đề-xuất-thực-đơn-từ-ai-qua-mcp: done
+  23-3-xem-trước-và-áp-dụng-thực-đơn-ai: done
+  23-4-quyền-với-dữ-liệu-sức-khoẻ-ăn-uống: done
+  23-5-responsive-hiệu-năng-và-automation-cả-module: done
   epic-23-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"

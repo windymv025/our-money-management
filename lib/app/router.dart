@@ -51,6 +51,7 @@ import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/nutrition/meal_plan_proposal_screen.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_consent_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
@@ -640,6 +641,16 @@ abstract final class AppRoutes {
   /// "Nhập từ Excel".
   static final String mealsImport = '$meals/$mealsImportSegment';
 
+  /// The segment below [meals] before the ID of a meal plan proposal (S68).
+  static const String mealsProposalSegment = 'proposal';
+
+  /// The path parameter holding the ID of a meal plan proposal.
+  static const String mealsProposalIdParameter = 'proposalId';
+
+  /// S68, the preview of the meal plan proposal [id] (Story 23.3).
+  static String mealsProposal(String id) =>
+      '$meals/$mealsProposalSegment/${Uri.encodeComponent(id)}';
+
   /// "Thêm người".
   static final String mealsNewPerson = '$meals/$mealsNewPersonSegment';
 
@@ -1087,6 +1098,16 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.mealsImportSegment,
                       builder: (_, _) => const NutritionImportScreen(),
+                    ),
+                    GoRoute(
+                      path:
+                          '${AppRoutes.mealsProposalSegment}/'
+                          ':${AppRoutes.mealsProposalIdParameter}',
+                      builder: (_, state) => MealPlanProposalScreen(
+                        proposalId:
+                            state.pathParameters[AppRoutes
+                                .mealsProposalIdParameter]!,
+                      ),
                     ),
                     GoRoute(
                       path: AppRoutes.mealsNewPersonSegment,

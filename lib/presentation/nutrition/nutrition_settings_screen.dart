@@ -13,6 +13,7 @@ import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/nutrition/nutrition_actions.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
+import 'package:our_money/presentation/settings/ai_connections_providers.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -23,6 +24,14 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// Key of the owner's switch "Bật Ăn uống cho Hộ".
 const ValueKey<String> mealsSwitchKey = ValueKey('meals-switch');
+
+/// Key of the owner's switch "Cho AI đọc và đề xuất thực đơn".
+const ValueKey<String> mealsAiSwitchKey = ValueKey('meals-ai-switch');
+
+/// Key of the row that opens S41 while AI connections are off.
+const ValueKey<String> mealsAiConnectionsLinkKey = ValueKey(
+  'meals-ai-connections-link',
+);
 
 /// Key of the line shown while the module is off.
 const ValueKey<String> mealsOffMessageKey = ValueKey('meals-off-message');
@@ -84,6 +93,8 @@ class NutritionSettingsBody extends ConsumerWidget {
             ),
             if (enabled) ...[
               const SizedBox(height: GroupedListTokens.groupGap),
+              NutritionAiGroup(isOwner: isOwner),
+              const SizedBox(height: GroupedListTokens.groupGap),
               const DeletedProfilesSection(),
             ],
             if (!enabled && !isOwner)
@@ -118,6 +129,69 @@ class NutritionSettingsBody extends ConsumerWidget {
       return;
     }
     await enableMeals(context, ref);
+  }
+}
+
+/// The owner's switch "Cho AI đọc và đề xuất thực đơn" (FR-79, UX-DR525).
+/// It is off and links to S41 while "Cho phép kết nối AI trong Hộ" (FR-58) is
+/// off; everyone else reads it only.
+class NutritionAiGroup extends ConsumerWidget {
+  /// Creates the group.
+  const new({super.key, required this.isOwner});
+
+  /// Whether the signed-in member owns the household.
+  final bool isOwner;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final aiOn = ref.watch(nutritionAiEnabledProvider);
+    final householdId = ref.watch(
+      nutritionScopeProvider.select((scope) => scope?.householdId),
+    );
+    final connectionsOn =
+        householdId != null &&
+        (ref.watch(aiConnectionsEnabledProvider(householdId)).value ?? false);
+    final needsConnections = isOwner && !connectionsOn;
+    return SettingsGroup(
+      rows: [
+        SettingsRow(
+          key: mealsAiSwitchKey,
+          label: l10n.mealsAiLabel,
+          helper: isOwner
+              ? l10n.mealsAiHelper
+              : '${l10n.mealsAiHelper}\n${l10n.mealsOwnerOnly}',
+          value: isOwner
+              ? null
+              : (aiOn && connectionsOn ? l10n.settingOn : l10n.settingOff),
+          switchValue: isOwner ? aiOn && connectionsOn : null,
+          onSwitchChanged: isOwner && connectionsOn
+              ? (value) => unawaited(_toggle(context, ref, value))
+              : null,
+        ),
+        if (needsConnections)
+          SettingsRow(
+            key: mealsAiConnectionsLinkKey,
+            label: l10n.mealsAiConnectionsOff,
+            link: true,
+            onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _toggle(BuildContext context, WidgetRef ref, bool value) async {
+    final backend = ref.read(nutritionBackendProvider);
+    final scope = ref.read(nutritionScopeProvider);
+    if (backend == null || scope == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context);
+    final result = await setNutritionAi(backend, scope, enabled: value);
+    if (result case Err(:final error)) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, error))));
+    }
   }
 }
 

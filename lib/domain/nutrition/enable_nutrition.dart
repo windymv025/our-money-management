@@ -46,3 +46,12 @@ Future<Result<void, Failure>> disableNutrition(
   NutritionBackend backend,
   NutritionScope scope,
 ) => backend.setEnabled(scope, enabled: false);
+
+/// Lets the AI tools read the meals and propose a meal plan, or stops them
+/// (FR-79, AD-36): only `ai_enabled` changes. It works only while Ăn uống is
+/// on and AI connections are on for the household (the server checks both).
+Future<Result<void, Failure>> setNutritionAi(
+  NutritionBackend backend,
+  NutritionScope scope, {
+  required bool enabled,
+}) => backend.setAiEnabled(scope, enabled: enabled);

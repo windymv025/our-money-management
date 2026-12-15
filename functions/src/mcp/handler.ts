@@ -106,7 +106,13 @@ export async function handleMcpRequest(req: McpRequest, res: ServerResponse, dep
     return;
   }
 
-  const server = createMcpServer(deps.db, ctx);
+  let server: Awaited<ReturnType<typeof createMcpServer>>;
+  try {
+    server = await createMcpServer(deps.db, ctx);
+  } catch {
+    failed(ctx.tokenId);
+    return;
+  }
   const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
   res.on('close', () => {
     void transport.close();

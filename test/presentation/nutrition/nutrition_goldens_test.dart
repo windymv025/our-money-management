@@ -13,7 +13,10 @@ import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart'
+    show mealsPersonRoute;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
 
@@ -171,6 +174,17 @@ void main() {
     }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
   }
 
+  testWidgets('S66 purge dialog compact', (tester) async {
+    await _pump(tester, mealsPersonRoute('p1'), withProfile: true);
+    await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(mealsProfilePurgeKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(mealsProfilePurgeNameKey), 'Người A');
+    await tester.pumpAndSettle();
+    await _expectGolden('nutrition_profile_purge_compact');
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
   for (final suffix in ['', '_dark']) {
     testWidgets('Cá nhân compact$suffix', (tester) async {
       await _pump(
@@ -236,4 +250,70 @@ void main() {
     await _pump(tester, AppRoutes.meals, size: expandedSize, enabled: true);
     await _expectGolden('nutrition_shell_expanded');
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  // Story 23.5: the screens above also have a medium (768 x 1024) and an
+  // expanded golden.
+  const mediumSize = Size(768, 1024);
+  final wide =
+      <({String name, String route, Size size, bool profile, bool foods})>[
+        for (final (suffix, size) in [
+          ('medium', mediumSize),
+          ('expanded', expandedSize),
+        ]) ...[
+          (
+            name: 'nutrition_settings_$suffix',
+            route: AppRoutes.meals,
+            size: size,
+            profile: false,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_consent_$suffix',
+            route: AppRoutes.mealsConsent,
+            size: size,
+            profile: false,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_profile_form_$suffix',
+            route: AppRoutes.mealsNewPerson,
+            size: size,
+            profile: true,
+            foods: false,
+          ),
+          (
+            name: 'nutrition_food_form_$suffix',
+            route: AppRoutes.mealsNewFood,
+            size: size,
+            profile: false,
+            foods: true,
+          ),
+        ],
+        (
+          name: 'nutrition_targets_medium',
+          route: AppRoutes.mealsMe,
+          size: mediumSize,
+          profile: true,
+          foods: false,
+        ),
+        (
+          name: 'nutrition_foods_medium',
+          route: AppRoutes.mealsFoods,
+          size: mediumSize,
+          profile: false,
+          foods: true,
+        ),
+      ];
+  for (final golden in wide) {
+    testWidgets('golden ${golden.name}', (tester) async {
+      await _pump(
+        tester,
+        golden.route,
+        size: golden.size,
+        withProfile: golden.profile,
+        withFoods: golden.foods,
+      );
+      await _expectGolden(golden.name);
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+  }
 }

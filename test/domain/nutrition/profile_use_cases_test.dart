@@ -5,6 +5,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart';
+import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/nutrition/profile_rules.dart';
 import 'package:our_money/domain/nutrition/profile_use_cases.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
@@ -280,6 +281,73 @@ void main() {
         _failure(await useCases.restore(created)),
         isA<InvalidDataFailure>(),
       );
+    });
+  });
+
+  group('purge', () {
+    late NutritionProfile mine;
+
+    setUp(() async {
+      mine = ((await create(_draft())) as Ok<NutritionProfile, Failure>).value;
+      final other = ((await create(
+        _draft(name: 'Người B'),
+      )) as Ok<NutritionProfile, Failure>).value;
+      final writer = backend.writer(_scope);
+      await writer.write([
+        PlanItemChange.create(item(profileId: mine.id)),
+        PlanItemChange.create(item(id: 'i2', profileId: other.id)),
+        WeightChange.create(
+          WeightEntry(
+            id: 'w1',
+            profileId: mine.id,
+            occurredOn: CalendarDay(2026, 12, 1),
+            weightKg: 60,
+            editedAt: clock,
+          ),
+        ),
+        WeightChange.create(
+          WeightEntry(
+            id: 'w2',
+            profileId: other.id,
+            occurredOn: CalendarDay(2026, 12, 1),
+            weightKg: 70,
+            editedAt: clock,
+          ),
+        ),
+      ]);
+    });
+
+    test('removes the profile, its items and weights, and no others', () async {
+      expect(await useCases.purge(mine), isA<Ok<void, Failure>>());
+      expect(stored().keys, ['p2']);
+      expect(server.documents(nutritionPlanItemsCollection).keys, ['i2']);
+      expect(server.documents(nutritionWeightsCollection).keys, ['w2']);
+    });
+
+    test('offline: a network failure and nothing is deleted', () async {
+      backend.setOnline(online: false);
+      final result = await useCases.purge(mine);
+      expect(
+        (result as Err<void, Failure>).error,
+        isA<NetworkRequiredFailure>(),
+      );
+      expect(stored().keys, containsAll(['p1', 'p2']));
+    });
+
+    test('a refusal of the server comes back as the failure', () async {
+      backend.failure = const PermissionDeniedFailure();
+      final result = await useCases.purge(mine);
+      expect(
+        (result as Err<void, Failure>).error,
+        isA<PermissionDeniedFailure>(),
+      );
+      expect(stored().keys, containsAll(['p1', 'p2']));
+    });
+
+    test('an unknown profile is not found', () async {
+      await useCases.purge(mine);
+      final result = await useCases.purge(mine);
+      expect((result as Err<void, Failure>).error, isA<NotFoundFailure>());
     });
   });
 
