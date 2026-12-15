@@ -108,6 +108,33 @@
       <li>Trang web của OurMoney được phục vụ qua Cloudflare.</li>
     </ul>
 
+    <!-- [ASSUMPTION — Q-NUT-7]: the wording of this health-data section (Vietnamese and English) waits for legal confirmation, and must be checked before the first Google Play release that includes Ăn uống. -->
+    <h2 id="health-data">Dữ liệu sức khoẻ (module Ăn uống)</h2>
+    <p>Khi Chủ hộ bật module Ăn uống, OurMoney lưu dữ liệu sức khoẻ của từng người có hồ sơ ăn uống: hồ sơ (tên, giới tính, tuổi, chiều cao, cân nặng và mục tiêu), các lần cân, lượng kcal và thực đơn từng ngày.</p>
+    <ul>
+      <li><strong>Mục đích:</strong> tính mục tiêu kcal, lập và theo dõi thực đơn, theo dõi cân nặng. Không dùng cho việc nào khác.</li>
+      <li><strong>Ai thấy:</strong> mọi Thành viên của Hộ thấy hồ sơ, cân nặng, kcal và thực đơn của tất cả hồ sơ trong Hộ.</li>
+      <li><strong>Đồng ý:</strong> Chủ hộ đồng ý khi bật module; người lập hồ sơ xác nhận sự đồng ý của người có hồ sơ khi lập hồ sơ. Mỗi lần đồng ý đều được ghi lại.</li>
+      <li><strong>Không gửi đi:</strong> dữ liệu sức khoẻ không bao giờ được gửi tới quảng cáo, Google Analytics, báo lỗi hay nhật ký.</li>
+      <li><strong>Trợ lý AI:</strong> chỉ khi Chủ hộ bật và Thành viên tự kết nối trợ lý AI của mình thì trợ lý đó mới đọc được dữ liệu này, và chỉ trong phạm vi Thành viên đó được xem.</li>
+      <li><strong>Xoá hẳn:</strong> Chủ hộ hoặc chính người có hồ sơ có thể xoá hẳn hồ sơ cùng cân nặng và thực đơn của hồ sơ đó: Ăn uống › Cá nhân › sửa hồ sơ › Xoá hẳn hồ sơ và dữ liệu (cần mạng). Khi một Thành viên rời Hộ, bị mời ra khỏi Hộ hoặc xoá tài khoản, hồ sơ gắn với người đó và dữ liệu của hồ sơ cũng bị xoá hẳn.</li>
+      <li><strong>Xuất dữ liệu:</strong> file JSON xuất từ app có cả dữ liệu Ăn uống.</li>
+    </ul>
+
+    <div lang="en">
+      <h2 id="health-data-en">Health data (Meals module)</h2>
+      <p>When the household owner turns on the Meals module, OurMoney stores health data of each person who has a meals profile: the profile (name, sex, age, height, weight and goal), weigh-ins, kcal and the daily meal plan.</p>
+      <ul>
+        <li><strong>Purpose:</strong> to work out kcal targets, plan and track meals, and track weight. Nothing else.</li>
+        <li><strong>Who sees it:</strong> every member of the household sees the profiles, weights, kcal and meal plans of all profiles in the household.</li>
+        <li><strong>Consent:</strong> the owner consents when turning the module on; whoever creates a profile confirms the consent of the person it is for. Each consent is recorded.</li>
+        <li><strong>Never sent out:</strong> health data never goes to advertising, Google Analytics, error reports or logs.</li>
+        <li><strong>AI assistants:</strong> an AI assistant reads this data only when the owner turns it on and a member connects their own assistant, and only within what that member may see.</li>
+        <li><strong>Delete for good:</strong> the owner, or the person the profile belongs to, can delete the profile with its weights and meal plan for good: Meals › Me › edit the profile › Delete profile and data for good (needs a connection). When a member leaves or is removed from the household, or deletes their account, the profile linked to them and its data are deleted for good too.</li>
+        <li><strong>Export:</strong> the JSON file exported from the app includes the Meals data.</li>
+      </ul>
+    </div>
+
     <h2 id="retention">Giữ lại và thời hạn</h2>
     <ul>
       <li>Khi bạn xoá tài khoản, dữ liệu đang dùng bị xoá ngay; không có thời gian chờ xoá.</li>

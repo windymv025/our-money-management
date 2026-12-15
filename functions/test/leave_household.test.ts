@@ -7,16 +7,20 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import functionsTest from 'firebase-functions-test';
 import { v7 as uuidv7 } from 'uuid';
 
 import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import { leaveHousehold, parseLeaveHouseholdRequest } from '../src/commands/leave_household.ts';
 import { transferOwnership } from '../src/commands/transfer_ownership.ts';
+import { purgeJobRef } from '../src/nutrition/purge_profile.ts';
 import {
   assertNoNames,
   auditRowsOf,
+  existingPaths,
+  SEED_PROFILE_NAME,
+  seedNutritionProfile,
   householdDoc,
   memberOf,
   membershipOf,
@@ -123,6 +127,25 @@ describe('leaveHousehold', () => {
 
   after(() => {
     testEnv.cleanup();
+  });
+
+  it('purges the profile linked to the member, its items and weights; others stay (Story 23.4)', async () => {
+    const seeded = await seedFamily();
+    const caller = seeded.uids.viewer!;
+    const mine = await seedNutritionProfile(seeded.hid, seeded.membershipIds.viewer);
+    const unlinked = await seedNutritionProfile(seeded.hid, undefined);
+    const others = await seedNutritionProfile(seeded.hid, seeded.membershipIds.editor);
+
+    assert.deepEqual(await leave(seeded, caller), {});
+
+    assert.deepEqual(await existingPaths([mine.profilePath, ...mine.itemPaths, ...mine.weightPaths]), []);
+    assert.equal((await existingPaths([unlinked.profilePath, ...unlinked.itemPaths, ...unlinked.weightPaths])).length, 5);
+    assert.equal((await existingPaths([others.profilePath, ...others.itemPaths, ...others.weightPaths])).length, 5);
+    const job = (await purgeJobRef(getFirestore(), seeded.hid, mine.profileId).get()).data()!;
+    assert.equal(job.status, 'done');
+    const rows = await auditRowsOf(caller);
+    assert.ok(!JSON.stringify(rows).includes(SEED_PROFILE_NAME));
+    assert.ok(!JSON.stringify(logs).includes(SEED_PROFILE_NAME));
   });
 
   describe('a member who is not the owner', () => {

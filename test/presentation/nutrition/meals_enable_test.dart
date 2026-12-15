@@ -19,19 +19,25 @@ import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart'
 import 'package:our_money/presentation/settings/settings_row.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 
+import '../../support/fake_ai_connections_repository.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_consent_repository.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 
-NutritionSettings _settings({bool enabled = false, String? consentId}) =>
-    NutritionSettings(
-      editedAt: DateTime.utc(2026, 12, 14),
-      enabled: enabled,
-      consentId: consentId,
-    );
+NutritionSettings _settings({
+  bool enabled = false,
+  String? consentId,
+  bool aiEnabled = false,
+}) => NutritionSettings(
+  editedAt: DateTime.utc(2026, 12, 14),
+  enabled: enabled,
+  consentId: consentId,
+  aiEnabled: aiEnabled,
+);
 
 void main() {
+  _aiGroup();
   late AppLocalizations vi;
   late MemoryNutritionBackend backend;
 
@@ -47,6 +53,7 @@ void main() {
     FakeConnectivityService? connectivity,
     Size size = compactSize,
     bool readSettings = true,
+    bool aiConnections = true,
   }) async {
     backend = MemoryNutritionBackend(MemoryNutritionServer());
     final router = await pumpShell(
@@ -57,6 +64,9 @@ void main() {
       connectivity: connectivity,
       overrides: [
         nutritionBackendProvider.overrideWithValue(backend),
+        aiConnectionsRepositoryProvider.overrideWithValue(
+          FakeAiConnectionsRepository(enabled: aiConnections),
+        ),
         ledgerScopeProvider.overrideWithValue(
           const LedgerScope(
             householdId: testHouseholdId,
@@ -382,5 +392,108 @@ void main() {
       expect(find.byType(DestinationPage), findsOneWidget);
       expect(find.byKey(mealsEmptyKey), findsOneWidget);
     });
+  });
+}
+
+// The AI switch of S70 (Story 23.1, FR-79).
+void _aiGroup() {
+  late AppLocalizations vi;
+  late MemoryNutritionBackend backend;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(fallbackLocale);
+  });
+
+  Future<GoRouter> pump(
+    WidgetTester tester, {
+    HouseholdRole role = HouseholdRole.owner,
+    NutritionSettings? settings,
+    bool aiConnections = true,
+  }) async {
+    backend = MemoryNutritionBackend(MemoryNutritionServer());
+    final router = await pumpShell(
+      tester,
+      location: AppRoutes.mealsSettings,
+      households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+      overrides: [
+        nutritionBackendProvider.overrideWithValue(backend),
+        aiConnectionsRepositoryProvider.overrideWithValue(
+          FakeAiConnectionsRepository(enabled: aiConnections),
+        ),
+        ledgerScopeProvider.overrideWithValue(
+          const LedgerScope(
+            householdId: testHouseholdId,
+            uid: 'u1',
+            membershipId: 'm1',
+          ),
+        ),
+        consentStateProvider.overrideWith(
+          (ref) => Stream.value(acceptedConsent()),
+        ),
+      ],
+    );
+    backend.setSettings(settings ?? _settings(enabled: true, consentId: 'c1'));
+    await tester.pumpAndSettle();
+    return router;
+  }
+
+  group('the AI switch', () {
+    testWidgets('is hidden while the module is off', (tester) async {
+      await pump(tester, settings: _settings(consentId: 'c1'));
+      expect(find.byKey(mealsAiSwitchKey), findsNothing);
+    });
+
+    testWidgets('the owner turns it on and off', (tester) async {
+      await pump(tester);
+      final seen = <NutritionSettings>[];
+      backend
+          .watchSettings(
+            const NutritionScope(householdId: testHouseholdId, uid: 'u1'),
+          )
+          .listen(seen.add);
+      expect(find.text(vi.mealsAiLabel), findsOneWidget);
+
+      await tester.tap(find.byKey(mealsAiSwitchKey));
+      await tester.pumpAndSettle();
+      expect(seen.last.aiEnabled, isTrue);
+      expect(seen.last.enabled, isTrue);
+
+      await tester.tap(find.byKey(mealsAiSwitchKey));
+      await tester.pumpAndSettle();
+      expect(seen.last.aiEnabled, isFalse);
+    });
+
+    testWidgets('is off and links to S41 while AI connections are off', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        aiConnections: false,
+        settings: _settings(enabled: true, consentId: 'c1', aiEnabled: true),
+      );
+      final row = tester.widget<SettingsRow>(find.byKey(mealsAiSwitchKey));
+      expect(row.switchValue, isFalse);
+      expect(row.onSwitchChanged, isNull);
+      expect(find.text(vi.mealsAiConnectionsOff), findsOneWidget);
+
+      await tester.tap(find.byKey(mealsAiConnectionsLinkKey));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.aiConnectionsTitle), findsWidgets);
+    });
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('a ${role.name} reads it only', (tester) async {
+        await pump(
+          tester,
+          role: role,
+          settings: _settings(enabled: true, consentId: 'c1', aiEnabled: true),
+        );
+        final row = tester.widget<SettingsRow>(find.byKey(mealsAiSwitchKey));
+        expect(row.onSwitchChanged, isNull);
+        expect(row.switchValue, isNull);
+        expect(row.value, vi.settingOn);
+        expect(find.byKey(mealsAiConnectionsLinkKey), findsNothing);
+      });
+    }
   });
 }

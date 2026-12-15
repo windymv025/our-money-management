@@ -22,6 +22,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/nutrition/nutrition_export.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -38,7 +39,11 @@ import 'package:our_money/domain/transactions/transaction.dart';
 ///
 /// Version 3 (Story 16.1) adds `gold_types` (the Household ones and the
 /// exporter's own private ones) and lets a `currency` be a gold code.
-const int ledgerJsonSchemaVersion = 3;
+///
+/// Version 4 (Story 23.4) adds the five nutrition collections and
+/// `nutrition_settings`, written only when the household has nutrition data;
+/// [decodeLedgerJson] skips them (restoring them belongs to Story 9.5).
+const int ledgerJsonSchemaVersion = 4;
 
 /// The oldest `schema_version` [decodeLedgerJson] still reads: a file of
 /// version 1 has no events, guests or `event_id`, one of version 2 no gold
@@ -178,16 +183,21 @@ final class LedgerJson {
 /// total or other derived value is. Money is a whole number of minor units
 /// and an ISO 4217 code; a moment is UTC ISO 8601. Another member's
 /// private fund is written `pf:<n>`, numbered by first appearance through
-/// `transactions` then `history`, so the file never holds a membership ID.
+/// `transactions` then `history`, so the ledger part never holds a membership
+/// ID. The nutrition profiles (Story 23.4) keep their `membership_id`, the link
+/// to the member they belong to.
 /// `default_receiving_fund_id`, right after `accounts`, is the exporter's
 /// own default receiving fund (`null` when they have none), so the file
-/// holds all of their private fund data (Story 6.4).
+/// holds all of their private fund data (Story 6.4). With [nutrition] the
+/// file ends with the nutrition keys (Story 23.4); without it they are left
+/// out.
 String encodeLedgerJson(
   LedgerSnapshot snapshot, {
   required LedgerJsonHousehold household,
   required Map<String, String?> memberNames,
   required DateTime exportedAt,
   List<GoldType> goldTypes = const [],
+  NutritionExport? nutrition,
 }) {
   final aliases = <String, int>{};
   String side(AccountRef ref) => switch (ref) {
@@ -402,6 +412,8 @@ String encodeLedgerJson(
           'rejected_version': entry.rejectedVersion,
         },
     ],
+    // After `history`, only for a household with nutrition data (Story 23.4).
+    if (nutrition != null) ...nutritionExportJson(nutrition),
   };
   return const JsonEncoder.withIndent('  ').convert(document);
 }

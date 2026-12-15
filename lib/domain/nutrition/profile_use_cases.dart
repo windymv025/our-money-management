@@ -127,6 +127,12 @@ final class NutritionProfileUseCases {
   Future<Result<NutritionProfile, Failure>> delete(NutritionProfile stored) =>
       _write(ProfileChange.delete(stored), stored);
 
+  /// Deletes [stored] for good, with every plan item and weight of it (the
+  /// `purgeNutritionProfile` Command, Story 23.4). Needs a connection. The
+  /// server decides who may: the owner, or the member [stored] is linked to.
+  Future<Result<void, Failure>> purge(NutritionProfile stored) =>
+      backend.purgeProfile(scope, stored.id);
+
   /// Restores the deleted [stored]; [ConflictFailure] after
   /// [nutritionRestoreWindow], when [existing] already holds the limit of
   /// live profiles, or when the member of [stored] has another live profile.

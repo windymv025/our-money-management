@@ -6,6 +6,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/firestore/nutrition/nutrition_fields.dart';
 import 'package:our_money/data/memory/memory_nutrition.dart';
+import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -17,11 +18,13 @@ import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/nutrition/weight_entry.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/nutrition/meals_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_deficit_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_format.dart';
 import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_week_table_card.dart';
@@ -402,6 +405,123 @@ void main() {
       await tester.tap(find.text(vi.mealsProfileUndo));
       await tester.pumpAndSettle();
       expect(stored()['p1']!['deleted_at'], isNull);
+    });
+
+    group('delete for good (Story 23.4)', () {
+      Future<void> openDialog(WidgetTester tester) async {
+        await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
+        await tester.tap(find.byKey(mealsProfilePurgeKey));
+        await tester.pumpAndSettle();
+      }
+
+      bool confirmOn(WidgetTester tester) =>
+          tester
+              .widget<TextButton>(find.byKey(mealsProfilePurgeConfirmKey))
+              .onPressed !=
+          null;
+
+      testWidgets('the confirm button needs the exact name, then deletes', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          location: mealsPersonRoute('p1'),
+          seed: [(_person('p1', 'Người A'), 'u1')],
+        );
+        await backend
+            .writer(
+              const NutritionScope(householdId: testHouseholdId, uid: 'u1'),
+            )
+            .write([
+              WeightChange.create(
+                WeightEntry(
+                  id: 'w1',
+                  profileId: 'p1',
+                  occurredOn: CalendarDay(2026, 12, 10),
+                  weightKg: 62.5,
+                  editedAt: DateTime.utc(2026, 12, 10),
+                ),
+              ),
+            ]);
+        await tester.pumpAndSettle();
+        await openDialog(tester);
+        expect(confirmOn(tester), isFalse);
+
+        await tester.enterText(find.byKey(mealsProfilePurgeNameKey), 'Người B');
+        await tester.pump();
+        expect(confirmOn(tester), isFalse);
+
+        await tester.enterText(find.byKey(mealsProfilePurgeNameKey), 'Người A');
+        await tester.pump();
+        expect(confirmOn(tester), isTrue);
+        expect(stored(), contains('p1'));
+
+        await tester.tap(find.byKey(mealsProfilePurgeConfirmKey));
+        await tester.pumpAndSettle();
+        expect(stored(), isEmpty);
+        expect(backend.server.documents(nutritionWeightsCollection), isEmpty);
+        expect(find.text(vi.mealsProfilePurged), findsOneWidget);
+        expect(find.byKey(mealsProfilePurgeKey), findsNothing);
+      });
+
+      testWidgets('cancel deletes nothing', (tester) async {
+        await pump(
+          tester,
+          location: mealsPersonRoute('p1'),
+          seed: [(_person('p1', 'Người A'), 'u1')],
+        );
+        await openDialog(tester);
+        await tester.tap(find.text(vi.commonCancel));
+        await tester.pumpAndSettle();
+        expect(stored(), contains('p1'));
+      });
+
+      testWidgets('offline: an error snackbar and the profile stays', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          location: mealsPersonRoute('p1'),
+          seed: [(_person('p1', 'Người A'), 'u1')],
+        );
+        await openDialog(tester);
+        await tester.enterText(find.byKey(mealsProfilePurgeNameKey), 'Người A');
+        await tester.pump();
+        backend.setOnline(online: false);
+        await tester.tap(find.byKey(mealsProfilePurgeConfirmKey));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(failureMessage(vi, const NetworkRequiredFailure())),
+          findsOneWidget,
+        );
+        expect(stored(), contains('p1'));
+        expect(find.byKey(mealsProfilePurgeKey), findsOneWidget);
+      });
+
+      testWidgets('a viewer sees it only on the profile linked to them', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          location: mealsPersonRoute('p1'),
+          role: HouseholdRole.viewer,
+          seed: [(_person('p1', 'Người A', membershipId: 'm1'), 'u1')],
+        );
+        expect(find.byKey(mealsProfilePurgeKey), findsOneWidget);
+        expect(find.byKey(mealsProfileDeleteKey), findsNothing);
+      });
+
+      testWidgets('a viewer does not see it on another profile', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          location: mealsPersonRoute('p1'),
+          role: HouseholdRole.viewer,
+          seed: [(_person('p1', 'Người A', membershipId: 'm-lan'), 'u2')],
+        );
+        expect(find.byKey(mealsProfilePurgeKey), findsNothing);
+      });
     });
 
     testWidgets('a profile that is gone says so', (tester) async {

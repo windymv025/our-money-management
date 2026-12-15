@@ -77,4 +77,13 @@ void main() {
     final off = nutritionSettingsData(enabled: false);
     expect(off.keys.toSet(), {'enabled', 'server_updated_at'});
   });
+
+  test('the AI switch write holds only ai_enabled and the server time', () {
+    for (final value in [true, false]) {
+      final data = nutritionAiSettingsData(value);
+      expect(data.keys.toSet(), {'ai_enabled', 'server_updated_at'});
+      expect(data['ai_enabled'], value);
+      expect(data['server_updated_at'], isA<FieldValue>());
+    }
+  });
 }

@@ -252,6 +252,76 @@ void main() {
     });
   });
 
+  group('row equality (the Today list keeps the widget of an equal row)', () {
+    MealRowPart part({
+      String itemId = 'i1',
+      String profileId = 'p1',
+      double quantity = 1,
+      double kcal = 300,
+      ItemStatus status = ItemStatus.open,
+    }) => MealRowPart(
+      itemId: itemId,
+      profileId: profileId,
+      quantity: quantity,
+      kcal: kcal,
+      status: status,
+    );
+
+    MealRow row({
+      String foodId = 'f1',
+      String name = 'Cơm',
+      String unit = 'bát',
+      String? cooking,
+      bool foodDeleted = false,
+      bool unplanned = false,
+      List<MealRowPart>? parts,
+    }) => MealRow(
+      foodId: foodId,
+      name: name,
+      unit: unit,
+      cooking: cooking,
+      foodDeleted: foodDeleted,
+      unplanned: unplanned,
+      parts: parts ?? [part()],
+    );
+
+    test('the same content is equal and has the same hash', () {
+      expect(row(), row());
+      expect(row().hashCode, row().hashCode);
+      expect(part(), part());
+      expect(part().hashCode, part().hashCode);
+    });
+
+    test('each field of a part makes it different', () {
+      expect(part(), isNot(part(itemId: 'i2')));
+      expect(part(), isNot(part(profileId: 'p2')));
+      expect(part(), isNot(part(quantity: 2)));
+      expect(part(), isNot(part(kcal: 400)));
+      expect(part(), isNot(part(status: ItemStatus.eaten)));
+    });
+
+    test('each field of a row makes it different', () {
+      expect(row(), isNot(row(foodId: 'f2')));
+      expect(row(), isNot(row(name: 'Phở')));
+      expect(row(), isNot(row(unit: 'tô')));
+      expect(row(), isNot(row(cooking: 'nấu')));
+      expect(row(), isNot(row(foodDeleted: true)));
+      expect(row(), isNot(row(unplanned: true)));
+      expect(row(), isNot(row(parts: [part(quantity: 2)])));
+      expect(
+        row(),
+        isNot(
+          row(
+            parts: [
+              part(),
+              part(itemId: 'i2'),
+            ],
+          ),
+        ),
+      );
+    });
+  });
+
   test('nextMealAt follows the clock', () {
     expect(nextMealAt(0), MealType.breakfast);
     expect(nextMealAt(9), MealType.breakfast);

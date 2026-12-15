@@ -211,6 +211,63 @@ export async function auditRowsOf(uid: string): Promise<DocumentData[]> {
   return snapshot.docs.map((doc) => doc.data());
 }
 
+/** The nutrition data [seedNutritionProfile] wrote: the paths of its documents. */
+export interface SeededNutritionProfile {
+  readonly profileId: string;
+  readonly profilePath: string;
+  readonly itemPaths: string[];
+  readonly weightPaths: string[];
+}
+
+/** The profile name the seeds use: it must never reach an audit row, a job or a log. */
+export const SEED_PROFILE_NAME = 'Hồ sơ Tuyệt Mật';
+
+/**
+ * Seeds a nutrition profile of household [hid] linked to [membershipId]
+ * (none when `undefined`) with [items] plan items and [weights] weights.
+ */
+export async function seedNutritionProfile(
+  hid: string,
+  membershipId: string | undefined,
+  items = 2,
+  weights = 2,
+): Promise<SeededNutritionProfile> {
+  const household = householdDoc(hid);
+  const profileId = uuidv7();
+  const profile = household.collection('nutrition_profiles').doc(profileId);
+  await profile.set({
+    id: profileId,
+    display_name: SEED_PROFILE_NAME,
+    ...(membershipId === undefined ? {} : { membership_id: membershipId }),
+    created_at: Timestamp.now(),
+    deleted_at: null,
+  });
+  const itemPaths: string[] = [];
+  for (let i = 0; i < items; i++) {
+    const id = uuidv7();
+    const ref = household.collection('nutrition_plan_items').doc(id);
+    await ref.set({ id, profile_id: profileId, occurred_on: '2026-12-01', quantity: 1.5 });
+    itemPaths.push(ref.path);
+  }
+  const weightPaths: string[] = [];
+  for (let i = 0; i < weights; i++) {
+    const id = uuidv7();
+    const ref = household.collection('nutrition_weights').doc(id);
+    await ref.set({ id, profile_id: profileId, occurred_on: '2026-12-01', weight_kg: 63.5 });
+    weightPaths.push(ref.path);
+  }
+  return { profileId, profilePath: profile.path, itemPaths, weightPaths };
+}
+
+/** The paths among [paths] that still exist. */
+export async function existingPaths(paths: readonly string[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const path of paths) {
+    if ((await getFirestore().doc(path).get()).exists) found.push(path);
+  }
+  return found;
+}
+
 /** Fails when [value], as JSON, holds the household name or a member's name. */
 export function assertNoNames(value: unknown): void {
   const text = JSON.stringify(value);
