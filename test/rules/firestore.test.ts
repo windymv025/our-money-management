@@ -2085,14 +2085,18 @@ describe('private/{membershipId}/proposals (Story 14.3, AD-26)', () => {
   let count = 0;
   const PROPOSAL = 'prop-1';
 
-  async function freshZone(status = 'pending', expiresInMs = 60_000): Promise<{ hid: string; path: string }> {
+  async function freshZone(
+    status = 'pending',
+    expiresInMs = 60_000,
+    action = 'create',
+  ): Promise<{ hid: string; path: string }> {
     const hid = `proposals-${++count}-${Date.now().toString(36)}`;
     await seedRoleHousehold(testEnv, hid);
     const path = `households/${hid}/private/${membershipIdOf(ROLE_UIDS.owner)}/proposals`;
     await testEnv.withSecurityRulesDisabled(async (admin) => {
       await admin.firestore().doc(`${path}/${PROPOSAL}`).set({
         id: PROPOSAL,
-        action: 'create',
+        action,
         status,
         payload: { kind: 'expense', amount: 1000 },
         token_id: 't1',
@@ -2132,6 +2136,15 @@ describe('private/{membershipId}/proposals (Story 14.3, AD-26)', () => {
       const { path } = await freshZone();
       await assertSucceeds(as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`).update(resolve(status)));
     }
+  });
+
+  it('a meal_plan proposal is resolved by the holder with status and resolved_at alone', async () => {
+    const { path } = await freshZone('pending', 60_000, 'meal_plan');
+    const doc = as(ROLE_UIDS.owner).doc(`${path}/${PROPOSAL}`);
+    await assertFails(doc.update({ ...resolve('confirmed'), target_id: 'other-profile' }));
+    await assertFails(doc.update({ ...resolve('confirmed'), payload: { mode: 'add', items: [] } }));
+    await assertFails(as(ROLE_UIDS.editor).doc(`${path}/${PROPOSAL}`).update(resolve('confirmed')));
+    await assertSucceeds(doc.update(resolve('dismissed')));
   });
 
   it('refuses any other change', async () => {

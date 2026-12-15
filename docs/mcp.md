@@ -12,7 +12,7 @@ The AI sees what the member sees in the app, and no more:
 
 ## Meals tools (Ăn uống, Story 23.1)
 
-Three more read tools, for every role, listed only while the owner has turned on Ăn uống (`settings/nutrition.enabled`) and "Cho AI đọc và đề xuất thực đơn" (`settings/nutrition.ai_enabled`, S70, which also needs AI connections on). With either switch off they are not listed and a call is an error. They use the existing scope `ledger:read`; the household's meal data is shared by all members, so nothing here depends on the member's private zone.
+Three read tools (a fourth, `propose_meal_plan`, is under "What the AI can propose"), for every role, listed only while the owner has turned on Ăn uống (`settings/nutrition.enabled`) and "Cho AI đọc và đề xuất thực đơn" (`settings/nutrition.ai_enabled`, S70, which also needs AI connections on). With either switch off they are not listed and a call is an error. They use the existing scope `ledger:read`; the household's meal data is shared by all members, so nothing here depends on the member's private zone.
 
 - `list_foods`: the foods that are not deleted: ID, name, short name, unit, grams per unit, kcal, protein, carb and fat per 100 g, group, favorite, and how it is bought (`cook` or `ready_made`).
 - `list_meal_profiles`: the profiles that are not deleted: ID, display name, the typed fields and `targets` worked out by `functions/src/nutrition/energy_plan.ts` (minimum kcal, TDEE, daily and weekly kcal target, protein, fat and carb grams, expected date, assessment). `targets` is `null` for a profile that lacks a field the formulas need.
@@ -22,15 +22,21 @@ The TypeScript formulas are checked against `test/fixtures/nutrition/energy_plan
 
 ## What the AI can propose
 
-Three more tools, listed only for an owner or an editor who may record (a viewer or a temporarily locked editor sees just the read tools):
+Three tools, listed only for an owner or an editor who may record (a viewer or a temporarily locked editor sees just the read tools):
 
 - `propose_transaction(kind, amount, account_id, to_account_id?, category_id?, occurred_on, time?, note?)`: a new income, expense or transfer. IDs come from `list_accounts` and `list_categories`. The server checks that the accounts are yours and not hidden, that the amount is a non-zero integer, that the category is of the right kind, and that a transfer has two different accounts of one currency and no category. The currency is the account's.
 - `propose_edit(target_id, changes)`: changes to a transaction you may edit in the app (`target_id` from `list_transactions`); only the fields in `changes` change, and `category_id: null` takes the category off.
 - `propose_delete(target_id)`: the delete of such a transaction.
 
+**Meals (Ăn uống, Story 23.2):** `propose_meal_plan(profile_id, mode: add | replace, items[{occurred_on, meal, food_id, quantity, cooking?, note?}], note?)` is listed only for an owner or an editor who may record, and only while both Ăn uống switches above are on (see "Meals tools"). It needs the scope `ledger:propose`. The server checks 1 to 7 different days, each from today (Vietnam time) to today + 30, at most 60 items, a live `profile_id` and live `food_id`s of this household, `quantity` above 0 and at most 10000, a valid `meal` (`breakfast`, `lunch`, `snack`, `dinner`), `cooking` at most 80 and notes at most 500 characters. It stores one `pending` proposal with `action: meal_plan`, `target_id` = the profile and `payload = {mode, items, note}`, and answers with the proposal ID and, per day, the kcal next to the profile's daily target. It counts toward the 100 waiting proposals and the rate limit, and expires after 7 days like the others. Nothing reaches the meal plan until the member applies it in the app. The audit row and the log carry the tool, the IDs and the result, never a food name, a quantity or kcal. Errors, with nothing created: no right to propose, a switch off, a day out of range, more than 7 days or 60 items, a food or profile that is missing or deleted, 100 proposals waiting.
+
 A proposal is only stored, as `pending`, in the member's private zone (`private/{membership_id}/proposals`); nothing reaches the book until the member confirms it in the app. It expires after 7 days (a scheduled job sets `expired`). At most 100 proposals may wait per member (`config/app.mcp_max_pending_proposals`). An edit or delete keeps the transaction's `edited_at` so the app can warn if it changed since. Each proposal writes one `audit_log` row with the tool, the token ID and the proposal ID, never an amount or a note.
 
 The server checks a proposal only when it is made. The app must check it again when the member confirms (accounts, categories and the transaction may have changed since), and may not resolve one after its `expires_at`. A proposal is not removed when its token is revoked; the member still sees it, with the name of the AI app, and can dismiss it.
+
+### Example: planning meals on claude.ai
+
+Ask: "Lên thực đơn 3 ngày tới cho <tên hồ sơ>, đúng mục tiêu kcal và protein, chỉ dùng thực phẩm nhà có, bữa phụ nhẹ." Claude then calls `list_meal_profiles` (the targets), `list_foods` (what the household has), `list_meal_plan` (what is already planned) and `propose_meal_plan` with the days it chose. Open the OurMoney app to see the proposal and confirm it.
 
 ## How the app confirms a proposal
 

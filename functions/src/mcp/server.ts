@@ -12,6 +12,7 @@ import { hasPermission } from '../command/household_access.ts';
 import type { McpContext } from './auth.ts';
 import { mcpLog } from './log.ts';
 import { proposeDelete, proposeEdit, proposeTransaction, UNSUPPORTED_FIELDS } from './propose_tools.ts';
+import { proposeMealPlan } from '../nutrition/propose_meal_plan.ts';
 import { listFoods, listMealPlan, listMealProfiles, nutritionAiEnabled } from '../nutrition/nutrition_tools.ts';
 import { listAccounts, listCategories, listTransactions, McpToolInputError } from './read_tools.ts';
 
@@ -126,9 +127,13 @@ export async function createMcpServer(db: Firestore, ctx: McpContext): Promise<M
 
   // The Ăn uống tools only exist while the household turned the module and its AI tools on (AD-36).
   // A failed read leaves them out, so the ledger tools keep working.
-  if (await nutritionAiEnabled(db, ctx).catch(() => false)) registerNutritionTools(server, db, ctx);
+  const nutrition = await nutritionAiEnabled(db, ctx).catch(() => false);
+  if (nutrition) registerNutritionTools(server, db, ctx);
 
-  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) registerProposeTools(server, db, ctx);
+  if (ctx.canPropose && hasPermission(ctx.access, 'record_transactions')) {
+    registerProposeTools(server, db, ctx);
+    if (nutrition) registerMealPlanProposal(server, db, ctx);
+  }
 
   return server;
 }
@@ -259,5 +264,42 @@ function registerProposeTools(server: McpServer, db: Firestore, ctx: McpContext)
     },
     ({ target_id: targetId }) =>
       logged(ctx, 'propose_delete', async () => ({ rows: 1, payload: await proposeDelete(db, ctx, targetId) })),
+  );
+}
+
+/** `propose_meal_plan` (Story 23.2): only with the Ăn uống flags on and the right to propose. */
+function registerMealPlanProposal(server: McpServer, db: Firestore, ctx: McpContext): void {
+  server.registerTool(
+    'propose_meal_plan',
+    {
+      description:
+        'Proposes a meal plan of 1 to 7 different days (from today to 30 days ahead, Vietnam time, at most 60 items) ' +
+        'for one profile. Use IDs from list_meal_profiles and list_foods. mode add keeps the days as they are and adds ' +
+        'the items; mode replace replaces the planned items of those days. quantity is in the unit of the food. ' +
+        'Answers with the kcal of each day next to the daily target. ' +
+        PROPOSAL_NOTE,
+      inputSchema: {
+        profile_id: z.string().describe('ID from list_meal_profiles.'),
+        mode: z.enum(['add', 'replace']).describe('add or replace.'),
+        items: z
+          .array(
+            z.object({
+              occurred_on: z.string().describe('Day, YYYY-MM-DD.'),
+              meal: z.enum(['breakfast', 'lunch', 'snack', 'dinner']),
+              food_id: z.string().describe('ID from list_foods.'),
+              quantity: z.number().describe('Above 0, at most 10000, in the unit of the food.'),
+              cooking: z.string().optional().describe('How it is cooked, at most 80 characters.'),
+              note: z.string().optional().describe('Note, at most 500 characters.'),
+            }),
+          )
+          .describe('The meal items, at most 60.'),
+        note: z.string().optional().describe('A note for the member, at most 500 characters.'),
+      },
+    },
+    (args) =>
+      logged(ctx, 'propose_meal_plan', async () => ({
+        rows: args.items.length,
+        payload: await proposeMealPlan(db, ctx, args),
+      })),
   );
 }
