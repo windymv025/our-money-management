@@ -213,7 +213,8 @@ class ImportController extends _$ImportController {
       return;
     }
     final picker = ref.read(importFilePickerProvider);
-    final file = state.source == ImportSource.moneyManagerBackup
+    final source = state.source;
+    final file = source == ImportSource.moneyManagerBackup
         ? await picker.pickBackup()
         : await picker.pickSpreadsheet();
     if (file == null || !ref.mounted) return;
@@ -223,8 +224,9 @@ class ImportController extends _$ImportController {
     } on Object {
       // A failed stream must not leave the work stuck: use the types known.
     }
-    if (!ref.mounted) return;
-    final source = state.source;
+    // The owner may have chosen another source while the dialog was open:
+    // the file was picked for the old one.
+    if (!ref.mounted || state.source != source) return;
     state = ImportState(source: source, phase: ImportPhase.reading);
     // Reading runs a frame later, so "Đang đọc file…" shows first.
     await Future<void>.delayed(Duration.zero);
