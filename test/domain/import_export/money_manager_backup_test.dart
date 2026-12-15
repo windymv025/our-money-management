@@ -220,6 +220,59 @@ void main() {
       expect(types, containsAll([AccountType.bank, AccountType.savings]));
     });
 
+    test('a fee on another account, or a second fee, is an error row', () {
+      MoneyManagerBackupDump broken(
+        void Function(List<Map<String, Object?>>, Map<String, Object?>) edit,
+      ) => _with('INOUTCOME', (rows) {
+        final fee = rows.firstWhere(
+          (row) =>
+              row['DO_TYPE'] == '1' &&
+              rows.any(
+                (r) =>
+                    r['DO_TYPE'] == '3' &&
+                    '${r['txUidFee'] ?? ''}'.isNotEmpty &&
+                    r['txUidFee'] == row['txUidFee'],
+              ),
+        );
+        edit(rows, fee);
+        return rows;
+      });
+
+      final otherAccount = _read(
+        broken((rows, fee) => fee['assetUid'] = 'no-such-account'),
+      );
+      final twice = _read(
+        broken(
+          (rows, fee) => rows.add({...fee, 'uid': 'twin-fee', 'AID': 99999999}),
+        ),
+      );
+      final badFee = _read(broken((rows, fee) => fee['IN_ZMONEY'] = 'abc'));
+
+      expect(
+        otherAccount.errors.map((e) => e.problem),
+        contains(ImportRowProblem.invalid),
+      );
+      expect(
+        twice.errors.map((e) => e.problem),
+        contains(ImportRowProblem.invalid),
+      );
+      expect(
+        badFee.errors.map((e) => e.problem),
+        contains(ImportRowProblem.badFee),
+      );
+    });
+
+    test('a ZDATE outside the range of a date is a bad date, not a crash', () {
+      final far = _with('INOUTCOME', (rows) {
+        rows.firstWhere((row) => row['DO_TYPE'] == '0')['ZDATE'] =
+            9000000000000000;
+        return rows;
+      });
+      final file = _read(far);
+
+      expect(file.errors.single.problem, ImportRowProblem.badDate);
+    });
+
     test('lists a row it cannot read, by AID', () {
       final broken = _with('INOUTCOME', (rows) {
         rows.firstWhere((row) => row['DO_TYPE'] == '0')['IN_ZMONEY'] = 'abc';
