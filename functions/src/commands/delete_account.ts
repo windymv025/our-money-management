@@ -87,6 +87,11 @@ import {
   storedMembershipId,
   USERS_COLLECTION,
 } from "./end_membership.ts";
+import {
+  readLinkedProfileRefs,
+  runProfilePurge,
+  writePurgeTombstones,
+} from "../nutrition/purge_profile.ts";
 import { INVITE_ATTEMPTS_COLLECTION } from "./redeem_invite.ts";
 import {
   hasExactKeys,
@@ -223,6 +228,8 @@ interface CallerHousehold {
   readonly members?: readonly DocumentSnapshot[];
   readonly membershipId?: string | undefined;
   readonly membership?: DocumentSnapshot | undefined;
+  /** The nutrition profiles linked to the caller's membership (Story 23.4). */
+  readonly profileIds?: readonly string[];
 }
 
 /** Deletes the caller's account and its data. */
@@ -286,12 +293,22 @@ export const deleteAccount = defineCommand<
           : await writes.get(
               householdRef.collection(MEMBERSHIPS_COLLECTION).doc(membershipId),
             );
+      const profileRefs =
+        membershipId === undefined
+          ? []
+          : await readLinkedProfileRefs(
+              db,
+              writes,
+              householdRef.id,
+              membershipId,
+            );
       households.push({
         ref: householdRef,
         member,
         members: members.docs,
         membershipId,
         membership,
+        profileIds: profileRefs.map((ref) => ref.id),
       });
     }
 
@@ -377,6 +394,18 @@ export const deleteAccount = defineCommand<
         });
       }
     }
+    const nutritionProfiles: { household_id: string; profile_id: string }[] =
+      [];
+    for (const household of leaving) {
+      const profileIds = household.profileIds ?? [];
+      writePurgeTombstones(db, writes, household.ref.id, uid, profileIds);
+      for (const profileId of profileIds) {
+        nutritionProfiles.push({
+          household_id: household.ref.id,
+          profile_id: profileId,
+        });
+      }
+    }
     for (const household of former) {
       writes.update(household.member.ref, { display_name: FORMER_MEMBER_NAME });
     }
@@ -387,6 +416,7 @@ export const deleteAccount = defineCommand<
       uid,
       household_ids: [...deleted.map(({ hid }) => hid), ...stillDeleting],
       private_zones: privateZones,
+      nutrition_profiles: nutritionProfiles,
       status: "running",
       created_at: now,
     });
@@ -458,6 +488,21 @@ export async function runAccountDeletion(
     );
   }
 
+  const profiles: unknown = job.get("nutrition_profiles");
+  if (Array.isArray(profiles)) {
+    for (const entry of profiles as unknown[]) {
+      if (!isPlainObject(entry)) continue;
+      const { household_id: householdId, profile_id: profileId } = entry;
+      if (
+        typeof householdId === "string" &&
+        UUID_V7.test(householdId) &&
+        typeof profileId === "string"
+      ) {
+        await runProfilePurge(db, householdId, profileId);
+      }
+    }
+  }
+
   const householdIds: unknown = job.get("household_ids");
   if (Array.isArray(householdIds)) {
     for (const householdId of householdIds as unknown[]) {
@@ -482,5 +527,6 @@ export async function runAccountDeletion(
     server_updated_at: now,
     household_ids: FieldValue.delete(),
     private_zones: FieldValue.delete(),
+    nutrition_profiles: FieldValue.delete(),
   });
 }

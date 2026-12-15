@@ -215,12 +215,17 @@ import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart'
         mealsImportPickKey,
         mealsImportRunKey,
         mealsImportUndoConfirmKey;
+import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart'
+    show mealsPersonRoute;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart'
     show
         mealsProfileConsentKey,
         mealsProfileFieldKey,
+        mealsProfilePurgeKey,
         mealsProfileSaveKey,
         mealsProfileSexKey;
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart'
+    show mealsProfilePurgeConfirmKey, mealsProfilePurgeNameKey;
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart'
     show
         liveFoodsProvider,
@@ -1357,6 +1362,11 @@ void main() {
     // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
     // puts the items in the plan; it ends on the hub.
     await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 23.4: the owner deletes the profile of "Người B" for good on S66
+    // by typing its name; the store no longer holds it; it ends on the hub.
+    await _mealsPurge(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
@@ -12331,6 +12341,53 @@ Future<void> _mealsDeficit(
   await takeScreenshot(binding, tester, 'meals_week_table');
 
   keepStore.close();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 23.4: the owner opens the profile of "Người B" (made by the import),
+/// deletes it for good with the typed name, and the store no longer holds it
+/// while the other profile stays. Skipped where `purgeNutritionProfile` is not
+/// loaded (CI web does not build functions/).
+Future<void> _mealsPurge(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  if (!await _commandIsLoaded(purgeNutritionProfileCommand)) return;
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final target = container
+      .read(liveProfilesProvider)
+      .where((profile) => profile.displayName == 'Người B')
+      .firstOrNull;
+  if (target == null) return;
+  final before = container.read(liveProfilesProvider).length;
+
+  router.go(mealsPersonRoute(target.id));
+  await _pumpUntilFound(tester, find.byKey(mealsProfilePurgeKey));
+  await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(mealsProfilePurgeKey));
+  await _pumpUntilFound(tester, find.byKey(mealsProfilePurgeNameKey));
+  await _enterText(
+    tester,
+    find.byKey(mealsProfilePurgeNameKey),
+    target.displayName,
+  );
+  await takeScreenshot(binding, tester, 'meals_purge');
+  await _tap(tester, find.byKey(mealsProfilePurgeConfirmKey));
+  await _pumpUntil(
+    tester,
+    () => container
+        .read(liveProfilesProvider)
+        .every((profile) => profile.id != target.id),
+    timeout: const Duration(seconds: 30),
+  );
+  expect(container.read(liveProfilesProvider), hasLength(before - 1));
+
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

@@ -17,14 +17,18 @@ import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/nutrition/nutrition_repository.dart';
+import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
+import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:xml/xml.dart';
 
+import '../../domain/nutrition/nutrition_fixtures.dart' as nutrition;
 import '../../support/book_harness.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_file_sharer.dart';
@@ -540,6 +544,66 @@ void main() {
       // The members' names, never their roles.
       expect(read.members['uid-lan'], 'Lan');
       expect(text, isNot(contains('"role"')));
+    });
+
+    testWidgets('with nutrition data the file has the nutrition keys (Story '
+        '23.4)', (tester) async {
+      final sharer = await openFromSettings(
+        tester,
+        overrides: [
+          nutritionSettingsProvider.overrideWith(
+            (ref) => Stream.value(
+              NutritionSettings(
+                editedAt: DateTime.utc(2026, 12, 14),
+                enabled: true,
+                consentId: 'c1',
+              ),
+            ),
+          ),
+          nutritionStateProvider.overrideWith(
+            (ref) => Stream.value(
+              NutritionState(profiles: {'p1': nutrition.profile()}),
+            ),
+          ),
+        ],
+      );
+      // The providers are not shown on this screen: let them deliver.
+      ProviderScope.containerOf(tester.element(find.byType(ExportSheet)))
+        ..listen(nutritionStateProvider, (_, _) {})
+        ..listen(nutritionSettingsProvider, (_, _) {});
+      await tester.pumpAndSettle();
+
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-run');
+
+      final document = jsonDecode(
+        utf8.decode(sharer.shares.single.single.bytes),
+      ) as Map<String, Object?>;
+      expect(document['schema_version'], 4);
+      expect(document['nutrition_profiles'], hasLength(1));
+      expect(document['nutrition_foods'], isEmpty);
+      expect(
+        (document['nutrition_settings']! as Map<String, Object?>)['enabled'],
+        isTrue,
+      );
+    });
+
+    testWidgets('without nutrition data the nutrition keys are absent', (
+      tester,
+    ) async {
+      final sharer = await openFromSettings(tester);
+
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-run');
+
+      final document = jsonDecode(
+        utf8.decode(sharer.shares.single.single.bytes),
+      ) as Map<String, Object?>;
+      expect(document['schema_version'], 4);
+      expect(
+        document.keys.where((key) => key.startsWith('nutrition_')),
+        isEmpty,
+      );
     });
 
     testWidgets('in English the button says so, and the file is the same '

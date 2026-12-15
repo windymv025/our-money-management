@@ -13,7 +13,10 @@ import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/presentation/nutrition/nutrition_food_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_foods_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_personal_tab.dart'
+    show mealsPersonRoute;
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
+import 'package:our_money/presentation/nutrition/nutrition_profile_purge_dialog.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_targets_card.dart';
 
@@ -170,6 +173,17 @@ void main() {
       await _expectGolden('nutrition_profile_form_compact${variant.suffix}');
     }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
   }
+
+  testWidgets('S66 purge dialog compact', (tester) async {
+    await _pump(tester, mealsPersonRoute('p1'), withProfile: true);
+    await tester.ensureVisible(find.byKey(mealsProfilePurgeKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(mealsProfilePurgeKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(mealsProfilePurgeNameKey), 'Người A');
+    await tester.pumpAndSettle();
+    await _expectGolden('nutrition_profile_purge_compact');
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
   for (final suffix in ['', '_dark']) {
     testWidgets('Cá nhân compact$suffix', (tester) async {

@@ -231,6 +231,46 @@ final class FirestoreNutritionBackend implements NutritionBackend {
     }
   }
 
+  @override
+  Future<Result<void, Failure>> purgeProfile(
+    NutritionScope scope,
+    String profileId,
+  ) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
+    try {
+      final functions =
+          _functionsOverride ??
+          FirebaseFunctions.instanceFor(region: functionsRegion);
+      await functions
+          .httpsCallable(purgeNutritionProfileCommand)
+          .call<Object?>(
+            purgeNutritionProfilePayload(
+              householdId: scope.householdId,
+              profileId: profileId,
+            ),
+          );
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      if (isCommandNetworkErrorCode(error.code) ||
+          isWebOfflineError(
+            isWeb: isWeb,
+            code: error.code,
+            message: error.message,
+          )) {
+        return const Err(NetworkRequiredFailure());
+      }
+      return Err(switch (error.code) {
+        'permission-denied' => const PermissionDeniedFailure(),
+        'not-found' => const NotFoundFailure(),
+        _ => const SyncRejectedFailure(),
+      });
+    } on Object {
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
   static final NutritionSettings _off = NutritionSettings(
     editedAt: DateTime.utc(1970),
   );
@@ -257,6 +297,16 @@ Map<String, Object> nutritionConsentPayload({
   'subject_profile_id': ?subjectProfileId,
   if (subjectProfileId != null) 'subject_is_self': subjectIsSelf,
 };
+
+/// The name of the Command that deletes a nutrition profile for good.
+const String purgeNutritionProfileCommand = 'purgeNutritionProfile';
+
+/// The request data of `purgeNutritionProfile`: exactly the household and the
+/// profile.
+Map<String, Object> purgeNutritionProfilePayload({
+  required String householdId,
+  required String profileId,
+}) => {'household_id': householdId, 'profile_id': profileId};
 
 /// The `consent_id` of the `recordConsent` answer, or `null` when it is
 /// missing.

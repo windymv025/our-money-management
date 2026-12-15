@@ -205,4 +205,16 @@ abstract interface class NutritionBackend {
     NutritionScope scope, {
     required bool enabled,
   });
+
+  /// Deletes the profile [profileId] for good, with every plan item and
+  /// weight of it (the `purgeNutritionProfile` Command, Story 23.4). Allowed
+  /// for the owner and for the member the profile is linked to.
+  ///
+  /// Needs a connection. Never throws: `NetworkRequiredFailure` when offline,
+  /// `PermissionDeniedFailure`, `NotFoundFailure`, else
+  /// `SyncRejectedFailure`.
+  Future<Result<void, Failure>> purgeProfile(
+    NutritionScope scope,
+    String profileId,
+  );
 }
