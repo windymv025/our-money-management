@@ -1,8 +1,8 @@
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/nutrition/meal_plan_preview.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/domain/nutrition/meal_plan_proposal_use_cases.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/proposals/proposals_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

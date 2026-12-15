@@ -7,9 +7,9 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart'
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
 import 'package:our_money/services/error_reporter.dart';
 
 /// The collection of proposals under the private zone of a member.

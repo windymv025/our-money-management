@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
 
 /// A [ProposalRepository] for tests: the pending proposals are kept in
 /// memory, every status write is recorded, and each answer can be set by

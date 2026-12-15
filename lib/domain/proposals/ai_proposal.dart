@@ -5,7 +5,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 
 /// What a proposal asks for.
 enum ProposalAction {

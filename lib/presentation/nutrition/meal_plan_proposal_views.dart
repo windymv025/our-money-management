@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart' show AppRoutes;
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/nutrition/meal_plan_proposal_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';

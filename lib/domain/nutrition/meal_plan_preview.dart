@@ -4,11 +4,11 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/domain/nutrition/nutrition_food.dart';
 import 'package:our_money/domain/nutrition/nutrition_profile.dart';
 import 'package:our_money/domain/nutrition/nutrition_totals.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
 
 /// Why a proposal cannot be applied.
 enum MealPlanProblem {

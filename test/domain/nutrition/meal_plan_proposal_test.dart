@@ -7,11 +7,11 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/nutrition/meal_plan_item.dart';
 import 'package:our_money/domain/nutrition/meal_plan_preview.dart';
+import 'package:our_money/domain/nutrition/meal_plan_proposal.dart';
 import 'package:our_money/domain/nutrition/meal_plan_proposal_use_cases.dart';
 import 'package:our_money/domain/nutrition/nutrition_repository.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-import 'package:our_money/domain/proposals/meal_plan_proposal.dart';
 
 import '../../support/fake_proposal_repository.dart';
 import 'nutrition_fixtures.dart' as fixtures;
