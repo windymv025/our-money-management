@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderSubscription;
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'sign_out_controller.g.dart';
@@ -160,6 +161,13 @@ class SignOutController extends _$SignOutController {
       await ref.read(pendingChangesRepositoryProvider).clear();
     } on Object {
       // Never throws by contract.
+    }
+    if (!ref.mounted) return false;
+    try {
+      await ref.read(adsStateStoreProvider).clear();
+    } on Object {
+      // Never throws by contract; counters left behind hold no ledger data
+      // and must not block sign-out.
     }
     if (!ref.mounted) return false;
     try {

@@ -356,6 +356,10 @@ abstract final class AppRoutes {
   /// or `transfer`) under [newTransactionPath].
   static const String transactionKindParameter = 'kind';
 
+  /// Query parameter that names the outside surface a quick record came
+  /// from (reminder, widget, shortcut, ...; AD-28).
+  static const String transactionSourceParameter = 'source';
+
   /// The route of S11, the record form of a new transaction: a root route,
   /// outside the shell.
   static const String newTransactionPath =
@@ -924,6 +928,9 @@ List<RouteBase> appRoutes() => [
           '1',
       eventId: state.uri.queryParameters[AppRoutes.transactionEventParameter],
       eventPrefill: _eventPrefillOf(state.uri.queryParameters),
+      outsideEntry: state.uri.queryParameters.containsKey(
+        AppRoutes.transactionSourceParameter,
+      ),
     ),
   ),
   GoRoute(

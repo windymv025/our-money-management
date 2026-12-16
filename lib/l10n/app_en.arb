@@ -524,6 +524,26 @@
   "homeSeeMoneyAccounts": "See money accounts",
   "homeRecentSeeAll": "See all in Book",
   "homeRecentEmpty": "No transactions yet.",
+  "adLabel": "Ad",
+  "@adLabel": {
+    "description": "The label chip of an ad frame the app draws: marks the ad as an ad."
+  },
+  "adNativeSemanticsLabel": "Ad",
+  "@adNativeSemanticsLabel": {
+    "description": "Screen reader name of an ad card, read before the ad."
+  },
+  "adDismissLabel": "Hide ad",
+  "@adDismissLabel": {
+    "description": "Screen reader name of the close button of an ad card; hides ad cards on this device for a while."
+  },
+  "adRemoveAdsLink": "Remove ads",
+  "@adRemoveAdsLink": {
+    "description": "Link under an ad card that opens the plans screen."
+  },
+  "adBannerSemanticsLabel": "Ad",
+  "@adBannerSemanticsLabel": {
+    "description": "Screen reader name of the thin ad banner above the bottom bar."
+  },
   "bookWeekday": "{weekday, select, 1{Monday} 2{Tuesday} 3{Wednesday} 4{Thursday} 5{Friday} 6{Saturday} 7{Sunday} other{}}",
   "bookDayHeading": "{weekday}, {day}",
   "bookDayToday": "{day} · Today",

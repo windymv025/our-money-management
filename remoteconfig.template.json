@@ -25,14 +25,119 @@
       "defaultValue": {
         "value": "false"
       },
-      "description": "Whether ads are shown. Read only, not applied before P3.",
+      "description": "Whether ads are shown (Free plan, mobile only). Off until the prod checklist in docs/ads.md is done.",
       "valueType": "BOOLEAN"
     },
-    "ad_interstitial_min_interval_minutes": {
+    "ads_rewarded_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether the rewarded video for extra AI uses is offered. Stays off until the AI assistant exists.",
+      "valueType": "BOOLEAN"
+    },
+    "ads_home_native_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Whether the native ad card on Home is on (needs ads_enabled).",
+      "valueType": "BOOLEAN"
+    },
+    "ads_book_native_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Whether the native ad cards in the Book day list are on (needs ads_enabled).",
+      "valueType": "BOOLEAN"
+    },
+    "ads_banner_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Whether the thin banners are on (needs ads_enabled).",
+      "valueType": "BOOLEAN"
+    },
+    "ads_interstitial_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Whether the interstitial after saving a new transaction is on (needs ads_enabled).",
+      "valueType": "BOOLEAN"
+    },
+    "ads_book_native_every_days": {
+      "defaultValue": {
+        "value": "8"
+      },
+      "description": "Book: day blocks between two native ad cards, 1 to 60.",
+      "valueType": "NUMBER"
+    },
+    "ads_book_native_max_per_period": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Book: native ad cards per period at most, 0 to 10.",
+      "valueType": "NUMBER"
+    },
+    "ads_native_dismiss_hours": {
+      "defaultValue": {
+        "value": "24"
+      },
+      "description": "Hours the native cards stay hidden after the user taps X, 1 to 720.",
+      "valueType": "NUMBER"
+    },
+    "ads_banner_screens": {
+      "defaultValue": {
+        "value": "reports,accounts,book_periods"
+      },
+      "description": "Screens with a banner: any of reports, accounts, book_periods, comma separated.",
+      "valueType": "STRING"
+    },
+    "ads_interstitial_min_saves": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "description": "Valid saves before an interstitial, at least, 1 to 50.",
+      "valueType": "NUMBER"
+    },
+    "ads_interstitial_min_interval_minutes": {
       "defaultValue": {
         "value": "10"
       },
-      "description": "Minutes between two interstitial ads, at least. Read only, not applied before P3.",
+      "description": "Minutes between two interstitial ads, at least, 1 to 1440.",
+      "valueType": "NUMBER"
+    },
+    "ads_interstitial_max_per_day": {
+      "defaultValue": {
+        "value": "4"
+      },
+      "description": "Interstitials per day at most (Vietnam time), 0 to 20.",
+      "valueType": "NUMBER"
+    },
+    "ads_interstitial_grace_days": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Days after the household was created with no interstitial, 0 to 30.",
+      "valueType": "NUMBER"
+    },
+    "ads_interstitial_snackbar_ms": {
+      "defaultValue": {
+        "value": "800"
+      },
+      "description": "Milliseconds the saved snackbar shows before the interstitial, 300 to 3000.",
+      "valueType": "NUMBER"
+    },
+    "ads_rewarded_ai_uses": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Extra AI uses one rewarded video gives the household, 1 to 50.",
+      "valueType": "NUMBER"
+    },
+    "ads_rewarded_max_per_day": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Rewarded videos per household per day at most, 0 to 10.",
       "valueType": "NUMBER"
     },
     "plan_free_max_members": {

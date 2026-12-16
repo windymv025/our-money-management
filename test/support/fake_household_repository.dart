@@ -57,6 +57,7 @@ CurrentHousehold testHousehold({
   String mainCurrency = defaultMainCurrency,
   bool subcategoriesEnabled = true,
   bool carryOverEnabled = false,
+  DateTime? createdAt,
 }) => CurrentHousehold(
   id: id,
   name: name,
@@ -67,6 +68,7 @@ CurrentHousehold testHousehold({
   mainCurrency: mainCurrency,
   subcategoriesEnabled: subcategoriesEnabled,
   carryOverEnabled: carryOverEnabled,
+  createdAt: createdAt,
 );
 
 /// The membership of [uid] in [household], active unless [status] says
