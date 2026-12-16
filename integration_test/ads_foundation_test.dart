@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:our_money/app/app.dart';
-import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/ads/ads_eligibility.dart';
 import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/services/feature_flags.dart';
@@ -23,15 +22,10 @@ void main() {
       'untouched', (tester) async {
     final ads = FakeAdsService();
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          adsServiceProvider.overrideWithValue(ads),
-          featureFlagsProvider.overrideWithValue(
-            FakeFeatureFlags(initial: FeatureFlagValues.defaults),
-          ),
-          authServiceProvider.overrideWithValue(FakeAuthService.signedIn()),
-        ],
-        child: const OurMoneyApp(),
+      appWithAuth(
+        FakeAuthService.signedIn(),
+        featureFlags: FakeFeatureFlags(initial: FeatureFlagValues.defaults),
+        overrides: [adsServiceProvider.overrideWithValue(ads)],
       ),
     );
     await tester.pumpAndSettle();
