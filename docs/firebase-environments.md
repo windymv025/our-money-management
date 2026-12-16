@@ -1418,6 +1418,13 @@ decisions: AD-12, AD-14, AD-18.
   - `plan_source_enabled` BOOLEAN [`false`] (Story 18.1): the household Plan
     is read from `households/{hid}/server/plan` (gifts, codes, store); off
     keeps every household on Free.
+  - `usage_markers_enabled` BOOLEAN [`false`] (Story 18.4): the app writes
+    the Vietnam day of use (`users/{uid}.last_active_on` and the monthly
+    `activity` document, no amounts or content) for the admin stats. Turn it
+    on only once the privacy policy names the markers (CR-11). The job
+    `aggregateAdminStats` (01:00 Vietnam time) reads them. The link on the
+    admin overview opens Google Analytics; set `--dart-define=GA4_URL_DEV` and
+    `GA4_URL_PROD` (an https address) per build, else it opens the GA home.
   - `ads_*` (Epic 17, defaults and ranges in `docs/ads.md`): `ads_enabled`
     and `ads_rewarded_enabled` BOOLEAN [`false`], the other switches
     [`true`], numbers, and `ads_banner_screens` STRING. Never turn

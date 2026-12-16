@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 
-/// Key of the overview page.
-const Key adminOverviewPageKey = ValueKey('admin-page-overview');
+export 'package:our_money/presentation/admin/admin_overview_page.dart'
+    show AdminOverviewPage, adminOverviewPageKey;
 
 /// Key of the users page.
 const Key adminUsersPageKey = ValueKey('admin-page-users');
@@ -14,19 +14,6 @@ const Key adminPromoPageKey = ValueKey('admin-page-promo');
 
 /// Key of the fraud flags page.
 const Key adminFraudPageKey = ValueKey('admin-page-fraud');
-
-/// S56, "Tổng quan" (Story 18.4 fills it).
-class AdminOverviewPage extends StatelessWidget {
-  /// Creates the page.
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => _AdminComingPage(
-    key: adminOverviewPageKey,
-    icon: Symbols.dashboard_rounded,
-    title: AppLocalizations.of(context).adminNavOverview,
-  );
-}
 
 /// S57, "Người dùng" (Story 18.5 fills it).
 class AdminUsersPage extends StatelessWidget {

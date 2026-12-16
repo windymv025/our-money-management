@@ -96,4 +96,29 @@ void main() {
       }
     });
   });
+
+  group('ga4LinkOf', () {
+    test('without a define it is the Google Analytics home, for both', () {
+      for (final flavor in Flavor.values) {
+        expect(ga4LinkOf(flavor, define: ''), ga4HomeUrl);
+        expect(ga4LinkOf(flavor, define: '  '), ga4HomeUrl);
+      }
+    });
+
+    test('an https define is the link', () {
+      expect(
+        ga4LinkOf(
+          Flavor.prod,
+          define: ' https://analytics.google.com/analytics/web/#/p123/reports ',
+        ),
+        Uri.parse('https://analytics.google.com/analytics/web/#/p123/reports'),
+      );
+    });
+
+    test('a define that is not an https address is ignored', () {
+      expect(ga4LinkOf(Flavor.dev, define: 'javascript:alert(1)'), ga4HomeUrl);
+      expect(ga4LinkOf(Flavor.dev, define: 'http://example.com'), ga4HomeUrl);
+      expect(ga4LinkOf(Flavor.dev, define: 'not a url'), ga4HomeUrl);
+    });
+  });
 }

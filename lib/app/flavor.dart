@@ -96,3 +96,32 @@ const String privacyPolicyPath = '/privacy/';
 /// The privacy policy page of the web app at [origin]
 /// (`<origin>/privacy/`), or `null` without an origin.
 Uri? defaultPrivacyPolicyUrl(Uri? origin) => origin?.resolve(privacyPolicyPath);
+
+/// The `--dart-define=GA4_URL_DEV=…` value: the Google Analytics 4 page of
+/// the `dev` project.
+const String _ga4UrlDevDefine = String.fromEnvironment('GA4_URL_DEV');
+
+/// The `--dart-define=GA4_URL_PROD=…` value: the Google Analytics 4 page of
+/// the `prod` project.
+const String _ga4UrlProdDefine = String.fromEnvironment('GA4_URL_PROD');
+
+/// The Google Analytics home, where the user picks the property when a build
+/// has no link of its own.
+final Uri ga4HomeUrl = Uri.parse('https://analytics.google.com/analytics/web/');
+
+/// The Google Analytics 4 page of [flavor] (Story 18.4, AD-34): [define] (the
+/// `GA4_URL_DEV` or `GA4_URL_PROD` dart-define of the build, per flavor) when
+/// it is a web address, otherwise [ga4HomeUrl]. The app never calls GA4; the
+/// admin overview only opens this link.
+Uri ga4LinkOf(Flavor flavor, {String? define}) {
+  final given = _normalize(
+    define ??
+        switch (flavor) {
+          Flavor.dev => _ga4UrlDevDefine,
+          Flavor.prod => _ga4UrlProdDefine,
+        },
+  );
+  final uri = given == null ? null : Uri.tryParse(given);
+  if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) return uri;
+  return ga4HomeUrl;
+}

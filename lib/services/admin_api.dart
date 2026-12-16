@@ -1,4 +1,5 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/core/result.dart';
 
 /// The admin console's way to the server (Story 18.3, AD-34): the claim of
@@ -13,6 +14,14 @@ abstract interface class AdminApi {
   /// Calls `adminGetSession`: `Ok` when the server accepts the caller as an
   /// admin.
   Future<Result<AdminSession, AdminFailure>> getSession();
+
+  /// Calls `adminGetStats`: the daily stats from [from] to [to] (Vietnam
+  /// days, `YYYY-MM-DD`); the server returns at most the last 90 days.
+  /// Reads only, so it needs no recent sign-in.
+  Future<Result<AdminStats, AdminFailure>> getStats({
+    required String from,
+    required String to,
+  });
 }
 
 /// The [AdminApi] of a build without an admin console: nobody is an admin.
@@ -26,4 +35,10 @@ class NoAdminApi implements AdminApi {
   @override
   Future<Result<AdminSession, AdminFailure>> getSession() async =>
       const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<AdminStats, AdminFailure>> getStats({
+    required String from,
+    required String to,
+  }) async => const Err(AdminFailure.permissionDenied);
 }

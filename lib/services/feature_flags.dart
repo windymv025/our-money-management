@@ -47,6 +47,11 @@ abstract final class FeatureFlagKeys {
   /// (Story 18.1). Off: every household stays on the Free plan.
   static const String planSourceEnabled = 'plan_source_enabled';
 
+  /// Whether the app writes the usage markers (Story 18.4, AD-34): the day
+  /// of use, with no amount and no content. Off until the privacy policy
+  /// names them (CR-11).
+  static const String usageMarkersEnabled = 'usage_markers_enabled';
+
   /// The key of [limit] for [plan], `plan_<plan>_<limit>`.
   static String planLimit(Plan plan, PlanLimit limit) =>
       'plan_${plan.key}_${limit.key}';
@@ -69,6 +74,7 @@ const Map<String, Object> featureFlagDefaults = {
   'ai_assistant_enabled': false,
   'ads_enabled': false,
   'plan_source_enabled': false,
+  'usage_markers_enabled': false,
   'ads_rewarded_enabled': false,
   'ads_home_native_enabled': true,
   'ads_book_native_enabled': true,
@@ -300,6 +306,7 @@ final class FeatureFlagValues {
     required this.aiAssistantEnabled,
     required this.adsEnabled,
     required this.planSourceEnabled,
+    required this.usageMarkersEnabled,
     required this.adsValues,
     required this.planLimits,
     required this.announcementValues,
@@ -321,6 +328,7 @@ final class FeatureFlagValues {
       aiAssistantEnabled: reader.boolean(FeatureFlagKeys.aiAssistantEnabled),
       adsEnabled: reader.boolean(FeatureFlagKeys.adsEnabled),
       planSourceEnabled: reader.boolean(FeatureFlagKeys.planSourceEnabled),
+      usageMarkersEnabled: reader.boolean(FeatureFlagKeys.usageMarkersEnabled),
       adsValues: {for (final key in AdsKeys.all) key: reader.rawText(key)},
       planLimits: {
         for (final plan in Plan.values)
@@ -361,6 +369,9 @@ final class FeatureFlagValues {
   /// off keeps every household on Free.
   final bool planSourceEnabled;
 
+  /// Whether the usage markers are written (Story 18.4); off by default.
+  final bool usageMarkersEnabled;
+
   /// The raw values of the ads keys ([AdsKeys.all]), as text: `parseAdsConfig`
   /// reads and checks them (Story 17.1).
   final Map<String, String> adsValues;
@@ -392,6 +403,7 @@ final class FeatureFlagValues {
       other.aiAssistantEnabled == aiAssistantEnabled &&
       other.adsEnabled == adsEnabled &&
       other.planSourceEnabled == planSourceEnabled &&
+      other.usageMarkersEnabled == usageMarkersEnabled &&
       _mapEquals(other.adsValues, adsValues) &&
       _mapEquals(other.planLimits, planLimits) &&
       _mapEquals(other.announcementValues, announcementValues) &&
@@ -406,6 +418,7 @@ final class FeatureFlagValues {
     aiAssistantEnabled,
     adsEnabled,
     planSourceEnabled,
+    usageMarkersEnabled,
     Object.hashAllUnordered(adsValues.entries.map(_entryHash)),
     Object.hashAllUnordered(planLimits.entries.map(_entryHash)),
     Object.hashAllUnordered(announcementValues.entries.map(_entryHash)),

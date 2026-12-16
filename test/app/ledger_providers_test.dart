@@ -15,6 +15,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/ledger/signaling_ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
@@ -204,7 +205,8 @@ void main() {
       );
       await pumpEventQueue();
       final writer = container.read(ledgerWriterProvider)!;
-      expect(writer, isA<OptimisticLedgerWriter>());
+      // The usage marker signal wraps the optimistic writer (Story 18.4).
+      expect(writer, isA<SignalingLedgerWriter>());
       server.reachable = false;
       await writer.write([LedgerOperation(AccountChange.create(account('A')))]);
       final written = await writer.write([

@@ -6,6 +6,8 @@
 // action); tests run on the Firebase Emulator only
 // (docs/firebase-environments.md).
 export { adminGetSession } from './commands/admin_get_session.ts';
+export { adminGetStats } from './commands/admin_get_stats.ts';
+export { aggregateAdminStats } from './commands/aggregate_admin_stats.ts';
 export { applyEntitlement } from './commands/apply_entitlement.ts';
 export { changeRole } from './commands/change_role.ts';
 export { createHousehold } from './commands/create_household.ts';

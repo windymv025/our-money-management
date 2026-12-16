@@ -2,7 +2,8 @@ import 'dart:async'
     show Completer, StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -20,6 +21,9 @@ import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/admin/usage_marker.dart';
+import 'package:our_money/domain/admin/usage_marker_ports.dart';
+import 'package:our_money/domain/admin/usage_marker_recorder.dart';
 import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
@@ -45,6 +49,7 @@ import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/ledger/signaling_ledger_writer.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
@@ -1362,9 +1367,14 @@ LedgerWriter? ledgerWriter(Ref ref) {
   final backend = ref.watch(ledgerBackendProvider);
   final scope = ref.watch(ledgerScopeProvider);
   if (store == null || backend == null || scope == null) return null;
-  return OptimisticLedgerWriter(
-    backend.writer(scope, (id) => store.current.snapshot.account(id)),
-    store,
+  // The content-free "written" signal of the usage markers (Story 18.4).
+  return SignalingLedgerWriter(
+    OptimisticLedgerWriter(
+      backend.writer(scope, (id) => store.current.snapshot.account(id)),
+      store,
+    ),
+    onWritten: () =>
+        unawaited(ref.read(usageMarkerRecorderProvider).onLedgerWritten()),
   );
 }
 
@@ -2014,3 +2024,47 @@ Future<bool> adminClaim(Ref ref) {
   if (uid == null) return Future.value(false);
   return ref.watch(adminApiProvider).hasAdminClaim(refresh: true);
 }
+
+/// Whether Remote Config `usage_markers_enabled` is on (Story 18.4, AD-34):
+/// the app then writes the day of use. Off by default.
+@Riverpod(keepAlive: true)
+bool usageMarkersEnabled(Ref ref) => ref.watch(
+  currentFeatureFlagsProvider.select((flags) => flags.usageMarkersEnabled),
+);
+
+/// What this device remembers about the usage markers. `bootstrap` overrides
+/// it with the `shared_preferences` store.
+@Riverpod(keepAlive: true)
+UsageMarkerStore usageMarkerStore(Ref ref) => MemoryUsageMarkerStore();
+
+/// Where the usage markers are written. Nowhere until `bootstrap` overrides
+/// it with the Firestore adapter.
+@Riverpod(keepAlive: true)
+UsageMarkerRepository usageMarkerRepository(Ref ref) =>
+    const NoUsageMarkerRepository();
+
+/// The platform of the usage markers: web, iOS or Android.
+@Riverpod(keepAlive: true)
+UsagePlatform usageMarkerPlatform(Ref ref) => kIsWeb
+    ? UsagePlatform.web
+    : defaultTargetPlatform == TargetPlatform.iOS
+    ? UsagePlatform.ios
+    : UsagePlatform.android;
+
+/// The single [UsageMarkerRecorder] (Story 18.4, AD-34). It reads the signed
+/// in user, the flag and the clock when an event comes, so it needs no
+/// rebuild when they change.
+@Riverpod(keepAlive: true)
+UsageMarkerRecorder usageMarkerRecorder(Ref ref) => UsageMarkerRecorder(
+  store: ref.watch(usageMarkerStoreProvider),
+  repository: ref.watch(usageMarkerRepositoryProvider),
+  clock: () => ref.read(appClockProvider)(),
+  platform: ref.watch(usageMarkerPlatformProvider),
+  uid: () => ref.read(authStateProvider).value?.uid,
+  enabled: () => ref.read(usageMarkersEnabledProvider),
+);
+
+/// The Google Analytics 4 page of this build's project (Story 18.4): where
+/// the admin overview sends the user to see the session time.
+@Riverpod(keepAlive: true)
+Uri ga4Link(Ref ref) => ga4LinkOf(ref.watch(flavorProvider));

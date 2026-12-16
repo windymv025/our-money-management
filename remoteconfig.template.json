@@ -35,6 +35,13 @@
       "description": "Whether the household Plan is read from its plan document (gifts, codes, store). Off keeps every household on Free.",
       "valueType": "BOOLEAN"
     },
+    "usage_markers_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether the app writes the usage markers (the Vietnam day of use, no amounts or content) for the admin stats. Off until the privacy policy names them (CR-11).",
+      "valueType": "BOOLEAN"
+    },
     "ads_rewarded_enabled": {
       "defaultValue": {
         "value": "false"

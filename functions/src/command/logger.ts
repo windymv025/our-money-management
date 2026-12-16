@@ -38,6 +38,8 @@ export interface CommandLogEntry {
   /** `revenueCatWebhook`: the RevenueCat event type and ID (never a price, receipt or transaction). */
   readonly event_type?: string;
   readonly event_id?: string;
+  /** `aggregateAdminStats`: how many users the night counted (a number, never who). */
+  readonly users_total?: number;
   /** `cleanupMcpOAuth`: how many OAuth records one run deleted. */
   readonly deleted_count?: number;
   /** `refreshMarketPrices`: how many prices one run took, and what each source did. */

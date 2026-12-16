@@ -1,5 +1,7 @@
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_stats.dart';
+import 'package:our_money/domain/admin/usage_marker.dart' show vietnamDay;
 import 'package:our_money/domain/core/result.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -11,3 +13,17 @@ part 'admin_providers.g.dart';
 @riverpod
 Future<Result<AdminSession, AdminFailure>> adminSession(Ref ref) =>
     ref.watch(adminApiProvider).getSession();
+
+/// How many days the overview chart covers.
+const int adminChartDays = 30;
+
+/// The stats of the last [adminChartDays] days up to yesterday (Vietnam
+/// time), from `adminGetStats` (Story 18.4). The console never reads
+/// Firestore. Invalidate it to load again.
+@riverpod
+Future<Result<AdminStats, AdminFailure>> adminStats(Ref ref) {
+  final now = ref.watch(appClockProvider)();
+  final to = vietnamDay(now.subtract(const Duration(days: 1)));
+  final from = vietnamDay(now.subtract(const Duration(days: adminChartDays)));
+  return ref.watch(adminApiProvider).getStats(from: from, to: to);
+}

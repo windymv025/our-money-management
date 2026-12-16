@@ -12,6 +12,8 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/admin/admin_overview_page.dart'
+    show adminStatsEmptyKey;
 import 'package:our_money/presentation/admin/admin_pages.dart';
 import 'package:our_money/presentation/admin/admin_reauth.dart';
 import 'package:our_money/presentation/admin/admin_shell.dart';
@@ -71,7 +73,8 @@ void main() {
         expect(find.byKey(adminNavKey(section)), findsOneWidget);
       }
       expect(find.byKey(adminOverviewPageKey), findsOneWidget);
-      expect(find.text(vi.adminComingTitle), findsOneWidget);
+      // The overview has no figures from the fake API: an empty-state.
+      expect(find.byKey(adminStatsEmptyKey), findsOneWidget);
     });
 
     testWidgets('expanded: the same sections in a side list', (tester) async {

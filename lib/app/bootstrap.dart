@@ -17,6 +17,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_nutrition_seen_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
+import 'package:our_money/data/device/shared_preferences_usage_marker_store.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
@@ -32,6 +33,7 @@ import 'package:our_money/data/firestore/firestore_plan_entitlements_repository.
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
+import 'package:our_money/data/firestore/firestore_usage_marker_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -450,6 +452,12 @@ void bootstrap(
               SharedPreferencesAnnouncementPreferenceStore(),
             ),
             adminApiProvider.overrideWithValue(FunctionsAdminApi()),
+            usageMarkerStoreProvider.overrideWithValue(
+              SharedPreferencesUsageMarkerStore(),
+            ),
+            usageMarkerRepositoryProvider.overrideWithValue(
+              FirestoreUsageMarkerRepository(),
+            ),
             adsServiceProvider.overrideWithValue(
               createAdsService(useTestUnits: flavor == Flavor.dev),
             ),
