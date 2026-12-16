@@ -96,3 +96,96 @@ const String privacyPolicyPath = '/privacy/';
 /// The privacy policy page of the web app at [origin]
 /// (`<origin>/privacy/`), or `null` without an origin.
 Uri? defaultPrivacyPolicyUrl(Uri? origin) => origin?.resolve(privacyPolicyPath);
+
+/// The `--dart-define=GA4_URL_DEV=…` value: the Google Analytics 4 page of
+/// the `dev` project.
+const String _ga4UrlDevDefine = String.fromEnvironment('GA4_URL_DEV');
+
+/// The `--dart-define=GA4_URL_PROD=…` value: the Google Analytics 4 page of
+/// the `prod` project.
+const String _ga4UrlProdDefine = String.fromEnvironment('GA4_URL_PROD');
+
+/// The Google Analytics home, where the user picks the property when a build
+/// has no link of its own.
+final Uri ga4HomeUrl = Uri.parse('https://analytics.google.com/analytics/web/');
+
+/// The Google Analytics 4 page of [flavor] (Story 18.4, AD-34): [define] (the
+/// `GA4_URL_DEV` or `GA4_URL_PROD` dart-define of the build, per flavor) when
+/// it is a web address, otherwise [ga4HomeUrl]. The app never calls GA4; the
+/// admin overview only opens this link.
+Uri ga4LinkOf(Flavor flavor, {String? define}) {
+  final given = _normalize(
+    define ??
+        switch (flavor) {
+          Flavor.dev => _ga4UrlDevDefine,
+          Flavor.prod => _ga4UrlProdDefine,
+        },
+  );
+  final uri = given == null ? null : Uri.tryParse(given);
+  if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) return uri;
+  return ga4HomeUrl;
+}
+
+/// The `--dart-define=PLAY_CONSOLE_URL_DEV=…` value: the Play Console page
+/// of the `dev` app.
+const String _playConsoleUrlDevDefine = String.fromEnvironment(
+  'PLAY_CONSOLE_URL_DEV',
+);
+
+/// The `--dart-define=PLAY_CONSOLE_URL_PROD=…` value: the Play Console page
+/// of the `prod` app.
+const String _playConsoleUrlProdDefine = String.fromEnvironment(
+  'PLAY_CONSOLE_URL_PROD',
+);
+
+/// The Play Console home, where the admin picks the app when a build has no
+/// link of its own.
+final Uri playConsoleHomeUrl = Uri.parse('https://play.google.com/console');
+
+/// The Play Console page of [flavor] (Story 18.5, AD-34): [define] (the
+/// `PLAY_CONSOLE_URL_DEV` or `PLAY_CONSOLE_URL_PROD` dart-define of the
+/// build, per flavor) when it is a web address, otherwise
+/// [playConsoleHomeUrl]. The admin page of a store source only opens it.
+Uri playConsoleLinkOf(Flavor flavor, {String? define}) => _webLinkOf(
+  define ??
+      switch (flavor) {
+        Flavor.dev => _playConsoleUrlDevDefine,
+        Flavor.prod => _playConsoleUrlProdDefine,
+      },
+  playConsoleHomeUrl,
+);
+
+/// The `--dart-define=REVENUECAT_URL_DEV=…` value: the RevenueCat page of
+/// the `dev` project.
+const String _revenueCatUrlDevDefine = String.fromEnvironment(
+  'REVENUECAT_URL_DEV',
+);
+
+/// The `--dart-define=REVENUECAT_URL_PROD=…` value: the RevenueCat page of
+/// the `prod` project.
+const String _revenueCatUrlProdDefine = String.fromEnvironment(
+  'REVENUECAT_URL_PROD',
+);
+
+/// The RevenueCat dashboard, where the admin picks the project when a build
+/// has no link of its own.
+final Uri revenueCatHomeUrl = Uri.parse('https://app.revenuecat.com');
+
+/// The RevenueCat page of [flavor] (Story 18.5, AD-34): [define] (the
+/// `REVENUECAT_URL_DEV` or `REVENUECAT_URL_PROD` dart-define of the build)
+/// when it is a web address, otherwise [revenueCatHomeUrl].
+Uri revenueCatLinkOf(Flavor flavor, {String? define}) => _webLinkOf(
+  define ??
+      switch (flavor) {
+        Flavor.dev => _revenueCatUrlDevDefine,
+        Flavor.prod => _revenueCatUrlProdDefine,
+      },
+  revenueCatHomeUrl,
+);
+
+Uri _webLinkOf(String define, Uri fallback) {
+  final given = _normalize(define);
+  final uri = given == null ? null : Uri.tryParse(given);
+  if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) return uri;
+  return fallback;
+}

@@ -56,8 +56,12 @@ const JOB = 'delete_household:hh-job';
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/other/d1',
-  'households/h1/server/plan',
+  // Only `server/plan` is open, to the active members (Story 18.1).
+  'households/h1/server/other',
   'config/other',
+  // Server only (Story 18.2): handled RevenueCat events and fraud flags.
+  'revenuecat_events/e1',
+  'fraud_flags/f1',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the
   // user's own document included.
@@ -2824,5 +2828,68 @@ describe('role table (Story 2.2)', () => {
       }),
       /^viewer: expected allowed, got denied$/m,
     );
+  });
+});
+
+// Plan entitlement sources and the household plan summary (Story 18.1, AD-33).
+describe('entitlements and server/plan (Story 18.1, AD-33)', () => {
+  const MINE = 'ent-alice';
+  const THEIRS = 'ent-bob';
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      await db.doc(`entitlements/${MINE}`).set({ owner_uid: ALICE, source: 'grant', tier: 'premium' });
+      await db.doc(`entitlements/${THEIRS}`).set({ owner_uid: BOB, source: 'promo', tier: 'premium' });
+    });
+  });
+
+  it('the owner reads their own entitlement and lists with their own filter', async () => {
+    const db = alice().firestore();
+    await assertSucceeds(db.doc(`entitlements/${MINE}`).get());
+    await assertSucceeds(db.collection('entitlements').where('owner_uid', '==', ALICE).get());
+  });
+
+  it('nobody reads another owner entitlement or lists without the own filter', async () => {
+    const db = alice().firestore();
+    await assertFails(db.doc(`entitlements/${THEIRS}`).get());
+    await assertFails(db.collection('entitlements').get());
+    await assertFails(db.collection('entitlements').where('owner_uid', '==', BOB).get());
+    await assertFails(signedOut().firestore().doc(`entitlements/${MINE}`).get());
+  });
+
+  it('no client writes an entitlement, its owner included', async () => {
+    const db = alice().firestore();
+    await assertFails(db.doc('entitlements/ent-new').set({ owner_uid: ALICE, tier: 'premium' }));
+    await assertFails(db.doc(`entitlements/${MINE}`).update({ applied_hid: 'h1' }));
+    await assertFails(db.doc(`entitlements/${MINE}`).update({ tier: 'ai_ultra_plus' }));
+    await assertFails(db.doc(`entitlements/${MINE}`).delete());
+  });
+
+  it('every active member reads server/plan, nobody else', async () => {
+    await expectRoleAccess(testEnv, {
+      prefix: 'plan-read',
+      allowed: READERS,
+      attempt: ({ db, hid }) => db.doc(`households/${hid}/server/plan`).get(),
+      seed: async (admin, hid) => {
+        await admin.doc(`households/${hid}/server/plan`).set({ tier: 'premium', sources: [] });
+      },
+    });
+  });
+
+  it('nobody writes server/plan', async () => {
+    await expectRoleAccess(testEnv, {
+      prefix: 'plan-write',
+      allowed: NOBODY,
+      attempt: ({ db, hid }) => db.doc(`households/${hid}/server/plan`).set({ tier: 'premium' }),
+    });
+    await expectRoleAccess(testEnv, {
+      prefix: 'plan-delete',
+      allowed: NOBODY,
+      attempt: ({ db, hid }) => db.doc(`households/${hid}/server/plan`).delete(),
+      seed: async (admin, hid) => {
+        await admin.doc(`households/${hid}/server/plan`).set({ tier: 'free', sources: [] });
+      },
+    });
   });
 });

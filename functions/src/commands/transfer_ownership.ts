@@ -26,6 +26,7 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { cannotChangeMember, memberNotFound } from './member_checks.ts';
 import { hasExactKeys, isMemberUid, isPlainObject, UUID_V7 } from './request_checks.ts';
@@ -80,9 +81,21 @@ export const transferOwnership = defineCommand<TransferOwnershipRequest, Record<
     const targetRole: unknown = target.get('role');
     if (targetRole !== 'editor' && targetRole !== 'viewer') throw cannotChangeMember();
 
+    // A viewer who becomes the owner can now carry a plan source (Story 18.1, AD-33).
+    const now = new Date();
+    const planChange = await readMemberPlanChange({
+      db,
+      writes,
+      now,
+      uid: data.memberUid,
+      hid: data.householdId,
+      eligibleAfter: true,
+      activeAfter: true,
+    });
     writes.update(membersRef.doc(uid), { role: 'editor' });
     writes.update(targetRef, { role: 'owner' });
     writes.update(householdRef, { owner_uid: data.memberUid });
+    writePlanChange(db, writes, planChange, now);
     return {};
   },
 });

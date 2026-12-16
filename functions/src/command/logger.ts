@@ -9,7 +9,10 @@ export type CommandEvent =
   | 'command_failed'
   | 'command_rejected'
   | 'audit_log_failed'
-  | 'market_prices_refreshed';
+  | 'market_prices_refreshed'
+  | 'webhook_processed'
+  | 'webhook_ignored'
+  | 'webhook_rejected';
 
 /** Every field a Command log entry may carry. */
 export interface CommandLogEntry {
@@ -30,6 +33,13 @@ export interface CommandLogEntry {
   readonly failed_count?: number;
   /** `expireProposals`: how many proposals one run set to `expired`. */
   readonly expired_count?: number;
+  /** `expireEntitlements`: how many household plan summaries one run rewrote. */
+  readonly recomputed_count?: number;
+  /** `revenueCatWebhook`: the RevenueCat event type and ID (never a price, receipt or transaction). */
+  readonly event_type?: string;
+  readonly event_id?: string;
+  /** `aggregateAdminStats`: how many users the night counted (a number, never who). */
+  readonly users_total?: number;
   /** `cleanupMcpOAuth`: how many OAuth records one run deleted. */
   readonly deleted_count?: number;
   /** `refreshMarketPrices`: how many prices one run took, and what each source did. */

@@ -26,6 +26,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
 import { defineCommand, type CommandAuth } from '../command/define_command.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { defaultCategories, type CategoryLocale } from './default_categories.ts';
 import { hasExactKeys, isOneOf, isPlainObject, runeLength, takeRunes, UUID_V7 } from './request_checks.ts';
 
@@ -142,6 +143,18 @@ export const createHousehold = defineCommand<CreateHouseholdRequest, CreateHouse
     }
 
     setHouseholdId(hid);
+    // The owner's unapplied plan sources apply here when this is their only
+    // household (Story 18.1, AD-33).
+    const planNow = new Date();
+    const planChange = await readMemberPlanChange({
+      db,
+      writes,
+      now: planNow,
+      uid,
+      hid,
+      eligibleAfter: true,
+      activeAfter: true,
+    });
     const now = FieldValue.serverTimestamp();
     const membershipId = uuidv7();
 
@@ -206,6 +219,7 @@ export const createHousehold = defineCommand<CreateHouseholdRequest, CreateHouse
       });
     }
 
+    writePlanChange(db, writes, planChange, planNow);
     return { household_id: hid, membership_id: membershipId };
   },
 });

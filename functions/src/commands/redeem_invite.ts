@@ -44,6 +44,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
 import { defineCommand, refuse } from '../command/define_command.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { displayNameOf, HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { storedMembershipId } from './end_membership.ts';
 import { hasExactKeys, isPlainObject } from './request_checks.ts';
@@ -257,7 +258,18 @@ export const redeemInvite = defineCommand<RedeemInviteRequest, RedeemInviteRespo
     // 5. Only a check.
     if (!data.join) return { status: 'invited', ...answer };
 
-    // 6. Join.
+    // 6. Join. An editor can carry plan sources, so the joiner's unapplied
+    // ones may apply here (Story 18.1, AD-33).
+    const planNow = new Date();
+    const planChange = await readMemberPlanChange({
+      db,
+      writes,
+      now: planNow,
+      uid,
+      hid,
+      eligibleAfter: role === 'editor',
+      activeAfter: true,
+    });
     const now = FieldValue.serverTimestamp();
     const membershipId = uuidv7();
     const oldName: unknown = member.get('display_name');
@@ -280,6 +292,7 @@ export const redeemInvite = defineCommand<RedeemInviteRequest, RedeemInviteRespo
       created_at: now,
     });
     writes.update(invite.ref, { used_at: now, used_by: uid });
+    writePlanChange(db, writes, planChange, planNow);
     return { status: 'joined', ...answer };
   },
 });

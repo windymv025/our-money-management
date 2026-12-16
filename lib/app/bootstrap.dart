@@ -17,6 +17,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_device_id_store.dart';
 import 'package:our_money/data/device/shared_preferences_nutrition_seen_store.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
+import 'package:our_money/data/device/shared_preferences_usage_marker_store.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_ai_connections_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
@@ -28,9 +29,11 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
+import 'package:our_money/data/firestore/firestore_plan_entitlements_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
+import 'package:our_money/data/firestore/firestore_usage_marker_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -63,6 +66,7 @@ import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/impl/admin/functions_admin_api.dart';
 import 'package:our_money/services/impl/ads/create_ads_service.dart';
 import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/biometric/biometric_authenticator.dart';
@@ -321,6 +325,12 @@ void bootstrap(
                 connectivity: connectivityService,
               ),
             ),
+            planEntitlementsRepositoryProvider.overrideWithValue(
+              FirestorePlanEntitlementsRepository(
+                reporter: errorReporter,
+                connectivity: connectivityService,
+              ),
+            ),
             proposalRepositoryProvider.overrideWithValue(
               FirestoreProposalRepository(reporter: errorReporter),
             ),
@@ -440,6 +450,13 @@ void bootstrap(
             ),
             announcementPreferenceStoreProvider.overrideWithValue(
               SharedPreferencesAnnouncementPreferenceStore(),
+            ),
+            adminApiProvider.overrideWithValue(FunctionsAdminApi()),
+            usageMarkerStoreProvider.overrideWithValue(
+              SharedPreferencesUsageMarkerStore(),
+            ),
+            usageMarkerRepositoryProvider.overrideWithValue(
+              FirestoreUsageMarkerRepository(),
             ),
             adsServiceProvider.overrideWithValue(
               createAdsService(useTestUnits: flavor == Flavor.dev),

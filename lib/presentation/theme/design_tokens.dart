@@ -884,3 +884,11 @@ abstract final class BottomActionBarTokens {
   /// `stackAt`: the text scale from which both buttons stack.
   static const double stackAtScale = 2;
 }
+
+/// DESIGN `admin-stat-tile` (S56, Story 18.4): the other values are existing
+/// tokens (`surface-container-low`, `rounded.md`, `space-md`, `label-md`,
+/// `headline-sm`, `body-sm`).
+abstract final class AdminStatTileTokens {
+  /// `minHeight`.
+  static const double minHeight = 88;
+}

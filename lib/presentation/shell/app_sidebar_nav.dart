@@ -52,7 +52,12 @@ class AppSidebarNav extends StatelessWidget {
     this.onRecord,
     this.recordFocusNode,
     this.onShowShortcuts,
+    this.onAdmin,
   });
+
+  /// Called by "Quản trị OurMoney", the last item (`admin-entry-sidebar`);
+  /// `null` hides it (not the web, or no `admin` claim; Story 18.3).
+  final VoidCallback? onAdmin;
 
   /// Called by "Phím tắt" in the account menu; `null` hides the item.
   final VoidCallback? onShowShortcuts;
@@ -197,6 +202,8 @@ class AppSidebarNav extends StatelessWidget {
                                       onTap: () => onSelected(destination),
                                     ),
                                   ),
+                                if (onAdmin case final admin?)
+                                  _SidebarAdminItem(onTap: admin),
                               ],
                             ),
                           ),
@@ -275,6 +282,69 @@ class _SidebarItem extends StatelessWidget {
                           label,
                           style: AppTypography.labelLg.copyWith(
                             color: foreground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The last item of the sidebar, "Quản trị OurMoney" (Story 18.3): it opens
+/// the admin console, which is outside the household shell, so it is never
+/// selected here.
+class _SidebarAdminItem extends StatelessWidget {
+  const new({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final label = AppLocalizations.of(context).adminEntryLabel;
+    const radius = BorderRadius.all(Radius.circular(sidebarItemRadius));
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      child: FocusRing(
+        borderRadius: radius,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            key: const ValueKey('admin-entry-sidebar'),
+            onTap: onTap,
+            borderRadius: radius,
+            hoverColor: colors.surfaceContainerLow,
+            focusColor: Colors.transparent,
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: sidebarItemMinHeight,
+                ),
+                child: Padding(
+                  padding: sidebarItemPadding,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Symbols.admin_panel_settings_rounded,
+                        size: sidebarIconSize,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.spaceSmMd),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart' show AccountType;
+import 'package:our_money/domain/admin/admin_gate.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
@@ -21,6 +22,8 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/admin/admin_pages.dart';
+import 'package:our_money/presentation/admin/admin_shell.dart';
 import 'package:our_money/presentation/ai_connections/mcp_authorize_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
@@ -60,6 +63,7 @@ import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
+import 'package:our_money/presentation/plan/plan_screen.dart';
 import 'package:our_money/presentation/proposals/proposals_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -166,6 +170,32 @@ abstract final class AppRoutes {
 
   /// Path segment of [aiConnections] under S34.
   static const String aiConnectionsSegment = 'ai-connections';
+
+  /// S55, "Gói" (Story 18.1), a child of S34.
+  static final String plan = '${AppDestination.settings.path}/$planSegment';
+
+  /// Path segment of [plan] under S34.
+  static const String planSegment = 'plan';
+
+  /// The admin console (Story 18.3, AD-34): web only, outside the household
+  /// shell, for a user with the `admin` claim. "Tổng quan".
+  static const String admin = '/admin';
+
+  /// The admin console, "Người dùng" (Story 18.5).
+  static const String adminUsers = '$admin/users';
+
+  /// S58, one user of the admin console (Story 18.5): `/admin/users/:uid`.
+  static const String adminUser = '$adminUsers/:uid';
+
+  /// The path of S58 for the user [uid].
+  static String adminUserPath(String uid) =>
+      '$adminUsers/${Uri.encodeComponent(uid)}';
+
+  /// The admin console, "Mã ưu đãi" (Story 18.6).
+  static const String adminPromo = '$admin/promo';
+
+  /// The admin console, "Dấu hiệu gian lận" (Story 18.7).
+  static const String adminFraud = '$admin/fraud';
 
   /// S42, "Đề xuất từ AI" (Story 14.4), under S34.
   static final String proposals =
@@ -758,6 +788,33 @@ abstract final class AppRoutes {
 /// Builds new routes on every call (each shell route owns global keys), so
 /// tests can build their own [GoRouter] with extra routes.
 List<RouteBase> appRoutes() => [
+  ShellRoute(
+    builder: (_, state, child) =>
+        AdminShell(location: state.uri.path, child: child),
+    routes: [
+      GoRoute(
+        path: AppRoutes.admin,
+        builder: (_, _) => const AdminOverviewPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminUsers,
+        builder: (_, _) => const AdminUsersPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminUser,
+        builder: (_, state) =>
+            AdminUserPage(uid: state.pathParameters['uid'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.adminPromo,
+        builder: (_, _) => const AdminPromoPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminFraud,
+        builder: (_, _) => const AdminFraudPage(),
+      ),
+    ],
+  ),
   GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
   GoRoute(
     path: AppRoutes.signIn,
@@ -1069,6 +1126,11 @@ List<RouteBase> appRoutes() => [
                     ),
                   if (child == AppDestination.settings)
                     GoRoute(
+                      path: AppRoutes.planSegment,
+                      builder: (_, _) => const PlanScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
                       path: AppRoutes.proposalsSegment,
                       builder: (_, _) => const ProposalsScreen(),
                     ),
@@ -1299,6 +1361,11 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   ([canRecord] `false`) goes Home; while the role is not known
 ///   ([canRecord] `null`) the splash screen waits, keeping [location] in
 ///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
+/// - Signed in with a household, at `/admin` or below ([isAdminPath], Story
+///   18.3): [adminGate] decides. Without [adminEnabled] (not the web) or
+///   without the claim ([isAdmin] `false`) it goes Home; while the claim is
+///   not known ([isAdmin] `null`) the splash screen waits. The defaults
+///   (`false`) keep the console closed.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -1311,6 +1378,8 @@ String? authRedirect({
   String? pendingMcpRequest,
   bool signingOut = false,
   bool? canRecord = true,
+  bool? isAdmin = false,
+  bool adminEnabled = false,
 }) {
   if (signingOut) return null;
   final path = location.path;
@@ -1359,6 +1428,12 @@ String? authRedirect({
         isNewTransactionPath(Uri.parse(from).path)) {
       return null;
     }
+    if (from != null &&
+        isAdmin == null &&
+        adminEnabled &&
+        isAdminPath(Uri.parse(from).path)) {
+      return null;
+    }
     return from ?? AppRoutes.home;
   }
   if (onSignIn || onConsent) return AppRoutes.home;
@@ -1366,8 +1441,19 @@ String? authRedirect({
     if (canRecord == null) return _toSplash(location);
     if (!canRecord) return AppRoutes.home;
   }
+  if (isAdminPath(path)) {
+    return switch (adminGate(enabled: adminEnabled, isAdmin: isAdmin)) {
+      AdminGate.allow => null,
+      AdminGate.wait => _toSplash(location),
+      AdminGate.deny => AppRoutes.home,
+    };
+  }
   return null;
 }
+
+/// Whether [path] is the admin console: `/admin` or below.
+bool isAdminPath(String path) =>
+    path == AppRoutes.admin || path.startsWith('${AppRoutes.admin}/');
 
 /// Whether [path] is S11 for a new transaction: `/transaction/new/<kind>`.
 bool isNewTransactionPath(String path) => path.startsWith('/transaction/new/');
@@ -1492,6 +1578,15 @@ GoRouter router(Ref ref) {
   final signingOut = ValueNotifier<bool>(false);
   // Whether the user may record, `null` while the role is not known.
   final canRecord = ValueNotifier<bool?>(null);
+  // Bumped when the admin claim changes, so the redirect runs again.
+  final adminClaimChanged = ValueNotifier<int>(0);
+  // The admin claim, `null` while it is read. Read at redirect time, so a
+  // sign-in that just changed the user never leaves a stale answer.
+  bool? isAdminNow() {
+    final claim = ref.read(adminClaimProvider);
+    return claim.isLoading ? null : (claim.value ?? false);
+  }
+
   // The location of the last redirect.
   Uri? lastLocation;
   ref
@@ -1517,6 +1612,7 @@ GoRouter router(Ref ref) {
       ),
       fireImmediately: true,
     )
+    ..listen(adminClaimProvider, (_, _) => adminClaimChanged.value++)
     ..listen(
       signOutControllerProvider,
       (_, next) => signingOut.value = next == SignOutPhase.signingOut,
@@ -1532,6 +1628,7 @@ GoRouter router(Ref ref) {
       household,
       signingOut,
       canRecord,
+      adminClaimChanged,
     ]),
     redirect: (_, state) {
       final location = state.uri;
@@ -1570,6 +1667,8 @@ GoRouter router(Ref ref) {
         pendingMcpRequest: mcpRequest ?? pendingMcp,
         signingOut: signingOut.value,
         canRecord: canRecord.value,
+        isAdmin: isAdminNow(),
+        adminEnabled: ref.read(adminEnabledProvider),
       );
       if (arrived &&
           target == AppRoutes.home &&
@@ -1591,6 +1690,7 @@ GoRouter router(Ref ref) {
     household.dispose();
     signingOut.dispose();
     canRecord.dispose();
+    adminClaimChanged.dispose();
   });
   return router;
 }

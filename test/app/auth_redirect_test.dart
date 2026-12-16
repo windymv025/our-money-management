@@ -24,6 +24,8 @@ String? _redirect(
   String? pendingMcp,
   bool? signingOut,
   bool? canRecord = true,
+  bool? isAdmin = false,
+  bool adminEnabled = false,
 }) => signingOut == null
     ? authRedirect(
         auth: auth,
@@ -33,6 +35,8 @@ String? _redirect(
         pendingInviteCode: pending,
         pendingMcpRequest: pendingMcp,
         canRecord: canRecord,
+        isAdmin: isAdmin,
+        adminEnabled: adminEnabled,
       )
     : authRedirect(
         auth: auth,
@@ -43,6 +47,8 @@ String? _redirect(
         pendingMcpRequest: pendingMcp,
         signingOut: signingOut,
         canRecord: canRecord,
+        isAdmin: isAdmin,
+        adminEnabled: adminEnabled,
       );
 
 const String _code = 'ABCDEFGH23456789JKMNPQRSTVWX';
@@ -877,6 +883,84 @@ void main() {
       expect(
         AppRoutes.mcpAuthorizeWith('a b&c'),
         '/connect-ai?request=a+b%26c',
+      );
+    });
+  });
+
+  group('the admin console (Story 18.3)', () {
+    const signedIn = AsyncData<AuthUser?>(_user);
+    const paths = [
+      AppRoutes.admin,
+      AppRoutes.adminUsers,
+      AppRoutes.adminPromo,
+      AppRoutes.adminFraud,
+    ];
+
+    test('opens on the web with the claim', () {
+      for (final path in paths) {
+        expect(
+          _redirect(signedIn, path, isAdmin: true, adminEnabled: true),
+          isNull,
+          reason: path,
+        );
+      }
+    });
+
+    test('without the claim it goes Home', () {
+      for (final path in paths) {
+        expect(
+          _redirect(signedIn, path, adminEnabled: true),
+          AppRoutes.home,
+          reason: path,
+        );
+      }
+    });
+
+    test('on Android it goes Home, claim or not', () {
+      expect(
+        _redirect(signedIn, AppRoutes.admin, isAdmin: true),
+        AppRoutes.home,
+      );
+    });
+
+    test('while the claim is not known the splash screen waits', () {
+      final target = _redirect(
+        signedIn,
+        AppRoutes.admin,
+        isAdmin: null,
+        adminEnabled: true,
+      );
+      expect(Uri.parse(target!).path, AppRoutes.splash);
+      expect(
+        Uri.parse(target).queryParameters[AppRoutes.fromParameter],
+        AppRoutes.admin,
+      );
+      // The splash screen stays until the claim is known, then opens admin.
+      expect(
+        _redirect(signedIn, target, isAdmin: null, adminEnabled: true),
+        isNull,
+      );
+      expect(
+        _redirect(signedIn, target, isAdmin: true, adminEnabled: true),
+        AppRoutes.admin,
+      );
+    });
+
+    test('a path that only starts like /admin is not the console', () {
+      expect(isAdminPath('/administrator'), isFalse);
+      expect(isAdminPath('/admin/users'), isTrue);
+      expect(_redirect(signedIn, '/administrator', adminEnabled: true), isNull);
+    });
+
+    test('signed out it goes to sign-in first', () {
+      expect(
+        _redirect(
+          const AsyncData<AuthUser?>(null),
+          AppRoutes.admin,
+          isAdmin: true,
+          adminEnabled: true,
+        ),
+        AppRoutes.signIn,
       );
     });
   });

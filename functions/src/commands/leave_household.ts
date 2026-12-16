@@ -26,6 +26,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { runRunningPurgeJobs } from '../nutrition/purge_profile.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { endMembership, storedMembershipId } from './end_membership.ts';
 import { ownerCannotLeave } from './member_checks.ts';
 import { hasExactKeys, isPlainObject, UUID_V7 } from './request_checks.ts';
@@ -68,6 +69,17 @@ export const leaveHousehold = defineCommand<LeaveHouseholdRequest, Record<string
     });
     if (caller.role === 'owner') throw ownerCannotLeave();
 
+    // The caller's plan sources stop applying here (Story 18.1, AD-33).
+    const now = new Date();
+    const planChange = await readMemberPlanChange({
+      db,
+      writes,
+      now,
+      uid,
+      hid: data.householdId,
+      eligibleAfter: false,
+      activeAfter: false,
+    });
     await endMembership({
       db,
       writes,
@@ -76,6 +88,7 @@ export const leaveHousehold = defineCommand<LeaveHouseholdRequest, Record<string
       membershipId: storedMembershipId(caller.membershipId),
       status: 'left',
     });
+    writePlanChange(db, writes, planChange, now);
     return {};
   },
   afterCommit: ({ db, data }) => runRunningPurgeJobs(db, data.householdId),

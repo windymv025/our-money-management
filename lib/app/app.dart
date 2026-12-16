@@ -5,6 +5,7 @@ import 'package:our_money/app/quick_record_entry.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/admin/usage_marker_gate.dart';
 import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/presentation/ads/interstitial_providers.dart';
 import 'package:our_money/presentation/ads/native_ad_providers.dart';
@@ -166,11 +167,13 @@ class OurMoneyApp extends ConsumerWidget {
       builder: (context, child) => applyTextScale(
         context,
         AppLockGate(
-          child: RoleChangeSnackbar(
-            child: ConnectivityAnnouncer(
-              child: UpdateRequiredGate(
-                child: HouseholdExitGate(
-                  child: child ?? const SizedBox.shrink(),
+          child: UsageMarkerGate(
+            child: RoleChangeSnackbar(
+              child: ConnectivityAnnouncer(
+                child: UpdateRequiredGate(
+                  child: HouseholdExitGate(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

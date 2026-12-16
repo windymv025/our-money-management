@@ -2,6 +2,9 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/announcements/announcement.dart';
+import 'package:our_money/domain/plan/effective_plan.dart';
+import 'package:our_money/domain/plan/plan_ports.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/presentation/theme/color_theme_provider.dart';
@@ -31,6 +34,7 @@ ProviderContainer _container(String? stored, {bool unlocked = false}) {
 }
 
 void main() {
+  planWiringTests();
   test('FreeThemeEntitlement never unlocks the paid themes', () async {
     expect(await const FreeThemeEntitlement().watchPaidThemes().toList(), [
       false,
@@ -81,5 +85,64 @@ void main() {
     await pumpEventQueue();
 
     expect(container.read(appColorThemeProvider), paid.scheme);
+  });
+}
+
+class _PlanReader implements PlanReader {
+  const new(this.plan);
+
+  final EffectivePlan plan;
+
+  @override
+  Stream<EffectivePlan> watchPlan(String householdId) => Stream.value(plan);
+
+  @override
+  Stream<HouseholdPlanTier> watch(String householdId) =>
+      Stream.value(householdPlanTierOf(plan));
+}
+
+void planWiringTests() {
+  test(
+    'with plan_source_enabled on, a paid plan unlocks the paid themes',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          planSourceEnabledProvider.overrideWithValue(true),
+          planReaderProvider.overrideWithValue(
+            const _PlanReader(
+              EffectivePlan(
+                tier: PlanTier.premium,
+                source: PlanSourceKind.grant,
+              ),
+            ),
+          ),
+          currentHouseholdIdProvider.overrideWithValue(const AsyncData('h1')),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final entitlement = container.read(themeEntitlementProvider);
+
+      expect(entitlement, isNot(isA<FreeThemeEntitlement>()));
+      expect(await entitlement.watchPaidThemes().first, isTrue);
+    },
+  );
+
+  test('with plan_source_enabled on, a Free plan keeps them locked', () async {
+    final container = ProviderContainer(
+      overrides: [
+        planSourceEnabledProvider.overrideWithValue(true),
+        planReaderProvider.overrideWithValue(
+          const _PlanReader(EffectivePlan.free),
+        ),
+        currentHouseholdIdProvider.overrideWithValue(const AsyncData('h1')),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      await container.read(themeEntitlementProvider).watchPaidThemes().first,
+      isFalse,
+    );
   });
 }
