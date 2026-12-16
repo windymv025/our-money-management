@@ -24,6 +24,12 @@ const List<String> flutterPackages = ['flutter', 'material_ui'];
 /// Folder that must stay pure Dart.
 const String domainFolder = 'lib/domain/';
 
+/// Packages that only one folder of `lib/` may import: the ad SDK stays in the
+/// ads adapter (Story 17.1, AD-32).
+const Map<String, String> restrictedPackages = {
+  'google_mobile_ads': 'lib/services/impl/ads/',
+};
+
 /// Folders under `lib/` that may import the SDKs.
 const List<String> allowedFolders = ['lib/data/', 'lib/services/impl/'];
 
@@ -75,6 +81,8 @@ String? _forbiddenTarget(String relative, String uri) {
   if (uri.startsWith('dart:ui')) return inDomain ? 'dart:ui' : null;
   final package = uri.substring('package:'.length, uri.length - 1);
   if (inDomain && flutterPackages.contains(package)) return package;
+  final only = restrictedPackages[package];
+  if (only != null) return relative.startsWith(only) ? null : package;
   if (forbiddenPackage.hasMatch(package) &&
       !allowedFolders.any(relative.startsWith)) {
     return package;
@@ -140,7 +148,9 @@ int runCheck(Directory projectRoot, StringSink out) {
     'check_imports: only ${allowedFolders.join(' and ')} may import '
     'Firebase, Sentry, AdMob or RevenueCat SDKs, and $domainFolder may not '
     'import '
-    'Flutter, material_ui or dart:ui (AD-1), and icons come from '
+    'Flutter, material_ui or dart:ui (AD-1), and only '
+    '${restrictedPackages.values.join(', ')} may import google_mobile_ads '
+    '(AD-32), and icons come from '
     'material_symbols_icons, never Flutter Icons.* (UX-DR28), and a secondary '
     'action is a TonalButton, never an OutlinedButton (UX-DR487).',
   );

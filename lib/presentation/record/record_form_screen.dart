@@ -10,6 +10,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
+import 'package:our_money/domain/ads/interstitial_rules.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/attachments/attachment_edit.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -45,6 +46,7 @@ import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/ads/interstitial_providers.dart';
 import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/amount/amount_form_layout.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
@@ -170,7 +172,13 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.copyKeepDate = false,
     this.eventId,
     this.eventPrefill,
+    this.outsideEntry = false,
   });
+
+  /// Whether a surface outside the app opened the form (widget, notification,
+  /// tile, shortcut, reminder; AD-28): a save from it never gets an
+  /// interstitial (Story 17.4).
+  final bool outsideEntry;
 
   /// The event (Đám tiệc, Story 15.3) a new income or expense starts linked
   /// to, while it is not deleted; or `null`. Ignored when editing, copying or
@@ -390,6 +398,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   @override
   void initState() {
     super.initState();
+    // A video that waits behind an earlier save's snackbar is dropped.
+    ref.read(interstitialAfterSaveProvider).cancel();
     _noteFocus.addListener(_textFieldFocusChanged);
     _feeFocus.addListener(_textFieldFocusChanged);
     _installments.addListener(_rebuild);
@@ -2198,6 +2208,20 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final messenger = ScaffoldMessenger.of(context);
     _clearDraft();
     _leave();
+    // The video, if any, comes after the snackbar, never before the save is
+    // written (Story 17.4).
+    ref
+        .read(interstitialAfterSaveProvider)
+        .afterSave(
+          SaveEvent(
+            isNew: !_editing,
+            source: widget.outsideEntry
+                ? SaveSource.outsideEntry
+                : SaveSource.inAppForm,
+            online: online,
+          ),
+          isCopy: widget.copyOfId != null,
+        );
     // A SnackBar is a live region: screen readers read [label] by itself.
     messenger
       ..hideCurrentSnackBar()

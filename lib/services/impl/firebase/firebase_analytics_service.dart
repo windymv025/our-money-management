@@ -1,4 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:our_money/domain/ads/ad_analytics.dart';
+import 'package:our_money/domain/ads/ad_placement.dart';
 import 'package:our_money/services/analytics_service.dart';
 
 /// [AnalyticsService] on Firebase Analytics, for Android only.
@@ -56,6 +58,23 @@ class FirebaseAnalyticsService implements AnalyticsService {
       // Statistics never get in the way of the app.
     }
   }
+
+  @override
+  Future<void> logAdEvent(
+    AdEvent event, {
+    required AdPlacement placement,
+    String? reason,
+  }) async {
+    try {
+      final analytics = _analyticsOverride ?? FirebaseAnalytics.instance;
+      await analytics.logEvent(
+        name: event.eventName,
+        parameters: adEventParameters(placement: placement, reason: reason),
+      );
+    } on Object {
+      // Statistics never get in the way of the app.
+    }
+  }
 }
 
 /// [AnalyticsService] for web, which has no Analytics (no `measurementId`):
@@ -75,4 +94,11 @@ class NoopAnalyticsService implements AnalyticsService {
 
   @override
   Future<void> logShoppingShared({required int rowCount}) async {}
+
+  @override
+  Future<void> logAdEvent(
+    AdEvent event, {
+    required AdPlacement placement,
+    String? reason,
+  }) async {}
 }

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/ads/ad_placement.dart';
+import 'package:our_money/domain/ads/native_ad_rules.dart';
 import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -15,6 +17,9 @@ import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/ads/ad_native_card.dart';
+import 'package:our_money/presentation/ads/ads_providers.dart';
+import 'package:our_money/presentation/ads/native_ad_providers.dart';
 import 'package:our_money/presentation/book/book_account_card.dart';
 import 'package:our_money/presentation/book/book_calendar.dart';
 import 'package:our_money/presentation/book/book_filter_bar.dart';
@@ -261,6 +266,34 @@ class BookBody extends ConsumerWidget {
     );
   }
 
+  /// The native ad cards of the day list (Story 17.2), or `null` when the
+  /// switches or the gate are off. [active] is false while the list is
+  /// searched, filtered or in selection mode: then the cards stay out.
+  _BookAds? _bookAds(WidgetRef ref, {required bool active}) {
+    final config = ref.watch(
+      adsConfigProvider.select(
+        (c) => (
+          on: c.enabled && c.bookNativeEnabled,
+          every: c.bookNativeEveryDays,
+          max: c.bookNativeMaxPerPeriod,
+        ),
+      ),
+    );
+    if (!config.on || !ref.watch(nativeAdsVisibleProvider)) return null;
+    // Only so the list holds the newest set when it is shown again.
+    ref.watch(nativeAdPoolProvider.select((pool) => pool.length));
+    return _BookAds(
+      active: active,
+      everyDays: config.every,
+      maxPerPeriod: config.max,
+      // Read, not watched: an ad that loads later is for the next list.
+      loaded: {
+        for (final slot in ref.read(nativeAdPoolProvider).keys)
+          if (slot.placement == AdPlacement.bookNative) slot.index,
+      },
+    );
+  }
+
   Widget _content(
     BuildContext context,
     WidgetRef ref,
@@ -453,6 +486,7 @@ class BookBody extends ConsumerWidget {
                 current.can(HouseholdPermission.recordTransactions) &&
                 !selecting,
             selectable: current.can(HouseholdPermission.recordTransactions),
+            ads: _bookAds(ref, active: results == null && !selecting),
             footer: dayItems.isEmpty ? null : const ScopeNote(),
             empty: dayItems.isEmpty
                 ? (rowFocus == null
@@ -600,11 +634,13 @@ class _BookDayList extends StatefulWidget {
     required this.language,
     required this.canRecord,
     required this.selectable,
+    this.ads,
     this.footer,
     this.empty,
   });
 
   final BookView view;
+  final _BookAds? ads;
   final List<_DayItem> days;
   final Widget? empty;
   final Widget? footer;
@@ -623,8 +659,49 @@ class _BookDayList extends StatefulWidget {
   State<_BookDayList> createState() => _BookDayListState();
 }
 
+/// What the day list needs to put native ad cards between its day blocks.
+@immutable
+class _BookAds {
+  const new({
+    required this.active,
+    required this.everyDays,
+    required this.maxPerPeriod,
+    required this.loaded,
+  });
+
+  /// Whether cards show now (not while searching, filtering or selecting).
+  final bool active;
+  final int everyDays;
+  final int maxPerPeriod;
+
+  /// The slots whose ad was loaded when the list was built.
+  final Set<int> loaded;
+}
+
+/// A native ad card between two day blocks: the [slot]th of the list.
+@immutable
+class _AdItem {
+  const new(this.slot);
+
+  final int slot;
+}
+
 class _BookDayListState extends State<_BookDayList> {
   late final ScrollController _controller;
+
+  /// The slots with an ad loaded when this list was built or last shown: an
+  /// ad that loads later is not inserted into the list being read.
+  late Set<int> _loadedAds = {...?widget.ads?.loaded};
+  bool _wasActive = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Shown again after another tab: the list counts as built again.
+    final active = TickerMode.valuesOf(context).enabled;
+    if (active && !_wasActive) _loadedAds = {...?widget.ads?.loaded};
+    _wasActive = active;
+  }
 
   @override
   void initState() {
@@ -673,9 +750,9 @@ class _BookDayListState extends State<_BookDayList> {
     final padding = widget.padding;
     // One block per day: a day's rows are built with its block, the days
     // lazily as they scroll into view.
-    final items = <_DayItem>[...days];
     final focus = view.focusDay;
     final anchorDay = focus == null ? -1 : _anchorDayIndex(days, focus);
+    final items = _withAds(days);
     final empty = widget.empty;
     if (anchorDay < 0) {
       return CustomScrollView(
@@ -699,7 +776,8 @@ class _BookDayListState extends State<_BookDayList> {
         ],
       );
     }
-    final split = anchorDay;
+    // The ad cards shift the day's place in the list.
+    final split = items.indexWhere((item) => identical(item, days[anchorDay]));
     return CustomScrollView(
       key: const ValueKey('book-list'),
       controller: _controller,
@@ -737,19 +815,51 @@ class _BookDayListState extends State<_BookDayList> {
     );
   }
 
-  /// The blocks of [items] (a [DayGroup] each), built lazily.
-  Widget _items(List<_DayItem> items) {
+  /// [days] with the ad cards between them: after the 8th, 16th and 24th day
+  /// block with transactions (by the settings), each only when its ad was
+  /// loaded, and never while the list is searched, filtered or selected.
+  List<Object> _withAds(List<_DayItem> days) {
+    final ads = widget.ads;
+    if (ads == null || !ads.active || _loadedAds.isEmpty) return [...days];
+    final withTransactions = days.where((day) => day.book != null).length;
+    final after = bookAdSlots(
+      withTransactions,
+      everyDays: ads.everyDays,
+      maxPerPeriod: ads.maxPerPeriod,
+    );
+    final items = <Object>[];
+    var blocks = 0;
+    for (final day in days) {
+      items.add(day);
+      if (day.book == null) continue;
+      blocks++;
+      final slot = after.indexOf(blocks);
+      if (slot >= 0 && _loadedAds.contains(slot)) items.add(_AdItem(slot));
+    }
+    return items;
+  }
+
+  /// The blocks of [items] (a [DayGroup] each, or an ad card), built lazily.
+  Widget _items(List<Object> items) {
     final view = widget.view;
     // Where each keyed block is now, so a row keeps its element (and the
     // focus it gets back from S12) when days come or go above it.
     final indexByKey = <Key, int>{
-      for (final (index, day) in items.indexed) _keyOf(day): index,
+      for (final (index, item) in items.indexed) _keyOf(item): index,
     };
     return SliverList.builder(
       itemCount: items.length,
       findChildIndexCallback: (key) => indexByKey[key],
       itemBuilder: (context, index) {
         final day = items[index];
+        if (day is _AdItem) {
+          // Between two blocks, `space-sm` under the one above.
+          return NativeAdSlotView(
+            key: _keyOf(day),
+            slot: bookNativeSlot(day.slot),
+          );
+        }
+        day as _DayItem;
         return Padding(
           key: _keyOf(day),
           padding: const EdgeInsets.only(top: DayGroup.dayGroupGap),
@@ -807,7 +917,11 @@ class _BookDayListState extends State<_BookDayList> {
         ],
       );
 
-  static Key _keyOf(_DayItem day) => ValueKey('book-group-${day.day.iso}');
+  static Key _keyOf(Object item) => switch (item) {
+    _DayItem(:final day) => ValueKey('book-group-${day.iso}'),
+    _AdItem(:final slot) => ValueKey('book-ad-$slot'),
+    _ => throw ArgumentError.value(item, 'item'),
+  };
 }
 
 /// One day block of the day list: the day, its transactions (`null` for a day

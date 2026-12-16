@@ -164,6 +164,7 @@ final class CurrentHousehold {
     this.mainCurrency = defaultMainCurrency,
     this.subcategoriesEnabled = true,
     this.carryOverEnabled = false,
+    this.createdAt,
   });
 
   /// The household (`hid`).
@@ -206,6 +207,10 @@ final class CurrentHousehold {
   /// off by default. A report setting only: no transaction is written.
   final bool carryOverEnabled;
 
+  /// When the household was created (`created_at`), or `null` while the
+  /// server has not set it yet.
+  final DateTime? createdAt;
+
   @override
   bool operator ==(Object other) =>
       other is CurrentHousehold &&
@@ -217,7 +222,8 @@ final class CurrentHousehold {
       other.weekStartDay == weekStartDay &&
       other.mainCurrency == mainCurrency &&
       other.subcategoriesEnabled == subcategoriesEnabled &&
-      other.carryOverEnabled == carryOverEnabled;
+      other.carryOverEnabled == carryOverEnabled &&
+      other.createdAt == createdAt;
 
   @override
   int get hashCode => Object.hash(
@@ -230,6 +236,7 @@ final class CurrentHousehold {
     mainCurrency,
     subcategoriesEnabled,
     carryOverEnabled,
+    createdAt,
   );
 
   // The name is user data: kept out of logs.
@@ -244,6 +251,9 @@ final class CurrentHousehold {
 /// ([member]), `settings/period` ([period]), `settings/currency`
 /// ([currency]) and `settings/display` ([display]); a missing document is
 /// `null`.
+///
+/// `created_at` of [household] counts when the data layer already made it a
+/// `DateTime`; anything else gives `null`.
 ///
 /// The role and `write_locked` come only from [member], never from the
 /// household's `owner_uid` (AD-6); `write_locked` is on only when it is
@@ -293,5 +303,9 @@ CurrentHousehold? currentHouseholdFrom({
         : defaultMainCurrency,
     subcategoriesEnabled: subcategories is! bool || subcategories,
     carryOverEnabled: carryOver == true,
+    createdAt: switch (household['created_at']) {
+      final DateTime time => time,
+      _ => null,
+    },
   );
 }

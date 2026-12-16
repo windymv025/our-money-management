@@ -1,3 +1,6 @@
+import 'package:our_money/domain/ads/ad_analytics.dart';
+import 'package:our_money/domain/ads/ad_placement.dart';
+
 /// Usage statistics (AD-17).
 ///
 /// Collection is turned off at every start (the Android SDK keeps the last
@@ -24,6 +27,15 @@ abstract interface class AnalyticsService {
   /// Logs that the shopping list was shared (Story 22.2): the one parameter
   /// `row_count`, never a food name. Never throws.
   Future<void> logShoppingShared({required int rowCount});
+
+  /// Logs the ad [event] (Epic 17): only the parameters `placement` and,
+  /// when given, `reason`; never anything of the ledger. Does nothing while
+  /// collection is off, and on web. Never throws.
+  Future<void> logAdEvent(
+    AdEvent event, {
+    required AdPlacement placement,
+    String? reason,
+  });
 }
 
 /// The Analytics event of sharing the shopping list.

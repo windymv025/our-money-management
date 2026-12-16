@@ -58,6 +58,7 @@ class AppBottomNav extends StatelessWidget {
     required this.onTabSelected,
     required this.onRecord,
     this.recordFocusNode,
+    this.stripColor,
   });
 
   /// Index of the selected tab in [AppDestination.bottomTabs].
@@ -74,6 +75,12 @@ class AppBottomNav extends StatelessWidget {
   /// The focus of the record button, given back to it when the record form
   /// closes; `null` for its own.
   final FocusNode? recordFocusNode;
+
+  /// Fills the transparent strip above the bar (where the record button
+  /// sticks out) when something sits right above the bar, such as the ad
+  /// banner, so the page behind does not show in the gap; `null` leaves it
+  /// transparent.
+  final Color? stripColor;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +135,14 @@ class AppBottomNav extends StatelessWidget {
         type: MaterialType.transparency,
         child: Stack(
           children: [
+            if (stripColor != null && overhang > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: overhang,
+                child: ColoredBox(color: stripColor!),
+              ),
             Positioned.fill(top: overhang, child: background),
             Padding(
               padding: EdgeInsets.only(top: overhang),

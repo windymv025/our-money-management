@@ -1,3 +1,5 @@
+import 'package:our_money/domain/ads/ad_analytics.dart';
+import 'package:our_money/domain/ads/ad_placement.dart';
 import 'package:our_money/services/analytics_service.dart';
 
 /// An [AnalyticsService] that keeps the collection switch in
@@ -35,5 +37,20 @@ class FakeAnalyticsService implements AnalyticsService {
   @override
   Future<void> logShoppingShared({required int rowCount}) async {
     shoppingShares.add(rowCount);
+  }
+
+  /// Every ad event logged, in order, with its parameters.
+  final List<({AdEvent event, Map<String, Object> parameters})> adEvents = [];
+
+  @override
+  Future<void> logAdEvent(
+    AdEvent event, {
+    required AdPlacement placement,
+    String? reason,
+  }) async {
+    adEvents.add((
+      event: event,
+      parameters: adEventParameters(placement: placement, reason: reason),
+    ));
   }
 }

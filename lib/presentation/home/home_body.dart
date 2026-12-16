@@ -11,6 +11,8 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
+import 'package:our_money/presentation/ads/ad_native_card.dart';
+import 'package:our_money/presentation/ads/native_ad_providers.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group.dart';
@@ -206,6 +208,9 @@ class HomeBody extends ConsumerWidget {
       ],
       const SizedBox(height: _sectionGap),
       _RecentTransactions(loading: ledgerLoading),
+      // Free plan: the native ad card, last of the left column, above
+      // "Số dư" (Story 17.2); nothing at all when there is none.
+      const NativeAdSlotView(slot: homeNativeSlot, topGap: _sectionGap),
     ];
     Widget balances({required bool wide}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
