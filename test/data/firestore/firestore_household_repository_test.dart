@@ -191,7 +191,7 @@ void main() {
         'created_at': Timestamp.fromDate(at),
       });
       expect((data!['created_at']! as DateTime).isAtSameMomentAs(at), isTrue);
-      expect(data?['name'], 'Home');
+      expect(data['name'], 'Home');
     });
 
     test('a missing or pending created_at stays as it is', () {
