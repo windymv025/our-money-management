@@ -190,7 +190,7 @@ void main() {
         'name': 'Home',
         'created_at': Timestamp.fromDate(at),
       });
-      expect((data?['created_at'] as DateTime).isAtSameMomentAs(at), isTrue);
+      expect((data!['created_at']! as DateTime).isAtSameMomentAs(at), isTrue);
       expect(data?['name'], 'Home');
     });
 
