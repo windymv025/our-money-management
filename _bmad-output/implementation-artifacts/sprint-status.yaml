@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-16-2026 08:11
+last_updated: 12-16-2026 08:39
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -213,7 +213,7 @@ development_status:
   17-1-nền-quảng-cáo-adsservice-admob-và-cổng-hiện-quảng-cáo: done
   17-2-thẻ-quảng-cáo-native-ở-trang-chủ-và-sổ: done
   17-3-banner-mỏng-ở-báo-cáo-tài-khoản-và-danh-sách-kỳ: done
-  17-4-video-toàn-màn-sau-khi-lưu-giao-dịch-mới: backlog
+  17-4-video-toàn-màn-sau-khi-lưu-giao-dịch-mới: done
   17-5-video-có-thưởng-nhận-thêm-lượt-ai-xác-minh-ở-máy-chủ: backlog
   epic-17-retrospective: optional
 
