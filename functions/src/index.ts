@@ -5,6 +5,7 @@
 // Deployed to `dev` and `prod` by hand (`--only functions`, an "Ask Vuong"
 // action); tests run on the Firebase Emulator only
 // (docs/firebase-environments.md).
+export { adminGetSession } from './commands/admin_get_session.ts';
 export { applyEntitlement } from './commands/apply_entitlement.ts';
 export { changeRole } from './commands/change_role.ts';
 export { createHousehold } from './commands/create_household.ts';

@@ -229,6 +229,10 @@ class _SidebarFrameState extends ConsumerState<SidebarFrame> {
     final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     final l10n = AppLocalizations.of(context);
+    // The console is web only and needs the claim (Story 18.3).
+    final showAdmin =
+        ref.watch(adminEnabledProvider) &&
+        (ref.watch(adminClaimProvider).value ?? false);
     void recordNew() => unawaited(
       openRecordForm(
         context,
@@ -266,6 +270,7 @@ class _SidebarFrameState extends ConsumerState<SidebarFrame> {
                   recordFocusNode: _sidebarRecordFocus,
                   onShowShortcuts: () =>
                       unawaited(showKeyboardShortcutsDialog(context)),
+                  onAdmin: showAdmin ? () => context.go(AppRoutes.admin) : null,
                 ),
                 // The sidebar already keeps clear of the left system inset.
                 Expanded(

@@ -64,6 +64,7 @@ import 'package:our_money/services/biometric_authenticator.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/impl/admin/functions_admin_api.dart';
 import 'package:our_money/services/impl/ads/create_ads_service.dart';
 import 'package:our_money/services/impl/attachment_storage/firebase_attachment_storage.dart';
 import 'package:our_money/services/impl/biometric/biometric_authenticator.dart';
@@ -448,6 +449,7 @@ void bootstrap(
             announcementPreferenceStoreProvider.overrideWithValue(
               SharedPreferencesAnnouncementPreferenceStore(),
             ),
+            adminApiProvider.overrideWithValue(FunctionsAdminApi()),
             adsServiceProvider.overrideWithValue(
               createAdsService(useTestUnits: flavor == Flavor.dev),
             ),

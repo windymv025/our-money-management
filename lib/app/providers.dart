@@ -83,6 +83,7 @@ import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/services/admin_api.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/attachment_storage.dart';
@@ -1990,4 +1991,26 @@ AttachmentUploader? attachmentUploader(Ref ref) {
 Stream<Set<String>> attachmentFailures(Ref ref) {
   final uploader = ref.watch(attachmentUploaderProvider);
   return uploader == null ? Stream.value(const {}) : uploader.watchFailed();
+}
+
+/// The app's single [AdminApi] (Story 18.3): nobody is an admin unless
+/// `bootstrap` overrides it with the callable adapter. Tests override it
+/// with a fake.
+@Riverpod(keepAlive: true)
+AdminApi adminApi(Ref ref) => const NoAdminApi();
+
+/// Whether this build has the admin console: only the web (Story 18.3,
+/// AD-34); Android has no `/admin` and no entry. Tests override it.
+@Riverpod(keepAlive: true)
+bool adminEnabled(Ref ref) => kIsWeb;
+
+/// Whether the signed-in user has the `admin` claim, read from a refreshed
+/// ID token (Story 18.3). `false` where the console is off or nobody is
+/// signed in; it reads again when the user changes.
+@Riverpod(keepAlive: true)
+Future<bool> adminClaim(Ref ref) {
+  if (!ref.watch(adminEnabledProvider)) return Future.value(false);
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Future.value(false);
+  return ref.watch(adminApiProvider).hasAdminClaim(refresh: true);
 }

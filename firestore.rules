@@ -152,8 +152,37 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // One row per Command call (AD-5). Server only.
+    // One row per Command call (AD-5). Server only, and nobody
+    // deletes a row: not a client, not even one with the `admin` claim.
     match /audit_log/{entryId} {
+      allow read, write: if false;
+    }
+
+    // Admin console data (Story 18.3, AD-34): daily stats, per-user admin
+    // metadata, fraud flags, promo batches, codes and redemptions, and the
+    // RevenueCat webhook events. Only Commands, jobs and the webhook (Admin
+    // SDK) read and write them: no client does, even one whose ID token has
+    // the `admin: true` claim. The admin console reads them through admin
+    // Commands.
+    match /admin_stats_daily/{day} {
+      allow read, write: if false;
+    }
+    match /admin_user_meta/{uid} {
+      allow read, write: if false;
+    }
+    match /fraud_flags/{flagId} {
+      allow read, write: if false;
+    }
+    match /promo_batches/{batchId} {
+      allow read, write: if false;
+    }
+    match /promo_codes/{codeId} {
+      allow read, write: if false;
+    }
+    match /promo_redemptions/{redemptionId} {
+      allow read, write: if false;
+    }
+    match /revenuecat_events/{eventId} {
       allow read, write: if false;
     }
 

@@ -357,6 +357,7 @@ class _SettingsContent extends ConsumerWidget {
                   ),
                 ],
               ),
+              const _AdminSection(),
               Padding(
                 padding: const EdgeInsets.only(
                   top:
@@ -622,6 +623,35 @@ class _AiConnectionsSection extends ConsumerWidget {
           label: AppLocalizations.of(context).settingsAiConnectionsRow,
           trailingIcon: Symbols.chevron_right_rounded,
           onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Quản trị OurMoney" (`settings-admin`, Story 18.3): the last row, which
+/// opens the admin console. Only on the web and with the `admin` claim.
+class _AdminSection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final show =
+        ref.watch(adminEnabledProvider) &&
+        (ref.watch(adminClaimProvider).value ?? false);
+    if (!show) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    return SettingsGroup(
+      rows: [
+        KeyedSubtree(
+          key: const ValueKey('admin-entry-settings'),
+          child: SettingsRow(
+            key: const ValueKey('settings-admin'),
+            icon: Symbols.admin_panel_settings_rounded,
+            label: l10n.adminEntryLabel,
+            trailingIcon: Symbols.chevron_right_rounded,
+            onTap: () => context.go(AppRoutes.admin),
+          ),
         ),
       ],
     );
