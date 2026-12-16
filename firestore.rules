@@ -142,6 +142,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Plan entitlement sources (Story 18.1, AD-33): a store purchase, a gift
+    // or a promo code. Only the server writes them (Commands, webhook, job).
+    // The owner reads their own; a query must filter on the caller's own
+    // `owner_uid`.
+    match /entitlements/{entitlementId} {
+      allow get, list: if request.auth != null
+        && resource.data.owner_uid == request.auth.uid;
+      allow write: if false;
+    }
+
     // One row per Command call (AD-5). Server only.
     match /audit_log/{entryId} {
       allow read, write: if false;
@@ -450,6 +460,15 @@ service cloud.firestore {
     match /households/{hid} {
       allow get: if isActiveMember(hid);
       allow write: if false;
+
+      // Server-written summaries of the household (Story 18.1, AD-33):
+      // `plan`, the household's Plan from every source. Every active member
+      // reads it; no client writes it. Other documents below `server` stay
+      // closed.
+      match /server/{docId} {
+        allow get: if docId == 'plan' && isActiveMember(hid);
+        allow list, write: if false;
+      }
 
       // The members (AD-23). Active members read all of them. Only Commands
       // write `uid`, `role`, `status`, `membership_id`, `write_locked`,

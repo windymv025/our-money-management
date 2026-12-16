@@ -28,6 +28,13 @@
       "description": "Whether ads are shown (Free plan, mobile only). Off until the prod checklist in docs/ads.md is done.",
       "valueType": "BOOLEAN"
     },
+    "plan_source_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether the household Plan is read from its plan document (gifts, codes, store). Off keeps every household on Free.",
+      "valueType": "BOOLEAN"
+    },
     "ads_rewarded_enabled": {
       "defaultValue": {
         "value": "false"

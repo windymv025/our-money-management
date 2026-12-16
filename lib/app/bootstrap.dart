@@ -28,6 +28,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_market_prices_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
+import 'package:our_money/data/firestore/firestore_plan_entitlements_repository.dart';
 import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
@@ -317,6 +318,12 @@ void bootstrap(
             ),
             aiConnectionsRepositoryProvider.overrideWithValue(
               FirestoreAiConnectionsRepository(
+                reporter: errorReporter,
+                connectivity: connectivityService,
+              ),
+            ),
+            planEntitlementsRepositoryProvider.overrideWithValue(
+              FirestorePlanEntitlementsRepository(
                 reporter: errorReporter,
                 connectivity: connectivityService,
               ),

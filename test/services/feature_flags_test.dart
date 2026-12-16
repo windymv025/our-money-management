@@ -11,8 +11,8 @@ Map<String, String> _rawDefaults() => {
 
 void main() {
   group('featureFlagDefaults', () {
-    test('has the 43 keys, in snake_case', () {
-      expect(featureFlagDefaults, hasLength(43));
+    test('has the 44 keys, in snake_case', () {
+      expect(featureFlagDefaults, hasLength(44));
       for (final key in featureFlagDefaults.keys) {
         expect(key, matches(RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')));
       }
@@ -74,6 +74,7 @@ void main() {
     test('switches off, ads off, ads values are the raw defaults', () {
       expect(values.aiAssistantEnabled, isFalse);
       expect(values.adsEnabled, isFalse);
+      expect(values.planSourceEnabled, isFalse);
       expect(values.adsValues.keys, AdsKeys.all);
       expect(values.adsValues['ads_interstitial_min_interval_minutes'], '10');
       expect(
@@ -113,6 +114,7 @@ void main() {
         'backend_provider': 'firestore',
         'ai_assistant_enabled': 'true',
         'ads_enabled': 'TRUE',
+        'plan_source_enabled': 'true',
         'ads_interstitial_min_interval_minutes': '20',
         'plan_free_max_members': '4',
         'plan_free_max_shared_funds': '2',
@@ -132,6 +134,7 @@ void main() {
       expect(values.minAppVersion, const AppVersion(1, 2, 3));
       expect(values.aiAssistantEnabled, isTrue);
       expect(values.adsEnabled, isTrue);
+      expect(values.planSourceEnabled, isTrue);
       expect(values.adsValues['ads_interstitial_min_interval_minutes'], '20');
       expect(
         values.limitsOf(Plan.free),

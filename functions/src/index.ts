@@ -5,10 +5,12 @@
 // Deployed to `dev` and `prod` by hand (`--only functions`, an "Ask Vuong"
 // action); tests run on the Firebase Emulator only
 // (docs/firebase-environments.md).
+export { applyEntitlement } from './commands/apply_entitlement.ts';
 export { changeRole } from './commands/change_role.ts';
 export { createHousehold } from './commands/create_household.ts';
 export { deleteAccount } from './commands/delete_account.ts';
 export { deleteHousehold } from './commands/delete_household.ts';
+export { expireEntitlements } from './commands/expire_entitlements.ts';
 export { expireProposals } from './commands/expire_proposals.ts';
 export { leaveHousehold } from './commands/leave_household.ts';
 export { approveMcpAuthorization, cleanupMcpOAuth, describeMcpAuthorization } from './commands/mcp_authorization.ts';

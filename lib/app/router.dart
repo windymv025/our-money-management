@@ -60,6 +60,7 @@ import 'package:our_money/presentation/nutrition/nutrition_import_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_profile_form_screen.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/nutrition/nutrition_settings_screen.dart';
+import 'package:our_money/presentation/plan/plan_screen.dart';
 import 'package:our_money/presentation/proposals/proposals_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -166,6 +167,12 @@ abstract final class AppRoutes {
 
   /// Path segment of [aiConnections] under S34.
   static const String aiConnectionsSegment = 'ai-connections';
+
+  /// S55, "Gói" (Story 18.1), a child of S34.
+  static final String plan = '${AppDestination.settings.path}/$planSegment';
+
+  /// Path segment of [plan] under S34.
+  static const String planSegment = 'plan';
 
   /// S42, "Đề xuất từ AI" (Story 14.4), under S34.
   static final String proposals =
@@ -1066,6 +1073,11 @@ List<RouteBase> appRoutes() => [
                     GoRoute(
                       path: AppRoutes.aiConnectionsSegment,
                       builder: (_, _) => const AiConnectionsScreen(),
+                    ),
+                  if (child == AppDestination.settings)
+                    GoRoute(
+                      path: AppRoutes.planSegment,
+                      builder: (_, _) => const PlanScreen(),
                     ),
                   if (child == AppDestination.settings)
                     GoRoute(

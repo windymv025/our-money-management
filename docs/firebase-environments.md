@@ -1415,6 +1415,9 @@ decisions: AD-12, AD-14, AD-18.
     `{"default": "firestore", "households": {"<household_id>": "firestore"}}`.
     Only `firestore` exists.
   - `ai_assistant_enabled` BOOLEAN [`false`].
+  - `plan_source_enabled` BOOLEAN [`false`] (Story 18.1): the household Plan
+    is read from `households/{hid}/server/plan` (gifts, codes, store); off
+    keeps every household on Free.
   - `ads_*` (Epic 17, defaults and ranges in `docs/ads.md`): `ads_enabled`
     and `ads_rewarded_enabled` BOOLEAN [`false`], the other switches
     [`true`], numbers, and `ads_banner_screens` STRING. Never turn

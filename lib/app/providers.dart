@@ -1,4 +1,5 @@
-import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
+import 'dart:async'
+    show Completer, StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -13,6 +14,7 @@ import 'package:our_money/data/memory/memory_app_lock_repository.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_plan_entitlements_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
@@ -56,6 +58,7 @@ import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_store.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/plan/plan_ports.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/domain/proposals/confirm_proposal.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
@@ -97,8 +100,11 @@ import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
 import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
 import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
 import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
+import 'package:our_money/services/impl/plan/firestore_household_plan_reader.dart';
+import 'package:our_money/services/impl/plan/free_household_plan.dart';
 import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
+import 'package:our_money/services/impl/theme_entitlement/plan_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/pending_photo_store.dart';
 import 'package:our_money/services/photo_compressor.dart';
@@ -830,9 +836,54 @@ UserSettings currentUserSettings(Ref ref) {
   return settings.value ?? UserSettings.defaults;
 }
 
-/// Whether the user may use the paid colour themes.
+/// Whether Remote Config `plan_source_enabled` is on: the Plan then comes
+/// from the household's plan document (Story 18.1); off, every household is
+/// Free.
 @Riverpod(keepAlive: true)
-ThemeEntitlement themeEntitlement(Ref ref) => const FreeThemeEntitlement();
+bool planSourceEnabled(Ref ref) => ref.watch(
+  currentFeatureFlagsProvider.select((flags) => flags.planSourceEnabled),
+);
+
+/// The reader of a household's Plan (AD-29, Story 18.1): the Firestore
+/// adapter while `plan_source_enabled` is on, otherwise the Free one. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+PlanReader planReader(Ref ref) {
+  if (!ref.watch(planSourceEnabledProvider)) {
+    return const FreeHouseholdPlanReader();
+  }
+  return FirestoreHouseholdPlanReader(
+    reporter: ref.watch(errorReporterProvider),
+  );
+}
+
+/// The user's own Plan sources and the `applyEntitlement` Command (S55).
+/// Overridden in `bootstrap` with the Firestore adapter; without an override
+/// it has no entitlements.
+@Riverpod(keepAlive: true)
+PlanEntitlementsRepository planEntitlementsRepository(Ref ref) =>
+    MemoryPlanEntitlementsRepository();
+
+/// Whether the user may use the paid colour themes: while the open
+/// household has a paid plan once `plan_source_enabled` is on, never before.
+@Riverpod(keepAlive: true)
+ThemeEntitlement themeEntitlement(Ref ref) {
+  if (!ref.watch(planSourceEnabledProvider)) {
+    return const FreeThemeEntitlement();
+  }
+  final reader = ref.watch(planReaderProvider);
+  final ids = StreamController<String?>.broadcast();
+  ref
+    ..listen(currentHouseholdIdProvider, (_, next) {
+      if (!next.isLoading) ids.add(next.value);
+    })
+    ..onDispose(() => unawaited(ids.close()));
+  return PlanThemeEntitlement(reader, () async* {
+    final current = ref.read(currentHouseholdIdProvider);
+    yield current.isLoading ? null : current.value;
+    yield* ids.stream;
+  });
+}
 
 /// Whether the paid colour themes are unlocked now: `false` until the
 /// entitlement answers and when it fails.

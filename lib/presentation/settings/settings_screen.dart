@@ -11,6 +11,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
+import 'package:our_money/domain/plan/effective_plan.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/announcements/announcement_section.dart';
@@ -24,6 +25,8 @@ import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/plan/plan_labels.dart';
+import 'package:our_money/presentation/plan/plan_providers.dart';
 import 'package:our_money/presentation/quick_notification/quick_notification_section.dart';
 import 'package:our_money/presentation/quick_tile/quick_tile_section.dart';
 import 'package:our_money/presentation/reminders/reminder_section.dart';
@@ -315,6 +318,7 @@ class _SettingsContent extends ConsumerWidget {
               ),
               const _DataSection(),
               const _AiConnectionsSection(),
+              const _PlanSection(),
               SettingsGroup(
                 title: l10n.settingsAboutHeading,
                 rows: [
@@ -618,6 +622,35 @@ class _AiConnectionsSection extends ConsumerWidget {
           label: AppLocalizations.of(context).settingsAiConnectionsRow,
           trailingIcon: Symbols.chevron_right_rounded,
           onTap: () => unawaited(context.push(AppRoutes.aiConnections)),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Gói" (`settings-plan`, S55, Story 18.1): opens the plan screen with the
+/// plan of the open household as its value. Nothing while no household is
+/// open or `plan_source_enabled` is off.
+class _PlanSection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(planSourceEnabledProvider)) return const SizedBox.shrink();
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    if (household == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final plan =
+        ref.watch(householdEffectivePlanProvider).value ?? EffectivePlan.free;
+    return SettingsGroup(
+      rows: [
+        SettingsRow(
+          key: const ValueKey('settings-plan'),
+          icon: Symbols.workspace_premium_rounded,
+          label: l10n.planRowLabel,
+          value: planTierLabel(l10n, plan.tier),
+          trailingIcon: Symbols.chevron_right_rounded,
+          onTap: () => unawaited(context.push(AppRoutes.plan)),
         ),
       ],
     );

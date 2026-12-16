@@ -14,7 +14,6 @@ import 'package:our_money/presentation/reminders/reminder_controller.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/announcement_messaging.dart';
 import 'package:our_money/services/announcement_topic_service.dart';
-import 'package:our_money/services/impl/plan/free_household_plan.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -69,10 +68,12 @@ DismissedAnnouncementStore dismissedAnnouncementStore(Ref ref) =>
 AnnouncementPreferenceStore announcementPreferenceStore(Ref ref) =>
     MemoryAnnouncementPreferenceStore();
 
-/// The plan of a household: always Free before P3. Tests override it.
+/// The plan of a household: Free until Remote Config `plan_source_enabled`
+/// is on, then read from the household's plan document (Story 18.1). Tests
+/// override it.
 @Riverpod(keepAlive: true)
 HouseholdPlanReader householdPlanReader(Ref ref) =>
-    const FreeHouseholdPlanReader();
+    ref.watch(planReaderProvider);
 
 /// The plan of the open household; Free while there is none or it loads.
 @Riverpod(keepAlive: true)

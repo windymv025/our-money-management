@@ -30,6 +30,8 @@ export interface CommandLogEntry {
   readonly failed_count?: number;
   /** `expireProposals`: how many proposals one run set to `expired`. */
   readonly expired_count?: number;
+  /** `expireEntitlements`: how many household plan summaries one run rewrote. */
+  readonly recomputed_count?: number;
   /** `cleanupMcpOAuth`: how many OAuth records one run deleted. */
   readonly deleted_count?: number;
   /** `refreshMarketPrices`: how many prices one run took, and what each source did. */
