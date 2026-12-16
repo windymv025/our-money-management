@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -116,6 +117,19 @@ void main() {
     expect(state.lastInterstitialAt, isNull);
     expect(state.saveCount, 4);
     expect(setup.analytics.adEvents.single.event, AdEvent.failed);
+  });
+
+  testWidgets('the app going to the background during the snackbar cancels '
+      'the video', (tester) async {
+    final setup = _Setup();
+    await setup.save(tester);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(setup.ads.interstitialShows, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   testWidgets('leaving the screen during the snackbar cancels the video', (
