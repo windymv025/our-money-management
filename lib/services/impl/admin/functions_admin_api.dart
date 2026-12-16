@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart' hide Result;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_fraud.dart';
 import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
@@ -42,6 +43,12 @@ const String adminListPromoBatchesCommand = 'adminListPromoBatches';
 
 /// The name of the Command that disables a promo batch or code.
 const String adminSetPromoDisabledCommand = 'adminSetPromoDisabled';
+
+/// The name of the Command that lists the open fraud flags.
+const String adminListFraudFlagsCommand = 'adminListFraudFlags';
+
+/// The name of the Command that dismisses or resolves a fraud flag.
+const String adminResolveFraudFlagCommand = 'adminResolveFraudFlag';
 
 /// The [AdminApi] over the callable admin Commands and the ID token of
 /// Firebase Auth.
@@ -237,6 +244,27 @@ class FunctionsAdminApi implements AdminApi {
     'batch_id': batchId,
     'code': code,
     'reason': reason,
+  });
+
+  @override
+  Future<Result<List<AdminFraudFlag>, AdminFailure>> listFraudFlags() async =>
+      switch (await _call(
+        adminListFraudFlagsCommand,
+        const <String, Object?>{},
+      )) {
+        Ok(:final value) => Ok(adminFraudFlagsFromMap(value)),
+        Err(:final error) => Err(error),
+      };
+
+  @override
+  Future<Result<void, AdminFailure>> resolveFraudFlag({
+    required String id,
+    required AdminFlagResolution status,
+    required String note,
+  }) => _callVoid(adminResolveFraudFlagCommand, {
+    'id': id,
+    'status': status.wire,
+    'note': note,
   });
 }
 

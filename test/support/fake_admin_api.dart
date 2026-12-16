@@ -1,4 +1,5 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_fraud.dart';
 import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
@@ -37,6 +38,7 @@ class FakeAdminApi implements AdminApi {
       AdminCreatedBatch(batchId: '', codes: []),
     ),
     this.promoList = const Ok(AdminPromoList()),
+    this.fraudFlags = const Ok([]),
   }) : sessionAnswers = sessionAnswers ?? [const Ok(AdminSession(admin: true))],
        actionAnswers = actionAnswers ?? [const Ok(null)];
 
@@ -63,6 +65,12 @@ class FakeAdminApi implements AdminApi {
 
   /// What `listPromoBatches` answers.
   Result<AdminPromoList, AdminFailure> promoList;
+
+  /// What `listFraudFlags` answers; may be changed between calls.
+  Result<List<AdminFraudFlag>, AdminFailure> fraudFlags;
+
+  /// Number of `listFraudFlags` calls.
+  int fraudListCalls = 0;
 
   /// The batch input of every `createPromoBatch` call.
   final List<AdminPromoBatchInput> createdBatches = [];
@@ -208,4 +216,18 @@ class FakeAdminApi implements AdminApi {
     'code': code,
     'reason': reason,
   });
+
+  @override
+  Future<Result<List<AdminFraudFlag>, AdminFailure>> listFraudFlags() async {
+    fraudListCalls++;
+    return fraudFlags;
+  }
+
+  @override
+  Future<Result<void, AdminFailure>> resolveFraudFlag({
+    required String id,
+    required AdminFlagResolution status,
+    required String note,
+  }) async =>
+      _action('resolveFraudFlag', {'id': id, 'status': status, 'note': note});
 }

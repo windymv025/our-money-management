@@ -1,5 +1,6 @@
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_fraud.dart';
 import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
@@ -55,3 +56,9 @@ Future<Result<AdminPromoList, AdminFailure>> adminPromoBatches(
   Ref ref,
   String? batchId,
 ) => ref.watch(adminApiProvider).listPromoBatches(batchId: batchId);
+
+/// The open fraud flags, newest first, from `adminListFraudFlags`
+/// (Story 18.7, S60). Invalidate it after a flag is resolved.
+@riverpod
+Future<Result<List<AdminFraudFlag>, AdminFailure>> adminFraudFlags(Ref ref) =>
+    ref.watch(adminApiProvider).listFraudFlags();

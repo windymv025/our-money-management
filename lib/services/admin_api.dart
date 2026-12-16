@@ -1,4 +1,5 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_fraud.dart';
 import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
@@ -82,6 +83,18 @@ abstract interface class AdminApi {
     String? batchId,
     String? code,
   });
+
+  /// Calls `adminListFraudFlags` (Story 18.7): the open fraud flags, newest
+  /// first.
+  Future<Result<List<AdminFraudFlag>, AdminFailure>> listFraudFlags();
+
+  /// Calls `adminResolveFraudFlag`: dismisses or resolves the flag [id] with
+  /// a [note]. It changes only the flag. Needs a recent sign-in.
+  Future<Result<void, AdminFailure>> resolveFraudFlag({
+    required String id,
+    required AdminFlagResolution status,
+    required String note,
+  });
 }
 
 /// The [AdminApi] of a build without an admin console: nobody is an admin.
@@ -155,5 +168,16 @@ class NoAdminApi implements AdminApi {
     required String reason,
     String? batchId,
     String? code,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<List<AdminFraudFlag>, AdminFailure>> listFraudFlags() async =>
+      const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> resolveFraudFlag({
+    required String id,
+    required AdminFlagResolution status,
+    required String note,
   }) async => const Err(AdminFailure.permissionDenied);
 }

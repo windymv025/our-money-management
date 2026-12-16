@@ -15,6 +15,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
+import { appCheckFailuresFlag, redeemBurstFlag, sharedDeviceFlag, SHARED_DEVICE_DAYS } from '../admin/fraud.ts';
 import { addMonths } from '../admin/users.ts';
 import { defineCommand, refuse, type CommandRefusal } from '../command/define_command.ts';
 import {
@@ -40,6 +41,7 @@ import {
 } from '../promo/codes.ts';
 import { PROMO_CODE_PEPPER } from '../promo/pepper.ts';
 import { ADMIN_USER_META_COLLECTION } from './aggregate_admin_stats.ts';
+import { readOpenFlagKinds, writeFraudFlags } from './fraud_flags.ts';
 
 /** What `redeemCode` returns. */
 export interface RedeemCodeResponse {
@@ -70,10 +72,10 @@ function failure(kind: RedeemFailureKind): CommandRefusal {
   return refuse(new HttpsError('failed-precondition', MESSAGES[kind], { kind }));
 }
 
-function timesOf(docs: readonly { get(field: string): unknown }[]): Date[] {
+function timesOf(docs: readonly { get(field: string): unknown }[], kind: 'redeem' | 'app_check_failed'): Date[] {
   return docs.flatMap((doc) => {
     const at = doc.get('at');
-    return at instanceof Timestamp && doc.get('kind') === 'redeem' ? [at.toDate()] : [];
+    return at instanceof Timestamp && doc.get('kind') === kind ? [at.toDate()] : [];
   });
 }
 
@@ -97,21 +99,38 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
       });
     };
 
+    // Reads first (a transaction cannot read after it wrote): the attempts of
+    // this uid and of this device in the last day, the flags the uid has open
+    // and the redeems from this device (for `shared_device`).
+    const dayAgo = Timestamp.fromMillis(now.getTime() - 86_400_000);
+    const byUid = await writes.query(
+      attempts.where('uid', '==', uid).where('at', '>=', dayAgo).orderBy('at', 'desc').limit(100),
+    );
+    const openKinds = await readOpenFlagKinds(db, writes, uid);
+
     if (!appCheckValid) {
+      const failures = [...timesOf(byUid.docs, 'app_check_failed'), now];
       attempt('app_check_failed');
+      writeFraudFlags(db, writes, [appCheckFailuresFlag(uid, failures, now)], openKinds, now);
       return refuse(new HttpsError('permission-denied', 'App Check failed.', { kind: 'app_check' }));
     }
 
     // Rate limits: attempts of this uid in the last hour and of this device in the last day.
-    const hourAgo = Timestamp.fromMillis(now.getTime() - 3_600_000);
-    const dayAgo = Timestamp.fromMillis(now.getTime() - 86_400_000);
-    const byUid = await writes.query(attempts.where('uid', '==', uid).where('at', '>=', hourAgo).limit(50));
     const byDevice = await writes.query(
-      attempts.where('device_hash', '==', deviceHash).where('at', '>=', dayAgo).limit(50),
+      attempts.where('device_hash', '==', deviceHash).where('at', '>=', dayAgo).orderBy('at', 'desc').limit(50),
     );
-    if (rateLimitDecision({ uidTimes: timesOf(byUid.docs), deviceTimes: timesOf(byDevice.docs) }, now)) {
+    const uidTimes = timesOf(byUid.docs, 'redeem');
+    if (rateLimitDecision({ uidTimes, deviceTimes: timesOf(byDevice.docs, 'redeem') }, now)) {
       return failure('rate_limited');
     }
+    const burst = redeemBurstFlag(uid, [...uidTimes, now], now);
+    const deviceRedemptions = await writes.query(
+      db
+        .collection(PROMO_REDEMPTIONS_COLLECTION)
+        .where('device_hash', '==', deviceHash)
+        .where('redeemed_at', '>=', Timestamp.fromMillis(now.getTime() - SHARED_DEVICE_DAYS * 86_400_000))
+        .limit(100),
+    );
 
     const meta = await writes.get(db.collection(ADMIN_USER_META_COLLECTION).doc(uid));
     const normalized = normalizeCode(data.code);
@@ -153,6 +172,7 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
     }
     if (kind !== undefined) {
       attempt('redeem');
+      writeFraudFlags(db, writes, [burst], openKinds, now);
       return failure(kind);
     }
     if (code === undefined || batch === undefined || batchRef === undefined) return failure('invalid');
@@ -188,6 +208,18 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
     }
 
     attempt('redeem');
+    const accounts = deviceRedemptions.docs.flatMap((doc) => {
+      const at: unknown = doc.get('redeemed_at');
+      const redeemer: unknown = doc.get('uid');
+      return at instanceof Timestamp && typeof redeemer === 'string' ? [{ uid: redeemer, at: at.toDate() }] : [];
+    });
+    writeFraudFlags(
+      db,
+      writes,
+      [burst, sharedDeviceFlag(uid, deviceHash, [...accounts, { uid, at: now }], now)],
+      openKinds,
+      now,
+    );
     writes.update(codeRef, { uses: Number(code.get('uses')) + 1 });
     writes.update(batchRef, { redeemed: Number(batch.get('redeemed')) + 1 });
     writes.create(db.collection(PROMO_REDEMPTIONS_COLLECTION).doc(uuidv7()), {
