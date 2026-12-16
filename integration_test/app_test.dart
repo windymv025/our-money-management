@@ -5241,6 +5241,7 @@ Future<void> _categories(
   );
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, 'categories_scrolled_end');
+  await _pumpUntilFound(tester, categoriesScroll);
   await tester.drag(categoriesScroll, const Offset(0, 5000));
   await tester.pumpAndSettle();
 
@@ -7629,6 +7630,7 @@ Future<void> _bookRangeAndCalendar(
     find.descendant(of: picker, matching: find.byType(CloseButton)),
   );
   expect(picker, findsNothing);
+  await _pumpUntilFound(tester, rangeText);
   expect(shown(), rangeOf(nextWeek));
   expectNoCaption();
   await openPicker();
@@ -7642,6 +7644,7 @@ Future<void> _bookRangeAndCalendar(
     ),
   );
   expect(picker, findsNothing);
+  await _pumpUntilFound(tester, rangeText);
   expect(shown(), rangeOf(nextWeek));
   expectNoCaption();
   expect(container.read(bookSelectionProvider).kind, ReportRangeKind.custom);
