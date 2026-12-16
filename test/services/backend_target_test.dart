@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -112,11 +115,24 @@ void main() {
   });
 
   test('the Emulator project and ports match firebase.json', () {
+    // Unit tests run without EMULATOR_PORT_OFFSET.
+    expect(emulatorPortOffset, 0);
     expect(emulatorProjectId, 'demo-ourmoney');
     expect(EmulatorPorts.auth, 9099);
     expect(EmulatorPorts.firestore, 8080);
     expect(EmulatorPorts.functions, 5001);
     expect(EmulatorPorts.storage, 9199);
+
+    final emulators =
+        (jsonDecode(File('firebase.json').readAsStringSync())
+                as Map<String, Object?>)['emulators']!
+            as Map<String, Object?>;
+    int portOf(String name) =>
+        (emulators[name]! as Map<String, Object?>)['port']! as int;
+    expect(portOf('auth'), EmulatorPorts.auth);
+    expect(portOf('firestore'), EmulatorPorts.firestore);
+    expect(portOf('functions'), EmulatorPorts.functions);
+    expect(portOf('storage'), EmulatorPorts.storage);
   });
 
   test('currentBackendTarget without dart-defines uses the real project', () {

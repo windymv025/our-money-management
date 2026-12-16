@@ -7,6 +7,10 @@ import 'package:integration_test/integration_test.dart';
 
 bool _surfaceConverted = false;
 
+/// When true, [takeScreenshot] takes none: a CI shard of the flow skips the
+/// screenshots of the parts another shard already shows.
+bool skipScreenshots = false;
+
 /// Takes a screenshot named [name] of the current screen.
 ///
 /// On web (`flutter drive`, headless Chrome in CI) the driver saves it to
@@ -18,6 +22,7 @@ Future<void> takeScreenshot(
   WidgetTester tester,
   String name,
 ) async {
+  if (skipScreenshots) return;
   if (!kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
       !_surfaceConverted) {

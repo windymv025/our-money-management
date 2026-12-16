@@ -953,6 +953,39 @@ void main() {
       expect(currentPath(router), '/household');
     });
 
+    for (final (from, to) in [
+      (compactSize, expandedSize),
+      (expandedSize, compactSize),
+    ]) {
+      testWidgets('a snackbar on a hub screen stays single when the window '
+          'goes from ${from.width} to ${to.width}, then the app leaves the '
+          'hub', (tester) async {
+        final router = await pumpShell(
+          tester,
+          size: from,
+          location: '/household',
+        );
+        ScaffoldMessenger.of(tester.element(find.byType(DestinationPage)))
+            .showSnackBar(const SnackBar(content: Text('Đã lưu')));
+        await tester.pumpAndSettle();
+        final snackBar = find.byType(SnackBar, skipOffstage: false);
+        expect(snackBar, findsOneWidget);
+
+        await resizeView(tester, to);
+        expect(snackBar, findsOneWidget);
+
+        // Two snackbars in the frame of the hub would share a Hero tag here.
+        router.go('/book');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(currentPath(router), '/book');
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(snackBar, findsNothing);
+      });
+    }
+
     testWidgets('the ⚙ is there for every role', (tester) async {
       for (final role in HouseholdRole.values) {
         await pumpShell(

@@ -328,6 +328,12 @@ class _SidebarFrameState extends ConsumerState<SidebarFrame> {
 /// branches): on expanded windows the sidebar with the screen in its content
 /// area ("Hộ và Cài đặt" selected); on compact and medium windows the screen
 /// alone, full-screen with no bottom bar.
+///
+/// Both layouts have a [Scaffold] around [child], which shows the snackbars
+/// for all the screens of the hub. Without one on compact windows, the
+/// screen would show them itself and keep a copy next to the one of the
+/// sidebar frame when the window becomes expanded: two snackbars with one
+/// [Hero] tag, which fails the next route transition.
 class HubFrame extends ConsumerWidget {
   /// Creates the frame around [child].
   const new({super.key, required this.child});
@@ -338,7 +344,7 @@ class HubFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (windowClassOf(context) != WindowClass.expanded) {
-      return SyncIssueAnnouncer(child: child);
+      return SyncIssueAnnouncer(child: Scaffold(body: child));
     }
     return SyncIssueAnnouncer(
       child: SidebarFrame(

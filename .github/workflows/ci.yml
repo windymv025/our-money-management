@@ -206,18 +206,22 @@ jobs:
           if-no-files-found: error
 
   # Automation tests on web (headless Chrome) against the Firebase Emulator
-  # Suite (project demo-ourmoney: no credentials, never a real project). The
-  # screenshots the tests take become a GIF shown in a PR comment. The
-  # Android run happens locally before the PR is opened (see AGENTS.md).
+  # Suite (project demo-ourmoney: no credentials, never a real project), in
+  # three shards that run in parallel: each runs the common start of
+  # integration_test/app_test.dart, then its own sections (E2E_SHARD, see
+  # _sectionShard there). The screenshots of all shards become one GIF in
+  # e2e-web-media. The Android run happens locally (see AGENTS.md); it and
+  # the local QA run take the whole flow, without E2E_SHARD.
   e2e-web:
-    name: Automation tests (web, screenshots)
+    name: Automation tests (web, shard ${{ matrix.shard }})
     needs: pr-verified
     if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: write # push the GIF to the ci-media branch
-      pull-requests: write # post the PR comment
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1', '2', '3']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -253,10 +257,55 @@ jobs:
           --browser-name=chrome
           --headless
           --browser-dimension=390x844@2
-          --dart-define=FLAVOR=dev"
+          --dart-define=FLAVOR=dev
+          --dart-define=E2E_SHARD=${{ matrix.shard }}"
+
+      # How long each section took (the times to balance the shards with).
+      - name: Show the section times
+        if: always()
+        run: cat build/integration_response_data.json || true
+
+      - name: Upload the screenshots of this shard
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web-screenshots-shard-${{ matrix.shard }}
+          path: build/e2e_screenshots/
+          if-no-files-found: warn
+
+  # Joins the screenshots of every shard (their names never collide: a shard
+  # takes only the screenshots of its own sections, shard 1 those of the
+  # common start) into the GIF, uploads them and shows them on the PR.
+  e2e-web-media:
+    name: Automation tests (web, screenshots)
+    needs: e2e-web
+    if: ${{ !cancelled() && needs.e2e-web.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the GIF to the ci-media branch
+      pull-requests: write # post the PR comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # make_e2e_gif needs the packages only, not the generated code.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Get packages from pubspec.lock
+        run: flutter pub get --enforce-lockfile
+
+      - name: Download the screenshots of every shard
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-web-screenshots-shard-*
+          path: build/e2e_screenshots
+          merge-multiple: true
 
       - name: Make the GIF
-        if: always()
         run: dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif
 
       - name: Upload screenshots
@@ -279,7 +328,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TEST_OUTCOME: ${{ job.status }}
+          TEST_OUTCOME: ${{ needs.e2e-web.result }}
         run: bash .github/scripts/publish_e2e_media.sh
 
   # Deploys the `dev` web build to the Cloudflare Worker `ourmoney-dev`

@@ -354,6 +354,150 @@ const BackendTarget _emulator = BackendTarget.emulator(
       : (kIsWeb ? webEmulatorHost : androidEmulatorHost),
 );
 
+/// The part of the flow this run takes, from `--dart-define=E2E_SHARD=<n>`.
+///
+/// Empty (the local QA run and the Android run) runs the whole flow. CI runs
+/// shards '1' to '3' in parallel: each runs the common start (sign-up,
+/// consent, the household, the invites), then only its own sections of
+/// [_sectionShard], plus the earlier sections those need ([_alsoRunsIn]).
+const String _shard = String.fromEnvironment('E2E_SHARD');
+
+/// The CI shard of each section of the flow. A shard runs its sections in
+/// the order of the flow. Balance the shards with the times the run reports
+/// (`section_seconds` in build/integration_response_data.json); the numbers
+/// below are from local web runs of 2026-12-15 (each shard also spends
+/// about 110 s on the common start, and shards 2 and 3 about 15 s on
+/// liveSyncAndOffline).
+const Map<String, String> _sectionShard = {
+  // Shard 1, about 480 s: the ledger chain, where each section reads what
+  // the one before left (counts, totals, the last account used), and the
+  // sections that need its accounts, transfer and funds.
+  'liveSyncAndOffline': '1',
+  'moneyAccounts': '1',
+  'funds': '1',
+  'categories': '1',
+  'recordTransactions': '1',
+  'recordTransfer': '1',
+  'book': '1',
+  'editDeleteRestore': '1',
+  'editHistoryAndConflict': '1',
+  'accountDetailAndAdjust': '1',
+  'deleteAndRestoreAccount': '1',
+  'export': '1',
+  'deleteTestHousehold': '1',
+  // Shard 2, about 450 s: AI and meals, the credit card, currencies and
+  // gold, the imports, the account kinds, then the expanded window and the
+  // settings up to the sign-out.
+  'dayNotes': '2',
+  'aiConnections': '2',
+  'mealsEnable': '2',
+  'mealsProfile': '2',
+  'mealsFoods': '2',
+  'mealsImport': '2',
+  'mealsToday': '2',
+  'mealsMark': '2',
+  'mealsShopping': '2',
+  'mealsWeight': '2',
+  'mealsDeficit': '2',
+  'mealsAiProposal': '2',
+  'mealsDesktop': '2',
+  'mealsPurge': '2',
+  'aiProposals': '2',
+  'mcpOauthConsent': '2',
+  'desktopKeyboard': '2',
+  'carryOver': '2',
+  'creditCard': '2',
+  'periodSettings': '2',
+  'goldAccountFlow': '2',
+  'marketPricesFlow': '2',
+  'eventGoldFlow': '2',
+  'importFromTemplate': '2',
+  'importFromMoneyManager': '2',
+  'accountKinds': '2',
+  'expandedWindow': '2',
+  'appLock': '2',
+  'announcements': '2',
+  'quickRecord': '2',
+  'settingsAndSignOut': '2',
+  // Shard 3, about 430 s: the category picker, templates, recurring rules,
+  // budgets, events, receipt photos, and the book and report views over that
+  // data.
+  'categoryPickerEdit': '3',
+  'templates': '3',
+  'recurring': '3',
+  'recurringGeneration': '3',
+  'budgets': '3',
+  'events': '3',
+  'eventLinks': '3',
+  'eventGuests': '3',
+  'eventSummary': '3',
+  'eventExcel': '3',
+  'receiptPhotos': '3',
+  'noteSuggestions': '3',
+  'deleteCategory': '3',
+  'bookRangeAndCalendar': '3',
+  'bookWeeksAndMonths': '3',
+  'bookSummary': '3',
+  'bookFilter': '3',
+  'dayHeadingRecord': '3',
+  'reports': '3',
+};
+
+/// Sections that also run in other shards, without screenshots, because
+/// later sections of those shards need what they create.
+const Map<String, Set<String>> _alsoRunsIn = {
+  // "Ví E2E" with an income of today, which most sections record on.
+  'liveSyncAndOffline': {'2', '3'},
+};
+
+/// Whether the section [name] runs in this shard (always without a shard).
+bool _runsHere(String name) {
+  final own = _sectionShard[name];
+  if (own == null) throw StateError('Section $name has no shard.');
+  return _shard.isEmpty ||
+      _shard == own ||
+      (_alsoRunsIn[name]?.contains(_shard) ?? false);
+}
+
+/// Time since the flow started, for the section times.
+final Stopwatch _flowClock = Stopwatch();
+
+/// Seconds each section took, reported to the driver.
+final Map<String, int> _sectionSeconds = {};
+
+/// Runs the section [name] of the flow when it belongs to this shard, and
+/// prints how long it took.
+Future<void> _section(String name, Future<void> Function() body) async {
+  if (!_runsHere(name)) return;
+  final asPrerequisite = _shard.isNotEmpty && _shard != _sectionShard[name];
+  // Only the section's own shard takes its screenshots, so the shards never
+  // save the same screenshot twice.
+  skipScreenshots = asPrerequisite;
+  final watch = Stopwatch()..start();
+  final binding = IntegrationTestWidgetsFlutterBinding.instance;
+  try {
+    await body();
+  } catch (error, stack) {
+    // On web the driver shows no test output: the report data carries the
+    // section and the error (CI prints it, see ci.yml).
+    binding.reportData = {
+      'section_seconds': _sectionSeconds,
+      'failed_section': name,
+      'error': '$error',
+      'stack': '$stack'.split('\n').take(12).join('\n'),
+    };
+    rethrow;
+  }
+  skipScreenshots = false;
+  _sectionSeconds[name] = watch.elapsed.inSeconds;
+  binding.reportData = {'section_seconds': _sectionSeconds};
+  final note = asPrerequisite ? ', prerequisite' : '';
+  debugPrint(
+    'E2E section $name: ${watch.elapsed.inSeconds} s '
+    '(at ${_flowClock.elapsed.inSeconds} s$note)',
+  );
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -375,6 +519,9 @@ void main() {
       'settings, then sign-out', (tester) async {
     // Same flavor resolution as main(): `--flavor dev` on Android,
     // `--dart-define=FLAVOR=dev` on web.
+    _flowClock.start();
+    // In a shard, only shard 1 takes the screenshots of the common start.
+    skipScreenshots = _shard.isNotEmpty && _shard != '1';
     final flavor = currentFlavor();
     expect(flavor, Flavor.dev);
     expect(Firebase.app().options.projectId, emulatorProjectId);
@@ -1169,339 +1316,457 @@ void main() {
     // Story 2.8: changes made elsewhere show on S21 within 5 seconds; the
     // app works offline from the cache, and asks for a connection before
     // anything that needs one.
-    await _liveSyncAndOffline(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-      connectivity: connectivity,
-    );
+    await _section('liveSyncAndOffline', () async {
+      await _liveSyncAndOffline(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        connectivity: connectivity,
+      );
+      // It ends on S21, where moneyAccounts goes on; the first section of
+      // the other shards starts on the hub.
+      if (_shard.isNotEmpty && !_runsHere('moneyAccounts')) {
+        _routerOf(tester).go(AppRoutes.household);
+        await _pumpUntilFound(tester, find.byType(HubLinkRow));
+      }
+    });
 
     // Story 3.4: money accounts and their groups, through S24 and S25, and
     // a hidden account brought back.
-    await _moneyAccounts(tester, binding, l10n, householdId: householdId);
+    await _section('moneyAccounts', () async {
+      await _moneyAccounts(tester, binding, l10n, householdId: householdId);
+    });
 
     // Story 3.5: a shared fund through S29 and S25, archived and back.
-    await _funds(tester, binding, l10n, householdId: householdId);
+    await _section('funds', () async {
+      await _funds(tester, binding, l10n, householdId: householdId);
+    });
 
     // Story 3.6: two-level categories on S30, and "Danh mục con" on S23;
     // it ends on the hub.
-    await _categories(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('categories', () async {
+      await _categories(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.8: an expense from [+], an income from Home's "Thu", one
     // saved offline, and a form reopened from its draft, then dropped with
     // ✕; it ends on the hub.
-    await _recordTransactions(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-      connectivity: connectivity,
-    );
-    _expectHub(tester, l10n);
+    await _section('recordTransactions', () async {
+      await _recordTransactions(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        connectivity: connectivity,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 20.1: "Sửa Danh mục" in the category picker, a category made
     // on S30, back to the picker with it chosen; it ends on the hub.
-    await _categoryPickerEdit(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('categoryPickerEdit', () async {
+      await _categoryPickerEdit(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
     // on the hub.
-    await _recordTransfer(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('recordTransfer', () async {
+      await _recordTransfer(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.10: the book by day, S12, Home's recent transactions, a
     // transaction from another device, and S14 on an expanded window; it
     // ends on the hub.
-    await _book(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('book', () async {
+      await _book(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.11: edit an expense from S12, delete it, restore it from the
     // trash, the same for the transfer with its fee, and a transaction
     // deleted on another device while S12 is open; it ends on the hub.
-    await _editDeleteRestore(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('editDeleteRestore', () async {
+      await _editDeleteRestore(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.12: S12's edit history, then an edit made offline that a
     // later edit of another device beats, seen through Home, the review
     // screen and S12 ("Xuất ra file" of Story 5.1 keeps it in a file), and
     // a change refused as deleted, dropped; it ends on the hub.
-    await _editHistoryAndConflict(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-      kept: sharedFiles,
-    );
-    _expectHub(tester, l10n);
+    await _section('editHistoryAndConflict', () async {
+      await _editHistoryAndConflict(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        kept: sharedFiles,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.13: S26 of a money account by day, period and year, then the
     // owner's balance adjustment, and S26 from Home; it ends on the hub.
-    await _accountDetailAndAdjust(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-    );
-    _expectHub(tester, l10n);
+    await _section('accountDetailAndAdjust', () async {
+      await _accountDetailAndAdjust(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.14: a template made on S31, then an expense recorded from its
     // chip on Home in at most 3 actions, then the template edited and
     // deleted; it ends on the hub.
-    await _templates(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('templates', () async {
+      await _templates(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 8.1: a monthly recurring expense made on S32, its schedule
     // edited (version 2) and then deleted; it ends on the hub.
-    await _recurring(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('recurring', () async {
+      await _recurring(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 8.2: a rule whose start day has passed makes its transactions on
     // its own, with no step by the user; it ends on the hub.
-    await _recurringGeneration(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('recurringGeneration', () async {
+      await _recurringGeneration(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 10.1: Báo cáo › Ngân sách: the owner sets the limit of an
     // expense category for this period; the document `budgets/{id}` is on the
     // server and the tab shows the limit; it ends on the hub.
-    await _budgets(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('budgets', () async {
+      await _budgets(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 11.3: Sổ › Notes: the owner creates a day note on S15 (a
     // colour, a text); the card is in the list and the document
     // `day_notes/{id}` is on the server; it ends on the hub.
-    await _dayNotes(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('dayNotes', () async {
+      await _dayNotes(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 15.2: Hộ và Cài đặt › Đám tiệc: the owner creates an event on
     // S50, opens S49, edits, deletes and restores it; it ends on the hub.
-    await _events(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('events', () async {
+      await _events(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 15.3: an expense is linked to an event on S11, the book row shows
     // the event chip, S49 "Chi phí" lists it and the reports can leave it out;
     // the expense and the event are deleted again; it ends on the hub.
-    await _eventLinks(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('eventLinks', () async {
+      await _eventLinks(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 15.4: S49 "Khách mời" starts empty; three guests are added in
     // quick-add mode on S51, searched, sorted by gift money, one is changed,
     // one is deleted and brought back, and S48's guest lookup finds one; it
     // ends on the hub.
-    await _eventGuests(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('eventGuests', () async {
+      await _eventGuests(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 15.5: S49 "Tổng quan" shows Thu, Chi and Tổng and the strip
     // that reconciles the guest list with the book; "Ghi phần chênh vào sổ"
     // opens S11 Thu filled in, Lưu brings the difference to zero; the charts
     // show; S48's event card has Tổng; it ends on the hub.
-    await _eventSummary(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('eventSummary', () async {
+      await _eventSummary(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 15.6: S49 ⋮ downloads the event template; a filled file (two
     // guests and a cost) is previewed, imported and shown on the Overview;
     // the import is undone, then S49 ⋮ exports the event; it ends on the
     // hub.
-    await _eventExcel(tester, binding, l10n, sharedFiles, importPicker);
-    _expectHub(tester, l10n);
+    await _section('eventExcel', () async {
+      await _eventExcel(tester, binding, l10n, sharedFiles, importPicker);
+      _expectHub(tester, l10n);
+    });
 
     // Story 14.1: S41 turns AI connections on, creates a connection code and
     // revokes it; it ends on the hub.
-    await _aiConnections(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('aiConnections', () async {
+      await _aiConnections(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.3: the owner turns Ăn uống on through the consent screen; the
     // module opens on an empty Hôm nay; `settings/nutrition` holds the
     // switch and the consent ID that every member's device reads; it ends
     // on the hub.
-    await _mealsEnable(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsEnable', () async {
+      await _mealsEnable(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.4: the owner adds a person on S66 with the consent box; the
     // `nutrition_profile` consent is recorded and the profile saved with its
     // ID; Cá nhân shows the ★ target; it ends on the hub.
-    await _mealsProfile(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsProfile', () async {
+      await _mealsProfile(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.5: the owner adds a Food on the form, finds it by a search
     // without diacritics on S64, and the server holds it; it ends on the hub.
-    await _mealsFoods(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsFoods', () async {
+      await _mealsFoods(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.6: the owner imports a made-up workbook: the errors file shows
     // its bad rows, the sample file maps "Người A" to the profile of the
     // earlier step and "Người B" to a new unlinked profile; a second import
     // writes nothing, and the import is undone; it ends on the hub.
-    await _mealsImport(
-      tester,
-      binding,
-      l10n,
-      importPicker,
-      householdId: householdId,
-    );
-    _expectHub(tester, l10n);
+    await _section('mealsImport', () async {
+      await _mealsImport(
+        tester,
+        binding,
+        l10n,
+        importPicker,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.7: Home shows "Hôm nay ăn gì" once the module has a person; the
     // card opens S61 on Cả nhà, the next day shows the plan, and one person
     // can be picked; it ends on the hub.
-    await _mealsToday(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsToday', () async {
+      await _mealsToday(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 21.8: on S61 one dish is marked eaten with the status icon, its
     // quantity is raised on S62, and a dish outside the plan is added on S63;
     // the store holds each change; it ends on the hub.
-    await _mealsMark(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsMark', () async {
+      await _mealsMark(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 22.1: the Đi chợ tab lists what the plan needs in the default
     // range, and another range chip changes the range; it ends on the hub.
-    await _mealsShopping(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsShopping', () async {
+      await _mealsShopping(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 22.3: on the Cá nhân tab one weigh-in is logged, and the weight
     // chart appears with it; it ends on the hub.
-    await _mealsWeight(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsWeight', () async {
+      await _mealsWeight(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 22.4: the Thâm hụt and Bảng 7 tuần cards of the Cá nhân tab show
     // the deficit and the current week; it ends on the hub.
-    await _mealsDeficit(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsDeficit', () async {
+      await _mealsDeficit(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 23.3: a meal plan proposal from an AI (written as the `mcp`
     // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
     // puts the items in the plan; it ends on the hub.
-    await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsAiProposal', () async {
+      await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
-    await _expectNoFlutterErrors(
-      (stage) => _mealsDesktop(tester, binding, stage),
-    );
-    _expectHub(tester, l10n);
+    await _section('mealsDesktop', () async {
+      await _expectNoFlutterErrors(
+        (stage) => _mealsDesktop(tester, binding, stage),
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 23.4: the owner deletes a profile for good on S66 by typing
     // its name; the store no longer holds it; it ends on the hub.
-    await _expectNoFlutterErrors(
-      (stage) => _mealsPurge(tester, binding, l10n, stage),
-    );
-    _expectHub(tester, l10n);
+    await _section('mealsPurge', () async {
+      await _expectNoFlutterErrors(
+        (stage) => _mealsPurge(tester, binding, l10n, stage),
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
     // shows on the Home banner and on S42; Xác nhận puts the transaction in
     // the book with `origin: ai`; it ends on the hub.
-    await _aiProposals(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('aiProposals', () async {
+      await _aiProposals(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 14.5: a claude.ai authorization request (written as the `mcp`
     // function would) opens S43; Cho phép records the decision on the server;
     // it ends on the hub.
-    await _mcpOauthConsent(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-      openedLinks: openedLinks,
-    );
-    _expectHub(tester, l10n);
+    await _section('mcpOauthConsent', () async {
+      await _mcpOauthConsent(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        openedLinks: openedLinks,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 11.4: S11 attaches two receipt photos ("Chờ tải" until they
     // upload), S12 shows them and opens the viewer; it ends on the hub.
-    await _receiptPhotos(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('receiptPhotos', () async {
+      await _receiptPhotos(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 11.5: the keyboard on an expanded window: the skip link, `N`,
     // `/` and Esc; it ends on the hub.
-    await _desktopKeyboard(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('desktopKeyboard', () async {
+      await _desktopKeyboard(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
     // dialog and off again; it ends on the hub.
-    await _carryOver(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('carryOver', () async {
+      await _carryOver(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.15: the note of that expense became a note suggestion on the
     // server, and S11 offers it under the note field; it ends on the hub.
-    await _noteSuggestions(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('noteSuggestions', () async {
+      await _noteSuggestions(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.16: "Ví E2E", which has the transfer of Story 3.9, deleted
     // from S25 and restored from S28, then Techcombank with its debit card;
     // it ends on the hub.
-    await _deleteAndRestoreAccount(
-      tester,
-      binding,
-      l10n,
-      householdId: householdId,
-    );
-    _expectHub(tester, l10n);
+    await _section('deleteAndRestoreAccount', () async {
+      await _deleteAndRestoreAccount(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 3.18: a category with expenses deleted from S30, their
     // transactions moved to another category, undone; then an empty one
     // deleted; it ends on the hub.
-    await _deleteCategory(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('deleteCategory', () async {
+      await _deleteCategory(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 7.1: a credit card paid from "Ví E2E", statement day 20 and due
     // day 5; an expense of 300.000 on it; S26 leads with Dư nợ 300.000 and
     // the Thẻ block, S24 shows the card at −300.000; the card is deleted
     // again. It ends on the hub.
-    await _creditCard(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('creditCard', () async {
+      await _creditCard(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.1: S23 › "Ngày bắt đầu Kỳ" to day 25, confirmed, on the
     // server and on Home at once (after a "Huỷ" that writes nothing); then
     // weeks from Sunday; then the period back to day 5 and weeks from
     // Monday; it ends on the hub.
-    await _periodSettings(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('periodSettings', () async {
+      await _periodSettings(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.2: Sổ › Lịch of the period from day 5, today's cell opens
     // "Ngày" at today; ‹ goes to the period before; "Khoảng báo cáo" › Năm,
     // then Tháng (Kỳ) back to the current period; Tuần, then Tuỳ chọn from
     // the date range picker; it ends on the hub.
-    await _bookRangeAndCalendar(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('bookRangeAndCalendar', () async {
+      await _bookRangeAndCalendar(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.3: Sổ › Tuần, the row of today's week with its totals; it
     // opens "Ngày" on that week; then Tháng, the year of today by period,
     // and ‹ the year before; it ends on the hub.
-    await _bookWeeksAndMonths(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('bookWeeksAndMonths', () async {
+      await _bookWeeksAndMonths(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.4: Sổ › Tổng kết of the period of today: the card with its
     // two scope lines, a line per account with an expense, and "Tổng Chi"
     // equal to the expense of the card; it ends on the hub.
-    await _bookSummary(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('bookSummary', () async {
+      await _bookSummary(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.5: Sổ › Ngày searched by a word of a note, then "Loại: Chi":
     // "N Giao dịch khớp" as the domain counts it; no match and "Xoá bộ
     // lọc"; the search gone after Home and back; S14 filtered on one
     // account: its card closes at the balance of the end of the period,
     // the strip at the foot of the table says N. It ends on the hub.
-    await _bookFilter(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('bookFilter', () async {
+      await _bookFilter(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.12: Sổ › Ngày, a tap on the heading of today opens S11 on the
     // expense tab with that day, ✕ closes it with no question; on S26 of
     // "Ví E2E", [+] opens S11 with that account, and the heading with the
     // day and the account. Nothing is saved. It ends on the hub.
-    await _dayHeadingRecord(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('dayHeadingRecord', () async {
+      await _dayHeadingRecord(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 16.2: a gold type from S54, a gold account with its row and
     // value on S24, and the head of S52 with the buy and sell gold menu. It
     // ends on the hub.
-    await _goldAccountFlow(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('goldAccountFlow', () async {
+      await _goldAccountFlow(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 16.4: a market price from the server is applied from the S24
     // strip and S53; auto-apply follows a newer snapshot without writing
     // `currencies`. It ends on the hub.
-    await _marketPricesFlow(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('marketPricesFlow', () async {
+      await _marketPricesFlow(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 16.5: the gold type and the gold account of the flows above; a
     // guest of an event gives 2 chỉ on S51, S49 shows the gold difference,
@@ -1509,8 +1774,10 @@ void main() {
     // brings the difference to zero, Thu and Tổng follow at the stored
     // price and S52 shows the income with the event chip. It ends on the
     // hub.
-    await _eventGoldFlow(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('eventGoldFlow', () async {
+      await _eventGoldFlow(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
     // the domain adds them up, a row per category of the expense with its
@@ -1518,446 +1785,480 @@ void main() {
     // tabs Tài khoản tiền, Quỹ and Người tạo as the domain computes them,
     // and the card without balance adjustments; the choice kept after Home
     // and Sổ. It ends on the hub.
-    await _reports(tester, binding, l10n);
-    _expectHub(tester, l10n);
+    await _section('reports', () async {
+      await _reports(tester, binding, l10n);
+      _expectHub(tester, l10n);
+    });
 
     // Story 5.1: Sổ › ⋮ › Xuất, CSV of the period of the book: three files
     // with Vietnamese headers, one row per transaction the book shows in
     // that range (a fee on the row of its transfer); Báo cáo › Xuất, Excel:
     // a workbook of four sheets; Cài đặt › Dữ liệu opens the sheet too. It
     // ends on the hub.
-    await _export(tester, binding, l10n, sharedFiles);
-    _expectHub(tester, l10n);
+    await _section('export', () async {
+      await _export(tester, binding, l10n, sharedFiles);
+      _expectHub(tester, l10n);
+    });
 
     // Story 9.1: Cài đặt › Nhập từ file: the template downloads with the
     // export columns; a filled file shows its preview (rows, a row with an
     // error, a new account and category) and writes nothing until Nhập;
     // then the rows are in the ledger with one import batch, and the same
     // file again adds nothing. It ends on the hub.
-    await _importFromTemplate(tester, binding, l10n, sharedFiles, importPicker);
-    _expectHub(tester, l10n);
+    await _section('importFromTemplate', () async {
+      await _importFromTemplate(
+        tester,
+        binding,
+        l10n,
+        sharedFiles,
+        importPicker,
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 9.2: the same screen with a Money Manager export: a preview, an
     // adjustment row, and the same file again adds nothing. It ends on the
     // hub. (The setup of a new account is covered by the widget tests.)
-    await _importFromMoneyManager(tester, binding, l10n, importPicker);
-    _expectHub(tester, l10n);
+    await _section('importFromMoneyManager', () async {
+      await _importFromMoneyManager(tester, binding, l10n, importPicker);
+      _expectHub(tester, l10n);
+    });
 
     // Stories 7.5, 7.7 and 7.9: a loan and a savings account on S25, the
     // savings one counting transfers as expense; a transfer into it; a USD
     // account and a transfer into it across currencies. It runs after the
     // steps that count transactions and ends on the hub.
-    await _accountKinds(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('accountKinds', () async {
+      await _accountKinds(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 5.3: S9 › "Tạo Hộ mới" makes a test household; S21 › "Xoá Hộ",
     // step 1 then step 2 (signing in again with the password when asked),
     // deletes it: the app starts again on "Nhà E2E" without the notice,
     // and the server has no household document any more. Android only:
     // the restart reloads the page on web. It ends on the hub.
-    if (!kIsWeb && await _commandIsLoaded(deleteHouseholdCommand)) {
-      await _deleteTestHousehold(tester, binding, l10n, password: password);
-      _expectHub(tester, l10n);
+    await _section('deleteTestHousehold', () async {
+      if (!kIsWeb && await _commandIsLoaded(deleteHouseholdCommand)) {
+        await _deleteTestHousehold(tester, binding, l10n, password: password);
+        _expectHub(tester, l10n);
+      }
+    });
+
+    // A shard without the funds section still needs the shared fund that
+    // the expanded window shows on Quỹ.
+    if (_runsHere('expandedWindow') && !_runsHere('funds')) {
+      await _seedSharedFund(tester);
     }
 
-    // An expanded window: the sidebar replaces both bars.
-    final ratio = tester.view.devicePixelRatio;
-    tester.view.physicalSize = const Size(1280, 800) * ratio;
-    addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpAndSettle();
-    expect(find.byType(AppSidebarNav), findsOneWidget);
-    expect(find.byType(AppBottomNav), findsNothing);
-    expect(find.byType(AppTopBar), findsNothing);
-    // "+ Ghi giao dịch" at the top of the sidebar opens the record panel;
-    // closing it without saving gives the focus back to the button.
-    final sidebarRecord = find.byKey(const ValueKey('sidebar-record'));
-    expect(sidebarRecord, findsOneWidget);
-    await tester.tap(sidebarRecord);
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('record-form-panel-close')),
-      findsOneWidget,
-    );
-    await takeScreenshot(binding, tester, '10a-sidebar-record');
-    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
-    await tester.pumpAndSettle();
-    // Story 4.11: on Sổ, the app bar carries "Chuyển khoản" and the filled
-    // "Giao dịch mới" button; the second opens the record panel.
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppSidebarNav),
-        matching: find.text(AppDestination.book.label(l10n)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('book-transfer')), findsOneWidget);
-    final bookNew = find.byKey(const ValueKey('book-new-transaction'));
-    expect(bookNew, findsOneWidget);
-    await takeScreenshot(binding, tester, '10b-book-record-buttons');
-    await tester.tap(bookNew);
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('record-form-panel-close')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
-    await tester.pumpAndSettle();
-    // Story 19.5: the expanded Calm Layers frame on Sổ, Báo cáo and the
-    // household settings (sidebar card, Book table card, 680 column).
-    await takeScreenshot(binding, tester, 'calm_book_expanded');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppSidebarNav),
-        matching: find.text(AppDestination.reports.label(l10n)),
-      ),
-    );
-    await _pumpUntilFound(tester, find.byType(ReportsBody));
-    await takeScreenshot(binding, tester, 'calm_reports_expanded');
-    _routerOf(tester).go(AppRoutes.settings);
-    await _pumpUntilFound(tester, find.byType(SettingsScreen));
-    await takeScreenshot(binding, tester, 'calm_settings_expanded');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppSidebarNav),
-        matching: find.text(AppDestination.accounts.label(l10n)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('accounts-segment-funds')));
-    await tester.pumpAndSettle();
-    _expectFunds(tester);
-    await takeScreenshot(binding, tester, '10-sidebar');
-
-    // Back to the phone size: Funds stays open, in the Accounts tab.
-    final semantics = tester.ensureSemantics();
-    tester.view.resetPhysicalSize();
-    await tester.pumpAndSettle();
-    expect(find.byType(AppBottomNav), findsOneWidget);
-    expect(find.byType(AppSidebarNav), findsNothing);
-    final accountsTab = tester.getSemantics(
-      _inBottomNav(
-        find.bySemanticsLabel(
-          RegExp('^${RegExp.escape(AppDestination.accounts.label(l10n))}, '),
+    await _section('expandedWindow', () async {
+      // An expanded window: the sidebar replaces both bars.
+      final ratio = tester.view.devicePixelRatio;
+      tester.view.physicalSize = const Size(1280, 800) * ratio;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSidebarNav), findsOneWidget);
+      expect(find.byType(AppBottomNav), findsNothing);
+      expect(find.byType(AppTopBar), findsNothing);
+      // "+ Ghi giao dịch" at the top of the sidebar opens the record panel;
+      // closing it without saving gives the focus back to the button.
+      final sidebarRecord = find.byKey(const ValueKey('sidebar-record'));
+      expect(sidebarRecord, findsOneWidget);
+      await tester.tap(sidebarRecord);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('record-form-panel-close')),
+        findsOneWidget,
+      );
+      await takeScreenshot(binding, tester, '10a-sidebar-record');
+      await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+      await tester.pumpAndSettle();
+      // Story 4.11: on Sổ, the app bar carries "Chuyển khoản" and the filled
+      // "Giao dịch mới" button; the second opens the record panel.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppSidebarNav),
+          matching: find.text(AppDestination.book.label(l10n)),
         ),
-      ),
-    );
-    expect(accountsTab.label, endsWith(', tab 5 trên 5'));
-    expect(
-      accountsTab,
-      isSemantics(isSelected: true, label: accountsTab.label),
-    );
-    expect(find.byType(BackButton), findsNothing);
-    _expectFunds(tester);
-    semantics.dispose();
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('book-transfer')), findsOneWidget);
+      final bookNew = find.byKey(const ValueKey('book-new-transaction'));
+      expect(bookNew, findsOneWidget);
+      await takeScreenshot(binding, tester, '10b-book-record-buttons');
+      await tester.tap(bookNew);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('record-form-panel-close')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+      await tester.pumpAndSettle();
+      // Story 19.5: the expanded Calm Layers frame on Sổ, Báo cáo and the
+      // household settings (sidebar card, Book table card, 680 column).
+      await takeScreenshot(binding, tester, 'calm_book_expanded');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppSidebarNav),
+          matching: find.text(AppDestination.reports.label(l10n)),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(ReportsBody));
+      await takeScreenshot(binding, tester, 'calm_reports_expanded');
+      _routerOf(tester).go(AppRoutes.settings);
+      await _pumpUntilFound(tester, find.byType(SettingsScreen));
+      await takeScreenshot(binding, tester, 'calm_settings_expanded');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppSidebarNav),
+          matching: find.text(AppDestination.accounts.label(l10n)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('accounts-segment-funds')));
+      await tester.pumpAndSettle();
+      _expectFunds(tester);
+      await takeScreenshot(binding, tester, '10-sidebar');
 
-    // ⚙ opens the hub, whose "Cài đặt" row opens S34.
-    await openHub(tester, l10n);
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(HubLinkRow),
-        matching: find.text(l10n.navSettings),
-      ),
-    );
-    await _pumpUntilFound(tester, find.byType(SettingsScreen));
-    expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
-    await takeScreenshot(binding, tester, '11-settings');
-    await takeScreenshot(binding, tester, 'calm_settings');
+      // Back to the phone size: Funds stays open, in the Accounts tab.
+      final semantics = tester.ensureSemantics();
+      tester.view.resetPhysicalSize();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBottomNav), findsOneWidget);
+      expect(find.byType(AppSidebarNav), findsNothing);
+      final accountsTab = tester.getSemantics(
+        _inBottomNav(
+          find.bySemanticsLabel(
+            RegExp('^${RegExp.escape(AppDestination.accounts.label(l10n))}, '),
+          ),
+        ),
+      );
+      expect(accountsTab.label, endsWith(', tab 5 trên 5'));
+      expect(
+        accountsTab,
+        isSemantics(isSelected: true, label: accountsTab.label),
+      );
+      expect(find.byType(BackButton), findsNothing);
+      _expectFunds(tester);
+      semantics.dispose();
+
+      // ⚙ opens the hub, whose "Cài đặt" row opens S34.
+      await openHub(tester, l10n);
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(HubLinkRow),
+          matching: find.text(l10n.navSettings),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(SettingsScreen));
+      expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
+      await takeScreenshot(binding, tester, '11-settings');
+      await takeScreenshot(binding, tester, 'calm_settings');
+    });
 
     // Story 12.1: the app lock on S34, S6 after leaving the app, the right
     // PIN, then the lock off again for the rest of the run.
-    await _appLock(tester, binding, l10n);
+    await _section('appLock', () async {
+      await _appLock(tester, binding, l10n);
+    });
 
     // Story 12.9: the announcement banner on Home from Remote Config, its
     // button and ✕, and a tap on a push; then back to S34.
-    await _announcements(
-      tester,
-      binding,
-      l10n,
-      remoteConfig,
-      announcementMessaging,
-    );
+    await _section('announcements', () async {
+      await _announcements(
+        tester,
+        binding,
+        l10n,
+        remoteConfig,
+        announcementMessaging,
+      );
+    });
 
     // Stories 12.2 to 12.8: the reminder, the ongoing notification and the
     // Quick Settings tile on S34, and every way into the quick record form.
-    await _quickRecord(
-      tester,
-      binding,
-      l10n,
-      reminderScheduler: reminderScheduler,
-      quickNotification: quickNotification,
-      surface: quickSurface,
-      shortcuts: appShortcuts,
-    );
-
-    // English: the whole app changes at once, without signing in again,
-    // and the choice reaches users/{uid} on the Emulator.
-    await _chooseSetting(
-      tester,
-      const ValueKey('settings-language'),
-      l10n.languageEnglish,
-    );
-    await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text(l10nEn.navSettings), findsWidgets);
-    await _expectServerSetting(uid, localeField, 'en');
-
-    // Dark.
-    await _chooseSetting(
-      tester,
-      const ValueKey('settings-theme'),
-      l10nEn.settingsThemeDark,
-    );
-    await _pumpUntil(
-      tester,
-      () =>
-          Theme.of(tester.element(find.byType(SettingsScreen))).brightness ==
-          Brightness.dark,
-    );
-    await _expectServerSetting(uid, themeModeField, 'dark');
-    await takeScreenshot(binding, tester, '12-settings-en-dark');
-    await takeScreenshot(binding, tester, 'calm_settings_dark');
-
-    // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
-    _routerOf(tester).go(AppRoutes.home);
-    await _pumpUntilFound(tester, find.byType(HomeBody));
-    await takeScreenshot(binding, tester, '12-home-dark');
-    await takeScreenshot(binding, tester, 'calm_home_dark');
-    _routerOf(tester).go(AppRoutes.book);
-    await _pumpUntilFound(tester, find.byType(BookBody));
-    await takeScreenshot(binding, tester, '12-book-day-dark');
-    // Story 19.5: Báo cáo and Tài khoản in dark mode.
-    _routerOf(tester).go(AppRoutes.reports);
-    await _pumpUntilFound(tester, find.byType(ReportsBody));
-    await takeScreenshot(binding, tester, 'calm_reports_dark');
-    _routerOf(tester).go(AppRoutes.accounts);
-    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-    await takeScreenshot(binding, tester, 'calm_accounts_dark');
-    _routerOf(tester).go(AppRoutes.settings);
-    await _pumpUntilFound(tester, find.byType(SettingsScreen));
-
-    // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
-    // at once and reaches users/{uid}; a paid theme only opens the sheet.
-    await _tap(tester, find.byKey(const ValueKey('settings-color-theme')));
-    await _pumpUntilFound(tester, find.byType(ColorThemeScreen));
-    await takeScreenshot(binding, tester, '12b-color-theme');
-    await _tap(tester, find.byKey(colorThemeTileKey('bigStone')));
-    await _pumpUntil(
-      tester,
-      () =>
-          Theme.of(tester.element(find.byType(ColorThemeScreen)))
-              .colorScheme
-              .primary ==
-          colorSchemeFor(FlexScheme.bigStone, Brightness.dark).primary,
-    );
-    await _expectServerSetting(uid, themeSchemeField, 'bigStone');
-    await _tap(
-      tester,
-      find.byKey(
-        colorThemeTileKey(colorThemes.firstWhere((theme) => theme.paid).name),
-      ),
-    );
-    await _pumpUntilFound(tester, find.byType(PremiumThemeSheet));
-    await takeScreenshot(binding, tester, '12c-premium-theme');
-    await _tap(tester, find.text(l10nEn.commonClose));
-    await tester.pumpAndSettle();
-    await _tap(tester, find.byType(BackButton));
-    await _pumpUntilFound(tester, find.byType(SettingsScreen));
-
-    // Income/Expense colours (Story 13.1): the pair applies at once, changes
-    // the amount colours and reaches users/{uid}.
-    await _tap(
-      tester,
-      find.byKey(const ValueKey('settings-income-expense-colors')),
-    );
-    await _pumpUntilFound(
-      tester,
-      find.byKey(const ValueKey('income-expense-pair-red_green')),
-    );
-    await takeScreenshot(binding, tester, '12d-income-expense-colors');
-    await _tap(
-      tester,
-      find.byKey(const ValueKey('income-expense-pair-red_green')),
-    );
-    final redGreen = incomeExpensePairNamed('red_green')!;
-    await _pumpUntil(
-      tester,
-      () =>
-          Theme.of(tester.element(find.byType(SettingsScreen)))
-              .extension<AppColors>()!
-              .incomeText ==
-          redGreen.dark.incomeText,
-    );
-    await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
-
-    // Opening view of the Sổ (Story 13.2): reaches users/{uid}.
-    await _chooseSetting(
-      tester,
-      const ValueKey('settings-book-opening-view'),
-      l10nEn.bookViewCalendar,
-    );
-    await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
-    await takeScreenshot(binding, tester, '12e-book-opening-view');
-
-    // Category icon colours (Story 4.21): the sheet lists the three styles
-    // and the choice reaches users/{uid}.
-    await _tap(
-      tester,
-      find.byKey(const ValueKey('settings-category-icon-style')),
-    );
-    await _pumpUntilFound(
-      tester,
-      find.byKey(const ValueKey('category-icon-style-by_kind')),
-    );
-    await takeScreenshot(binding, tester, '12f-category-icon-style');
-    await _tap(
-      tester,
-      find.byKey(const ValueKey('category-icon-style-by_kind')),
-    );
-    await _expectServerSetting(uid, categoryIconStyleField, 'by_kind');
-
-    // Widget transparency (Story 13.3): Android only, hidden on the web.
-    if (kIsWeb) {
-      expect(
-        find.byKey(const ValueKey('settings-widget-opacity')),
-        findsNothing,
+    await _section('quickRecord', () async {
+      await _quickRecord(
+        tester,
+        binding,
+        l10n,
+        reminderScheduler: reminderScheduler,
+        quickNotification: quickNotification,
+        surface: quickSurface,
+        shortcuts: appShortcuts,
       );
-    } else {
+    });
+
+    await _section('settingsAndSignOut', () async {
+      // English: the whole app changes at once, without signing in again,
+      // and the choice reaches users/{uid} on the Emulator.
       await _chooseSetting(
         tester,
-        const ValueKey('settings-widget-opacity'),
-        l10nEn.settingsTextSizeValue(80),
+        const ValueKey('settings-language'),
+        l10n.languageEnglish,
       );
-      await _expectServerSetting(uid, widgetOpacityField, 80);
-    }
+      await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.text(l10nEn.navSettings), findsWidgets);
+      await _expectServerSetting(uid, localeField, 'en');
 
-    // Clear note suggestions (Story 13.4): the confirm dialog, then the
-    // cut-off lands on the user's document.
-    // Centred on the screen, away from the snackbar of the step before.
-    await _tap(
-      tester,
-      find.byKey(const ValueKey('settings-clear-note-suggestions')),
-    );
-    expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
-    await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
-    await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
-    await tester.pumpAndSettle();
-    final cleared = await FirebaseFirestore.instance
-        .collection(usersCollection)
-        .doc(uid)
-        .get(const GetOptions(source: Source.server));
-    expect(cleared.data()?[noteSuggestionsClearedAtField], isA<Timestamp>());
+      // Dark.
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-theme'),
+        l10nEn.settingsThemeDark,
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            Theme.of(tester.element(find.byType(SettingsScreen))).brightness ==
+            Brightness.dark,
+      );
+      await _expectServerSetting(uid, themeModeField, 'dark');
+      await takeScreenshot(binding, tester, '12-settings-en-dark');
+      await takeScreenshot(binding, tester, 'calm_settings_dark');
 
-    // Own text size, 200% from the choices: on every screen.
-    await _chooseSetting(
-      tester,
-      const ValueKey('settings-text-size'),
-      l10nEn.settingsTextSizeValue(200),
-    );
-    await _pumpUntil(
-      tester,
-      () =>
-          MediaQuery.textScalerOf(tester.element(find.byType(SettingsScreen)))
-              .scale(1) ==
-          2,
-    );
-    await _expectServerSetting(uid, textScalePercentField, 200);
-    await takeScreenshot(binding, tester, '13-text-200');
+      // Story 4.20: Home and Sổ › Ngày on the lighter dark block.
+      _routerOf(tester).go(AppRoutes.home);
+      await _pumpUntilFound(tester, find.byType(HomeBody));
+      await takeScreenshot(binding, tester, '12-home-dark');
+      await takeScreenshot(binding, tester, 'calm_home_dark');
+      _routerOf(tester).go(AppRoutes.book);
+      await _pumpUntilFound(tester, find.byType(BookBody));
+      await takeScreenshot(binding, tester, '12-book-day-dark');
+      // Story 19.5: Báo cáo and Tài khoản in dark mode.
+      _routerOf(tester).go(AppRoutes.reports);
+      await _pumpUntilFound(tester, find.byType(ReportsBody));
+      await takeScreenshot(binding, tester, 'calm_reports_dark');
+      _routerOf(tester).go(AppRoutes.accounts);
+      await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+      await takeScreenshot(binding, tester, 'calm_accounts_dark');
+      _routerOf(tester).go(AppRoutes.settings);
+      await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
-    // Sign out from S34 › Account: S36 asks first (nothing waits to sync).
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.text(l10nEn.signOutAction),
-      ),
-    );
-    await _pumpUntilFound(tester, find.byType(SignOutDialog));
-    expect(find.text(l10nEn.signOutTitle), findsOneWidget);
-    await takeScreenshot(binding, tester, '14-sign-out-dialog');
+      // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
+      // at once and reaches users/{uid}; a paid theme only opens the sheet.
+      await _tap(tester, find.byKey(const ValueKey('settings-color-theme')));
+      await _pumpUntilFound(tester, find.byType(ColorThemeScreen));
+      await takeScreenshot(binding, tester, '12b-color-theme');
+      await _tap(tester, find.byKey(colorThemeTileKey('bigStone')));
+      await _pumpUntil(
+        tester,
+        () =>
+            Theme.of(tester.element(find.byType(ColorThemeScreen)))
+                .colorScheme
+                .primary ==
+            colorSchemeFor(FlexScheme.bigStone, Brightness.dark).primary,
+      );
+      await _expectServerSetting(uid, themeSchemeField, 'bigStone');
+      await _tap(
+        tester,
+        find.byKey(
+          colorThemeTileKey(colorThemes.firstWhere((theme) => theme.paid).name),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(PremiumThemeSheet));
+      await takeScreenshot(binding, tester, '12c-premium-theme');
+      await _tap(tester, find.text(l10nEn.commonClose));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byType(BackButton));
+      await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
-    // Confirm: signed out, the Firestore cache cleared, S1 (in the device
-    // language again, since the settings were the user's). The page reloads
-    // once more.
-    final reloadsBeforeSignOut = reloads;
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SignOutDialog),
-        matching: find.widgetWithText(TextButton, l10nEn.signOutAction),
-      ),
-    );
-    await _pumpUntilFound(tester, find.byType(SignInScreen));
-    expect(find.byType(SignOutDialog), findsNothing);
-    expect(FirebaseAuth.instance.currentUser, isNull);
-    expect(reloads, reloadsBeforeSignOut + 1);
-    // The restarts of Story 2.7 (Android only) build the app again instead.
-    expect(restartReloads, 0);
-    expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
-    await takeScreenshot(binding, tester, '15-signed-out');
+      // Income/Expense colours (Story 13.1): the pair applies at once, changes
+      // the amount colours and reaches users/{uid}.
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('settings-income-expense-colors')),
+      );
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('income-expense-pair-red_green')),
+      );
+      await takeScreenshot(binding, tester, '12d-income-expense-colors');
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('income-expense-pair-red_green')),
+      );
+      final redGreen = incomeExpensePairNamed('red_green')!;
+      await _pumpUntil(
+        tester,
+        () =>
+            Theme.of(tester.element(find.byType(SettingsScreen)))
+                .extension<AppColors>()!
+                .incomeText ==
+            redGreen.dark.incomeText,
+      );
+      await _expectServerSetting(uid, incomeExpenseColorsField, 'red_green');
 
-    // On web the terminated Firestore needs the page reload that the test
-    // skipped, so the rest runs on Android only. S8 (Story 5.5) still opens
-    // there, signed out, without signing in.
-    if (kIsWeb) {
+      // Opening view of the Sổ (Story 13.2): reaches users/{uid}.
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-book-opening-view'),
+        l10nEn.bookViewCalendar,
+      );
+      await _expectServerSetting(uid, bookOpeningViewField, 'calendar');
+      await takeScreenshot(binding, tester, '12e-book-opening-view');
+
+      // Category icon colours (Story 4.21): the sheet lists the three styles
+      // and the choice reaches users/{uid}.
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('settings-category-icon-style')),
+      );
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('category-icon-style-by_kind')),
+      );
+      await takeScreenshot(binding, tester, '12f-category-icon-style');
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('category-icon-style-by_kind')),
+      );
+      await _expectServerSetting(uid, categoryIconStyleField, 'by_kind');
+
+      // Widget transparency (Story 13.3): Android only, hidden on the web.
+      if (kIsWeb) {
+        expect(
+          find.byKey(const ValueKey('settings-widget-opacity')),
+          findsNothing,
+        );
+      } else {
+        await _chooseSetting(
+          tester,
+          const ValueKey('settings-widget-opacity'),
+          l10nEn.settingsTextSizeValue(80),
+        );
+        await _expectServerSetting(uid, widgetOpacityField, 80);
+      }
+
+      // Clear note suggestions (Story 13.4): the confirm dialog, then the
+      // cut-off lands on the user's document.
+      // Centred on the screen, away from the snackbar of the step before.
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('settings-clear-note-suggestions')),
+      );
+      expect(find.text(l10nEn.settingsClearNoteSuggestionsMessage), findsOne);
+      await takeScreenshot(binding, tester, '12f-clear-note-suggestions');
+      await tester.tap(find.text(l10nEn.settingsClearNoteSuggestionsConfirm));
+      await tester.pumpAndSettle();
+      final cleared = await FirebaseFirestore.instance
+          .collection(usersCollection)
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+      expect(cleared.data()?[noteSuggestionsClearedAtField], isA<Timestamp>());
+
+      // Own text size, 200% from the choices: on every screen.
+      await _chooseSetting(
+        tester,
+        const ValueKey('settings-text-size'),
+        l10nEn.settingsTextSizeValue(200),
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            MediaQuery.textScalerOf(tester.element(find.byType(SettingsScreen)))
+                .scale(1) ==
+            2,
+      );
+      await _expectServerSetting(uid, textScalePercentField, 200);
+      await takeScreenshot(binding, tester, '13-text-200');
+
+      // Sign out from S34 › Account: S36 asks first (nothing waits to sync).
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.text(l10nEn.signOutAction),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(SignOutDialog));
+      expect(find.text(l10nEn.signOutTitle), findsOneWidget);
+      await takeScreenshot(binding, tester, '14-sign-out-dialog');
+
+      // Confirm: signed out, the Firestore cache cleared, S1 (in the device
+      // language again, since the settings were the user's). The page reloads
+      // once more.
+      final reloadsBeforeSignOut = reloads;
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SignOutDialog),
+          matching: find.widgetWithText(TextButton, l10nEn.signOutAction),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(SignInScreen));
+      expect(find.byType(SignOutDialog), findsNothing);
+      expect(FirebaseAuth.instance.currentUser, isNull);
+      expect(reloads, reloadsBeforeSignOut + 1);
+      // The restarts of Story 2.7 (Android only) build the app again instead.
+      expect(restartReloads, 0);
+      expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
+      await takeScreenshot(binding, tester, '15-signed-out');
+
+      // On web the terminated Firestore needs the page reload that the test
+      // skipped, so the rest runs on Android only. S8 (Story 5.5) still opens
+      // there, signed out, without signing in.
+      if (kIsWeb) {
+        await _publicDeletePage(
+          tester,
+          binding,
+          email: email,
+          password: password,
+        );
+        return;
+      }
+
+      // The cache is empty: users/{uid} is no longer on the device.
+      await expectLater(
+        FirebaseFirestore.instance
+            .collection(usersCollection)
+            .doc(uid)
+            .get(const GetOptions(source: Source.cache))
+            .timeout(const Duration(seconds: 20)),
+        throwsA(isA<FirebaseException>()),
+      );
+
+      // Firestore works again after terminate: signing in again opens the
+      // app with the settings read back from the server.
+      await _tap(tester, find.text(l10n.authSignInWithEmail));
+      await tester.enterText(_field(l10n.authEmailLabel), email);
+      await tester.enterText(_field(l10n.authPasswordLabel), password);
+      await _tap(tester, find.text(l10n.authSignIn).last);
+      await _pumpUntilFound(tester, find.byType(AppShell));
+      expect(FirebaseAuth.instance.currentUser?.email, email);
+      await _pumpUntilFound(tester, find.text(l10nEn.navAccounts));
+
+      // Story 5.4, the last step: S34 › About & legal › Withdraw consent shows
+      // the optional consents (closed again), then S34 › Account › Delete
+      // account: step 1, step 2 (the password when asked), and the account
+      // is deleted: S1, and the server keeps only the tombstone of
+      // users/{uid}. Android only, like the sign-in again above.
+      final canDeleteAccount =
+          !kIsWeb && await _commandIsLoaded(deleteAccountCommand);
+      if (canDeleteAccount) {
+        await _deleteAccount(
+          tester,
+          binding,
+          l10nEn,
+          uid: uid,
+          email: email,
+          password: password,
+          reporter: reporter,
+        );
+      }
+
+      // Story 5.5: the public deletion page S8. After the deletion above the
+      // deleted account cannot sign in on it, and a fresh account signs in and
+      // is deleted there; without the Command, the user is still signed in and
+      // S8 offers "Delete account" (not tapped).
       await _publicDeletePage(
         tester,
         binding,
         email: email,
         password: password,
+        canDelete: canDeleteAccount,
       );
-      return;
-    }
-
-    // The cache is empty: users/{uid} is no longer on the device.
-    await expectLater(
-      FirebaseFirestore.instance
-          .collection(usersCollection)
-          .doc(uid)
-          .get(const GetOptions(source: Source.cache))
-          .timeout(const Duration(seconds: 20)),
-      throwsA(isA<FirebaseException>()),
-    );
-
-    // Firestore works again after terminate: signing in again opens the
-    // app with the settings read back from the server.
-    await _tap(tester, find.text(l10n.authSignInWithEmail));
-    await tester.enterText(_field(l10n.authEmailLabel), email);
-    await tester.enterText(_field(l10n.authPasswordLabel), password);
-    await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.byType(AppShell));
-    expect(FirebaseAuth.instance.currentUser?.email, email);
-    await _pumpUntilFound(tester, find.text(l10nEn.navAccounts));
-
-    // Story 5.4, the last step: S34 › About & legal › Withdraw consent shows
-    // the optional consents (closed again), then S34 › Account › Delete
-    // account: step 1, step 2 (the password when asked), and the account
-    // is deleted: S1, and the server keeps only the tombstone of
-    // users/{uid}. Android only, like the sign-in again above.
-    final canDeleteAccount =
-        !kIsWeb && await _commandIsLoaded(deleteAccountCommand);
-    if (canDeleteAccount) {
-      await _deleteAccount(
-        tester,
-        binding,
-        l10nEn,
-        uid: uid,
-        email: email,
-        password: password,
-        reporter: reporter,
-      );
-    }
-
-    // Story 5.5: the public deletion page S8. After the deletion above the
-    // deleted account cannot sign in on it, and a fresh account signs in and
-    // is deleted there; without the Command, the user is still signed in and
-    // S8 offers "Delete account" (not tapped).
-    await _publicDeletePage(
-      tester,
-      binding,
-      email: email,
-      password: password,
-      canDelete: canDeleteAccount,
-    );
+    });
   });
 }
 
@@ -11364,6 +11665,29 @@ Future<List<Map<String, Map<String, Object?>>>> _readLedgerDocs(
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
+}
+
+/// Writes the shared fund "Quỹ chi tiêu nhà" (500.000) as the funds section
+/// would, for a CI shard that does not run that section.
+Future<void> _seedSharedFund(WidgetTester tester) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final written = await container.read(ledgerWriterProvider)!.write([
+    LedgerOperation(
+      AccountChange.create(
+        Account(
+          id: newId(),
+          name: _fundName,
+          type: AccountType.fund,
+          initialBalance: const Money(500000, 'VND'),
+          visibility: const AccountVisibility.shared(),
+        ),
+      ),
+    ),
+  ]);
+  expect(written.isOk, isTrue);
+  await tester.pumpAndSettle();
 }
 
 /// Writes a money account and an income on it through [writer], as two
