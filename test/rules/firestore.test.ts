@@ -59,6 +59,9 @@ const UNMATCHED_DOCUMENTS = [
   // Only `server/plan` is open, to the active members (Story 18.1).
   'households/h1/server/other',
   'config/other',
+  // Server only (Story 18.2): handled RevenueCat events and fraud flags.
+  'revenuecat_events/e1',
+  'fraud_flags/f1',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the
   // user's own document included.

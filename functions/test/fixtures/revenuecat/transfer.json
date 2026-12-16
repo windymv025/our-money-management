@@ -1,0 +1,12 @@
+{
+  "api_version": "1.0",
+  "event": {
+    "id": "evt-transfer",
+    "type": "TRANSFER",
+    "transferred_from": ["__UID__"],
+    "transferred_to": ["__TO__"],
+    "event_timestamp_ms": 1781000001000,
+    "store": "PLAY_STORE",
+    "environment": "SANDBOX"
+  }
+}
