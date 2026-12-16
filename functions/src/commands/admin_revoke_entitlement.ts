@@ -11,7 +11,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { parseRevokeRequest } from '../admin/users.ts';
 import { defineCommand } from '../command/define_command.ts';
 import { emptyPlanChange, touchHousehold, writePlanChange } from '../plan/entitlement_apply.ts';
-import { ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
+import { ENTITLEMENT_NOTES_COLLECTION, ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { UUID_V7 } from './request_checks.ts';
 
@@ -52,7 +52,8 @@ export const adminRevokeEntitlement = defineCommand<RevokeEntitlementRequest, Re
       }
     }
 
-    writes.update(ref, { revoked_at: Timestamp.fromDate(now), revoked_by: uid, reason: data.reason });
+    writes.update(ref, { revoked_at: Timestamp.fromDate(now), revoked_by: uid });
+    writes.set(db.collection(ENTITLEMENT_NOTES_COLLECTION).doc(ref.id), { reason: data.reason }, { merge: true });
     writePlanChange(db, writes, change, now);
     return {};
   },

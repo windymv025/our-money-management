@@ -237,7 +237,9 @@ describe('admin user Commands', () => {
     assert.equal(source.get('owner_uid'), uid);
     assert.equal(source.get('applied_hid'), hid);
     assert.equal(source.get('created_by'), admin);
-    assert.equal(source.get('reason'), 'family gift');
+    assert.equal(source.get('reason'), null);
+    const note = await getFirestore().collection('entitlement_admin_notes').doc(result.entitlement_id).get();
+    assert.equal(note.get('reason'), 'family gift');
     assert.ok(source.get('expires_at') instanceof Timestamp);
 
     const plan = await planOf(hid);
@@ -310,7 +312,8 @@ describe('admin user Commands', () => {
     const source = await getFirestore().collection('entitlements').doc(id).get();
     assert.ok(source.get('revoked_at') instanceof Timestamp);
     assert.equal(source.get('revoked_by'), admin);
-    assert.equal(source.get('reason'), 'abuse');
+    assert.equal(source.get('reason'), null);
+    assert.equal((await getFirestore().collection('entitlement_admin_notes').doc(id).get()).get('reason'), 'abuse');
     assert.equal((await planOf(hid))?.tier, 'free');
 
     const rows = (await auditRowsOf(admin)).filter((row) => row.action === 'adminRevokeEntitlement');

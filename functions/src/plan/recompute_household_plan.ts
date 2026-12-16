@@ -38,6 +38,13 @@ import {
 /** Root collection of the entitlement sources (AD-33). */
 export const ENTITLEMENTS_COLLECTION = 'entitlements';
 
+/**
+ * Admin notes on a plan source, keyed by the entitlement ID. Server only:
+ * the owner reads their own `entitlements`, so the admin's free-text reason
+ * lives here instead.
+ */
+export const ENTITLEMENT_NOTES_COLLECTION = 'entitlement_admin_notes';
+
 /** Sub-collection of a household holding the server-written summaries. */
 export const SERVER_COLLECTION = 'server';
 

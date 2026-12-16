@@ -250,7 +250,12 @@ async function transfer(db: Firestore, writes: CommandWrites, event: RevenueCatE
   const found = await writes.query(
     db.collection(ENTITLEMENTS_COLLECTION).where('owner_uid', '==', from).where('source', '==', 'store'),
   );
-  const moving = found.docs.filter((doc) => !isRevoked(doc));
+  // A source already touched by a later event is left alone (an out-of-order or replayed TRANSFER).
+  const eventMillis = event.eventAt?.getTime();
+  const moving = found.docs.filter((doc) => {
+    const last: unknown = doc.get('last_event_ms');
+    return !isRevoked(doc) && !(typeof last === 'number' && eventMillis !== undefined && last > eventMillis);
+  });
   const first = moving[0];
   if (first === undefined) return undefined;
   const change = emptyPlanChange();

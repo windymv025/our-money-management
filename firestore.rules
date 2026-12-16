@@ -152,6 +152,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Admin notes on plan sources (the reason of a grant or a revoke): server
+    // only, so the owner of a source never reads what an admin wrote about it.
+    match /entitlement_admin_notes/{entitlementId} {
+      allow read, write: if false;
+    }
+
     // One row per Command call (AD-5). Server only, and nobody
     // deletes a row: not a client, not even one with the `admin` claim.
     match /audit_log/{entryId} {

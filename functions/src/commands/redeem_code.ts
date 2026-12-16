@@ -141,16 +141,11 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
     const batchRef =
       typeof batchId === 'string' ? db.collection(PROMO_BATCHES_COLLECTION).doc(batchId) : undefined;
     const batch = batchRef === undefined ? undefined : await writes.get(batchRef);
-    const prior =
-      batchRef === undefined
-        ? undefined
-        : await writes.query(
-            db
-              .collection(PROMO_REDEMPTIONS_COLLECTION)
-              .where('uid', '==', uid)
-              .where('batch_id', '==', batchRef.id)
-              .limit(1),
-          );
+    // One redemption per user and batch: its ID is fixed, so two parallel calls
+    // with different codes of the batch cannot both create it.
+    const redemptionRef =
+      batchRef === undefined ? undefined : db.collection(PROMO_REDEMPTIONS_COLLECTION).doc(`${uid}_${batchRef.id}`);
+    const prior = redemptionRef === undefined ? undefined : await writes.get(redemptionRef);
 
     const isSet = (value: unknown): boolean => value !== undefined && value !== null;
     let kind: RedeemFailureKind | undefined;
@@ -167,7 +162,7 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
       kind = 'expired';
     } else if (Number(code.get('uses')) >= Number(code.get('max_uses'))) {
       kind = 'used_up';
-    } else if (prior !== undefined && !prior.empty) {
+    } else if (prior?.exists === true) {
       kind = 'already_redeemed';
     }
     if (kind !== undefined) {
@@ -222,7 +217,7 @@ export const redeemCode = defineCommand<RedeemRequest, RedeemCodeResponse>({
     );
     writes.update(codeRef, { uses: Number(code.get('uses')) + 1 });
     writes.update(batchRef, { redeemed: Number(batch.get('redeemed')) + 1 });
-    writes.create(db.collection(PROMO_REDEMPTIONS_COLLECTION).doc(uuidv7()), {
+    writes.create(redemptionRef ?? db.collection(PROMO_REDEMPTIONS_COLLECTION).doc(uuidv7()), {
       uid,
       batch_id: batchRef.id,
       code_hmac: codeRef.id,

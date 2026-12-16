@@ -18,7 +18,7 @@ import {
   touchHousehold,
   writePlanChange,
 } from '../plan/entitlement_apply.ts';
-import { ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
+import { ENTITLEMENT_NOTES_COLLECTION, ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
 
 /** What `adminGrantPlan` returns: the new source's ID, and whether it was applied. */
 export interface GrantPlanResponse {
@@ -71,12 +71,13 @@ export const adminGrantPlan = defineCommand<GrantPlanRequest, GrantPlanResponse>
       expires_at: expiresAt === null ? null : Timestamp.fromDate(expiresAt),
       revoked_at: null,
       revoked_by: null,
-      reason: data.reason,
+      reason: null,
       store_ref: null,
       promo_batch_id: null,
       created_by: uid,
       created_at: Timestamp.fromDate(now),
     });
+    writes.create(db.collection(ENTITLEMENT_NOTES_COLLECTION).doc(id), { reason: data.reason });
     writePlanChange(db, writes, change, now);
     return { entitlement_id: id, applied: target !== undefined };
   },

@@ -29,6 +29,7 @@ const COLLECTIONS = [
   'promo_attempts',
   'revenuecat_events',
   'audit_log',
+  'entitlement_admin_notes',
 ] as const;
 
 const ACTORS: readonly (readonly [string, (env: RulesTestEnvironment) => ReturnType<RulesTestEnvironment['authenticatedContext']>])[] = [

@@ -12,7 +12,7 @@ import { MAX_AUDIT_ROWS, parseGetUserRequest, shortId } from '../admin/users.ts'
 import { AUDIT_LOG_COLLECTION } from '../command/audit_log.ts';
 import { defineCommand } from '../command/define_command.ts';
 import { isSourceActive } from '../plan/effective_plan.ts';
-import { ENTITLEMENTS_COLLECTION, planRowOf } from '../plan/recompute_household_plan.ts';
+import { ENTITLEMENT_NOTES_COLLECTION, ENTITLEMENTS_COLLECTION, planRowOf } from '../plan/recompute_household_plan.ts';
 import { ADMIN_USER_META_COLLECTION } from './aggregate_admin_stats.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { lastActiveOf, planSummaryOf, type AdminPlanSummary } from './admin_search_users.ts';
@@ -80,7 +80,7 @@ function stringOr(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-function sourceOf(doc: DocumentSnapshot, now: Date): AdminUserSource | undefined {
+function sourceOf(doc: DocumentSnapshot, note: DocumentSnapshot, now: Date): AdminUserSource | undefined {
   const row = planRowOf(doc, true);
   if (row === undefined) return undefined;
   let state = 'active';
@@ -95,7 +95,7 @@ function sourceOf(doc: DocumentSnapshot, now: Date): AdminUserSource | undefined
     revoked_at: isoOf(doc.get('revoked_at')),
     state,
     applied_hid: stringOr(doc.get('applied_hid')),
-    reason: stringOr(doc.get('reason')),
+    reason: stringOr(note.get('reason')),
   };
 }
 
@@ -118,9 +118,12 @@ export const adminGetUser = defineCommand<{ readonly uid: string }, AdminGetUser
     const plan = await planSummaryOf(db, writes, data.uid, now);
 
     const entitlements = await writes.query(db.collection(ENTITLEMENTS_COLLECTION).where('owner_uid', '==', data.uid));
+    const notes = await Promise.all(
+      entitlements.docs.map((doc) => writes.get(db.collection(ENTITLEMENT_NOTES_COLLECTION).doc(doc.id))),
+    );
     const sources = entitlements.docs
-      .flatMap((doc) => {
-        const source = sourceOf(doc, now);
+      .flatMap((doc, index) => {
+        const source = sourceOf(doc, notes[index] as DocumentSnapshot, now);
         return source === undefined ? [] : [source];
       })
       .sort((a, b) => (b.starts_at ?? '').localeCompare(a.starts_at ?? ''));
