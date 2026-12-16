@@ -19,6 +19,7 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { cannotChangeMember, memberNotFound } from './member_checks.ts';
 import { hasExactKeys, isMemberUid, isOneOf, isPlainObject, UUID_V7 } from './request_checks.ts';
@@ -82,7 +83,21 @@ export const changeRole = defineCommand<ChangeRoleRequest, Record<string, never>
     const currentRole: unknown = member.get('role');
     if (currentRole === 'owner') throw cannotChangeMember();
 
-    if (currentRole !== data.role) writes.update(memberRef, { role: data.role });
+    if (currentRole !== data.role) {
+      // An editor can carry a plan source, a viewer cannot (Story 18.1, AD-33).
+      const now = new Date();
+      const planChange = await readMemberPlanChange({
+        db,
+        writes,
+        now,
+        uid: data.memberUid,
+        hid: data.householdId,
+        eligibleAfter: data.role === 'editor',
+        activeAfter: true,
+      });
+      writes.update(memberRef, { role: data.role });
+      writePlanChange(db, writes, planChange, now);
+    }
     return {};
   },
 });

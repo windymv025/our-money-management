@@ -43,6 +43,15 @@ abstract final class FeatureFlagKeys {
   /// Whether ads are shown.
   static const String adsEnabled = 'ads_enabled';
 
+  /// Whether the household's Plan is read from `households/{hid}/server/plan`
+  /// (Story 18.1). Off: every household stays on the Free plan.
+  static const String planSourceEnabled = 'plan_source_enabled';
+
+  /// Whether the app writes the usage markers (Story 18.4, AD-34): the day
+  /// of use, with no amount and no content. Off until the privacy policy
+  /// names them (CR-11).
+  static const String usageMarkersEnabled = 'usage_markers_enabled';
+
   /// The key of [limit] for [plan], `plan_<plan>_<limit>`.
   static String planLimit(Plan plan, PlanLimit limit) =>
       'plan_${plan.key}_${limit.key}';
@@ -64,6 +73,8 @@ const Map<String, Object> featureFlagDefaults = {
   'backend_provider': 'firestore',
   'ai_assistant_enabled': false,
   'ads_enabled': false,
+  'plan_source_enabled': false,
+  'usage_markers_enabled': false,
   'ads_rewarded_enabled': false,
   'ads_home_native_enabled': true,
   'ads_book_native_enabled': true,
@@ -294,6 +305,8 @@ final class FeatureFlagValues {
     required this.householdBackendProviders,
     required this.aiAssistantEnabled,
     required this.adsEnabled,
+    required this.planSourceEnabled,
+    required this.usageMarkersEnabled,
     required this.adsValues,
     required this.planLimits,
     required this.announcementValues,
@@ -314,6 +327,8 @@ final class FeatureFlagValues {
       householdBackendProviders: householdProviders,
       aiAssistantEnabled: reader.boolean(FeatureFlagKeys.aiAssistantEnabled),
       adsEnabled: reader.boolean(FeatureFlagKeys.adsEnabled),
+      planSourceEnabled: reader.boolean(FeatureFlagKeys.planSourceEnabled),
+      usageMarkersEnabled: reader.boolean(FeatureFlagKeys.usageMarkersEnabled),
       adsValues: {for (final key in AdsKeys.all) key: reader.rawText(key)},
       planLimits: {
         for (final plan in Plan.values)
@@ -350,6 +365,13 @@ final class FeatureFlagValues {
   /// Whether ads are shown (not used before P3).
   final bool adsEnabled;
 
+  /// Whether the Plan comes from the household's plan document (Story 18.1);
+  /// off keeps every household on Free.
+  final bool planSourceEnabled;
+
+  /// Whether the usage markers are written (Story 18.4); off by default.
+  final bool usageMarkersEnabled;
+
   /// The raw values of the ads keys ([AdsKeys.all]), as text: `parseAdsConfig`
   /// reads and checks them (Story 17.1).
   final Map<String, String> adsValues;
@@ -380,6 +402,8 @@ final class FeatureFlagValues {
       _mapEquals(other.householdBackendProviders, householdBackendProviders) &&
       other.aiAssistantEnabled == aiAssistantEnabled &&
       other.adsEnabled == adsEnabled &&
+      other.planSourceEnabled == planSourceEnabled &&
+      other.usageMarkersEnabled == usageMarkersEnabled &&
       _mapEquals(other.adsValues, adsValues) &&
       _mapEquals(other.planLimits, planLimits) &&
       _mapEquals(other.announcementValues, announcementValues) &&
@@ -393,6 +417,8 @@ final class FeatureFlagValues {
     Object.hashAllUnordered(householdBackendProviders.entries.map(_entryHash)),
     aiAssistantEnabled,
     adsEnabled,
+    planSourceEnabled,
+    usageMarkersEnabled,
     Object.hashAllUnordered(adsValues.entries.map(_entryHash)),
     Object.hashAllUnordered(planLimits.entries.map(_entryHash)),
     Object.hashAllUnordered(announcementValues.entries.map(_entryHash)),

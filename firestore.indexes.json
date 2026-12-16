@@ -1,6 +1,62 @@
 {
   "indexes": [
     {
+      "collectionGroup": "audit_log",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "target", "order": "ASCENDING" },
+        { "fieldPath": "server_time", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "promo_attempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "promo_attempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "device_hash", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "promo_redemptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "device_hash", "order": "ASCENDING" },
+        { "fieldPath": "redeemed_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "fraud_flags",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "promo_redemptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "batch_id", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "promo_redemptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "batch_id", "order": "ASCENDING" },
+        { "fieldPath": "redeemed_at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "nutrition_plan_items",
       "queryScope": "COLLECTION",
       "fields": [

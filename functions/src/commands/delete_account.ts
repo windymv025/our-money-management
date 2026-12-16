@@ -73,6 +73,7 @@ import {
 import { HttpsError } from "firebase-functions/https";
 
 import { defineCommand } from "../command/define_command.ts";
+import { readAccountPlanChange, writePlanChange } from "../plan/entitlement_apply.ts";
 import { HOUSEHOLDS_COLLECTION } from "./create_household.ts";
 import { readUnrevokedTokens, revokeTokens } from "./mcp_token_store.ts";
 import {
@@ -364,6 +365,16 @@ export const deleteAccount = defineCommand<
       if (!ownedWithOthers.has(householdId)) throw cannotChooseOwner();
     }
 
+    // The caller's plan sources become unapplied, never auto-applied, and
+    // the households that live on are recomputed without them (Story 18.1).
+    const planNow = new Date();
+    const planChange = await readAccountPlanChange(
+      db,
+      writes,
+      uid,
+      new Set(leaving.map((household) => household.ref.id)),
+    );
+
     const now = FieldValue.serverTimestamp();
     for (const { hid, memberUids } of deleted) {
       writeHouseholdDeletion({ db, writes, householdId: hid, memberUids, uid });
@@ -410,6 +421,7 @@ export const deleteAccount = defineCommand<
       writes.update(household.member.ref, { display_name: FORMER_MEMBER_NAME });
     }
     writes.set(userRef, { deleted_at: now });
+    writePlanChange(db, writes, planChange, planNow);
     revokeTokens(writes, tokenRefs);
     writes.set(jobRef, {
       kind: DELETE_ACCOUNT_JOB_KIND,

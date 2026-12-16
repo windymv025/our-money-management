@@ -142,8 +142,56 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // One row per Command call (AD-5). Server only.
+    // Plan entitlement sources (Story 18.1, AD-33): a store purchase, a gift
+    // or a promo code. Only the server writes them (Commands, webhook, job).
+    // The owner reads their own; a query must filter on the caller's own
+    // `owner_uid`.
+    match /entitlements/{entitlementId} {
+      allow get, list: if request.auth != null
+        && resource.data.owner_uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Admin notes on plan sources (the reason of a grant or a revoke): server
+    // only, so the owner of a source never reads what an admin wrote about it.
+    match /entitlement_admin_notes/{entitlementId} {
+      allow read, write: if false;
+    }
+
+    // One row per Command call (AD-5). Server only, and nobody
+    // deletes a row: not a client, not even one with the `admin` claim.
     match /audit_log/{entryId} {
+      allow read, write: if false;
+    }
+
+    // Admin console data (Story 18.3, AD-34): daily stats, per-user admin
+    // metadata, fraud flags, promo batches, codes and redemptions, and the
+    // RevenueCat webhook events. Only Commands, jobs and the webhook (Admin
+    // SDK) read and write them: no client does, even one whose ID token has
+    // the `admin: true` claim. The admin console reads them through admin
+    // Commands.
+    match /admin_stats_daily/{day} {
+      allow read, write: if false;
+    }
+    match /admin_user_meta/{uid} {
+      allow read, write: if false;
+    }
+    match /fraud_flags/{flagId} {
+      allow read, write: if false;
+    }
+    match /promo_batches/{batchId} {
+      allow read, write: if false;
+    }
+    match /promo_codes/{codeId} {
+      allow read, write: if false;
+    }
+    match /promo_redemptions/{redemptionId} {
+      allow read, write: if false;
+    }
+    match /promo_attempts/{attemptId} {
+      allow read, write: if false;
+    }
+    match /revenuecat_events/{eventId} {
       allow read, write: if false;
     }
 
@@ -190,7 +238,8 @@ service cloud.firestore {
     // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these ten fields, each to a valid value. Other fields
+    // change only these eleven fields (the eleventh, `last_active_on`, is the
+    // usage marker of Story 18.4), each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
     // is set, every client write to this document and to its `clock` and
@@ -218,11 +267,29 @@ service cloud.firestore {
         return ['locale', 'theme_mode', 'text_scale_percent',
           'last_household_id', 'theme_scheme', 'income_expense_colors',
           'book_opening_view', 'widget_opacity', 'category_icon_style',
-          'note_suggestions_cleared_at'];
+          'note_suggestions_cleared_at', 'last_active_on'];
+      }
+
+      // The usage marker (Story 18.4, AD-34): the Vietnam-time day the user
+      // last used the app, `YYYY-MM-DD`, within one day of the server time:
+      // the UTC day before, the UTC day itself or the day after (Vietnam is
+      // ahead of UTC, so its day can be the next UTC day).
+      function validActiveDay(value) {
+        return value is string
+          && value.matches(
+            '^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && withinOneDay(value.split('-'));
+      }
+
+      function withinOneDay(parts) {
+        let at = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+        return at > request.time - duration.value(2, 'd')
+          && at <= request.time + duration.value(1, 'd');
       }
 
       function validValue(key, value) {
-        return (key == 'locale' && value is string && value in ['vi', 'en'])
+        return (key == 'last_active_on' && validActiveDay(value))
+          || (key == 'locale' && value is string && value in ['vi', 'en'])
           || (key == 'theme_mode' && value is string
             && value in ['system', 'light', 'dark'])
           || (key == 'text_scale_percent'
@@ -268,7 +335,8 @@ service cloud.firestore {
         && absentOrValid(request.resource.data, 'book_opening_view')
         && absentOrValid(request.resource.data, 'widget_opacity')
         && absentOrValid(request.resource.data, 'category_icon_style')
-        && absentOrValid(request.resource.data, 'note_suggestions_cleared_at');
+        && absentOrValid(request.resource.data, 'note_suggestions_cleared_at')
+        && absentOrValid(request.resource.data, 'last_active_on');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -303,7 +371,41 @@ service cloud.firestore {
           request.resource.data, 'category_icon_style')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'note_suggestions_cleared_at');
+          request.resource.data, 'note_suggestions_cleared_at')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'last_active_on');
+
+      // The usage marker of one month (Story 18.4, AD-34):
+      // `users/{uid}/activity/{YYYY-MM}` with `days` and `recorded_days` (the
+      // days of the month the user used the app, and recorded something, as
+      // numbers 1 to 31) and `platforms` (`android`, `web`, `ios`). No amount
+      // and no content. Only that user writes it, never once the account is
+      // deleted; nobody reads, lists or deletes it from a client: the nightly
+      // job `aggregateAdminStats` reads it and deletes it after 13 months.
+      match /activity/{month} {
+        function validDays(days) {
+          return days is list && days.size() <= 31
+            && days.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+              15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+              31]);
+        }
+
+        function validActivity(data) {
+          return data.keys().hasOnly(['days', 'recorded_days', 'platforms'])
+            && (!('days' in data) || validDays(data.days))
+            && (!('recorded_days' in data) || validDays(data.recorded_days))
+            && (!('platforms' in data)
+              || (data.platforms is list && data.platforms.size() <= 3
+                && data.platforms.hasOnly(['android', 'web', 'ios'])));
+        }
+
+        allow read, delete: if false;
+        allow create, update: if isOwner()
+          && notDeleted()
+          && month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+          && validActivity(request.resource.data);
+      }
 
       // The server clock (Story 3.12, AD-20): the outbox writes
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
@@ -450,6 +552,15 @@ service cloud.firestore {
     match /households/{hid} {
       allow get: if isActiveMember(hid);
       allow write: if false;
+
+      // Server-written summaries of the household (Story 18.1, AD-33):
+      // `plan`, the household's Plan from every source. Every active member
+      // reads it; no client writes it. Other documents below `server` stay
+      // closed.
+      match /server/{docId} {
+        allow get: if docId == 'plan' && isActiveMember(hid);
+        allow list, write: if false;
+      }
 
       // The members (AD-23). Active members read all of them. Only Commands
       // write `uid`, `role`, `status`, `membership_id`, `write_locked`,

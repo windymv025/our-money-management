@@ -1,0 +1,103 @@
+{
+  "_comment": "Cases of effectivePlan(sources, now), read by test/domain/plan/effective_plan_test.dart and functions/test/effective_plan.test.ts (spine AD-33). Times are ISO 8601 UTC; a missing starts_at means the source already started.",
+  "cases": [
+    {
+      "name": "no source gives free",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [],
+      "expected": { "tier": "free", "source": null, "expires_at": null }
+    },
+    {
+      "name": "lifetime grant gives premium with no expiry",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "grant", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": null, "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "grant", "expires_at": null }
+    },
+    {
+      "name": "a grant expiring exactly now is no longer active",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "grant", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-01-10T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "free", "source": null, "expires_at": null }
+    },
+    {
+      "name": "a source that starts exactly now is active",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "promo", "tier": "premium", "starts_at": "2027-01-10T00:00:00Z", "expires_at": "2027-02-10T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "promo", "expires_at": "2027-02-10T00:00:00Z" }
+    },
+    {
+      "name": "a source that starts later is ignored",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "promo", "tier": "premium", "starts_at": "2027-01-10T00:00:01Z", "expires_at": null, "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "free", "source": null, "expires_at": null }
+    },
+    {
+      "name": "a source without starts_at counts as started",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "store", "tier": "premium", "expires_at": "2027-03-01T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "store", "expires_at": "2027-03-01T00:00:00Z" }
+    },
+    {
+      "name": "the higher tier wins over a promo of a lower tier",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "promo", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-12-31T00:00:00Z", "revoked_at": null, "owner_active": true },
+        { "source": "store", "tier": "ai_ultra_plus", "starts_at": "2027-01-05T00:00:00Z", "expires_at": "2027-02-05T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "ai_ultra_plus", "source": "store", "expires_at": "2027-02-05T00:00:00Z" }
+    },
+    {
+      "name": "the same tier takes the furthest expiry",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "promo", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-02-01T00:00:00Z", "revoked_at": null, "owner_active": true },
+        { "source": "store", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-06-01T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "store", "expires_at": "2027-06-01T00:00:00Z" }
+    },
+    {
+      "name": "the same tier with a lifetime source takes the lifetime one",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "store", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-06-01T00:00:00Z", "revoked_at": null, "owner_active": true },
+        { "source": "grant", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": null, "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "grant", "expires_at": null }
+    },
+    {
+      "name": "a revoked source is ignored",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "grant", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": null, "revoked_at": "2027-01-05T00:00:00Z", "owner_active": true }
+      ],
+      "expected": { "tier": "free", "source": null, "expires_at": null }
+    },
+    {
+      "name": "a revoked higher tier leaves the lower tier",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "grant", "tier": "ai_ultra_plus", "starts_at": "2027-01-01T00:00:00Z", "expires_at": null, "revoked_at": "2027-01-05T00:00:00Z", "owner_active": true },
+        { "source": "promo", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": "2027-04-01T00:00:00Z", "revoked_at": null, "owner_active": true }
+      ],
+      "expected": { "tier": "premium", "source": "promo", "expires_at": "2027-04-01T00:00:00Z" }
+    },
+    {
+      "name": "a source whose owner left the household is ignored",
+      "now": "2027-01-10T00:00:00Z",
+      "sources": [
+        { "source": "grant", "tier": "premium", "starts_at": "2027-01-01T00:00:00Z", "expires_at": null, "revoked_at": null, "owner_active": false }
+      ],
+      "expected": { "tier": "free", "source": null, "expires_at": null }
+    }
+  ]
+}

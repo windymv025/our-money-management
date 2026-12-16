@@ -22,6 +22,21 @@ export interface AuditEntry {
   readonly result: AuditResult;
   /** The `HttpsError` code returned to the caller when `result` is `failed`. */
   readonly failureCode?: string | undefined;
+  /** Extra fields of an admin Command (Story 18.3, AD-34). */
+  readonly admin?: AdminAudit | undefined;
+}
+
+/** Longest `reason` of an admin audit row. */
+export const ADMIN_REASON_MAX_LENGTH = 200;
+
+/**
+ * What an admin Command records about its action: [target] is an ID (a uid or
+ * a document ID), [reason] the short text the admin typed. Neither carries
+ * household data.
+ */
+export interface AdminAudit {
+  readonly target?: string | undefined;
+  readonly reason?: string | undefined;
 }
 
 /**
@@ -54,5 +69,16 @@ export function auditLogDocument(entry: AuditEntry): Record<string, unknown> {
     server_time: FieldValue.serverTimestamp(),
   };
   if (entry.householdId !== undefined) row.household_id = entry.householdId;
+  if (entry.admin !== undefined) {
+    const { target, reason } = entry.admin;
+    if (target !== undefined && !isSafeId(target)) throw new Error('audit_log: not an ID');
+    if (reason !== undefined && reason.length > ADMIN_REASON_MAX_LENGTH) {
+      throw new Error('audit_log: reason too long');
+    }
+    row.actor_uid = entry.uid;
+    row.action = entry.command;
+    row.target = target ?? null;
+    row.reason = reason ?? null;
+  }
   return row;
 }

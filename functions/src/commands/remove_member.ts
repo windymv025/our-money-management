@@ -30,6 +30,7 @@ import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { runRunningPurgeJobs } from '../nutrition/purge_profile.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { readMemberPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { endMembership, storedMembershipId } from './end_membership.ts';
 import { cannotChangeMember, memberNotFound } from './member_checks.ts';
 import { hasExactKeys, isMemberUid, isPlainObject, UUID_V7 } from './request_checks.ts';
@@ -84,6 +85,17 @@ export const removeMember = defineCommand<RemoveMemberRequest, Record<string, ne
     if (!member.exists || member.get('status') !== 'active') throw memberNotFound();
     if (member.get('role') === 'owner') throw cannotChangeMember();
 
+    // The member's plan sources stop applying here (Story 18.1, AD-33).
+    const now = new Date();
+    const planChange = await readMemberPlanChange({
+      db,
+      writes,
+      now,
+      uid: data.memberUid,
+      hid: data.householdId,
+      eligibleAfter: false,
+      activeAfter: false,
+    });
     await endMembership({
       db,
       writes,
@@ -92,6 +104,7 @@ export const removeMember = defineCommand<RemoveMemberRequest, Record<string, ne
       membershipId: storedMembershipId(member.get('membership_id')),
       status: 'removed',
     });
+    writePlanChange(db, writes, planChange, now);
     return {};
   },
   afterCommit: ({ db, data }) => runRunningPurgeJobs(db, data.householdId),

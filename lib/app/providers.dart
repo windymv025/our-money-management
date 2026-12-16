@@ -1,7 +1,9 @@
-import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
+import 'dart:async'
+    show Completer, StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -13,11 +15,15 @@ import 'package:our_money/data/memory/memory_app_lock_repository.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_plan_entitlements_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/admin/usage_marker.dart';
+import 'package:our_money/domain/admin/usage_marker_ports.dart';
+import 'package:our_money/domain/admin/usage_marker_recorder.dart';
 import 'package:our_money/domain/applock/app_lock.dart';
 import 'package:our_money/domain/applock/app_lock_repository.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
@@ -43,6 +49,7 @@ import 'package:our_money/domain/integrations/ai_connections.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/ledger/signaling_ledger_writer.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_type.dart';
@@ -56,6 +63,7 @@ import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/domain/nutrition/nutrition_store.dart';
 import 'package:our_money/domain/nutrition/nutrition_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/plan/plan_ports.dart';
 import 'package:our_money/domain/proposals/ai_proposal.dart';
 import 'package:our_money/domain/proposals/confirm_proposal.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
@@ -80,6 +88,7 @@ import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/services/admin_api.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/app_shortcuts.dart';
 import 'package:our_money/services/attachment_storage.dart';
@@ -97,8 +106,11 @@ import 'package:our_money/services/impl/image_picker/system_photo_picker.dart';
 import 'package:our_money/services/impl/pending_photo_store/pending_photo_store.dart';
 import 'package:our_money/services/impl/photo/file_picker_photo_saver.dart';
 import 'package:our_money/services/impl/photo/image_photo_compressor.dart';
+import 'package:our_money/services/impl/plan/firestore_household_plan_reader.dart';
+import 'package:our_money/services/impl/plan/free_household_plan.dart';
 import 'package:our_money/services/impl/push/device_push_service.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
+import 'package:our_money/services/impl/theme_entitlement/plan_theme_entitlement.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/pending_photo_store.dart';
 import 'package:our_money/services/photo_compressor.dart';
@@ -830,9 +842,54 @@ UserSettings currentUserSettings(Ref ref) {
   return settings.value ?? UserSettings.defaults;
 }
 
-/// Whether the user may use the paid colour themes.
+/// Whether Remote Config `plan_source_enabled` is on: the Plan then comes
+/// from the household's plan document (Story 18.1); off, every household is
+/// Free.
 @Riverpod(keepAlive: true)
-ThemeEntitlement themeEntitlement(Ref ref) => const FreeThemeEntitlement();
+bool planSourceEnabled(Ref ref) => ref.watch(
+  currentFeatureFlagsProvider.select((flags) => flags.planSourceEnabled),
+);
+
+/// The reader of a household's Plan (AD-29, Story 18.1): the Firestore
+/// adapter while `plan_source_enabled` is on, otherwise the Free one. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+PlanReader planReader(Ref ref) {
+  if (!ref.watch(planSourceEnabledProvider)) {
+    return const FreeHouseholdPlanReader();
+  }
+  return FirestoreHouseholdPlanReader(
+    reporter: ref.watch(errorReporterProvider),
+  );
+}
+
+/// The user's own Plan sources and the `applyEntitlement` Command (S55).
+/// Overridden in `bootstrap` with the Firestore adapter; without an override
+/// it has no entitlements.
+@Riverpod(keepAlive: true)
+PlanEntitlementsRepository planEntitlementsRepository(Ref ref) =>
+    MemoryPlanEntitlementsRepository();
+
+/// Whether the user may use the paid colour themes: while the open
+/// household has a paid plan once `plan_source_enabled` is on, never before.
+@Riverpod(keepAlive: true)
+ThemeEntitlement themeEntitlement(Ref ref) {
+  if (!ref.watch(planSourceEnabledProvider)) {
+    return const FreeThemeEntitlement();
+  }
+  final reader = ref.watch(planReaderProvider);
+  final ids = StreamController<String?>.broadcast();
+  ref
+    ..listen(currentHouseholdIdProvider, (_, next) {
+      if (!next.isLoading) ids.add(next.value);
+    })
+    ..onDispose(() => unawaited(ids.close()));
+  return PlanThemeEntitlement(reader, () async* {
+    final current = ref.read(currentHouseholdIdProvider);
+    yield current.isLoading ? null : current.value;
+    yield* ids.stream;
+  });
+}
 
 /// Whether the paid colour themes are unlocked now: `false` until the
 /// entitlement answers and when it fails.
@@ -1310,9 +1367,14 @@ LedgerWriter? ledgerWriter(Ref ref) {
   final backend = ref.watch(ledgerBackendProvider);
   final scope = ref.watch(ledgerScopeProvider);
   if (store == null || backend == null || scope == null) return null;
-  return OptimisticLedgerWriter(
-    backend.writer(scope, (id) => store.current.snapshot.account(id)),
-    store,
+  // The content-free "written" signal of the usage markers (Story 18.4).
+  return SignalingLedgerWriter(
+    OptimisticLedgerWriter(
+      backend.writer(scope, (id) => store.current.snapshot.account(id)),
+      store,
+    ),
+    onWritten: () =>
+        unawaited(ref.read(usageMarkerRecorderProvider).onLedgerWritten()),
   );
 }
 
@@ -1940,3 +2002,79 @@ Stream<Set<String>> attachmentFailures(Ref ref) {
   final uploader = ref.watch(attachmentUploaderProvider);
   return uploader == null ? Stream.value(const {}) : uploader.watchFailed();
 }
+
+/// The app's single [AdminApi] (Story 18.3): nobody is an admin unless
+/// `bootstrap` overrides it with the callable adapter. Tests override it
+/// with a fake.
+@Riverpod(keepAlive: true)
+AdminApi adminApi(Ref ref) => const NoAdminApi();
+
+/// Whether this build has the admin console: only the web (Story 18.3,
+/// AD-34); Android has no `/admin` and no entry. Tests override it.
+@Riverpod(keepAlive: true)
+bool adminEnabled(Ref ref) => kIsWeb;
+
+/// Whether the signed-in user has the `admin` claim, read from a refreshed
+/// ID token (Story 18.3). `false` where the console is off or nobody is
+/// signed in; it reads again when the user changes.
+@Riverpod(keepAlive: true)
+Future<bool> adminClaim(Ref ref) {
+  if (!ref.watch(adminEnabledProvider)) return Future.value(false);
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Future.value(false);
+  return ref.watch(adminApiProvider).hasAdminClaim(refresh: true);
+}
+
+/// Whether Remote Config `usage_markers_enabled` is on (Story 18.4, AD-34):
+/// the app then writes the day of use. Off by default.
+@Riverpod(keepAlive: true)
+bool usageMarkersEnabled(Ref ref) => ref.watch(
+  currentFeatureFlagsProvider.select((flags) => flags.usageMarkersEnabled),
+);
+
+/// What this device remembers about the usage markers. `bootstrap` overrides
+/// it with the `shared_preferences` store.
+@Riverpod(keepAlive: true)
+UsageMarkerStore usageMarkerStore(Ref ref) => MemoryUsageMarkerStore();
+
+/// Where the usage markers are written. Nowhere until `bootstrap` overrides
+/// it with the Firestore adapter.
+@Riverpod(keepAlive: true)
+UsageMarkerRepository usageMarkerRepository(Ref ref) =>
+    const NoUsageMarkerRepository();
+
+/// The platform of the usage markers: web, iOS or Android.
+@Riverpod(keepAlive: true)
+UsagePlatform usageMarkerPlatform(Ref ref) => kIsWeb
+    ? UsagePlatform.web
+    : defaultTargetPlatform == TargetPlatform.iOS
+    ? UsagePlatform.ios
+    : UsagePlatform.android;
+
+/// The single [UsageMarkerRecorder] (Story 18.4, AD-34). It reads the signed
+/// in user, the flag and the clock when an event comes, so it needs no
+/// rebuild when they change.
+@Riverpod(keepAlive: true)
+UsageMarkerRecorder usageMarkerRecorder(Ref ref) => UsageMarkerRecorder(
+  store: ref.watch(usageMarkerStoreProvider),
+  repository: ref.watch(usageMarkerRepositoryProvider),
+  clock: () => ref.read(appClockProvider)(),
+  platform: ref.watch(usageMarkerPlatformProvider),
+  uid: () => ref.read(authStateProvider).value?.uid,
+  enabled: () => ref.read(usageMarkersEnabledProvider),
+);
+
+/// The Google Analytics 4 page of this build's project (Story 18.4): where
+/// the admin overview sends the user to see the session time.
+@Riverpod(keepAlive: true)
+Uri ga4Link(Ref ref) => ga4LinkOf(ref.watch(flavorProvider));
+
+/// The Play Console page of this build's app (Story 18.5): where the admin
+/// page of a store source sends the user to refund or end it.
+@Riverpod(keepAlive: true)
+Uri playConsoleLink(Ref ref) => playConsoleLinkOf(ref.watch(flavorProvider));
+
+/// The RevenueCat page of this build's project (Story 18.5), the other link
+/// of a store source.
+@Riverpod(keepAlive: true)
+Uri revenueCatLink(Ref ref) => revenueCatLinkOf(ref.watch(flavorProvider));

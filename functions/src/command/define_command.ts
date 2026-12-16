@@ -129,6 +129,17 @@ export interface CommandContext<Req> {
   readonly writes: CommandWrites;
   /** Records the household the Command works on, for the audit row. */
   readonly setHouseholdId: (householdId: string) => void;
+  /**
+   * Records, for the audit row of an admin Command (`requireAdmin`), the
+   * [target] (an ID) and the [reason] (at most 200 characters) of the action.
+   */
+  readonly setAdminAudit: (audit: { target?: string; reason?: string }) => void;
+  /**
+   * Whether the call carries a valid App Check token. Only a Command with
+   * [CommandDefinition.appCheckInHandler] can see `false` (the others are
+   * refused before the handler); under a `demo-*` Emulator it is `true`.
+   */
+  readonly appCheckValid: boolean;
 }
 
 /**
@@ -191,6 +202,25 @@ export interface CommandDefinition<Req, Res> {
    * `deleteAccount` sets it, to continue its own job.
    */
   readonly allowsDeletedCaller?: boolean;
+  /**
+   * Only a caller whose ID token carries the custom claim `admin === true`
+   * (strictly the boolean) runs it; anyone else gets `permission-denied` and
+   * a `failed` audit row (Story 18.3, AD-34). The audit row also carries
+   * `actor_uid`, `action`, `target` and `reason`.
+   */
+  readonly requireAdmin?: boolean;
+  /**
+   * The caller must have signed in at most this many minutes ago (`auth_time`
+   * of the ID token); otherwise `unauthenticated` with details
+   * `{reason: 'reauth'}`.
+   */
+  readonly requireRecentAuthMinutes?: number;
+  /**
+   * The function does not refuse a call without a valid App Check token;
+   * the handler gets [CommandContext.appCheckValid] and decides (`redeemCode`
+   * counts the failure, Story 18.6). Off by default.
+   */
+  readonly appCheckInHandler?: boolean;
 }
 
 /** What [CommandDefinition.afterCommit] gets. */
@@ -237,10 +267,14 @@ function stamped(data: DocumentData): DocumentData {
 class AuditState {
   householdId: string | undefined;
   readonly targetIds = new Set<string>();
+  adminTarget: string | undefined;
+  adminReason: string | undefined;
 
   reset(): void {
     this.householdId = undefined;
     this.targetIds.clear();
+    this.adminTarget = undefined;
+    this.adminReason = undefined;
   }
 }
 
@@ -294,14 +328,25 @@ function errorType(error: unknown): string {
 export function defineCommand<Req, Res>(
   definition: CommandDefinition<Req, Res>,
 ): CallableFunction<unknown, Promise<Res>> {
-  const { name, parse, handler, afterCommit, timeoutSeconds, secrets, allowsDeletedCaller = false } = definition;
+  const {
+    name,
+    parse,
+    handler,
+    afterCommit,
+    timeoutSeconds,
+    secrets,
+    allowsDeletedCaller = false,
+    requireAdmin = false,
+    requireRecentAuthMinutes,
+    appCheckInHandler = false,
+  } = definition;
   if (!COMMAND_NAME.test(name)) {
     throw new Error(`Command name must be a camelCase verb: ${name}`);
   }
 
   const options = {
     region: COMMAND_REGION,
-    enforceAppCheck: appCheckEnforced(),
+    enforceAppCheck: appCheckInHandler ? false : appCheckEnforced(),
     ...optional('timeoutSeconds', timeoutSeconds),
     ...optional('secrets', secrets === undefined ? undefined : [...secrets]),
   };
@@ -330,11 +375,18 @@ export function defineCommand<Req, Res>(
         targetIds: [...audit.targetIds],
         result,
         failureCode,
+        admin: requireAdmin ? { target: audit.adminTarget, reason: audit.adminReason } : undefined,
       });
 
     let outcome: Res | CommandRefusal;
     let data: Req;
     try {
+      if (requireAdmin && auth.token.admin !== true) {
+        throw new HttpsError('permission-denied', 'Admin only.');
+      }
+      if (requireRecentAuthMinutes !== undefined && !signedInRecently(auth, requireRecentAuthMinutes)) {
+        throw new HttpsError('unauthenticated', 'Sign in again to continue.', { reason: 'reauth' });
+      }
       data = parse(request.data);
       outcome = await db.runTransaction(async (transaction) => {
         audit.reset();
@@ -352,6 +404,11 @@ export function defineCommand<Req, Res>(
           setHouseholdId: (householdId) => {
             audit.householdId = householdId;
           },
+          setAdminAudit: ({ target, reason }) => {
+            audit.adminTarget = target;
+            audit.adminReason = reason;
+          },
+          appCheckValid: !appCheckEnforced() || request.app !== undefined,
         });
         if (result instanceof CommandRefusal) {
           // Committed with the writes made so far.
@@ -428,6 +485,13 @@ export function defineCommand<Req, Res>(
     });
     return outcome;
   });
+}
+
+/** Whether the caller signed in at most [minutes] ago (`auth_time`, in seconds). */
+function signedInRecently(auth: CommandAuth, minutes: number, nowMs: number = Date.now()): boolean {
+  const authTime = auth.token.auth_time;
+  if (typeof authTime !== 'number') return false;
+  return nowMs - authTime * 1000 <= minutes * 60_000;
 }
 
 /** `{ [key]: value }` when [value] is set, `{}` otherwise. */

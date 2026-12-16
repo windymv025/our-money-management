@@ -31,6 +31,7 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand, type CommandAuth, type CommandWrites } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { readHouseholdDeletionPlanChange, writePlanChange } from '../plan/entitlement_apply.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { NOTE_SUGGESTIONS_COLLECTION, USERS_COLLECTION } from './end_membership.ts';
 import { revokeHouseholdTokens } from './mcp_token_store.ts';
@@ -120,6 +121,17 @@ export const deleteHousehold = defineCommand<DeleteHouseholdRequest, Record<stri
 
     const members = await writes.query(householdRef.collection('members'));
 
+    // The plan sources of its members stop applying here, and apply to a
+    // household they have left when it is their only one (Story 18.1, AD-33).
+    const now = new Date();
+    const planChange = await readHouseholdDeletionPlanChange(
+      db,
+      writes,
+      hid,
+      members.docs.filter((member) => member.get('status') === 'active').map((member) => member.id),
+      now,
+    );
+
     // Every read is done: the tombstones and the job follow.
     writeHouseholdDeletion({
       db,
@@ -128,6 +140,7 @@ export const deleteHousehold = defineCommand<DeleteHouseholdRequest, Record<stri
       memberUids: members.docs.map((member) => member.id),
       uid,
     });
+    writePlanChange(db, writes, planChange, now);
     return {};
   },
   afterCommit: ({ db, data }) => runHouseholdDeletion(db, data.householdId),

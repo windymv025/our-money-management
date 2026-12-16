@@ -15,6 +15,7 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/currency_rates_section.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/plan/household_plan_row.dart';
 import 'package:our_money/presentation/record/record_pickers.dart'
     show PickerSheetFrame, pickerSheetConstraintsOf;
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
@@ -298,6 +299,7 @@ class HouseholdSettingsBody extends ConsumerWidget {
                 title: l10n.householdSettingsBookGroup,
                 rows: [row, carryRow],
               ),
+              const HouseholdPlanRow(),
               if (current != null)
                 CurrencyRatesSection(
                   householdId: current.id,
