@@ -455,7 +455,9 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
       ) => ref.snapshots().map((snapshot) => snapshot.data());
       combined = combineHouseholdDocuments(
         householdId: householdId,
-        household: dataOf(householdRef),
+        household: householdRef.snapshots().map(
+          (snapshot) => _withCreatedTime(snapshot.data()),
+        ),
         member: dataOf(householdRef.collection(membersCollection).doc(uid)),
         period: dataOf(settings.doc(periodSettingsId)),
         currency: dataOf(settings.doc(currencySettingsId)),
@@ -588,4 +590,12 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
       // Reporting must never break S3 or the reads.
     }
   }
+}
+
+/// [data] of `households/{hid}` with `created_at` as a `DateTime`, so the
+/// domain stays free of Firestore types.
+Map<String, Object?>? _withCreatedTime(Map<String, dynamic>? data) {
+  if (data == null) return null;
+  final created = data['created_at'];
+  return {...data, if (created is Timestamp) 'created_at': created.toDate()};
 }

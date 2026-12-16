@@ -56,7 +56,7 @@ String widgetRecordLocation(String kind, {String? templateId}) => Uri(
 ).toString();
 
 /// Query parameter that names the surface a quick record came from.
-const String quickRecordSourceParameter = 'source';
+const String quickRecordSourceParameter = AppRoutes.transactionSourceParameter;
 
 /// The kinds of transaction a quick record may open.
 const Set<String> _kinds = {'expense', 'income', 'transfer'};

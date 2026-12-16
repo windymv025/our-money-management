@@ -6,6 +6,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/ads/ads_providers.dart';
+import 'package:our_money/presentation/ads/interstitial_providers.dart';
 import 'package:our_money/presentation/ads/native_ad_providers.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_gate.dart';
@@ -116,6 +117,7 @@ class OurMoneyApp extends ConsumerWidget {
     ref
       ..watch(consentCollectionProvider)
       ..watch(adsLifecycleProvider)
+      ..listen(interstitialPreloaderProvider, (_, _) {})
       ..listen(nativeAdPoolProvider, (_, _) {})
       ..watch(authEmailLanguageProvider)
       ..listen(signedOutElsewhereProvider, (_, _) {})

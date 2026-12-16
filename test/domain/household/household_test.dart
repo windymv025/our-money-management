@@ -163,6 +163,24 @@ void main() {
       expect(off.hashCode, isNot(read()!.hashCode));
     });
 
+    test('createdAt is the DateTime of created_at, otherwise null '
+        '(Story 17.4)', () {
+      final created = DateTime.utc(2026, 12);
+      final household = <String, Object?>{
+        'name': 'Nhà Minh',
+        'created_at': created,
+      };
+      expect(read(household: household)!.createdAt, created);
+      for (final value in <Object?>[null, '2026-12-01', 5]) {
+        expect(
+          read(household: {...household, 'created_at': value})!.createdAt,
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(read(household: household), isNot(read()));
+    });
+
     test('carry-over is off unless settings/display turns it on '
         '(Story 8.4)', () {
       expect(read()!.carryOverEnabled, isFalse);
