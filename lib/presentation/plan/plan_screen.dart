@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,7 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/plan/plan_labels.dart';
 import 'package:our_money/presentation/plan/plan_providers.dart';
+import 'package:our_money/presentation/plan/redeem_code_sheet.dart';
 import 'package:our_money/presentation/record/record_pickers.dart'
     show PickerSheetFrame, pickerSheetConstraintsOf;
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
@@ -31,6 +34,14 @@ const ValueKey<String> planCurrentKey = ValueKey('plan-current');
 
 /// Key of the text shown when the user has no gift or code.
 const ValueKey<String> planEmptyKey = ValueKey('plan-empty');
+
+/// Key of the "Nhập mã ưu đãi" row.
+const ValueKey<String> planRedeemRowKey = ValueKey('plan-redeem-row');
+
+/// Whether the redeem-code row is hidden: on iOS the app must not offer a way
+/// to get paid content outside In-App Purchase (App Store 3.1.1).
+bool get hidesRedeemCodeRow =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Key of the row of entitlement [id].
 ValueKey<String> planEntitlementKey(String id) => ValueKey('plan-source-$id');
@@ -112,6 +123,17 @@ class _PlanBody extends ConsumerWidget {
                   ],
                 },
               ),
+              if (!hidesRedeemCodeRow)
+                SettingsGroup(
+                  rows: [
+                    SettingsRow(
+                      key: planRedeemRowKey,
+                      icon: Symbols.confirmation_number_rounded,
+                      label: l10n.planRedeemRow,
+                      onTap: () => unawaited(showRedeemCodeSheet(context)),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),

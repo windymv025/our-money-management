@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart' hide Result;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -32,6 +33,15 @@ const String adminSetUserDisabledCommand = 'adminSetUserDisabled';
 
 /// The name of the Command that blocks or allows code redemption.
 const String adminSetRedeemBlockedCommand = 'adminSetRedeemBlocked';
+
+/// The name of the Command that makes a batch of promo codes.
+const String adminCreatePromoBatchCommand = 'adminCreatePromoBatch';
+
+/// The name of the Command that lists promo batches.
+const String adminListPromoBatchesCommand = 'adminListPromoBatches';
+
+/// The name of the Command that disables a promo batch or code.
+const String adminSetPromoDisabledCommand = 'adminSetPromoDisabled';
 
 /// The [AdminApi] over the callable admin Commands and the ID token of
 /// Firebase Auth.
@@ -189,6 +199,43 @@ class FunctionsAdminApi implements AdminApi {
   }) => _callVoid(adminSetRedeemBlockedCommand, {
     'uid': uid,
     'blocked': blocked,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<AdminCreatedBatch, AdminFailure>> createPromoBatch({
+    required AdminPromoBatchInput input,
+    required String reason,
+  }) async => switch (await _call(adminCreatePromoBatchCommand, {
+    'prefix': input.prefix,
+    'count': input.count,
+    'duration': input.duration.wire,
+    'redeem_by': input.redeemBy,
+    'max_uses': input.maxUses,
+    'reason': reason,
+  })) {
+    Ok(:final value) => Ok(AdminCreatedBatch.fromMap(value)),
+    Err(:final error) => Err(error),
+  };
+
+  @override
+  Future<Result<AdminPromoList, AdminFailure>> listPromoBatches({
+    String? batchId,
+  }) async => switch (await _call(adminListPromoBatchesCommand, {
+    'batch_id': batchId,
+  })) {
+    Ok(:final value) => Ok(AdminPromoList.fromMap(value)),
+    Err(:final error) => Err(error),
+  };
+
+  @override
+  Future<Result<void, AdminFailure>> setPromoDisabled({
+    required String reason,
+    String? batchId,
+    String? code,
+  }) => _callVoid(adminSetPromoDisabledCommand, {
+    'batch_id': batchId,
+    'code': code,
     'reason': reason,
   });
 }

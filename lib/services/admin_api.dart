@@ -1,4 +1,5 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -60,6 +61,27 @@ abstract interface class AdminApi {
     required bool blocked,
     required String reason,
   });
+
+  /// Calls `adminCreatePromoBatch` (Story 18.6): makes a batch of codes. The
+  /// raw codes are in the answer only. Needs a recent sign-in.
+  Future<Result<AdminCreatedBatch, AdminFailure>> createPromoBatch({
+    required AdminPromoBatchInput input,
+    required String reason,
+  });
+
+  /// Calls `adminListPromoBatches`: the newest batches and, with [batchId],
+  /// that batch's newest redemptions.
+  Future<Result<AdminPromoList, AdminFailure>> listPromoBatches({
+    String? batchId,
+  });
+
+  /// Calls `adminSetPromoDisabled`: disables the batch [batchId] or the code
+  /// [code] (exactly one of them). Premium already redeemed stays.
+  Future<Result<void, AdminFailure>> setPromoDisabled({
+    required String reason,
+    String? batchId,
+    String? code,
+  });
 }
 
 /// The [AdminApi] of a build without an admin console: nobody is an admin.
@@ -115,5 +137,23 @@ class NoAdminApi implements AdminApi {
     required String uid,
     required bool blocked,
     required String reason,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<AdminCreatedBatch, AdminFailure>> createPromoBatch({
+    required AdminPromoBatchInput input,
+    required String reason,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<AdminPromoList, AdminFailure>> listPromoBatches({
+    String? batchId,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> setPromoDisabled({
+    required String reason,
+    String? batchId,
+    String? code,
   }) async => const Err(AdminFailure.permissionDenied);
 }

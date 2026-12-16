@@ -5,29 +5,15 @@ import 'package:our_money/presentation/common/empty_state.dart';
 
 export 'package:our_money/presentation/admin/admin_overview_page.dart'
     show AdminOverviewPage, adminOverviewPageKey;
+export 'package:our_money/presentation/admin/admin_promo_page.dart'
+    show AdminPromoPage, adminPromoPageKey;
 export 'package:our_money/presentation/admin/admin_user_page.dart'
     show AdminUserPage, adminUserPageKey;
 export 'package:our_money/presentation/admin/admin_users_page.dart'
     show AdminUsersPage, adminUsersPageKey;
 
-/// Key of the promo codes page.
-const Key adminPromoPageKey = ValueKey('admin-page-promo');
-
 /// Key of the fraud flags page.
 const Key adminFraudPageKey = ValueKey('admin-page-fraud');
-
-/// S59, "Mã ưu đãi" (Story 18.6 fills it).
-class AdminPromoPage extends StatelessWidget {
-  /// Creates the page.
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => _AdminComingPage(
-    key: adminPromoPageKey,
-    icon: Symbols.sell_rounded,
-    title: AppLocalizations.of(context).adminNavPromo,
-  );
-}
 
 /// S60, "Dấu hiệu gian lận" (Story 18.7 fills it).
 class AdminFraudPage extends StatelessWidget {

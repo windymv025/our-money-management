@@ -26,6 +26,7 @@ const COLLECTIONS = [
   'promo_batches',
   'promo_codes',
   'promo_redemptions',
+  'promo_attempts',
   'revenuecat_events',
   'audit_log',
 ] as const;

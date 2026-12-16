@@ -182,6 +182,9 @@ service cloud.firestore {
     match /promo_redemptions/{redemptionId} {
       allow read, write: if false;
     }
+    match /promo_attempts/{attemptId} {
+      allow read, write: if false;
+    }
     match /revenuecat_events/{eventId} {
       allow read, write: if false;
     }

@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions;
+import 'package:cloud_functions/cloud_functions.dart'
+    show FirebaseFunctions, FirebaseFunctionsException;
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -9,6 +10,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/plan/effective_plan.dart';
 import 'package:our_money/domain/plan/plan_entitlement.dart';
 import 'package:our_money/domain/plan/plan_ports.dart';
+import 'package:our_money/domain/plan/promo_redeem.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
@@ -19,6 +21,16 @@ const String entitlementsCollection = 'entitlements';
 
 /// Name of the Command that applies a source to a household.
 const String applyEntitlementCommand = 'applyEntitlement';
+
+/// Name of the Command that redeems a promo code (Story 18.6).
+const String redeemCodeCommand = 'redeemCode';
+
+/// The request data of `redeemCode`.
+Map<String, Object?> redeemCodePayload({
+  required String code,
+  required String deviceId,
+  String? householdId,
+}) => {'code': code, 'device_id': deviceId, 'household_id': householdId};
 
 /// Fixed `reason` of every [PlanCommandFailedError] report.
 const String planCommandFailedReason = 'plan command failed';
@@ -168,6 +180,47 @@ class FirestorePlanEntitlementsRepository
     } on Object {
       _report('unexpected');
       return const Err(SyncRejectedFailure());
+    }
+  }
+
+  @override
+  Future<Result<RedeemOutcome, RedeemFailure>> redeemCode({
+    required String code,
+    required String deviceId,
+    String? householdId,
+  }) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(RedeemFailure.networkRequired);
+    }
+    try {
+      final result = await _functions
+          .httpsCallable(redeemCodeCommand)
+          .call<Object?>(
+            redeemCodePayload(
+              code: code,
+              deviceId: deviceId,
+              householdId: householdId,
+            ),
+          );
+      return Ok(RedeemOutcome.fromMap(result.data));
+    } on FirebaseFunctionsException catch (error) {
+      if (isWebOfflineError(
+            isWeb: isWeb,
+            code: error.code,
+            message: error.message,
+          ) ||
+          isCommandNetworkErrorCode(error.code)) {
+        return const Err(RedeemFailure.networkRequired);
+      }
+      final details = error.details;
+      if (error.code == 'failed-precondition' && details is Map) {
+        return Err(RedeemFailure.fromKind(details['kind']));
+      }
+      _report(error.code);
+      return const Err(RedeemFailure.unknown);
+    } on Object {
+      _report('unexpected');
+      return const Err(RedeemFailure.unknown);
     }
   }
 

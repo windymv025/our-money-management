@@ -1,5 +1,6 @@
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/admin/usage_marker.dart' show vietnamDay;
@@ -45,3 +46,12 @@ Future<Result<AdminUserDetail, AdminFailure>> adminUserDetail(
   Ref ref,
   String uid,
 ) => ref.watch(adminApiProvider).getUser(uid: uid);
+
+/// The newest promo batches and, with [batchId], that batch's newest
+/// redemptions, from `adminListPromoBatches` (Story 18.6, S59). Invalidate it
+/// after a change.
+@riverpod
+Future<Result<AdminPromoList, AdminFailure>> adminPromoBatches(
+  Ref ref,
+  String? batchId,
+) => ref.watch(adminApiProvider).listPromoBatches(batchId: batchId);

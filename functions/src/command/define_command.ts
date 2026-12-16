@@ -134,6 +134,12 @@ export interface CommandContext<Req> {
    * [target] (an ID) and the [reason] (at most 200 characters) of the action.
    */
   readonly setAdminAudit: (audit: { target?: string; reason?: string }) => void;
+  /**
+   * Whether the call carries a valid App Check token. Only a Command with
+   * [CommandDefinition.appCheckInHandler] can see `false` (the others are
+   * refused before the handler); under a `demo-*` Emulator it is `true`.
+   */
+  readonly appCheckValid: boolean;
 }
 
 /**
@@ -209,6 +215,12 @@ export interface CommandDefinition<Req, Res> {
    * `{reason: 'reauth'}`.
    */
   readonly requireRecentAuthMinutes?: number;
+  /**
+   * The function does not refuse a call without a valid App Check token;
+   * the handler gets [CommandContext.appCheckValid] and decides (`redeemCode`
+   * counts the failure, Story 18.6). Off by default.
+   */
+  readonly appCheckInHandler?: boolean;
 }
 
 /** What [CommandDefinition.afterCommit] gets. */
@@ -326,6 +338,7 @@ export function defineCommand<Req, Res>(
     allowsDeletedCaller = false,
     requireAdmin = false,
     requireRecentAuthMinutes,
+    appCheckInHandler = false,
   } = definition;
   if (!COMMAND_NAME.test(name)) {
     throw new Error(`Command name must be a camelCase verb: ${name}`);
@@ -333,7 +346,7 @@ export function defineCommand<Req, Res>(
 
   const options = {
     region: COMMAND_REGION,
-    enforceAppCheck: appCheckEnforced(),
+    enforceAppCheck: appCheckInHandler ? false : appCheckEnforced(),
     ...optional('timeoutSeconds', timeoutSeconds),
     ...optional('secrets', secrets === undefined ? undefined : [...secrets]),
   };
@@ -395,6 +408,7 @@ export function defineCommand<Req, Res>(
             audit.adminTarget = target;
             audit.adminReason = reason;
           },
+          appCheckValid: !appCheckEnforced() || request.app !== undefined,
         });
         if (result instanceof CommandRefusal) {
           // Committed with the writes made so far.

@@ -6,6 +6,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/plan/effective_plan.dart';
 import 'package:our_money/domain/plan/plan_entitlement.dart';
+import 'package:our_money/domain/plan/promo_redeem.dart';
 
 /// The [HouseholdPlanReader] (AD-29) that also gives the full [EffectivePlan]
 /// (tier, source, expiry) for S23 and S55. The Free adapter answers Free; the
@@ -31,6 +32,16 @@ abstract interface class PlanEntitlementsRepository {
   Future<Result<void, Failure>> apply({
     required String entitlementId,
     required String householdId,
+  });
+
+  /// Redeems the promo [code] (`redeemCode`, Story 18.6) from this device
+  /// ([deviceId]); the Premium applies to [householdId] when it is given and
+  /// the user may apply there, else to the only eligible household. Online
+  /// only: offline gives [RedeemFailure.networkRequired]. Never throws.
+  Future<Result<RedeemOutcome, RedeemFailure>> redeemCode({
+    required String code,
+    required String deviceId,
+    String? householdId,
   });
 }
 

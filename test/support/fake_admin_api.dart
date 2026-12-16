@@ -1,4 +1,5 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
+import 'package:our_money/domain/admin/admin_promo.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
 import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -32,6 +33,10 @@ class FakeAdminApi implements AdminApi {
     this.searchResult = const Ok([]),
     this.userResult = const Err(AdminFailure.notFound),
     List<Result<void, AdminFailure>>? actionAnswers,
+    this.createBatchResult = const Ok(
+      AdminCreatedBatch(batchId: '', codes: []),
+    ),
+    this.promoList = const Ok(AdminPromoList()),
   }) : sessionAnswers = sessionAnswers ?? [const Ok(AdminSession(admin: true))],
        actionAnswers = actionAnswers ?? [const Ok(null)];
 
@@ -52,6 +57,18 @@ class FakeAdminApi implements AdminApi {
 
   /// The answers of the user actions, in order; the last one repeats.
   final List<Result<void, AdminFailure>> actionAnswers;
+
+  /// What `createPromoBatch` answers when its action answer is `Ok`.
+  Result<AdminCreatedBatch, AdminFailure> createBatchResult;
+
+  /// What `listPromoBatches` answers.
+  Result<AdminPromoList, AdminFailure> promoList;
+
+  /// The batch input of every `createPromoBatch` call.
+  final List<AdminPromoBatchInput> createdBatches = [];
+
+  /// The `batchId` of every `listPromoBatches` call.
+  final List<String?> promoListCalls = [];
 
   /// The `(from, to)` of every `getStats` call.
   final List<(String, String)> statsCalls = [];
@@ -158,6 +175,37 @@ class FakeAdminApi implements AdminApi {
   }) async => _action('setRedeemBlocked', {
     'uid': uid,
     'blocked': blocked,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<AdminCreatedBatch, AdminFailure>> createPromoBatch({
+    required AdminPromoBatchInput input,
+    required String reason,
+  }) async {
+    createdBatches.add(input);
+    return switch (_action('createPromoBatch', {'reason': reason})) {
+      Err(:final error) => Err(error),
+      Ok() => createBatchResult,
+    };
+  }
+
+  @override
+  Future<Result<AdminPromoList, AdminFailure>> listPromoBatches({
+    String? batchId,
+  }) async {
+    promoListCalls.add(batchId);
+    return promoList;
+  }
+
+  @override
+  Future<Result<void, AdminFailure>> setPromoDisabled({
+    required String reason,
+    String? batchId,
+    String? code,
+  }) async => _action('setPromoDisabled', {
+    'batchId': batchId,
+    'code': code,
     'reason': reason,
   });
 }

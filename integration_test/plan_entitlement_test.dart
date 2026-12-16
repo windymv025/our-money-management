@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/plan/effective_plan.dart';
 import 'package:our_money/domain/plan/plan_entitlement.dart';
 import 'package:our_money/domain/plan/plan_ports.dart';
+import 'package:our_money/domain/plan/promo_redeem.dart';
 import 'package:our_money/presentation/plan/plan_screen.dart';
 
 import '../test/support/fake_household_repository.dart';
@@ -47,6 +48,13 @@ class _InMemoryPlanServer implements PlanReader, PlanEntitlementsRepository {
           source: PlanSourceKind.grant,
         )
       : EffectivePlan.free;
+
+  @override
+  Future<Result<RedeemOutcome, RedeemFailure>> redeemCode({
+    required String code,
+    required String deviceId,
+    String? householdId,
+  }) async => const Err(RedeemFailure.invalid);
 
   @override
   Stream<EffectivePlan> watchPlan(String householdId) async* {
