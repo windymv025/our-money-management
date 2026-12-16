@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart'
     show FirebaseFunctions, FirebaseFunctionsException;
-import 'package:flutter/foundation.dart' show immutable, kIsWeb, listEquals;
+import 'package:flutter/foundation.dart'
+    show immutable, kIsWeb, listEquals, visibleForTesting;
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -456,7 +457,7 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
       combined = combineHouseholdDocuments(
         householdId: householdId,
         household: householdRef.snapshots().map(
-          (snapshot) => _withCreatedTime(snapshot.data()),
+          (snapshot) => withCreatedTime(snapshot.data()),
         ),
         member: dataOf(householdRef.collection(membersCollection).doc(uid)),
         period: dataOf(settings.doc(periodSettingsId)),
@@ -594,7 +595,8 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
 
 /// [data] of `households/{hid}` with `created_at` as a `DateTime`, so the
 /// domain stays free of Firestore types.
-Map<String, Object?>? _withCreatedTime(Map<String, dynamic>? data) {
+@visibleForTesting
+Map<String, Object?>? withCreatedTime(Map<String, dynamic>? data) {
   if (data == null) return null;
   final created = data['created_at'];
   return {...data, if (created is Timestamp) 'created_at': created.toDate()};

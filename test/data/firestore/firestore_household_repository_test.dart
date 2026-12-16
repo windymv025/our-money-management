@@ -183,6 +183,27 @@ void main() {
     );
   });
 
+  group('withCreatedTime', () {
+    test('turns the created_at Timestamp into a DateTime', () {
+      final at = DateTime.utc(2026, 12, 1, 8);
+      final data = withCreatedTime({
+        'name': 'Home',
+        'created_at': Timestamp.fromDate(at),
+      });
+      expect((data?['created_at'] as DateTime).isAtSameMomentAs(at), isTrue);
+      expect(data?['name'], 'Home');
+    });
+
+    test('a missing or pending created_at stays as it is', () {
+      expect(
+        withCreatedTime({'name': 'Home'})?.containsKey('created_at'),
+        false,
+      );
+      expect(withCreatedTime({'created_at': null})?['created_at'], isNull);
+      expect(withCreatedTime(null), isNull);
+    });
+  });
+
   group('householdIdOfMemberPath', () {
     test('reads the household of households/{hid}/members/{uid}', () {
       expect(householdIdOfMemberPath('households/h1/members/u1'), 'h1');

@@ -224,6 +224,7 @@ final class AdMobAdsService implements AdsService {
         request: request,
         adLoadCallback: gma.InterstitialAdLoadCallback(
           onAdLoaded: (ad) {
+            timer.cancel();
             if (epoch != _epoch || _interstitial != null) {
               unawaited(ad.dispose());
               return;
@@ -232,14 +233,14 @@ final class AdMobAdsService implements AdsService {
             _interstitial = ad;
           },
           onAdFailedToLoad: (error) {
+            timer.cancel();
             if (epoch == _epoch) _loadingInterstitial = false;
           },
         ),
       );
     } on Object {
-      if (epoch == _epoch) _loadingInterstitial = false;
-    } finally {
       timer.cancel();
+      if (epoch == _epoch) _loadingInterstitial = false;
     }
   }
 
