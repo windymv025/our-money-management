@@ -141,22 +141,44 @@ void main() {
     await _open(tester);
     final search = find.byKey(categoryIconSearchKey);
     await tester.enterText(search, 'xe may');
+    await tester.pump(categoryIconSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.byKey(categoryIconTileKey('motorcycle')), findsOneWidget);
     expect(find.byKey(categoryIconTileKey('bus')), findsNothing);
 
     await tester.enterText(search, 'Bus');
+    await tester.pump(categoryIconSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.byKey(categoryIconTileKey('bus')), findsOneWidget);
 
     await tester.enterText(search, 'fork');
+    await tester.pump(categoryIconSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.byKey(categoryIconTileKey('fork-knife')), findsOneWidget);
 
     await tester.enterText(search, 'zzzz');
+    await tester.pump(categoryIconSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.text(vi.categoryIconPickerEmpty), findsOneWidget);
     expect(find.byKey(categoryIconNoneKey), findsOneWidget);
+  });
+
+  testWidgets('typing quickly filters the grid once, after a pause', (
+    tester,
+  ) async {
+    await _open(tester);
+    final search = find.byKey(categoryIconSearchKey);
+    for (var length = 1; length <= 5; length++) {
+      await tester.enterText(search, 'zzzzz'.substring(0, length));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    // 200 ms in, the last key is 40 ms old: the grid still shows all icons.
+    expect(find.text(vi.categoryIconPickerEmpty), findsNothing);
+    expect(find.byKey(categoryIconTileKey('fork-knife')), findsOneWidget);
+    await tester.pump(categoryIconSearchDebounce);
+    await tester.pumpAndSettle();
+    expect(find.text(vi.categoryIconPickerEmpty), findsOneWidget);
+    expect(find.text(vi.categoryIconPickerTitle), findsOneWidget);
   });
 
   testWidgets('tiles are named for screen readers in the app language', (
@@ -176,6 +198,12 @@ void main() {
       ('bus', CategoryIconFamily.sky),
       ('baby', CategoryIconFamily.indigo),
     ]) {
+      // The grids are lazy: scroll the tile into view first.
+      await tester.scrollUntilVisible(
+        find.byKey(categoryIconTileKey(key)),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       final icon = tester.widget<DuotoneIcon>(
         find.descendant(
           of: find.byKey(categoryIconTileKey(key)),

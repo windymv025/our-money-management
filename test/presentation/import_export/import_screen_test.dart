@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/import_export/money_manager_backup_reader.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -13,6 +14,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/ledger_export.dart';
+import 'package:our_money/domain/import_export/money_manager_backup_dump.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/import_export/xlsx_reader.dart';
@@ -35,6 +37,18 @@ import '../../support/shell_harness.dart';
 const String _importPath = '/household/settings/import';
 
 Finder _key(String key) => find.byKey(ValueKey(key));
+
+/// Picks the backup source: its segment may be scrolled out of the strip.
+Future<void> _chooseBackupSource(WidgetTester tester, String label) async {
+  final segment = find.descendant(
+    of: _key('import-source-choice'),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(segment);
+  await tester.pumpAndSettle();
+  await tester.tap(segment);
+  await tester.pumpAndSettle();
+}
 
 /// The headers of the template in Vietnamese, as the app writes them.
 late List<String> _headers;
@@ -548,6 +562,79 @@ void main() {
       findsOneWidget,
     );
   });
+  testWidgets('Money Manager backup: a file of another kind is refused with '
+      'the way to make a backup', (tester) async {
+    final picker = await _open(tester, server: bookServer());
+    picker.pick(_workbook([_row(day: 1)]));
+
+    await _chooseBackupSource(tester, vi.importSourceMoneyManagerBackup);
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(vi.importWrongFormat(vi.importSourceMoneyManager)),
+      findsOneWidget,
+    );
+    expect(find.text(vi.importBackupHowTo), findsOneWidget);
+  });
+
+  testWidgets('Money Manager backup: previews, imports and the same file '
+      'again adds nothing', (tester) async {
+    final server = bookServer();
+    final picker = await _open(tester, server: server);
+    final bytes = File(
+      'test/fixtures/money_manager/money_manager_backup_sample.mmbak',
+    ).readAsBytesSync();
+    final dump =
+        (await tester.runAsync(() => readMoneyManagerBackup(bytes)))!
+            as Ok<MoneyManagerBackupDump, ImportFileProblem>;
+    final rows = (parseMoneyManagerBackup(
+      dump.value,
+    ) as Ok<ParsedMoneyManager, ImportFileProblem>).value.rows.length;
+    picker.pick(bytes, name: 'MM(12-10-26-004512).mmbak');
+
+    Future<void> chooseAndPick() async {
+      await _chooseBackupSource(tester, vi.importSourceMoneyManagerBackup);
+      await tester.tap(_key('import-pick'));
+      // The reading starts a frame later and SQLite runs outside fake time.
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 2)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await chooseAndPick();
+
+    expect(find.text(vi.importPreviewRows('$rows')), findsOneWidget);
+    expect(_key('import-preview-backup-deleted'), findsOneWidget);
+    expect(_key('import-preview-backup-held-back'), findsOneWidget);
+    expect(_key('import-preview-backup-edited'), findsOneWidget);
+    expect(_inBatches(server), 0, reason: 'nothing is written before Nhập');
+
+    await tester.ensureVisible(_key('import-run'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importDone('$rows')), findsOneWidget);
+    expect(_inBatches(server), greaterThanOrEqualTo(rows));
+
+    await tester.ensureVisible(_key('import-finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-finish'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, 2000),
+    );
+    await tester.pumpAndSettle();
+    await chooseAndPick();
+
+    expect(find.text(vi.importPreviewDuplicates('$rows')), findsOneWidget);
+    expect(find.text(vi.importPreviewRows('0')), findsOneWidget);
+  });
+
   testWidgets('Money Manager: a file with another main currency is refused', (
     tester,
   ) async {

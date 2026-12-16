@@ -50,6 +50,8 @@ import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
+import 'package:our_money/data/import_export/sqlite_loader_io.dart'
+    if (dart.library.js_interop) 'package:our_money/data/import_export/sqlite_loader_web.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
@@ -273,6 +275,7 @@ import 'package:our_money/presentation/settings/ai_connections_screen.dart'
         aiConnectionsCreateConfirmKey,
         aiConnectionsCreateKey,
         aiConnectionsNameFieldKey,
+        aiConnectionsServerUrlKey,
         aiConnectionsSwitchKey,
         tokenRevealDoneKey,
         tokenRevealKey,
@@ -316,6 +319,7 @@ import 'package:our_money/services/impl/platform_error_sink.dart';
 import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/quick_record_surface.dart';
 import 'package:our_money/services/reminder_scheduler.dart';
+import 'package:sqlite3/common.dart' show InMemoryFileSystem;
 
 import 'support/fake_app_shortcuts.dart';
 import 'support/fake_photo_picker.dart';
@@ -395,6 +399,9 @@ const Map<String, String> _sectionShard = {
   'mealsShopping': '2',
   'mealsWeight': '2',
   'mealsDeficit': '2',
+  'mealsAiProposal': '2',
+  'mealsDesktop': '2',
+  'mealsPurge': '2',
   'aiProposals': '2',
   'mcpOauthConsent': '2',
   'desktopKeyboard': '2',
@@ -412,8 +419,10 @@ const Map<String, String> _sectionShard = {
   'announcements': '2',
   'quickRecord': '2',
   'settingsAndSignOut': '2',
-  // Shard 3, about 410 s: templates, recurring rules, budgets, events,
-  // receipt photos, and the book and report views over that data.
+  // Shard 3, about 430 s: the category picker, templates, recurring rules,
+  // budgets, events, receipt photos, and the book and report views over that
+  // data.
+  'categoryPickerEdit': '3',
   'templates': '3',
   'recurring': '3',
   'recurringGeneration': '3',
@@ -1355,6 +1364,18 @@ void main() {
       _expectHub(tester, l10n);
     });
 
+    // Story 20.1: "Sửa Danh mục" in the category picker, a category made
+    // on S30, back to the picker with it chosen; it ends on the hub.
+    await _section('categoryPickerEdit', () async {
+      await _categoryPickerEdit(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+      );
+      _expectHub(tester, l10n);
+    });
+
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
     // on the hub.
     await _section('recordTransfer', () async {
@@ -1576,21 +1597,27 @@ void main() {
     // Story 23.3: a meal plan proposal from an AI (written as the `mcp`
     // function would) shows on the Ăn uống banner; S68 previews it and Áp dụng
     // puts the items in the plan; it ends on the hub.
-    await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
-    _expectHub(tester, l10n);
+    await _section('mealsAiProposal', () async {
+      await _mealsAiProposal(tester, binding, l10n, householdId: householdId);
+      _expectHub(tester, l10n);
+    });
 
     // Story 23.5: the module in a 1280 x 800 window; it ends on the hub.
-    await _expectNoFlutterErrors(
-      (stage) => _mealsDesktop(tester, binding, stage),
-    );
-    _expectHub(tester, l10n);
+    await _section('mealsDesktop', () async {
+      await _expectNoFlutterErrors(
+        (stage) => _mealsDesktop(tester, binding, stage),
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 23.4: the owner deletes a profile for good on S66 by typing
     // its name; the store no longer holds it; it ends on the hub.
-    await _expectNoFlutterErrors(
-      (stage) => _mealsPurge(tester, binding, l10n, stage),
-    );
-    _expectHub(tester, l10n);
+    await _section('mealsPurge', () async {
+      await _expectNoFlutterErrors(
+        (stage) => _mealsPurge(tester, binding, l10n, stage),
+      );
+      _expectHub(tester, l10n);
+    });
 
     // Story 14.4: a proposal from an AI (written as the `mcp` function would)
     // shows on the Home banner and on S42; Xác nhận puts the transaction in
@@ -2252,6 +2279,9 @@ class _KeptPicker implements ImportFilePicker {
 
   @override
   Future<PickedFile?> pickSpreadsheet() async => file;
+
+  @override
+  Future<PickedFile?> pickBackup() async => file;
 }
 
 /// A Safari tab on an iPhone where S5 has not shown yet; remembers
@@ -5497,6 +5527,24 @@ Future<void> _categories(
   ], _viExpenseCategories);
   await takeScreenshot(binding, tester, '19a-categories');
 
+  // The list builds its rows as they scroll into view: the last one is
+  // reached by scrolling, then the list goes back to the top.
+  final categoriesScroll = find
+      .descendant(
+        of: find.byType(CategoriesBody),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  await tester.scrollUntilVisible(
+    find.text(_viExpenseCategories.last),
+    200,
+    scrollable: categoriesScroll,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, 'categories_scrolled_end');
+  await tester.drag(categoriesScroll, const Offset(0, 5000));
+  await tester.pumpAndSettle();
+
   // 2. "Thêm Danh mục con" on "Ăn uống": "Đi chợ" shows under it.
   final foodId = _categoryIdOf(tester, food);
   await _tap(tester, find.byKey(ValueKey('category-add-child-$foodId')));
@@ -5903,6 +5951,103 @@ Future<void> _recordTransactions(
       .read(routerProvider)
       .go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 20.1: the owner opens S11, types an amount, the picker opens by
+/// itself, "Sửa Danh mục" opens S30 on the expense segment, a new category
+/// is made, and on return the picker has it chosen; the form is then
+/// discarded. Ends on the hub.
+Future<void> _categoryPickerEdit(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  const name = 'Cà phê sáng';
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final categories = find.byType(CategoryPickerSheet);
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(8).name, AmountKey.tripleZero.name]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-$key')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  final screenReader = MediaQuery.accessibleNavigationOf(
+    tester.element(find.byType(RecordFormScreen)),
+  );
+  if (screenReader) {
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  }
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('category-picker-edit')),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_edit_button');
+
+  // "Sửa Danh mục": S30 on the expense segment, over the form.
+  await _tap(tester, find.byKey(const ValueKey('category-picker-edit')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  expect(find.byType(CategoryPickerSheet), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('categories-create')));
+  await _pumpUntilFound(tester, find.byType(CategoryFormScreen));
+  await tester.enterText(
+    find.byKey(const ValueKey('category-form-name')),
+    name,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('category-form-save')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  // The list builds rows as they scroll into view; the new one is last.
+  await tester.scrollUntilVisible(
+    find.text(name),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(CategoriesBody),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byType(BackButton));
+
+  // Back on the form: the picker is open again, with the new category chosen.
+  await _pumpUntilFound(tester, categories);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: categories, matching: find.text(name)),
+  );
+  await takeScreenshot(binding, tester, 'category_picker_after_edit');
+  await _tap(tester, find.text(l10n.commonClose));
+  await _pumpUntil(tester, () => categories.evaluate().isEmpty);
+  expect(
+    tester
+        .widget<RecordPickerField>(
+          find.byKey(const ValueKey('record-form-category')),
+        )
+        .value,
+    name,
+  );
+  // The form is discarded, so the totals of the later steps stay as they are.
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
+  await _tap(tester, find.text(l10n.discardChangesDiscard));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  expect(
+    snapshot.categories.where(
+      (category) => category.name == name && category.deletedAt == null,
+    ),
+    hasLength(1),
+  );
+  await tester.pump(const Duration(seconds: 5));
+  await openHub(tester, l10n);
 }
 
 /// Story 3.9 on the Emulator, from the hub of [householdId] (the accounts
@@ -6528,6 +6673,39 @@ Future<void> _editDeleteRestore(
   expect(edited['created_by']!['stringValue'], expense.createdBy);
   expect(edited['kind']!['stringValue'], 'expense');
   await takeScreenshot(binding, tester, '23b-edited-detail');
+
+  // 2b. Story 20.3: back in the book the row shows the new note and amount,
+  // and S12 opens again from it.
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await tester.scrollUntilVisible(
+    row(expense.id),
+    200,
+    scrollable: bookList.first,
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(of: row(expense.id), matching: find.text('Chợ sáng')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: row(expense.id),
+      matching: find.text(
+        formatSignedMoney(
+          const Money(400000, 'VND'),
+          AmountTone.expense,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'book_after_edit_perf');
+  // The "saved" snackbar of the edit may cover the row until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  await _tap(tester, row(expense.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
 
   // 3. "Xoá" → confirm: the row leaves the book, the document is deleted.
   // The "saved" snackbar covers the delete button until it goes.
@@ -8841,8 +9019,113 @@ Future<void> _importFromMoneyManager(
   expect(find.text(l10n.importPreviewRows('3')), findsOneWidget);
   expect(find.text(l10n.importPreviewDuplicates('3')), findsNothing);
 
+  // Story 9.5: the backup source reads by content. A file that is not a
+  // Money Manager backup is refused, with the way to make one. (The full
+  // backup run needs the SQLite fixture on the device: epic QA.)
+  final backupSegment = find.descendant(
+    of: key('import-source-choice'),
+    matching: find.text(l10n.importSourceMoneyManagerBackup),
+  );
+  await tester.ensureVisible(backupSegment);
+  await _tap(tester, backupSegment);
+  picker.file = PickedFile(
+    name: 'not-a-backup.mmbak',
+    bytes: Uint8List.fromList(List.filled(64, 7)),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-backup-howto'));
+  expect(
+    find.text(l10n.importWrongFormat(l10n.importSourceMoneyManager)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '48-import-backup-refused');
+
+  // A real backup (built in memory: two accounts' worth of the tables the
+  // import reads) is previewed, imported and undone.
+  picker.file = PickedFile(
+    name: 'money-manager.mmbak',
+    bytes: await _moneyManagerBackupBytes(),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewRows('2')), findsOneWidget);
+  expect(imported().length, before, reason: 'nothing is written yet');
+  await takeScreenshot(binding, tester, '49-import-backup-preview');
+  await _tap(tester, key('import-run'));
+  await _pumpUntilFound(tester, key('import-done'));
+  expect(find.text(l10n.importDone('2')), findsOneWidget);
+  expect(imported().length, before + 2);
+  await takeScreenshot(binding, tester, '50-import-backup-done');
+  final backupBatch = imported().last.importBatchId!;
+  await _tap(tester, key('import-finish'));
+  await _tap(tester, key('import-undo-$backupBatch'));
+  await _pumpUntilFound(tester, key('import-undo-confirm'));
+  await _tap(tester, key('import-undo-confirm'));
+  await _pumpUntil(
+    tester,
+    () =>
+        key('import-leftovers').evaluate().isNotEmpty ||
+        key('import-undone').evaluate().isNotEmpty,
+  );
+  if (key('import-leftovers').evaluate().isNotEmpty) {
+    await _tap(tester, key('import-leftovers-keep'));
+  }
+  await _pumpUntil(tester, () => imported().length == before);
+
   router.go(AppRoutes.household);
   await tester.pumpAndSettle();
+}
+
+/// A small Money Manager backup (`.mmbak`, Story 9.5), written as a SQLite
+/// file in memory: one account, an income and an expense.
+Future<Uint8List> _moneyManagerBackupBytes() async {
+  final sqlite = await loadSqlite();
+  final vfs = InMemoryFileSystem(name: 'e2e-backup');
+  sqlite.registerVirtualFileSystem(vfs);
+  const path = '/e2e.mmbak';
+  try {
+    sqlite.open(path, vfs: vfs.name)
+      ..execute('CREATE TABLE ASSETGROUP (uid TEXT, TYPE INTEGER)')
+      ..execute(
+        'CREATE TABLE ASSETS (uid TEXT, NIC_NAME VARCHAR, groupUid TEXT, '
+        'currencyUid TEXT)',
+      )
+      ..execute(
+        'CREATE TABLE ZCATEGORY (uid TEXT, NAME VARCHAR, TYPE INTEGER, '
+        'STATUS INTEGER, pUid TEXT, C_IS_DEL INTEGER)',
+      )
+      ..execute(
+        'CREATE TABLE CURRENCY (uid VARCHAR, ISO VARCHAR, MAIN_ISO VARCHAR, '
+        'RATE REAL, IS_MAIN_CURRENCY INTEGER)',
+      )
+      ..execute(
+        'CREATE TABLE INOUTCOME (AID INTEGER, uid TEXT, assetUid TEXT, '
+        'ctgUid TEXT, toAssetUid TEXT, ZCONTENT VARCHAR, ZDATE VARCHAR, '
+        'WDATE VARCHAR, DO_TYPE VARCHAR, ZMONEY VARCHAR, txUidTrans TEXT, '
+        'ZDATA VARCHAR, IN_ZMONEY VARCHAR, txUidFee TEXT, IS_DEL INTEGER)',
+      )
+      ..execute("INSERT INTO ASSETGROUP VALUES ('1', 1)")
+      ..execute(
+        "INSERT INTO ASSETS VALUES ('a1', 'Ví sao lưu', '1', 'VND_VND')",
+      )
+      ..execute(
+        "INSERT INTO ZCATEGORY VALUES ('c1', 'Lương sao lưu', 0, 0, NULL, 0), "
+        "('c2', 'Ăn sao lưu', 1, 0, NULL, 0)",
+      )
+      ..execute("INSERT INTO CURRENCY VALUES ('VND_VND', 'VND', 'VND', 1, 1.0)")
+      ..execute(
+        'INSERT INTO INOUTCOME VALUES '
+        "(1, 'tx1', 'a1', 'c1', '', 'từ sao lưu', '1790818200000', "
+        "'2026-10-01', '0', '5000000.0', '', '', '5000000.0', NULL, 0), "
+        "(2, 'tx2', 'a1', 'c2', '', '', '1790904600000', "
+        "'2026-10-02', '1', '120000.0', '', '', '120000.0', NULL, 0)",
+      )
+      ..execute('PRAGMA user_version = 19')
+      ..close();
+    return Uint8List.fromList(vfs.fileData[path]!);
+  } finally {
+    sqlite.unregisterVirtualFileSystem(vfs);
+  }
 }
 
 /// Stories 5.1 and 5.2, the export sheet (S19) from its three ways in;
@@ -12069,6 +12352,14 @@ Future<void> _aiConnections(
   await _pumpUntilFound(tester, find.byKey(aiConnectionsCreateKey));
   expect(find.text(l10n.aiConnectionsOffMessage), findsNothing);
   await takeScreenshot(binding, tester, '29b-ai-connections-on');
+
+  // The claude.ai group shows the run.app address of the dev project.
+  await tester.ensureVisible(find.byKey(aiConnectionsServerUrlKey));
+  expect(
+    find.text('https://mcp-1082539481188.asia-southeast1.run.app'),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, 'ai_connections_claude_ai');
 
   // CI web does not build functions/ (and the Functions Emulator has no
   // Secret Manager there), so `recordConsent` and `createMcpToken` are not

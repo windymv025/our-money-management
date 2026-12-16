@@ -2513,6 +2513,10 @@
   "@recordOpenCategories": {
     "description": "Button of the empty category picker that opens the categories screen (S30)."
   },
+  "recordEditCategories": "Sửa Danh mục",
+  "@recordEditCategories": {
+    "description": "Tooltip and screen reader label of the owner's button in the category picker that opens the categories screen (S30)."
+  },
   "recordNoAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền nào. Nhờ Chủ hộ tạo để bắt đầu ghi.",
   "@recordNoAccountsOthersBody": {
     "description": "Explanation of the empty money account picker, for the members who cannot create accounts."
@@ -6568,6 +6572,65 @@
   "@importPickExportFile": {
     "description": "S35 button that opens the file picker for the Money Manager source."
   },
+  "importSourceMoneyManagerBackup": "Money Manager — file sao lưu (.mmbak)",
+  "@importSourceMoneyManagerBackup": {
+    "description": "S35 source name: the Money Manager backup file."
+  },
+  "importSourceMoneyManagerBackupHint": "Chọn file sao lưu của Money Manager (Cài đặt › Sao lưu). File được đọc ngay trên máy này và không bao giờ được tải lên. File có đủ Tài khoản tiền, nhóm, Danh mục, Chuyển khoản, phí và Tag, nên không phải gõ Số dư.",
+  "@importSourceMoneyManagerBackupHint": {
+    "description": "S35 explanation under the Money Manager backup source."
+  },
+  "importPickBackupFile": "Chọn file sao lưu của Money Manager",
+  "@importPickBackupFile": {
+    "description": "S35 button that opens the file picker for the backup source."
+  },
+  "importBackupHowTo": "Để tạo file sao lưu: mở Money Manager, vào Cài đặt › Sao lưu, rồi chọn file .mmbak vừa tạo.",
+  "@importBackupHowTo": {
+    "description": "S35 hint under the wrong-format error of the backup source."
+  },
+  "importPreviewCheckBackup": "{count} dòng cần kiểm tra: chuyển khoản giữa hai tiền tệ và dòng đổi số dư loại khác của Money Manager",
+  "@importPreviewCheckBackup": {
+    "description": "S35 preview: backup rows to check; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupDeleted": "{count} dòng Money Manager đã đánh dấu xoá sẽ bị bỏ qua",
+  "@importPreviewBackupDeleted": {
+    "description": "S35 preview: backup rows with IS_DEL = 1; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupHeldBack": "{count} dòng của {accounts} Tài khoản tiền dùng đơn vị tự tạo (như vàng) được để lại, chưa nhập",
+  "@importPreviewBackupHeldBack": {
+    "description": "S35 preview: rows in a user-made currency that are left out; counts are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "accounts": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupVersion": "File có phiên bản {version}, khác phiên bản 19 đã kiểm: kiểm tra kỹ bản xem trước",
+  "@importPreviewBackupVersion": {
+    "description": "S35 preview: another backup version than 19.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewBackupEdited": "Dòng đã sửa ở Money Manager sau lần nhập trước sẽ không được cập nhật",
+  "@importPreviewBackupEdited": {
+    "description": "S35 preview: edited rows are not updated on a second import."
+  },
   "importOtherMainCurrency": "Tiền chính trong file này khác Tiền chính của Hộ, nên chưa nhập được.",
   "@importOtherMainCurrency": {
     "description": "S35 error for a Money Manager file with another main currency."
@@ -8237,6 +8300,26 @@
   "aiConnectionsCopied": "Đã sao chép",
   "@aiConnectionsCopied": {
     "description": "S41: snackbar after copying."
+  },
+  "aiConnectionsClaudeAiTitle": "Kết nối từ claude.ai",
+  "@aiConnectionsClaudeAiTitle": {
+    "description": "S41: title of the group that shows the server address for claude.ai."
+  },
+  "aiConnectionsServerAddress": "Địa chỉ máy chủ",
+  "@aiConnectionsServerAddress": {
+    "description": "S41: label of the row that shows the MCP server address."
+  },
+  "aiConnectionsCopyAddress": "Sao chép",
+  "@aiConnectionsCopyAddress": {
+    "description": "S41: button that copies the server address."
+  },
+  "aiConnectionsAddressCopied": "Đã sao chép địa chỉ",
+  "@aiConnectionsAddressCopied": {
+    "description": "S41: snackbar after copying the server address."
+  },
+  "aiConnectionsClaudeAiNote": "Trên claude.ai (bản web): Customize › Connectors › Add custom connector, dán địa chỉ này, đăng nhập OurMoney rồi chọn Cho phép. App Claude trên điện thoại dùng connector đã thêm trên web. Tài khoản Claude của tổ chức (Team, Enterprise) có thể bị quản trị viên tắt connector tự thêm; khi đó dùng tài khoản Claude cá nhân.",
+  "@aiConnectionsClaudeAiNote": {
+    "description": "S41: note under the claude.ai group."
   },
   "aiConnectionsClaudeCodeHeading": "Claude Code",
   "@aiConnectionsClaudeCodeHeading": {

@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -42,6 +43,18 @@ String _numberLocale(AppLanguage language) => switch (language) {
   AppLanguage.en => 'en_US',
 };
 
+final Map<AppLanguage, NumberFormat> _numberFormats = {};
+
+NumberFormat _numberFormatOf(AppLanguage language) =>
+    _numberFormats[language] ??= NumberFormat.decimalPattern(
+      _numberLocale(language),
+    );
+
+/// The cached number format of [language]; two calls give the same object.
+@visibleForTesting
+NumberFormat numberFormatOfForTest(AppLanguage language) =>
+    _numberFormatOf(language);
+
 int _powerOfTen(int digits) {
   var result = 1;
   for (var i = 0; i < digits; i++) {
@@ -66,7 +79,7 @@ String formatMoneyNumber(
   bool trimZeroFraction = false,
 }) {
   final digits = minorDigitsOf(money.currency);
-  final format = NumberFormat.decimalPattern(_numberLocale(language));
+  final format = _numberFormatOf(language);
   final unit = _powerOfTen(digits);
   final amount = money.minor.abs();
   final whole = format.format(amount ~/ unit);

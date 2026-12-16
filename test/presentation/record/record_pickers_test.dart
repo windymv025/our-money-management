@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 
+import '../../support/account_picker_overrides.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
@@ -473,17 +475,18 @@ void main() {
       }) async {
         setUpTestView(tester);
         await tester.pumpWidget(
-          themedApp(
-            home: Scaffold(
-              body: AccountPickerSheet(
-                snapshot: snapshot,
-                mainCurrency: 'VND',
-                language: AppLanguage.vi,
-                canCreate: true,
-                disabledId: disabledId,
-                disabledReason: disabledId == null ? null : vi.recordToIsFrom,
-                memberFunds: memberFunds,
-                selectedMemberFund: 'm-lan',
+          ProviderScope(
+            overrides: accountPickerOverrides(snapshot),
+            child: themedApp(
+              home: Scaffold(
+                body: AccountPickerSheet(
+                  language: AppLanguage.vi,
+                  canCreate: true,
+                  disabledId: disabledId,
+                  disabledReason: disabledId == null ? null : vi.recordToIsFrom,
+                  memberFunds: memberFunds,
+                  selectedMemberFund: 'm-lan',
+                ),
               ),
             ),
           ),
@@ -569,16 +572,17 @@ void main() {
       }) async {
         setUpTestView(tester);
         await tester.pumpWidget(
-          themedApp(
-            home: Scaffold(
-              body: AccountPickerSheet(
-                snapshot: snapshot,
-                mainCurrency: 'VND',
-                language: AppLanguage.vi,
-                canCreate: true,
-                disabledId: disabledId,
-                disabledReason: disabledId == null ? null : vi.recordToIsFrom,
-                offers: offers,
+          ProviderScope(
+            overrides: accountPickerOverrides(snapshot),
+            child: themedApp(
+              home: Scaffold(
+                body: AccountPickerSheet(
+                  language: AppLanguage.vi,
+                  canCreate: true,
+                  disabledId: disabledId,
+                  disabledReason: disabledId == null ? null : vi.recordToIsFrom,
+                  offers: offers,
+                ),
               ),
             ),
           ),

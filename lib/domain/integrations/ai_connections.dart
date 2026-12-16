@@ -14,17 +14,23 @@ const int mcpTokenLabelMaxLength = 50;
 /// The most live codes one member may have in one household (AD-26).
 const int maxLiveMcpTokens = 5;
 
-/// The Firebase project of each flavor, for [mcpServerUrlFor].
-const String devFirebaseProjectId = 'ourmoney-dev';
+/// The Firebase project number of the `dev` flavor, for [mcpServerUrlFor]
+/// (the `messagingSenderId` of `firebase_options_dev.dart`).
+const String devFirebaseProjectNumber = '1082539481188';
 
-/// See [devFirebaseProjectId].
-const String prodFirebaseProjectId = 'ourmoney-prod';
+/// The Firebase project number of the `prod` flavor (the `messagingSenderId`
+/// of `firebase_options_prod.dart`).
+const String prodFirebaseProjectNumber = '1029321711137';
 
-/// The address of the `mcp` function of Firebase project [projectId]
-/// (asia-southeast1) [ASSUMPTION: the `cloudfunctions.net` form; Story 14.5
-/// checks the `run.app` address, AD-26].
-String mcpServerUrlFor(String projectId) =>
-    'https://asia-southeast1-$projectId.cloudfunctions.net/mcp';
+/// The address of the `mcp` function of the Firebase project numbered
+/// [projectNumber] (asia-southeast1), with no path.
+///
+/// It is the function's own `run.app` host because claude.ai's OAuth only
+/// works there (checked 12/12/2026): through `cloudfunctions.net` the
+/// metadata loses the `/mcp` path and `/authorize` answers 404. A personal
+/// code works at both addresses (FR-58, AD-26).
+String mcpServerUrlFor(String projectNumber) =>
+    'https://mcp-$projectNumber.asia-southeast1.run.app';
 
 /// The command that adds the server to Claude Code.
 String claudeCodeCommand({required String url, required String token}) =>

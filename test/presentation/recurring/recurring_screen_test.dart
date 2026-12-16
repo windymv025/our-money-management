@@ -260,17 +260,15 @@ void main() {
     /// Scrolls [button] clear of the top bar, then taps it.
     Future<void> tapScrolled(WidgetTester tester, Finder button) async {
       await tester.ensureVisible(button);
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, 200),
-      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 200));
       await tester.pumpAndSettle();
       await tester.tap(button);
     }
 
     testWidgets('lists the next days of every live rule, sorted by day, '
         'with buttons for the owner', (tester) async {
-      await _pump(tester, _seeded());
+      // A tall window: the list is lazy and the test looks at every row.
+      await _pump(tester, _seeded(), size: const Size(390, 2400));
       expect(find.text(_vi.recurringUpcomingTitle), findsOneWidget);
       expect(upcoming('tuition', nextTuition), findsOneWidget);
       expect(upcoming('tuition', CalendarDay(2027, 2, 5)), findsOneWidget);

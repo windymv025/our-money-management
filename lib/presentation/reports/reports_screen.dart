@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -201,20 +202,43 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       top: padding.top + AppSpacing.spaceSmMd,
       bottom: padding.bottom + AppSpacing.spaceXl,
     );
-    Widget scroll(List<Widget> children) => SingleChildScrollView(
-      key: const ValueKey('reports-body'),
-      padding: scrollPadding,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      ),
-    );
+    // The page is one scroll view: [children] on top in a column, then
+    // [slivers] (a long list built lazily). The content is at most
+    // [mediumMaxContentWidth] wide, centred.
+    Widget scroll(List<Widget> children, {List<Widget> slivers = const []}) =>
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final side = math.max(
+              0,
+              (constraints.maxWidth -
+                      scrollPadding.horizontal -
+                      mediumMaxContentWidth) /
+                  2,
+            );
+            return CustomScrollView(
+              key: const ValueKey('reports-body'),
+              slivers: [
+                SliverPadding(
+                  padding: scrollPadding.copyWith(
+                    left: scrollPadding.left + side,
+                    right: scrollPadding.right + side,
+                  ),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
+                        ),
+                      ),
+                      ...slivers,
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
     if (household.isLoading) return scroll(const [BookSkeleton()]);
     final view = ref.watch(reportsViewProvider);
     final shown = shownHouseholdOf(household);
@@ -241,16 +265,18 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       ]);
     }
     if (primary == ReportsPrimaryTab.budget) {
-      return scroll([
-        PrimaryTabs<ReportsPrimaryTab>(
-          keyPrefix: 'reports',
-          tabs: _primaryTabItems(AppLocalizations.of(context)),
-          selected: primary,
-          onSelect: _selectPrimary,
-        ),
-        const SizedBox(height: AppSpacing.spaceLg),
-        const BudgetTab(),
-      ]);
+      return scroll(
+        [
+          PrimaryTabs<ReportsPrimaryTab>(
+            keyPrefix: 'reports',
+            tabs: _primaryTabItems(AppLocalizations.of(context)),
+            selected: primary,
+            onSelect: _selectPrimary,
+          ),
+          const SizedBox(height: AppSpacing.spaceLg),
+        ],
+        slivers: const [BudgetTab()],
+      );
     }
     final language = ref.watch(appLanguageProvider);
     final selection = ref.read(reportsSelectionProvider.notifier);
@@ -310,6 +336,8 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         );
 
     final List<Widget> details;
+    // The long list of the tab, built lazily as a sliver under [details].
+    Widget? detailList;
     switch (tab) {
       case ReportsTab.category:
         // An editor's balance adjustment of their own private fund has no
@@ -330,29 +358,25 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
             (adjustmentIds.contains(id)
                 ? l10n.balanceAdjustmentCategoryName
                 : snapshot.account(id)?.name ?? l10n.bookMissingCategory);
-        details = [
-          ...chart(nameOf, _list),
-          CategoryBreakdownList(
-            key: _list,
-            breakdown: expense ? view.expenseBreakdown : view.incomeBreakdown,
-            currency: view.currency,
-            language: language,
-            nameOf: nameOf,
-            iconKeyOf: (id) => snapshot.category(id)?.icon,
-            heading: heading,
-            emptyText: emptyText,
-            resetKey: (view.range, view.categoryKind),
-            onTrend: (id) {
-              ref.read(reportsTrendCategoryProvider.notifier).select(id);
-              _selectPrimary(ReportsPrimaryTab.trend);
-            },
-          ),
-        ];
+        details = [...chart(nameOf, _list)];
+        detailList = CategoryBreakdownList(
+          key: _list,
+          breakdown: expense ? view.expenseBreakdown : view.incomeBreakdown,
+          currency: view.currency,
+          language: language,
+          nameOf: nameOf,
+          iconKeyOf: (id) => snapshot.category(id)?.icon,
+          heading: heading,
+          emptyText: emptyText,
+          resetKey: (view.range, view.categoryKind),
+          onTrend: (id) {
+            ref.read(reportsTrendCategoryProvider.notifier).select(id);
+            _selectPrimary(ReportsPrimaryTab.trend);
+          },
+        );
       case ReportsTab.account:
-        details = [
-          ...chart(accountName, _shares),
-          shares(accountName, 'reports-account'),
-        ];
+        details = chart(accountName, _shares);
+        detailList = shares(accountName, 'reports-account');
       case ReportsTab.creator:
         final labels = BookLabels(
           l10n: l10n,
@@ -361,18 +385,21 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           memberNames: ref.watch(memberNamesProvider).value,
           fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
         );
-        details = labels.memberNames == null
-            ? const [
-                SizedBox(height: AppSpacing.spaceLg),
-                BookSkeleton.rows(
-                  key: ValueKey('reports-creator-loading'),
-                  rowCount: 3,
-                ),
-              ]
-            : [
-                ...chart((uid) => labels.memberName(uid)!, _shares),
-                shares((uid) => labels.memberName(uid)!, 'reports-creator'),
-              ];
+        if (labels.memberNames == null) {
+          details = const [
+            SizedBox(height: AppSpacing.spaceLg),
+            BookSkeleton.rows(
+              key: ValueKey('reports-creator-loading'),
+              rowCount: 3,
+            ),
+          ];
+        } else {
+          details = chart((uid) => labels.memberName(uid)!, _shares);
+          detailList = shares(
+            (uid) => labels.memberName(uid)!,
+            'reports-creator',
+          );
+        }
       case ReportsTab.fund:
         details = [
           const SizedBox(height: AppSpacing.spaceLg),
@@ -385,65 +412,68 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           ),
         ];
     }
-    return scroll([
-      PrimaryTabs<ReportsPrimaryTab>(
-        keyPrefix: 'reports',
-        tabs: _primaryTabItems(AppLocalizations.of(context)),
-        selected: primary,
-        onSelect: _selectPrimary,
-      ),
-      const SizedBox(height: AppSpacing.spaceMd),
-      ReportRangeSelector(
-        range: view.range,
-        kind: view.kind,
-        periodStartDay: view.periodStartDay,
-        today: view.today,
-        keyPrefix: 'reports',
-        onStep: (step) => selection.step(step, shown: view),
-        onKind: (kind) => selection.selectKind(kind, shown: view),
-        onCustom: selection.selectCustom,
-      ),
-      const SizedBox(height: AppSpacing.spaceSm),
-      // "Tóm tắt" is only for screen readers: the strip is the summary.
-      Semantics(
-        container: true,
-        header: true,
-        label: l10n.reportsSummaryHeading,
-        child: const SizedBox.shrink(),
-      ),
-      SummaryStrip(
-        key: const ValueKey('reports-summary'),
-        income: view.income,
-        expense: view.expense,
-        currency: view.currency,
-        language: language,
-        inPeriod: view.kind == ReportRangeKind.period,
-        adjustmentsExcluded: view.excludeAdjustments,
-        selectedKind: tab == ReportsTab.category ? view.categoryKind : null,
-        onSelectKind: selection.selectCategoryKind,
-        kindKeyPrefix: 'reports-kind',
-      ),
-      const EventScopeNote(),
-      if (!view.hasData)
-        EmptyState(
-          key: const ValueKey('reports-empty'),
-          icon: AppDestination.reports.icon,
-          title: l10n.reportsEmptyTitle,
-          body: l10n.reportsEmptyBody,
-        )
-      else ...[
-        const SizedBox(height: AppSpacing.spaceSm),
-        SegmentedTabs<ReportsTab>(
-          key: const ValueKey('reports-breakdown'),
-          label: l10n.reportsBreakdownLabel,
-          keyPrefix: 'reports-breakdown',
-          values: ReportsTab.values,
-          selected: tab,
-          labelOf: (tab) => reportsTabLabel(l10n, tab),
-          onSelected: selection.selectTab,
+    return scroll(
+      [
+        PrimaryTabs<ReportsPrimaryTab>(
+          keyPrefix: 'reports',
+          tabs: _primaryTabItems(AppLocalizations.of(context)),
+          selected: primary,
+          onSelect: _selectPrimary,
         ),
-        ...details,
+        const SizedBox(height: AppSpacing.spaceMd),
+        ReportRangeSelector(
+          range: view.range,
+          kind: view.kind,
+          periodStartDay: view.periodStartDay,
+          today: view.today,
+          keyPrefix: 'reports',
+          onStep: (step) => selection.step(step, shown: view),
+          onKind: (kind) => selection.selectKind(kind, shown: view),
+          onCustom: selection.selectCustom,
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        // "Tóm tắt" is only for screen readers: the strip is the summary.
+        Semantics(
+          container: true,
+          header: true,
+          label: l10n.reportsSummaryHeading,
+          child: const SizedBox.shrink(),
+        ),
+        SummaryStrip(
+          key: const ValueKey('reports-summary'),
+          income: view.income,
+          expense: view.expense,
+          currency: view.currency,
+          language: language,
+          inPeriod: view.kind == ReportRangeKind.period,
+          adjustmentsExcluded: view.excludeAdjustments,
+          selectedKind: tab == ReportsTab.category ? view.categoryKind : null,
+          onSelectKind: selection.selectCategoryKind,
+          kindKeyPrefix: 'reports-kind',
+        ),
+        const EventScopeNote(),
+        if (!view.hasData)
+          EmptyState(
+            key: const ValueKey('reports-empty'),
+            icon: AppDestination.reports.icon,
+            title: l10n.reportsEmptyTitle,
+            body: l10n.reportsEmptyBody,
+          )
+        else ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          SegmentedTabs<ReportsTab>(
+            key: const ValueKey('reports-breakdown'),
+            label: l10n.reportsBreakdownLabel,
+            keyPrefix: 'reports-breakdown',
+            values: ReportsTab.values,
+            selected: tab,
+            labelOf: (tab) => reportsTabLabel(l10n, tab),
+            onSelected: selection.selectTab,
+          ),
+          ...details,
+        ],
       ],
-    ]);
+      slivers: [if (view.hasData) ?detailList],
+    );
   }
 }

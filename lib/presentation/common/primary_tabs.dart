@@ -63,6 +63,7 @@ class PrimaryTabs<T> extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
+      // Kept: the tabs share the height of the one whose name wraps most.
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,6 +148,7 @@ class _PrimaryTab extends StatelessWidget {
                   vertical: AppSpacing.spaceSmMd,
                 ),
                 child: selected
+                    // Kept: the indicator is as wide as the name.
                     ? IntrinsicWidth(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

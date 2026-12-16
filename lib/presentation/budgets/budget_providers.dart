@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
@@ -183,3 +184,32 @@ BudgetProgress? bookBudgetProgress(Ref ref) {
   );
   return progress.isEmpty ? null : progress;
 }
+
+/// The name of every category of the open household, by ID, for the rows of
+/// the Ngân sách tab: `==` by value, so a change that renames no category
+/// (a new transaction, an amount) notifies nobody.
+@immutable
+final class BudgetCategoryNames {
+  /// Creates the table of [byId].
+  new(Map<String, String> byId) : byId = Map.unmodifiable(byId);
+
+  /// The category names, by category ID.
+  final Map<String, String> byId;
+
+  /// The name of category [id], or an empty text when it is unknown.
+  String nameOf(String id) => byId[id] ?? '';
+
+  @override
+  bool operator ==(Object other) =>
+      other is BudgetCategoryNames && mapEquals(other.byId, byId);
+
+  @override
+  int get hashCode => Object.hashAllUnordered(byId.keys);
+}
+
+/// The names of the categories of the open household.
+@riverpod
+BudgetCategoryNames budgetCategoryNames(Ref ref) => BudgetCategoryNames({
+  for (final category in ref.watch(bookSnapshotProvider).categories)
+    category.id: category.name,
+});

@@ -26,6 +26,6 @@ Future<Result<List<McpConnection>, Failure>> aiConnectionsList(
 /// The address of the MCP server of the flavor in use (Story 14.2 serves it).
 @riverpod
 String mcpServerUrl(Ref ref) => mcpServerUrlFor(switch (currentFlavor()) {
-  Flavor.dev => devFirebaseProjectId,
-  Flavor.prod => prodFirebaseProjectId,
+  Flavor.dev => devFirebaseProjectNumber,
+  Flavor.prod => prodFirebaseProjectNumber,
 });

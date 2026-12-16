@@ -61,13 +61,12 @@ Every request is checked again: the token must be valid, the member still active
 
 ## Server URL
 
-`https://asia-southeast1-<project>.cloudfunctions.net/mcp`, with `<project>` set to `ourmoney-dev` for the test environment and `ourmoney-prod` for the real one. The AI connections screen shows the right URL for the flavor.
+`https://mcp-<project number>.asia-southeast1.run.app`, with the Firebase project number `1082539481188` for the test environment (`dev`) and `1029321711137` for the real one (`prod`); each equals the `messagingSenderId` in `firebase_options_<flavor>.dart`. The AI connections screen shows the right URL for the flavor. The form `https://asia-southeast1-<project>.cloudfunctions.net/mcp` works only with a personal token, not with claude.ai's OAuth (the metadata loses `/mcp` and `/authorize` answers 404).
 
 ## Claude Code
 
 ```sh
-claude mcp add --transport http ourmoney https://asia-southeast1-ourmoney-prod.cloudfunctions.net/mcp \
-  --header "Authorization: Bearer om_pat_xxxxxxxx"
+claude mcp add --transport http ourmoney https://mcp-1029321711137.asia-southeast1.run.app   --header "Authorization: Bearer om_pat_xxxxxxxx"
 ```
 
 Then ask, for example, "How much did we spend on food in November?".
@@ -84,7 +83,7 @@ Claude Desktop starts local servers from `claude_desktop_config.json`, so reach 
       "args": [
         "-y",
         "mcp-remote",
-        "https://asia-southeast1-ourmoney-prod.cloudfunctions.net/mcp",
+        "https://mcp-1029321711137.asia-southeast1.run.app",
         "--header",
         "Authorization: Bearer om_pat_xxxxxxxx"
       ]
@@ -99,7 +98,7 @@ Restart Claude Desktop after saving. Keep the token out of shared files and scre
 
 claude.ai (web and phone) cannot paste a token, so the `mcp` function is also an OAuth 2.1 server (Story 14.5). The member never handles a code.
 
-1. In claude.ai, add a custom connector and enter the server URL below (the `*.run.app` or `cloudfunctions.net` URL of the `mcp` function; the connector reads `/.well-known/oauth-protected-resource` there).
+1. On claude.ai (web): Customize, Connectors, Add custom connector, then paste the server URL above (the `run.app` URL of the `mcp` function; the connector reads `/.well-known/oauth-protected-resource` there). S41 shows it in "Kết nối từ claude.ai" with a copy button. The Claude phone app uses the connector added on the web. An organization account (Team, Enterprise) may have custom connectors turned off by its admin; use a personal Claude account then.
 2. claude.ai registers itself (`/register`, dynamic client registration), then sends the browser to `/authorize`. The function stores the request and redirects to the app's consent screen, `<config/app.web_origin>/connect-ai?request=<id>` (S43).
 3. The member signs in, picks the household, reads the AI app's name, the domain the browser returns to and the permissions (read, propose), and taps Allow or Deny. Allow needs the same things as creating a token: AI connections on for the household, and the member's consent to AI connections. Deny returns `error=access_denied`.
 4. claude.ai exchanges the one-time code (10 minutes, one use, PKCE `S256` required) at `/token` for an access token (1 hour, `om_oat_…`) and a refresh token (30 days, `om_ort_…`, rotated on every use). Using an old refresh token again, or a code twice, revokes the whole grant.

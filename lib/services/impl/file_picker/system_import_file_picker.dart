@@ -8,11 +8,18 @@ class SystemImportFilePicker implements ImportFilePicker {
   const new();
 
   @override
-  Future<PickedFile?> pickSpreadsheet() async {
+  Future<PickedFile?> pickSpreadsheet() => _pick(const ['xlsx']);
+
+  // `.mmbak` has no system file type: any file can be picked and the import
+  // checks its content.
+  @override
+  Future<PickedFile?> pickBackup() => _pick(null);
+
+  Future<PickedFile?> _pick(List<String>? extensions) async {
     try {
       final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['xlsx'],
+        type: extensions == null ? FileType.any : FileType.custom,
+        allowedExtensions: extensions,
       );
       if (file == null) return null;
       return PickedFile(name: file.name, bytes: await file.readAsBytes());

@@ -301,6 +301,16 @@ abstract final class AppRoutes {
   /// Categories, under the household.
   static final String categories = AppDestination.categories.path;
 
+  /// Query parameter of the segment S30 opens on (`expense` or `income`).
+  static const String categoriesKindParameter = 'kind';
+
+  /// The location of S30 on the segment of [kind]:
+  /// `<categories>?kind=expense|income`.
+  static String categoriesOf(CategoryKind kind) => Uri(
+    path: categories,
+    queryParameters: {categoriesKindParameter: kind.wireName},
+  ).toString();
+
   /// Path parameter of the kind of a new category (`expense` or `income`)
   /// under [newCategoryPath].
   static const String categoryKindParameter = 'kind';
@@ -994,7 +1004,7 @@ List<RouteBase> appRoutes() => [
             if (child.isInHub && child != AppDestination.householdHub)
               GoRoute(
                 path: child.childSegment,
-                builder: (_, _) => switch (child) {
+                builder: (_, state) => switch (child) {
                   AppDestination.settings => const SettingsScreen(),
                   AppDestination.householdMembers => DestinationPage(
                     destination: child,
@@ -1003,7 +1013,15 @@ List<RouteBase> appRoutes() => [
                   ),
                   AppDestination.categories => DestinationPage(
                     destination: child,
-                    body: categoriesBody,
+                    body: (context, padding) => CategoriesBody(
+                      padding: padding,
+                      initialKind:
+                          CategoryKind.fromWire(
+                            state.uri.queryParameters[AppRoutes
+                                .categoriesKindParameter],
+                          ) ??
+                          CategoryKind.expense,
+                    ),
                   ),
                   AppDestination.householdSettings => DestinationPage(
                     destination: child,

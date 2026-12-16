@@ -1,7 +1,7 @@
 ---
 status: final
 stepsCompleted: [1, 2, 3, 4]
-scope: 'P1 chi tiết (story đầy đủ AC); FR P2/P3 chỉ liệt kê trong inventory, chưa chia story'
+scope: 'P1 chi tiết (story đầy đủ AC); FR P2/P3 chỉ liệt kê trong inventory, chưa chia story, trừ quảng cáo Gói Miễn phí (FR-35, Epic 17) và nguồn quyền lợi Gói, mã ưu đãi, trang quản trị (FR-69…FR-71, Epic 18), thêm 11/12/2026'
 inputDocuments:
   - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/prd.md
   - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/addendum.md
@@ -266,12 +266,13 @@ FR-28 [P2] Nhắc Giao dịch định kỳ: Thành viên nhận thông báo đ�
 FR-29 [P2] Cảnh báo Ngân sách: Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Danh mục đạt 80% và 100% Ngân sách (tắt được). Số đã chi theo quyền xem của người nhận (FR-13, FR-26).
   - Không hiện số tiền trên màn hình khoá nếu khoá app (FR-2) bật.
 
-FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập file xuất Excel/CSV của Money Manager (Realbyte): Tài khoản tiền, Danh mục, Giao dịch.
+FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập dữ liệu Money Manager (Realbyte) từ file xuất Excel hoặc từ file sao lưu `.mmbak` (thêm 11/12/2026): Tài khoản tiền, Danh mục, Giao dịch.
   - Trước khi ghi: bản xem trước, số dòng hợp lệ, từng dòng lỗi kèm lý do.
   - Danh mục/Tài khoản tiền chưa có → đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản MM ánh xạ được thành Quỹ chung. [ASSUMPTION]
   - Nhập lại cùng file không tạo Giao dịch trùng. [ASSUMPTION]
   - **Được nhập** (theo file xuất thật, 06/12/2026; `docs/money-manager-export-format.md`): file chỉ có một bảng Giao dịch. Nhập được tên Tài khoản tiền, Danh mục và Danh mục con đã dùng, Thu, Chi, Chuyển khoản (mỗi Chuyển khoản là **một** dòng, Tài khoản tiền đích ở cột Danh mục; bỏ qua Danh mục, FR-14), điều chỉnh số dư (`Modified Bal.` → Giao dịch điều chỉnh, FR-8), ghi chú, ngày giờ, tiền tệ và số tiền theo Tiền chính (suy ra tỷ giá, FR-11). File không có thông tin Tài khoản tiền (loại, nhóm, số dư ban đầu, Tính vào tổng), phí Chuyển khoản, số âm hay dấu Trả góp: xem trước cho Chủ hộ khai loại, nhóm, tiền tệ từng Tài khoản tiền và nhập Số dư đang thấy ở Money Manager để tính số dư ban đầu; phí cũ và khoản Chi trả góp vào sổ đúng như đã ghi (khoản Chi thường). [ASSUMPTION: cách khai Tài khoản tiền và số dư ban đầu trong xem trước]
   - **Không nhập được, khai lại bằng tay:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại. [ASSUMPTION: file xuất của Money Manager không chứa các phần này]
+  - **Nguồn file sao lưu `.mmbak`** (thêm 11/12/2026; `docs/money-manager-backup-format.md`): SQLite đọc chỉ-đọc trên máy. Nhập thêm được: Tiền tệ phụ và tỷ giá, tiền tệ tự tạo không mã ISO (trước Epic 16: để lại hoặc nhập theo giá trị Tiền chính; sau Epic 16: Loại vàng), nhóm và thứ tự, loại Tài khoản tiền theo nhóm, Ẩn, Chuyển khoản tính như Chi, cài đặt thẻ tín dụng và thẻ ghi nợ, cả cây Danh mục (kể cả chưa dùng; đã xoá mà còn Giao dịch → ẩn), Chuyển khoản từ cặp dòng (giữ hai số tiền khi khác tiền tệ), phí (`fee_of`), điều chỉnh số dư, Tag; số dư ban đầu 0 vì Số dư Money Manager là tổng các dòng; cài đặt Hộ đề xuất, không tự áp; ID theo uid của Money Manager. Danh sách khai lại ngắn lại. [ASSUMPTION: nghĩa một số cột, xem Open questions của tài liệu định dạng]
   - UJ-1: ngoại lệ Danh mục không khớp → đề xuất tạo mới hoặc gộp vào Danh mục có sẵn trước khi ghi.
   - Q14: làm ở tầng 3, sau khi đã có mọi loại Tài khoản tiền; file xuất mẫu thật đã có (06/12/2026, chỉ trên máy dev).
 
@@ -322,15 +323,17 @@ FR-34 [P3] Hộ mất Gói trả phí: Gói đang áp hết hạn mà không gia
   - Hạn mức Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp (00:00 giờ Việt Nam, FR-40). [ASSUMPTION]
   - Quảng cáo xuất hiện lại (FR-35).
 
-FR-35 [P3] (F11) Quảng cáo: Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá (thời điểm §9.3).
-  - Không quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong).
-  - Định dạng: banner; toàn màn hình chỉ ở điểm chuyển màn hình ngoài luồng ghi. [ASSUMPTION]
-  - Vị trí và tần suất chỉnh từ xa, không cần phát hành app (FR-36).
+FR-35 [P3] (F11) Quảng cáo: Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá (thời điểm §9.3). Vị trí, tần suất và các lần không hiện: Vuong chốt 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md); không theo Money Manager.
+  - Không quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong); màn nhập liệu (form ghi, bàn phím số, bảng chọn Danh mục, mọi form) không bao giờ có quảng cáo.
+  - Bốn vị trí: (1) Home: một thẻ native cao bằng một dòng Giao dịch dưới "Giao dịch gần đây", nhãn "QC", viền đứt, ✕ ẩn 24 giờ; không đẩy Ghi nhanh hay Period card xuống. (2) Sổ: thẻ native giữa hai khối ngày, khoảng một thẻ mỗi 8 ngày có Giao dịch, tối đa 3 mỗi Kỳ đang xem, không bao giờ trong một khối ngày. (3) Banner thích ứng ~50 dp cố định trên thanh dưới, chỉ ở Báo cáo, Tài khoản tiền, danh sách Kỳ; ẩn khi bàn phím mở và khi màn khoá app hiện. (4) Video toàn màn sau khi lưu Giao dịch **mới** từ form ghi trong app: "Đã lưu" (~0,8 giây) → về màn trước → đôi khi video, bỏ qua sau 5 giây, luôn đóng được; tối đa 1 lần mỗi 4 lần lưu, cách nhau ≥ 10 phút, tối đa 4 lần mỗi ngày; không bao giờ trong 3 ngày đầu sau khi tạo Hộ, khi "Lưu & tiếp", khi ghi từ widget / lối tắt ghi nhanh, khi nhập file, khi sửa/xoá, khi offline.
+  - Mọi thẻ quảng cáo có link "Bỏ quảng cáo" tới màn Gói (FR-33). Không tải được (bị chặn, offline) → vị trí biến mất, không chỗ trống.
+  - Chỉ tải sau đồng ý (CR-1); không đồng ý quảng cáo cá nhân hoá → không cá nhân hoá; ở P3 mọi quảng cáo không cá nhân hoá (CR-4, PRD Q-ADS-1). [ASSUMPTION]
+  - Vị trí và tần suất chỉnh từ xa, không cần phát hành app (FR-36); các con số trên là mặc định. [ASSUMPTION: chỉnh từng con số]
   - Không quảng cáo trên bản web [ASSUMPTION: tài liệu kỹ thuật chỉ nói bản web giai đoạn đầu]; không quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em không bao giờ thấy quảng cáo.
-  - Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7, CR-4).
+  - Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7, CR-4): không số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ, Thành viên.
   - Điều kiện trước khi bật: `app-ads.txt` trên website (FR-48).
 
-FR-36 [P1] Cấu hình từ xa: Chủ sản phẩm bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), tần suất quảng cáo, và đặt phiên bản app tối thiểu.
+FR-36 [P1] Cấu hình từ xa: Chủ sản phẩm bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), bật/tắt từng vị trí quảng cáo và tần suất quảng cáo (FR-35, từ P3; khoá `ads_*`, AD-32, Epic 17), và đặt phiên bản app tối thiểu.
   - App dưới phiên bản tối thiểu hiện màn hình bắt buộc cập nhật, không cho ghi tiếp.
   - Dùng thêm cho: tạm tắt Trợ lý AI khi vượt chi phí (NFR-4); mẫu nhận diện thông báo ngân hàng (backlog §9.4).
 
@@ -360,6 +363,7 @@ FR-40 [P3] Hạn mức Lượt AI theo Gói: Mỗi Hộ mỗi ngày: **Miễn ph
   - Không tính: sửa thẻ, xác nhận, bỏ; câu trả lời cho câu hỏi lại; lần gửi lỗi do hệ thống.
   - Số lượt còn lại luôn hiện trong khung trò chuyện (UJ-6: "Hộ còn 47/50 lượt hôm nay").
   - Hết lượt: báo hết, mở form ghi tay với nguyên văn câu vừa nhắn (nếu có) trong ô ghi chú, giới thiệu Gói cao hơn.
+  - Gói Miễn phí trên app mobile: tự chọn xem video có thưởng để Hộ nhận thêm Lượt AI trong ngày (mặc định +5, tối đa 3 lần/ngày [ASSUMPTION: số lần]); thưởng chỉ cộng khi máy chủ nhận xác nhận của mạng quảng cáo (SSV, AD-32, Story 17.5). Không ở web, Gói trả phí, Thành viên trẻ em. (Vuong 11/12/2026.)
   - AI Ultra Plus có ngưỡng sử dụng hợp lý (Q10); vượt thì tạm chậm lại chứ không chặn hẳn; hành vi cụ thể chốt cùng Q10. [ASSUMPTION]
   - Hạn mức chỉnh từ xa (FR-36); con số tạm thời tới khi có ước tính chi phí mỗi Lượt AI (§5).
 
@@ -498,6 +502,18 @@ FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới m
   - Chạm chỉ mở màn trong danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi); còn lại về Home; không mở web ngoài.
   - Nội dung chữ thường, giới hạn độ dài, không có dữ liệu sổ của ai; giá Gói được phép. Mọi Vai trò nhận. Thống kê (sau đồng ý) chỉ mang mã thông báo.
 
+FR-69 [P3] Nguồn quyền lợi Gói (thêm 11/12/2026; Vuong chốt: Premium miễn phí cho gia đình, quà tặng khuyến mãi, cấp và thu hồi từ trang quản trị): Gói của Hộ đến từ mua qua cửa hàng, quà tặng của OurMoney (1, 3, 12 tháng hoặc trọn đời, kèm lý do) hay mã ưu đãi; Hộ hưởng Gói cao nhất đang hiệu lực.
+  - Quà tặng và mã đi theo người nhận như Gói mua: áp cho một Hộ người đó là Chủ hộ hoặc Người ghi; rời Hộ → Hộ mất Gói đó (FR-34). (Vuong chốt 11/12/2026, PRD Q-ADM-2)
+  - Người vận hành thu hồi được quà tặng, mã đã đổi (gian lận); Gói mua thì hoàn tiền, thu hồi trên Google Play Console / RevenueCat.
+  - Mọi Thành viên thấy Gói, nguồn và hạn trong cài đặt Hộ.
+FR-70 [P3] Mã ưu đãi (thêm 11/12/2026): người vận hành tạo mã theo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng); Người dùng nhập mã trên web và Android để nhận Premium có thời hạn; mỗi tài khoản một mã mỗi lô; nhập sai nhiều lần bị tạm chặn; cần mạng. [ASSUMPTION cho cách làm]
+  - App iOS không có ô nhập mã và không link ra ngoài (App Store 3.1.1); iOS dùng Offer Codes của Apple.
+FR-71 [P3] Trang quản trị (thêm 11/12/2026; Vuong chốt: số người dùng, thời lượng và tần suất dùng; cấp, thu hồi Premium; thu hồi khi gian lận): bản web, chỉ người có quyền quản trị.
+  - Thống kê: Người dùng, Hộ, Người dùng mới mỗi ngày, DAU/WAU/MAU, tỷ lệ DAU/MAU, nhóm số ngày dùng trong 30 ngày, nền tảng, Premium theo nguồn; thời lượng sử dụng qua link Google Analytics (chỉ người đồng ý Analytics).
+  - Người dùng: tìm theo email; tặng Premium, thu hồi quà tặng hay mã, khoá tài khoản, chặn đổi mã.
+  - Mã ưu đãi (FR-70); dấu hiệu gian lận do máy chủ đánh dấu, xử lý tay, không tự thu hồi. [ASSUMPTION]
+  - Không bao giờ xem dữ liệu sổ hay tên Hộ; mọi thao tác ghi nhật ký không xoá được.
+
 ### NonFunctional Requirements
 
 Xuyên suốt (§6) — áp từ P1 trừ khi ghi khác:
@@ -541,6 +557,7 @@ Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01
 | CR-8 | Dữ liệu Thành viên trẻ em (FR-47): Lời mời cần đồng ý của cha mẹ/người giám hộ theo luật, lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. [ASSUMPTION: ngưỡng tuổi — Q12] | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
 | CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
+| CR-11 | Thống kê sử dụng (FR-71): app ghi ngày dùng và nền tảng, không nội dung sổ; chính sách bảo mật nêu dữ liệu, mục đích, thời hạn giữ; cơ sở xử lý: xử lý cốt lõi (Vuong chốt 11/12/2026, Q-ADM-1); mục đích (chỉ ba mục đích này): vận hành và tối ưu hạ tầng kỹ thuật theo mức sử dụng thực tế; thống kê tổng hợp để cải thiện dịch vụ; phát hiện và ngăn chặn gian lận, lạm dụng; câu chữ chính sách ở PRD CR-11. Thêm 11/12/2026. | P3 |
 | CR-12 | Dữ liệu sức khoẻ của Ăn uống (FR-72, FR-73): đồng ý của Chủ hộ khi bật module, xác nhận đồng ý của người được lập hồ sơ (cha mẹ/người giám hộ với trẻ em), lưu bằng chứng (`recordConsent` mục đích `nutrition`, `nutrition_profile`); xoá hẳn được từng hồ sơ; không vào Analytics, log, báo lỗi; đoạn riêng trong chính sách bảo mật [ASSUMPTION: câu chữ, cần xác nhận pháp lý]. | Đồng ý và bằng chứng: P1 (Epic 21); đoạn chính sách: Epic 23; xác nhận pháp lý: trước beta công khai (P2) |
 
 #### User Journeys
@@ -843,6 +860,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - File xuất/nhập (Excel, CSV, JSON, PDF) tạo và đọc **trên máy**, chỉ từ dữ liệu người đó đọc được; không qua máy chủ. (AD-15)
 - JSON dùng **tên trường kỹ thuật cố định** kèm `schema_version`; Excel/CSV dùng tên cột theo ngôn ngữ giao diện, file xuất và file mẫu cùng bộ cột để nhập lại được, có nhận diện phiên bản mẫu. (AD-15, Addendum §5, §11)
 - Nhập từ Money Manager: file xuất thật (06/12/2026) có một dòng `Transfer-Out` cho mỗi Chuyển khoản (không có gì để ghép), không có phí, số âm, dấu Trả góp hay thông tin Tài khoản tiền; định dạng ở `docs/money-manager-export-format.md`. (Addendum §11)
+- Nhập file sao lưu Money Manager `.mmbak` (Story 9.5): SQLite mở chỉ-đọc trên máy, không bao giờ tải lên; bộ đọc `sqlite3` chỉ ở `lib/data/import_export/`, ánh xạ là hàm thuần ở `domain/`; ID UUID v5 `(hid, nguồn, bảng, uid Money Manager)`; định dạng ở `docs/money-manager-backup-format.md`. (AD-7, AD-15, AD-25)
 - Thư viện Excel chọn trong story FR-30/FR-31/FR-57 (package `excel` không cập nhật từ 8/2024). (Deferred)
 
 ##### Đồng ý & nhật ký (AD-24)
@@ -1718,7 +1736,22 @@ UX-DR462: **S11 với vàng và giá thị trường** — `quantity-input` (h�
 UX-DR463: **gold-account-row, quantity-input, price-freshness, price-update-banner, price-update-sheet** theo DESIGN §Components › Vàng và giá thị trường; Quỹ riêng bằng vàng (chỉ chủ Quỹ thấy) dùng `gold-account-row` kèm `private-fund-badge`; icon `toll` [ASSUMPTION — UX-Q32]; không token màu hay chữ mới, không màu vàng kim/amber. (DESIGN)
 UX-DR464: **Quà hiện vật của Khách mời** (Epic 15) — S51 ô "Quà hiện vật" (≤ 200 ký tự, "Chỉ ghi chú, không tính vào Tiền mừng"); `guest-row` icon `redeem` + chữ quà; không vào tổng nào; cột "Quà hiện vật" trong Excel Đám tiệc. FR-64. (EXPERIENCE §Đám tiệc, §Vàng)
 UX-DR465: **Vàng mừng ở Đám tiệc** (Epic 16) — S51 "Mừng vàng" (Loại vàng + số lượng) khi Hộ có Loại vàng; dải tóm tắt "Vàng: 5 chỉ SJC miếng"; S49 đối chiếu vàng theo số lượng + "Ghi phần vàng chênh vào sổ" mở S11 Thu trên Tài khoản vàng. FR-64, FR-66. (EXPERIENCE §Vàng)
-*UX-DR456–UX-DR480 đã được các PR đang mở dùng (Epic 15–18, Story 9.5); Calm Layers bắt đầu ở UX-DR481.*
+UX-DR466: **ad-label** (Epic 17; Vuong 11/12/2026, FR-35) — chip "QC" (en "Ad") trên mọi khung quảng cáo app tự vẽ: `label-sm` `on-surface` trên `surface-container-highest`, viền 1px `outline`, bo `rounded.sm`; token sẵn có, **không amber** (amber chỉ cho Pending sync), khác chip amber của mockup `[ASSUMPTION]`; mạng quảng cáo phải nhận chữ "QC", nếu không dùng "Quảng cáo" (DESIGN O-15). (DESIGN Components › Quảng cáo Gói Miễn phí; mockup free-plan-ads)
+UX-DR467: **ad-native-card ở Home** (Story 17.2) — một thẻ cao bằng một dòng Giao dịch (tối thiểu 64, lớn lên theo cỡ chữ), nền như khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng: icon nhà quảng cáo 40 · `ad-label` + tiêu đề `label-lg` · dòng phụ `body-sm` · nút hành động `button-secondary` · ✕ ("Ẩn quảng cáo", ẩn thẻ native 24 giờ trên máy); link "Bỏ quảng cáo" `body-sm` `primary` dưới thẻ → `/plan`. Ngay dưới "Giao dịch gần đây", trên "Số dư"; expanded: cuối cột trái; chỉ hiện khi đã tải lúc Home dựng, tải muộn không chèn `[ASSUMPTION]`; không số tiền, không icon Danh mục. (EXPERIENCE §Quảng cáo ở Gói Miễn phí ①, UX-Q34)
+UX-DR468: **ad-native-card ở Sổ › Ngày** (Story 17.2) — giữa hai khối ngày, sau khối có Giao dịch thứ 8, 16, 24 của Kỳ đang xem, tối đa 3; Kỳ < 8 ngày có Giao dịch → không thẻ `[ASSUMPTION]`; không bao giờ trong khối ngày hay trên `book-toolbar`; không ở kết quả tìm/lọc, chọn nhiều, Lịch, Tuần, Tháng, Tổng kết, Notes `[ASSUMPTION]`; không chọn được, không tính vào tổng. (EXPERIENCE §Quảng cáo ②)
+UX-DR469: **ad-banner-slot** (Story 17.3) — banner thích ứng (~50 dp, tối đa 64) cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; SDK vẽ quảng cáo, app không vẽ đè; nội dung cuộn có đệm dưới bằng chiều cao banner. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn `[ASSUMPTION]`), Sổ › Tuần, Tháng ("danh sách Kỳ", UX-Q40 `[ASSUMPTION]`). Ẩn, không giữ chỗ khi bàn phím mở, S6 phủ, chọn nhiều, tải lỗi. Expanded: cuối vùng nội dung `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo ③)
+UX-DR470: **ad-interstitial sau khi lưu** (Story 17.4) — chỉ sau khi lưu Giao dịch mới từ S11 mở trong app; `snackbar` "Đã lưu" 0,8 giây trên màn trước rồi đôi khi video toàn màn (bỏ qua sau 5 giây, luôn đóng được), về đúng màn đó. Tối đa 1 lần mỗi 4 lần lưu hợp lệ, ≥ 10 phút, ≤ 4 lần/ngày (giờ Việt Nam); chỉ khi video đã tải sẵn. Không bao giờ: 3 ngày đầu của Hộ, "Lưu & tiếp" (UX-Q33), widget và lối tắt ghi nhanh ngoài app, nhập file, sửa/xoá/sao chép/sửa hàng loạt, xác nhận đề xuất AI, offline. (EXPERIENCE §Quảng cáo ④)
+UX-DR471: **ad-rewarded-offer** (Story 17.5) — trong Trợ lý AI khi còn ≤ 1 Lượt AI hay đã hết: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + "Còn N lần hôm nay" (tối đa 3); cần mạng; "Đang xác nhận…" tới khi máy chủ xác nhận → "+5 Lượt AI cho Hộ hôm nay"; quá 60 giây → "Chưa nhận được thưởng. Thử lại sau." `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo › Video có thưởng)
+UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — chỉ app mobile, Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
+UX-DR473: **Hàng "Gói" ở S23** (Story 18.1) — `settings-row` chỉ đọc cho mọi Thành viên: "Premium · Quà tặng · đến 11/03/2027" / "trọn đời" / "Mua" / "Mã ưu đãi" / "Miễn phí"; người mua hay người nhận hiện tên Thành viên, không tên người tặng.
+UX-DR474: **S55 Gói của bạn** (Story 18.1, 18.6) — Cài đặt › Gói: Gói của Hộ đang mở; "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ …" / "Chưa áp" / "Đã thu hồi", nút "Áp cho Hộ" mở sheet chọn Hộ); hàng "Nhập mã ưu đãi" (web, Android; không có trên iOS) mở sheet có ô mã chữ in hoa và "Đổi mã"; câu lỗi cố định theo EXPERIENCE; offline nút tắt "Cần mạng".
+UX-DR475: **Khung trang quản trị** (Story 18.3) — chỉ bản web, chỉ tài khoản có claim `admin`; lối vào "Quản trị" cuối sidebar / cuối S34; ngoài shell của Hộ; thanh trên "Quản trị OurMoney" + chip môi trường (`dev` trung tính, `prod` `error-container`) + "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận; `page-layout` một cột 1200.
+UX-DR476: **Dấu ngày dùng không có giao diện** (Story 18.4) — ghi một lần mỗi ngày khi vào foreground, không chặn, không thông báo; tắt bằng `usage_markers_enabled`.
+UX-DR477: **S56 Tổng quan và `admin-stat-tile`** (Story 18.4) — ô số liệu nhãn `label-md`, số `headline-sm` chữ số bằng chiều rộng, nền `surface-container-low`, bo `rounded.md`; lưới 2 / 4 cột; biểu đồ trong `chart-frame` có dạng bảng; dòng "Số liệu đến hết ngày …"; thẻ "Thời lượng sử dụng" chỉ là link GA4 kèm giới hạn đồng ý; trống → `empty-state`.
+UX-DR478: **S57, S58 Người dùng** (Story 18.5) — tìm theo email ≥ 3 ký tự; chi tiết không có tên Hộ hay số liệu sổ; mọi hành động qua `confirm-dialog` có ô lý do bắt buộc; nguồn Mua không có Thu hồi mà có link Play Console, RevenueCat; đăng nhập lại khi phiên > 15 phút; nhật ký quản trị ở cuối.
+UX-DR479: **S59 Mã ưu đãi** (Story 18.6) — tạo lô (tiền tố, số mã, thời hạn, hạn đổi, số lần dùng, lý do); mã hiện một lần với "Tải CSV" và cảnh báo; chi tiết lô có lần đổi, tắt lô, tắt một mã.
+UX-DR480: **S60 Dấu hiệu gian lận** (Story 18.7) — danh sách dấu đang mở bằng câu thường; chạm → S58; "Bỏ qua" / "Đã xử lý" + ghi chú; trống → `empty-state`.
+*UX-DR466–UX-DR480 là Epic 17–18 (quảng cáo, Gói, trang quản trị); Calm Layers bắt đầu ở UX-DR481.*
 UX-DR481: **Ba tầng Calm Layers** (Epic 19; Vuong chốt 11/12/2026) — nền màn `surface` (sáng `#F2F2F5` · tối `#111214`) → thẻ `surface-container-lowest` (`#FFFFFF` · `#1C1D21`) chứa **mọi** nhóm nội dung, viền 1px `outline-variant`, bóng `level-1` ở chế độ sáng, không bóng ở chế độ tối → ô nhập lõm `surface-container-low` (`#F2F2F5` · `#26282D`) chỉ nằm trong thẻ; không có tầng thứ tư; thẻ tách nền 1.12:1 sáng, 1.11:1 tối. FR-25, NFR-11. (DESIGN Brand & Style, Colors › Bề mặt, Elevation; mockup `mockups/calm-layers.html`)
 UX-DR482: **Chủ đề màu chỉ đổi màu nhấn** (Story 19.1) — giữ bộ chọn, 5 chủ đề miễn phí + 6 Premium, mặc định deepBlue, lưu theo Người dùng; chủ đề chỉ đổi `primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant` (nút chính, nền nút tonal, nav đang chọn, công tắc, tiêu điểm, gradient hero); mọi vai trò bề mặt, chữ, đường viền cố định theo frontmatter (`blendLevel` 0 + ghi đè bề mặt); bỏ cách vá tối của Story 4.20; chấm thứ ba của ô xem trước chủ đề thành hero tí hon; mỗi chủ đề: `primary` ≥ 4.5:1 trên `#FFFFFF`, `primary-dark` ≥ 4.5:1 trên `#1C1D21` (đo 11/12: 6.43–6.50 và 9.86–9.93, không chủ đề nào phải bỏ). **Primary sáng = màu seed của chủ đề nhờ `keepPrimary` (Vuong chốt 11/12/2026, DESIGN O-13): deepBlue navy `#223A5E`, trắng trên đó 11.44:1; chủ đề có seed < 4.5:1 trên `#FFFFFF` giữ primary tông 40 của key colours; tối giữ key colours (`#A8C8FF`).** FR-25. (DESIGN Colors › Chủ đề màu)
 UX-DR483: **Chữ tương phản cao** (Story 19.1) — chữ chính `on-surface` `#141A24` · `#EEF1F5`; chữ phụ `on-surface-variant` `#3C3C44` · `#C4CCD7`; meta `on-surface-muted` `#5C5C66` · `#A7B0BE`; tiêu đề nhóm `group-title` `#3A3A42` · `#C9D1DC` đậm 700; mọi cặp chữ trung tính và chữ của nút ≥ 5.5:1 trên đúng bề mặt (bảng DESIGN › Độ tương phản, 38 hàng sáng, 39 hàng tối); màu Thu/Chi giữ ngưỡng 4.5. NFR-11. (DESIGN Colors › Chữ, Độ tương phản)
@@ -1742,6 +1775,12 @@ UX-DR499: **S50 Form Đám tiệc** — loại (chip + "Loại khác…"), tên,
 UX-DR500: **S51 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-64. (EXPERIENCE §Đám tiệc)
 UX-DR501: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-65. (EXPERIENCE §Đám tiệc)
 UX-DR502: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); trường lọc Đám tiệc sau Tag trong sheet / popover Bộ lọc (UX-DR432, UX-DR433; chip chỉ hiện khi đang lọc); bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-63. (EXPERIENCE §Đám tiệc, §Component Patterns)
+*UX-DR466–UX-DR480 giữ cho PR đang mở; Epic 20 (13/12/2026) bắt đầu ở UX-DR503.*
+UX-DR503: **Nút "Sửa Danh mục" trong bảng chọn Danh mục** (Story 20.1; Vuong chốt 13/12/2026) — `picker-sheet` biến thể Danh mục ở S11 (Danh mục, Danh mục phí), S31 Form Mẫu, S32 Form Định kỳ: nút icon `edit` ngay trước "Đóng" trên hàng tiêu đề, vùng chạm 48, tooltip và nhãn đọc "Sửa Danh mục"; chỉ Chủ hộ (quyền quản lý Danh mục, như `canManage` của S30), Vai trò khác không có nút (ẩn, không mờ); có ở mọi trạng thái của sheet (lưới, danh sách cỡ chữ lớn, tìm, Danh mục con, trống); không có ở Bộ lọc Sổ; không có ở bảng chọn Danh mục của sửa hàng loạt, Ngân sách, S50, sửa đề xuất AI `[ASSUMPTION]`; theo Money Manager Android 4.13.3 (biểu tượng bút chì mở cài đặt Danh mục). FR-12, FR-5. (EXPERIENCE §S11 Form Giao dịch)
+UX-DR504: **Từ bảng chọn sang S30 rồi quay lại** (Story 20.1) — chạm "Sửa Danh mục": sheet đóng, S30 được đẩy lên trên form (compact/medium: màn con của hub; expanded: đẩy route như "Mở Danh mục", `record-form-panel` còn bên dưới `[ASSUMPTION]`), mở sẵn đoạn Chi/Thu theo loại của bảng chọn (Danh mục phí → Chi); form giữ mọi trường; quay lại → bảng chọn cùng loại tự mở lại với danh sách mới; đúng một Danh mục mới của loại đó được tạo trong lúc ở S30 → form chọn sẵn nó `[ASSUMPTION — Claude đề xuất]`, không thì không tự chọn. FR-12. (EXPERIENCE §S11 Form Giao dịch)
+UX-DR505: **URL máy chủ MCP và nhóm "Kết nối từ claude.ai" ở S41** (Story 20.2; Vuong chốt URL 12/12/2026) — mọi chỗ S41 hiện địa chỉ máy chủ dùng `https://mcp-<số dự án>.asia-southeast1.run.app` của môi trường đang chạy (không dùng `cloudfunctions.net`: OAuth của claude.ai trả 404 ở đó); nhóm `grouped-list` "Kết nối từ claude.ai" khi Hộ đã bật kết nối AI: hàng địa chỉ (chữ chọn được) + nút tonal "Sao chép", ghi chú các bước trên claude.ai web (Customize › Connectors › Add custom connector), app Claude trên điện thoại dùng connector đã thêm trên web, tài khoản tổ chức có thể bị tắt connector tự thêm `[ASSUMPTION: vị trí, câu chữ, điều kiện hiện của nhóm]`. FR-58. (EXPERIENCE §Kết nối AI)
+UX-DR506: **Danh sách dài dựng lười, cập nhật đúng chỗ** (Story 20.3, 20.4; Vuong yêu cầu 12/12/2026) — Sổ, kết quả tìm/lọc, Home, S24, S26, S33, S30, bảng chọn Danh mục / Tài khoản tiền / icon, Báo cáo, S31, S32, Ngân sách, S14: chỉ dựng phần trong tầm nhìn; một thay đổi chỉ dựng lại phần hiển thị nó; ô tìm của bộ chọn icon lọc sau khi ngừng gõ 200 ms `[ASSUMPTION]`; người dùng không thấy gì khác (thứ tự, nội dung, tiêu điểm, nhãn đọc, chạm, phím tắt giữ nguyên). NFR-5, NFR-11. (EXPERIENCE §Responsive & Platform › Hiệu năng)
+UX-DR507: **Giữ hiệu ứng mờ và giữ nguyên giao diện khi tối ưu** (Epic 20; Vuong chốt 12/12/2026) — thanh trên, thanh dưới và `bottom-action-bar` giữ nền mờ (`BackdropFilter`) đúng như hiện nay; tối ưu hiệu năng không thiết kế lại, không đổi token DESIGN.md, bố cục hay golden. (EXPERIENCE §Responsive & Platform › Hiệu năng)
 *UX-DR503–UX-DR509 để dành cho Epic 20 và các PR đang mở; Ăn uống (Epic 21–23, Sprint Change Proposal 13/12/2026) bắt đầu ở UX-DR510.*
 UX-DR510: **Lối vào Ăn uống** — mục "Ăn uống" (icon `restaurant`) trong hub "Hộ và Cài đặt" ngay sau Đám tiệc; expanded qua mục sidebar "Hộ và Cài đặt"; chỉ hiện khi Hộ bật module, riêng Chủ hộ luôn thấy (mở S70 để bật); route `/household/meals…`; màn con của hub, không bottom-nav, không ô thứ sáu `[ASSUMPTION — UX-Q36]`. FR-72. (EXPERIENCE §Ăn uống › Lối vào)
 UX-DR511: **Khung module Ăn uống** — thanh trên quay lại + "Ăn uống" + ⋮ (Thực phẩm · Nhập từ Excel · Cài đặt Ăn uống; Người xem chỉ Thực phẩm và Cài đặt chỉ đọc); `primary-tabs` **Hôm nay · Đi chợ · Cá nhân** `[ASSUMPTION — UX-Q37]`, tab nhớ trong phiên; trạng thái trống "Bắt đầu với Ăn uống" (Nhập từ Excel · Thêm người). FR-72. (EXPERIENCE §Ăn uống › Khung module)
@@ -1809,6 +1848,8 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - **UX-Q28** — Biểu đồ Báo cáo có theo màu icon Danh mục không (tạm giữ `chart-*`; DESIGN O-11). Owner: Vương. Xem lại sau Story 4.21.
 - **UX-Q36…UX-Q39 (Ăn uống, 13/12/2026)** — lối vào hub + thẻ Home thay vì ô thanh dưới (UX-Q36); `primary-tabs` trong module (UX-Q37); vị trí thẻ Home và giờ đổi bữa (UX-Q38); mục Mua sẵn / ăn ngoài ở Đi chợ (UX-Q39, = PRD Q-NUT-3). Owner: Vương. Xem lại khi làm Epic 21–22; không chặn.
 - Các thẻ khác ở chế độ tối (Period card, `account-card`, `template-chip`, `summary-strip`) chưa đổi nền như khối ngày (DESIGN O-12). Owner: Vương. Xem lại sau Story 4.20.
+- **UX-Q33, UX-Q34, UX-Q40, DESIGN O-15** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
+- **UX-Q35, PRD Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; giữ dấu 13 tháng. Owner: Vương. (Q-ADM-1 và Q-ADM-2 đã quyết Vuong chốt 11/12/2026: dấu ngày dùng là xử lý cốt lõi; quà tặng và mã đi theo người nhận.)
 - Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
 - Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
 - Các `[ASSUMPTION]` hành vi nhỏ khác áp quy tắc mặc định (ví dụ: fab-record chọn Tài khoản tiền dùng gần nhất; snackbar 4 giây; tiêu điểm đầu ở Huỷ; tối thiểu 8 ký tự mật khẩu; S7 chặn cả xem; Nhập chỉ Chủ hộ thấy; tối đa 4 Mẫu trên widget; Chủ hộ cũ thành Người ghi sau chuyển quyền). Owner: Vương, khi làm màn đó.
@@ -1892,6 +1933,7 @@ Nguồn: gap-money-manager.md (25/11/2026, đối chiếu MM Android 4.13.3 vớ
 | Giao diện sáng/tối | ✅ | FR-25 | P1 |
 | Ngôn ngữ | ✅ | FR-43 | P1 |
 | Bật/tắt Danh mục con | ❌ | FR-12 (cài đặt Hộ — khác MM có chủ đích) | P1 |
+| Biểu tượng bút chì ở bảng chọn Danh mục khi ghi, mở cài đặt Danh mục | (không có trong gap) | FR-12 | P1 (Story 20.1, thêm 13/12/2026) |
 | Chữ số thập phân cho tiền tệ | ➖ | FR-11 (theo chuẩn tiền tệ, Người dùng không tự chọn — khác MM) | P1 |
 | Sao lưu Google Drive/trên máy/email, khôi phục | ➖/🕒 | NFR-9 (sao lưu máy chủ), FR-31 (xuất JSON), FR-49 (khôi phục) | NFR-9, FR-31: P1; FR-49: **P2** |
 | Xuất/xem file Excel | 🕒 | FR-31 | P1 |
@@ -1982,7 +2024,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
 | FR-11 | Epic 7 | Đa tiền tệ |
-| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; xoá Danh mục (Story 3.18, thêm 07/12/2026); màu icon theo họ màu (Story 4.21) |
+| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; xoá Danh mục (Story 3.18, thêm 07/12/2026); màu icon theo họ màu (Story 4.21); sửa Danh mục từ bảng chọn khi ghi (Story 20.1, Epic 20) |
 | FR-13 | Epic 3 (1/2), Epic 6 (2/2) | Quỹ chung + lớp dữ liệu sẵn cho Quỹ riêng (tầng 2) / Quỹ riêng (tầng 3) |
 | FR-14 | Epic 3 | Ghi Giao dịch, phí, số âm, xoá mềm |
 | FR-15 | Epic 3 | Lịch sử sửa |
@@ -2003,14 +2045,14 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-30 | Epic 9 | Nhập từ Money Manager (D-5) |
 | FR-31 | Epic 5 (1/2), Epic 6 (2/2) | Xuất dữ liệu, xoá tài khoản/Hộ (D-3, D-4) / mở rộng xuất, xoá cho vùng riêng |
 | FR-32 | — | P2, ngoài phạm vi lần này |
-| FR-33 | — | P3, ngoài phạm vi lần này |
-| FR-34 | — | P3, ngoài phạm vi lần này |
-| FR-35 | — | P3, ngoài phạm vi lần này |
+| FR-33 | — (Epic 18, Story 18.1, 18.2: phần quyền lợi do máy chủ quyết và webhook) | P3; màn mua chưa có epic |
+| FR-34 | — (Epic 18, Story 18.1: tính lại Gói khi rời Hộ) | P3; chọn Người ghi giữ quyền chưa có epic |
+| FR-35 | Epic 17 | Quảng cáo Gói Miễn phí: nền và cổng (17.1), thẻ native Home và Sổ (17.2), banner (17.3), video sau khi lưu (17.4); thêm 11/12/2026 |
 | FR-36 | Epic 1 | Cấu hình từ xa |
 | FR-37 | — | P3, ngoài phạm vi lần này |
 | FR-38 | — | P3, ngoài phạm vi lần này |
 | FR-39 | — | P3, ngoài phạm vi lần này |
-| FR-40 | — | P3, ngoài phạm vi lần này |
+| FR-40 | — (Epic 17, Story 17.5: chỉ phần video có thưởng) | P3; hạn mức Lượt AI chưa có epic |
 | FR-41 | — | P3, ngoài phạm vi lần này |
 | FR-42 | — | P3, ngoài phạm vi lần này |
 | FR-43 | Epic 1 | Chọn ngôn ngữ giao diện |
@@ -2028,7 +2070,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-55 | Epic 11 | Ghi chú theo ngày |
 | FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày, nút "Ghi ngay" trên Android |
 | FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
-| FR-58 | Epic 14 | Kết nối AI qua MCP |
+| FR-58 | Epic 14 | Kết nối AI qua MCP; URL máy chủ dạng `run.app` cho claude.ai (Story 20.2, Epic 20) |
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
 | FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
 | FR-61 | Epic 12 | Thông báo chung từ OurMoney: đẩy qua topic FCM, banner Home qua Remote Config, route ưu đãi cho flash sale (Story 12.9, thêm 08/12/2026) |
@@ -2039,6 +2081,9 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-66 | Epic 16 | Tài khoản vàng (và vàng mừng ở Đám tiệc, Story 16.5) |
 | FR-67 | Epic 16 | Giá quy đổi và giá trị của vàng |
 | FR-68 | Epic 16 | Cập nhật giá vàng và tỷ giá tự động |
+| FR-69 | Epic 18 | Nguồn quyền lợi Gói (18.1, 18.2); thêm 11/12/2026 |
+| FR-70 | Epic 18 | Mã ưu đãi (18.6) |
+| FR-71 | Epic 18 | Trang quản trị, thống kê, gian lận (18.3, 18.4, 18.5, 18.7) |
 | FR-72 | Epic 21 (bật, đồng ý, lối vào); Epic 23 (xoá hẳn, rời Hộ) | Bật Ăn uống cho Hộ và đồng ý |
 | FR-73 | Epic 21 | Hồ sơ ăn uống và mục tiêu |
 | FR-74 | Epic 21 | Thực phẩm |
@@ -2052,7 +2097,11 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 
 **UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8; UJ-7 → Epic 15; UJ-8 → Epic 21 (bước 1–3), Epic 22 (bước 4–6), Epic 23 (bước 7 và cả luồng).
 
-Kiểm tra: 58 FR P1 đều có epic (FR-72…FR-79 → Epic 21–23 thêm 13/12/2026; 39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026, FR-62…FR-65 → Epic 15 và FR-66…FR-68 → Epic 16 thêm 08/12/2026; phần vàng của FR-64 ở Story 16.5); 18 FR P2/P3 ghi rõ ngoài phạm vi.
+Kiểm tra: 58 FR P1 đều có epic (FR-72…FR-79 → Epic 21–23 thêm 13/12/2026; 39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026, FR-62…FR-65 → Epic 15 và FR-66…FR-68 → Epic 16 thêm 08/12/2026; phần vàng của FR-64 ở Story 16.5); 18 FR P2/P3 ghi rõ ngoài phạm vi, trừ FR-35 (Epic 17, P3, thêm 11/12/2026), phần video có thưởng của FR-40 (Story 17.5) và phần quyền lợi máy chủ của FR-33, FR-34 (Epic 18); FR-69…FR-71 (P3, thêm 11/12/2026) có Epic 18.
+
+Epic 20 (thêm 13/12/2026) không thêm FR: Story 20.1 mở rộng FR-12, Story 20.2 sửa URL của FR-58, Story 20.3 và 20.4 là hiệu năng (NFR-5) trên các màn của FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26, không đổi hành vi.
+
+Epic 20 (thêm 13/12/2026) không thêm FR: Story 20.1 mở rộng FR-12, Story 20.2 sửa URL của FR-58, Story 20.3 và 20.4 là hiệu năng (NFR-5) trên các màn của FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26, không đổi hành vi.
 
 ## Epic List
 
@@ -2107,7 +2156,7 @@ Tiền học của Bin tự hiện mỗi Kỳ; số dư chuyển sang Kỳ sau �
 **FRs covered:** FR-17, FR-54 · **UJ:** UJ-5 (phần P1)
 
 ### Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
-Nhập file Money Manager (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). File xuất mẫu thật đã có (06/12/2026).
+Nhập file Money Manager — file xuất Excel hoặc file sao lưu `.mmbak` (Story 9.5, thêm 11/12/2026) — (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). File xuất mẫu thật đã có (06/12/2026), file sao lưu thật đã phân tích cấu trúc (10/12/2026).
 **FRs covered:** FR-30, FR-57 · **UJ:** UJ-1
 
 **Tầng 4 — Ngang bằng Money Manager**
@@ -2159,6 +2208,20 @@ AI của Thành viên (claude.ai qua kết nối MCP của Epic 14) đọc Thự
 ### Epic 19: Giao diện Calm Layers
 Làm mới thị giác cả app theo "Calm Layers" (Vuong chốt 11/12/2026): ba tầng nền → thẻ → ô nhập, mọi nhóm nội dung trong thẻ, nút tách khỏi ô nhập, chữ tương phản cao, một con số chính mỗi màn với thẻ hero, một kiểu bộ chọn, chủ đề màu chỉ đổi màu nhấn, font Inter. Chỉ thị giác: không đổi hành vi, dữ liệu hay tính năng PRD. *(Epic 15–18 do các PR đang mở dùng; số 19 để tránh trùng.)*
 **FRs covered:** FR-25 (phần hiển thị), NFR-11; không có FR mới
+
+### Epic 20: Hoàn thiện: sửa nhanh Danh mục, kết nối claude.ai và hiệu năng
+Chủ hộ sửa Danh mục ngay từ bảng chọn Danh mục khi đang ghi rồi quay lại form như cũ (theo Money Manager); S41 đưa URL máy chủ MCP dạng `run.app` để claude.ai kết nối qua OAuth; danh sách dài dựng lười và màn chỉ dựng lại phần đổi, để app nhanh và mượt mà không đổi giao diện, giữ hiệu ứng mờ của thanh trên và thanh dưới. Thêm 13/12/2026, chạy sau Story 9.5 bằng `run_epic.sh 20 --batch`.
+**FRs covered:** FR-12 (sửa Danh mục từ bảng chọn), FR-58 (URL máy chủ); NFR-5, NFR-11; không có FR mới
+
+**P3 — Ra mắt thương mại** (thêm 11/12/2026)
+
+### Epic 17: Quảng cáo ở Gói Miễn phí
+Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở bốn chỗ đã chốt (thẻ native ở Home và Sổ, banner ở màn xem, đôi khi video sau khi lưu), không bao giờ trong luồng ghi; Premium bỏ hết; video có thưởng cho thêm Lượt AI. Xây sau công tắc `ads_enabled` (mặc định tắt); bật trên `prod` cùng epic Gói trả phí. Epic P3 đầu tiên vì chưa có epic Gói hay Trợ lý AI (sprint-change-proposal-2026-12-11-ads.md).
+**FRs covered:** FR-35, FR-36 (khoá `ads_*`), FR-40 (video có thưởng, Story 17.5) · **CR:** CR-4, CR-8 (phần quảng cáo)
+
+### Epic 18: Nguồn quyền lợi Gói, mã ưu đãi và trang quản trị
+Gói của Hộ đến từ mua, quà tặng hay mã ưu đãi, máy chủ quyết; người vận hành có trang quản trị trên bản web để xem thống kê sử dụng, tặng và thu hồi Premium, tạo mã ưu đãi, xử lý dấu hiệu gian lận, không bao giờ thấy sổ của ai. Gia đình Vuong dùng Premium miễn phí qua quà tặng trọn đời. Làm trước khi bật quảng cáo trên `prod`.
+**FRs covered:** FR-33, FR-34 (phần máy chủ), FR-69, FR-70, FR-71 · **CR:** CR-2, CR-11
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -4599,9 +4662,9 @@ So that sổ của nhà tôi xem giống hệt cách tôi đã quen trên Money 
 
 ## Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
 
-Chủ hộ nhập file Excel theo mẫu và file xuất của Money Manager vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. File xuất thật của Money Manager đã có (06/12/2026, chỉ trên máy dev, không commit); định dạng ở `docs/money-manager-export-format.md`, bộ test dùng file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx`.
+Chủ hộ nhập file Excel theo mẫu, file xuất và file sao lưu `.mmbak` của Money Manager (Story 9.5, thêm 11/12/2026) vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. File xuất thật của Money Manager đã có (06/12/2026, chỉ trên máy dev, không commit); định dạng ở `docs/money-manager-export-format.md`, bộ test dùng file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx`. File sao lưu: định dạng ở `docs/money-manager-backup-format.md`, file giả `test/fixtures/money_manager/money_manager_backup_sample.mmbak` (sinh bằng `tool/fixtures/make_money_manager_backup.py`).
 
-**FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
+**FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-8, AD-10, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel; phiên bản `sqlite3` cho Story 9.5) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
 **UX-DR bổ sung (rà độ phủ):** UX-DR399, UX-DR400
 
 ### Story 9.1: Nhập hàng loạt từ file Excel theo mẫu
@@ -4703,6 +4766,84 @@ So that tôi nhập lại cho đúng mà không phải xoá tay hàng nghìn dò
 **Given** đã hoàn tác
 **When** nhập lại cùng file
 **Then** các dòng được tạo lại bình thường (xác ghi của lần trước được `restore` hoặc ghi lại theo giao thức AD-12), không bị coi là trùng (AD-12, AD-25)
+
+### Story 9.5: Nhập file sao lưu Money Manager (.mmbak)
+
+As a Chủ hộ đang dùng Money Manager,
+I want nhập thẳng file sao lưu `.mmbak` của Money Manager,
+So that cả nhà chuyển sang OurMoney với đủ Tài khoản tiền, nhóm, thẻ, Danh mục, Chuyển khoản, phí và Tag mà không phải khai lại hay gõ Số dư.
+
+Thêm 11/12/2026 (Sprint Change Proposal 11/12/2026). Định dạng file (Money Manager Android 4.13.3, phân tích cấu trúc file sao lưu thật ngày 10/12/2026, không đọc nội dung) ở `docs/money-manager-backup-format.md`; mọi điểm gắn `[ASSUMPTION]` ở đó và ở đây Vuong kiểm trên máy (mục "Open questions" của tài liệu). File thật chỉ nằm trên máy dev (`local/`, không commit); bộ test dùng file giả cùng schema `test/fixtures/money_manager/money_manager_backup_sample.mmbak`, sinh bằng `python tool/fixtures/make_money_manager_backup.py` (dữ liệu ngẫu nhiên, seed cố định). Dùng lại màn xem trước và ánh xạ của Story 9.2 và bộ máy ghi của Story 9.1; không đổi Story 9.2 (nguồn Excel vẫn giữ).
+
+**Acceptance Criteria:**
+
+**Given** S35, Chủ hộ, có mạng
+**When** chọn nguồn "Money Manager — file sao lưu (.mmbak)" rồi chọn file
+**Then** app đọc file **trên máy, chỉ-đọc**: Android mở bản sao tạm trong thư mục cache của app và xoá ngay khi đọc xong (kể cả khi lỗi), web mở từ byte trong bộ nhớ; file không bao giờ được gửi lên máy chủ; bộ đọc SQLite (`sqlite3`, FFI trên Android, WASM trên web) nằm ở `lib/data/import_export/` và chỉ ở đó (`tool/check_imports.dart` thêm `sqlite3` vào danh sách gói chỉ `lib/data/` được import), trả về bản ghi Dart thuần; mọi ánh xạ là hàm thuần trong `lib/domain/import_export/` trả `Result` (AD-1, AD-15, AD-25)
+**And** phiên bản `sqlite3` (và `sqlite3_flutter_libs` nếu còn cần) được chọn, kiểm pub.dev và ghi vào bảng Stack của spine cùng lý do; WASM web chỉ tải khi chọn nguồn này (Deferred)
+**And** nhận diện file bằng nội dung, không bằng đuôi hay tên: 16 byte đầu `SQLite format 3\0` và có các bảng `INOUTCOME`, `ASSETS`, `ZCATEGORY`, `CURRENCY`, `ASSETGROUP` với đủ cột tài liệu định dạng dùng; file `.xlsx`, zip, SQLite của app khác, file cụt báo "File không đúng định dạng Money Manager" kèm câu hướng dẫn tạo file sao lưu (không có link file mẫu); `user_version` khác 19 mà đủ cột vẫn đọc và xem trước ghi phiên bản `[ASSUMPTION]` (UX-DR267)
+**And** unit test trên file giả: đọc đủ 247 dòng `INOUTCOME`, 12 Tài khoản tiền, 12 nhóm, 42 Danh mục, 3 tiền tệ, 2 Tag, 20 cài đặt; một file `.xlsx`, một file SQLite rỗng, một file thiếu cột, một file cụt đều bị từ chối với `Failure` đúng loại
+
+**Given** dữ liệu đã đọc
+**When** đổi số tiền và ngày
+**Then** số tiền lấy từ chuỗi `IN_ZMONEY` (theo tiền tệ của Tài khoản tiền) đọc bằng số thập phân, kể cả dạng `2.134567E7` và số nguyên `120070`, không qua `double` (bỏ qua cột REAL `AMOUNT_ACCOUNT`); đổi sang đơn vị nhỏ nhất theo số chữ số của tiền tệ, thừa chữ số thập phân là dòng lỗi; `fx_to_main` của dòng khác Tiền chính = `ZMONEY ÷ IN_ZMONEY` dạng chuỗi thập phân qua hàm của `domain/money/` (FR-11, AD-10)
+**And** `occurred_on` = `WDATE` (ngày địa phương Money Manager ghi), `occurred_at` = `ZDATE` (epoch ms); dòng lúc 23:59:59.999 và 00:00:00.000 vào đúng ngày của chúng; `ZDATE` không phải khoá (AD-9)
+**And** dòng `IS_DEL = 1` bị bỏ qua và đếm trong xem trước `[ASSUMPTION]`
+
+**Given** bảng `CURRENCY`
+**When** xem trước phần Tiền tệ
+**Then** Tiền chính của file (`MAIN_ISO`) phải trùng Tiền chính của Hộ, khác thì dừng với lý do rõ (FR-11); tiền tệ có mã ISO chưa có trong Hộ được đề xuất thêm làm Tiền tệ phụ với tỷ giá hiện hành = `RATE` (số đơn vị Tiền chính cho 1 đơn vị, cùng chiều `fx_to_main`, chuỗi thập phân), Hộ đã có thì giữ tỷ giá của Hộ (AD-10)
+**And** tiền tệ người dùng tự tạo (`INSERT_TYPE 'C'`, `ISO` rỗng, ví dụ đơn vị vàng) — **trước Epic 16**: Chủ hộ chọn cho từng tiền tệ (a) "Để lại" (mặc định): Tài khoản tiền và mọi dòng bằng tiền tệ đó không được ghi, Chuyển khoản giữa nó và Tài khoản tiền khác cũng để lại, xem trước nêu số dòng và Story 9.3 có mục "Tài khoản tiền bằng đơn vị tự tạo đã để lại"; hoặc (b) "Nhập theo giá trị VND": Tài khoản tiền thành Tài khoản tiền Tiền chính, mỗi dòng ghi số tiền `ZMONEY`, số lượng gốc và tên đơn vị nối vào ghi chú `[ASSUMPTION]`; xem trước nói rõ (b) không đổi được thành vàng về sau nếu không Hoàn tác lần nhập (Story 9.4)
+**And** **khi Epic 16 đã có** (Loại vàng, mã `XAU-<UNIT>-<UUID v7>`, AD-31): thêm lựa chọn (c) "Thành Loại vàng": Chủ hộ chọn Loại vàng có sẵn hoặc tạo mới, chọn đơn vị và hệ số đổi (ví dụ 1 đơn vị Money Manager = 0,1 chỉ), số lượng đổi qua `domain/money/` không qua `double`; vì ID dòng không phụ thuộc lựa chọn, nhập lại cùng file sau Epic 16 ghi các dòng đã "Để lại" và bỏ qua các dòng đã nhập — đây là cách khuyên dùng; việc thêm (c) thuộc Epic 16 (ghi chú cho Story 16.1/16.2), Story này chỉ bảo đảm (a) không chặn đường đó `[ASSUMPTION]`
+
+**Given** bảng `ASSETGROUP` và `ASSETS`
+**When** xem trước phần Nhóm và Tài khoản tiền
+**Then** mỗi nhóm thành nhóm Tài khoản tiền của Hộ giữ thứ tự `ORDERSEQ` (gộp được vào nhóm có sẵn cùng tên); loại Tài khoản tiền đề xuất theo `TYPE` của nhóm: 1 Ngân hàng, 2 Thẻ tín dụng, 3 Thẻ ghi nợ, 4 Tiết kiệm, 5 Khoản vay, 6 Ví điện tử `[ASSUMPTION]`, 7 Tiền mặt, 8 Đầu tư, 9 Thấu chi `[ASSUMPTION]`, 10 Bảo hiểm, 11 Tiền mặt, 0 (nhóm tự tạo) hỏi, mặc định Tiền mặt; Chủ hộ sửa được loại, kể cả Quỹ chung (FR-7, FR-10, FR-13)
+**And** mỗi Tài khoản tiền mang sẵn từ file: tên, nhóm, tiền tệ, thứ tự (`ORDERSEQ`, trùng thì theo tên), Ẩn khi `ZDATA = '1'` `[ASSUMPTION: có thể là "đã xoá"]`, Chuyển khoản tính như Chi từ `IS_TRANS_EXPENSE` (chỉ khi loại cho phép, FR-50); thẻ tín dụng: Tài khoản tiền thanh toán = `cardAssetUid`, ngày chốt sao kê `CARD_DAY_FIN`, ngày thanh toán `CARD_DAY_PAY` (FR-9); thẻ ghi nợ: tài khoản liên kết = `cardAssetUid` (FR-7); `cardAssetUid` trỏ tới Tài khoản tiền không có hoặc `'0'` là không liên kết; Tính vào tổng mặc định bật, sửa được (`ZDATA2` chưa rõ nghĩa) `[ASSUMPTION]`; Tài khoản tiền không có Giao dịch nào vẫn được đề xuất (mặc định nhập) `[ASSUMPTION]`
+**And** gộp vào Tài khoản tiền có sẵn hoặc tạo mới như Story 9.2; Tài khoản tiền tạo mới có số dư ban đầu **0**: file không lưu số dư nào và Số dư Money Manager là tổng các dòng, nên Chủ hộ không phải gõ Số dư; ô "Số dư ở Money Manager" vẫn có để đối chiếu, khác Số dư tính được thì hàng có chip "Lệch" và Chủ hộ chọn ghi phần chênh làm số dư ban đầu hay bỏ qua `[ASSUMPTION]` (FR-7)
+
+**Given** bảng `ZCATEGORY`
+**When** xem trước phần Danh mục
+**Then** cây Danh mục dựng từ `TYPE` (0 Thu, 1 Chi), `STATUS` (0 cấp cha, 2 cấp con) và `pUid` (`''` hoặc `'0'` là cấp cha), giữ thứ tự `ORDERSEQ`; khớp theo (loại, tên cha, tên con) sau Unicode NFC với Danh mục có sẵn, chưa khớp thì đề xuất tạo mới hoặc gộp như Story 9.2; Danh mục nhập không mang icon (FR-12)
+**And** Danh mục chưa dùng được liệt kê trong nhóm "Chưa dùng", mặc định nhập, tắt được cả nhóm; Danh mục đã xoá ở Money Manager (`C_IS_DEL = 1`): còn Giao dịch thì nhập thành Danh mục **đã ẩn** (FR-12), không còn Giao dịch thì không nhập `[ASSUMPTION]`
+**And** mã Danh mục `'-4'` (Modified Bal.) không phải Danh mục: dòng mang nó là Giao dịch điều chỉnh
+
+**Given** bảng `INOUTCOME`
+**When** chuyển thành Giao dịch OurMoney
+**Then** `DO_TYPE '0'`/`'1'` thành Thu/Chi trên Tài khoản tiền `assetUid` với Danh mục `ctgUid`; ghi chú = `ZCONTENT`, `ZDATA` khác rỗng thì nối vào ghi chú trên một dòng mới (như Story 9.2) (FR-14)
+**And** `DO_TYPE '3'` và `'4'` ghép theo `txUidTrans` chung thành **một** Chuyển khoản nội bộ từ `assetUid` của dòng `'3'` sang `assetUid` của dòng `'4'`, không có Danh mục; hai dòng khác tiền tệ thì số tiền nguồn từ dòng `'3'`, `to_amount` từ dòng `'4'`, `fx_to_main`/`to_fx_to_main` từ `ZMONEY` của từng dòng (FR-11, FR-14, AD-10); dòng thiếu cặp, cặp nhiều hơn hai dòng hay hai Tài khoản tiền không đối xứng là dòng lỗi
+**And** dòng `'1'` có `txUidFee` trùng `txUidFee` của một cặp Chuyển khoản là **phí** của Chuyển khoản đó: bản ghi `fee_of` (`origin: fee`) theo tiền tệ nguồn, giữ Danh mục của dòng phí (AD-8); `txUidFee` không có dòng phí thì bỏ qua (FR-14)
+**And** dòng `ctgUid '-4'` thành Giao dịch điều chỉnh (`origin: adjustment`, FR-8): Thu là điều chỉnh tăng, Chi là điều chỉnh giảm; `DO_TYPE '7'` thành điều chỉnh tăng và hiện trong phần "Cần kiểm tra" của xem trước `[ASSUMPTION: Vuong kiểm trên máy]`; `DO_TYPE` khác là dòng lỗi
+**And** Tag: mỗi liên kết `TX_TAG` còn sống (`isDel = 0`) tới `TAG` còn sống thêm tên Tag vào mảng Tag của Giao dịch (AD-8); Tag không có liên kết nào chỉ liệt kê trong xem trước (OurMoney không lưu danh sách Tag riêng)
+**And** dòng thiếu hoặc sai (Tài khoản tiền, Danh mục không có, số tiền không đọc được, ngày sai dạng) hiện trong danh sách dòng lỗi kèm lý do và không được ghi; Analytics, log, báo lỗi chỉ mang số đếm và mã lỗi, không số tiền, ghi chú, tên (AD-15, AD-17)
+
+**Given** bảng `ZETC`
+**When** xem trước phần Cài đặt đề xuất
+**Then** mỗi cài đặt có tương ứng là một công tắc, **mặc định tắt**, hiện "hiện tại → Money Manager": ngày bắt đầu Kỳ (`start_day`; 29–31 thì hỏi vì Hộ chỉ nhận 1–28), ngày đầu tuần (`week_start_day`, 1 = Chủ nhật, 2 = Thứ Hai `[ASSUMPTION]`), Carry-over (`carry_over`), Danh mục con (`use_sub_category`); các cài đặt theo Người dùng của Epic 13 (màu Thu/Chi từ `money_color`, màn mở đầu của Sổ từ `main_tab_first_view`) chỉ áp cho chính Chủ hộ `[ASSUMPTION: bảng mã giá trị]`; không bật công tắc nào thì không đổi gì (FR-23, FR-54, FR-12)
+**And** các cài đặt không có tương ứng (`month_start_weekend_type`, `card_accounting_type`, `repeat_reflect_type`, SMS, hiển thị) được liệt kê "Không nhập" kèm tên dễ hiểu
+
+**Given** xác nhận nhập
+**When** ghi
+**Then** dùng bộ máy ghi của Story 9.1 (chỉ-cho-tạo, `import_batch_id` trên mọi bản ghi tạo ra kể cả nhóm, Tài khoản tiền, Danh mục, Tiền tệ phụ, tiến độ, theo mốc 25%, cần mạng, chạy tiếp được); ID là UUID v5 `(hid, "money_manager_backup", bảng, uid của Money Manager)`, Chuyển khoản theo `txUidTrans`, phí theo `(id Chuyển khoản, fee)` (AD-7, AD-25)
+**And** nhập lại cùng file, hoặc một file sao lưu mới hơn của cùng máy, không tạo trùng: dòng đã có được bỏ qua và đếm "đã nhập trước", dòng mới được thêm; dòng đã sửa ở Money Manager sau lần nhập trước **không** được cập nhật và xem trước nói rõ điều này `[ASSUMPTION]`
+**And** Hộ đã có lần nhập từ file Excel của Money Manager (Story 9.2) thì xem trước cảnh báo "Có thể trùng với lần nhập ngày …" và đề xuất Hoàn tác lần nhập đó trước (Story 9.4), vì hai nguồn có ID khác nhau
+
+**Given** một lần nhập file sao lưu vừa xong
+**When** S35 hiện màn kết thúc (Story 9.3)
+**Then** danh sách việc cần khai lại ngắn lại: bỏ cài đặt thẻ và Chuyển khoản tính như Chi (đã nhập); Tính vào tổng thành "Kiểm lại Tính vào tổng"; Trả góp đang chạy chỉ hiện khi file có dòng `CARDDIVIDMONTH` > 0 (Trả góp của Money Manager chưa được nhập); Giao dịch định kỳ, Mẫu, Ngân sách, Ghi chú theo ngày chỉ hiện khi bảng `REPEATTRANSACTION`, `FAVTRANSACTION`, `BUDGET`, `MEMO` của file có dòng còn sống; ảnh luôn hiện (file chỉ có đường dẫn ảnh trên máy cũ); thêm mục "Tài khoản tiền bằng đơn vị tự tạo đã để lại" khi có (FR-30, UX-DR378) `[ASSUMPTION]`
+
+**Given** một lần nhập file sao lưu
+**When** Hoàn tác ở S35 (Story 9.4)
+**Then** mọi bản ghi mang `import_batch_id` đó (Giao dịch, phí, Chuyển khoản) bị xoá mềm; nhóm, Tài khoản tiền, Danh mục, Tiền tệ phụ tạo mới trong lần nhập mà không còn Giao dịch nào được đề xuất xoá như Story 9.4; cài đặt Hộ đã áp không tự đổi lại, màn xác nhận liệt kê chúng để Chủ hộ đổi tay `[ASSUMPTION]`; nhập lại cùng file sau đó tạo lại các dòng bình thường (AD-12, AD-25)
+
+**Given** file giả `test/fixtures/money_manager/money_manager_backup_sample.mmbak`
+**When** chạy unit test và contract test trên `memory/` và Emulator
+**Then** có test cho: số dòng theo loại; 47 cặp Chuyển khoản thành 47 Chuyển khoản (3 khác tiền tệ giữ đủ hai số tiền); 3 phí thành `fee_of` và một `txUidFee` không có dòng phí bị bỏ qua; 3 dòng Modified Bal. và một `DO_TYPE '7'` thành điều chỉnh; dòng `IS_DEL = 1` bị bỏ; hai dòng giống hệt cùng thời điểm thành hai Giao dịch; Danh mục con đã xoá còn dùng thành Danh mục ẩn; tiền tệ vàng "Để lại" và "Nhập theo giá trị VND"; Tag từ `TX_TAG` (liên kết đã xoá bị bỏ); Số dư từng Tài khoản tiền sau nhập bằng tổng các dòng tính trực tiếp từ file; nhập hai lần ra cùng ID, không trùng; Hoàn tác rồi nhập lại
+**And** `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md): S35 › nguồn file sao lưu → chọn file giả → xem trước (có `takeScreenshot` ở phần Tóm tắt, Tài khoản tiền, Cài đặt đề xuất) → Nhập → Home hiện Số dư các Tài khoản tiền đã nhập → danh sách việc cần khai lại rút gọn; file giả sinh lại được bằng `python tool/fixtures/make_money_manager_backup.py`, giống từng byte
+
+**Given** file sao lưu thật ở `local/money-manager/` trên máy dev (không chạy trên CI, không commit, không copy vào test, không ghi nội dung vào log)
+**When** Vuong nhập vào một Hộ trên Emulator
+**Then** mọi dòng đúng định dạng đều được đọc; **không gõ Số dư Money Manager**, Số dư từng Tài khoản tiền khớp Money Manager trên máy; Vuong trả lời các câu hỏi mở của `docs/money-manager-backup-format.md` (Ẩn hay đã xoá, Tính vào tổng, `DO_TYPE '7'`, mã cài đặt) và kết quả ghi vào spec của story (chỉ kết luận, không số tiền hay tên)
 
 ## Epic 10: Ngân sách và xu hướng
 
@@ -5950,6 +6091,457 @@ So that vàng cưới nằm đúng trong sổ, tính vào Thu và Tổng của �
 **When** chạy
 **Then** luồng: Hộ có Loại vàng "SJC miếng" và Tài khoản vàng → S51 thêm Khách mời mừng 2 chỉ → S49 thấy chênh 2 chỉ → "Ghi phần vàng chênh vào sổ" → Lưu → chênh về 0, Thu và Tổng tăng theo giá đã lưu, S52 thấy +2 chỉ có `event-chip`; có `takeScreenshot` ở S51 có vàng, S49 trước và sau
 
+## Epic 17: Quảng cáo ở Gói Miễn phí
+
+Hộ ở Gói Miễn phí trên app mobile thấy quảng cáo vừa phải ở đúng bốn chỗ đã chốt, không bao giờ trong luồng ghi; Premium bỏ hết quảng cáo; ai muốn có thể xem một video để Hộ nhận thêm Lượt AI. Quyết định của Vuong, 11/12/2026, từ mockup [free-plan-ads](ux-designs/ux-our-money-management-2026-11-24/mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Chỉ có ở OurMoney, không theo Money Manager.
+
+**Vì sao là epic mới:** epics.md chưa có epic P3 nào, kể cả epic Gói trả phí (FR-33, FR-34) hay Trợ lý AI (FR-37…FR-42). Quảng cáo không nằm vừa epic P1 nào, nên thành epic P3 đầu tiên. Số 15 và 16 để dành cho PR #73 (Đám tiệc, Vàng).
+
+**Phụ thuộc và cổng bật trên `prod`:** mọi story xây sau công tắc `ads_enabled` (mặc định tắt) nên merge vào `main` an toàn ở P1–P2, khi port Gói (`HouseholdPlanReader`) còn luôn trả Miễn phí. Chỉ bật `ads_enabled` trên `prod` khi đủ: epic Gói trả phí (FR-33, FR-34; adapter Gói thật và màn Gói `/plan`), Thành viên trẻ em (FR-47, cờ `is_child`), `app-ads.txt` (FR-48), chính sách bảo mật có mục quảng cáo (CR-2), tài khoản AdMob và mã quảng cáo thật. Bật trên `prod` là việc "Ask Vuong". Story 17.5 cần thêm epic Trợ lý AI (bộ đếm Lượt AI, FR-40); trước đó `ads_rewarded_enabled` tắt.
+
+**FRs:** FR-35, FR-36 (khoá `ads_*`), FR-40 (video có thưởng) · **CR:** CR-1, CR-2, CR-4, CR-8 · **Kiến trúc:** AD-1, AD-5, AD-6, AD-14, AD-15, AD-17, AD-23, AD-24, AD-28, AD-29, AD-32 · **UX-DR:** UX-DR466–UX-DR472; component `ad-label`, `ad-native-card`, `ad-banner-slot`, `ad-interstitial`, `ad-rewarded-offer`, `snackbar`
+
+**Quy tắc chung của epic:** chỉ `lib/services/impl/ads/` import `google_mobile_ads` (AD-1, `tool/check_imports.dart` thêm luật này); mọi quyết định hiện hay không là hàm thuần trong `lib/domain/ads/` với đồng hồ tiêm vào; không test nào gọi AdMob thật: unit test và widget test dùng `FakeAdsService`, `integration_test` dùng `FakeAdsService` qua override provider trên Emulator; màn nhập liệu (S11, bàn phím số, bảng chọn Danh mục, mọi form) không bao giờ có quảng cáo; không bao giờ gửi số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ hay Thành viên cho mạng quảng cáo; Analytics chỉ mang `placement` và `reason`; mỗi màn có quảng cáo được kiểm ở compact và expanded; golden Windows ở story, Linux ở bước QA của epic.
+
+### Story 17.1: Nền quảng cáo: AdsService, AdMob và cổng hiện quảng cáo
+
+As a chủ sản phẩm (Vuong),
+I want một lớp quảng cáo tách khỏi phần còn lại của app, bật tắt và chỉnh được từ xa, chỉ chạy khi Hộ ở Gói Miễn phí và người dùng đã đồng ý,
+So that các story quảng cáo sau chỉ cần đặt khung, còn quy tắc riêng tư và Gói nằm một chỗ và test được.
+
+**Acceptance Criteria:**
+
+**Given** `lib/services/ads_service.dart`
+**When** khai báo port
+**Then** có interface `AdsService` đúng AD-32: `initialize`, `loadNative`, `loadBanner`, `buildView`, `preloadInterstitial`, `showInterstitial`, `showRewarded`, `dispose`; enum `AdPlacement` (`home_native`, `book_native`, `banner_reports`, `banner_accounts`, `banner_book_periods`, `interstitial_after_save`, `rewarded_ai_uses`); `AdLoadResult` và `AdShowResult` là sealed class Dart thuần; không kiểu nào của `google_mobile_ads` lọt ra ngoài `lib/services/impl/ads/` (AD-1, AD-32)
+**And** `tool/check_imports.dart` báo lỗi khi file ngoài `lib/services/impl/` import `package:google_mobile_ads`; có test cho luật này
+
+**Given** adapter `lib/services/impl/ads/admob_ads_service.dart`
+**When** chạy trên app Android
+**Then** thêm `google_mobile_ads` (kiểm phiên bản trên pub.dev lúc làm, spine §Stack ghi 9.3.0; cập nhật §Stack nếu khác); App ID AdMob vào `AndroidManifest.xml` qua `manifestPlaceholders` theo flavor; flavor `dev` luôn dùng App ID và mã quảng cáo thử của Google, `prod` dùng mã thật đặt trong cấu hình flavor (hằng lúc build, không bí mật, không ở Remote Config); SDK chỉ khởi tạo lười khi cổng (dưới đây) lần đầu cho phép; không khởi tạo ở bản web (AD-32)
+**And** `NoAdsService` dùng cho bản web và khi cổng chặn: không khởi tạo SDK, mọi lần tải trả `failed(blocked)`; `FakeAdsService` trong `test/support/` trả kết quả theo kịch bản (tải được, không có quảng cáo, offline, bị chặn, hiện, đóng, nhận thưởng) và đếm lần gọi; contract test chung chạy cho `NoAdsService` và `FakeAdsService`
+
+**Given** mọi yêu cầu quảng cáo
+**When** adapter dựng request
+**Then** request không cá nhân hoá (`npa=1`), không keyword, không content URL, không custom targeting; `maxAdContentRating` = `PG` [ASSUMPTION]; không gửi gì của sổ (FR-35, CR-4, AD-15, AD-32)
+**And** Analytics (chỉ sau đồng ý, AD-17) chỉ có `ad_shown`, `ad_closed`, `ad_failed`, `ad_remove_ads_tapped`, `ad_reward_granted` với tham số `placement` và `reason`; test kiểm không có tham số nào khác
+
+**Given** hàm thuần `adsEligibility(AdsContext)` trong `lib/domain/ads/`
+**When** đánh giá
+**Then** trả `allowed` chỉ khi đủ: `ads_enabled` bật; app mobile (không phải web); Gói của Hộ đang mở là Miễn phí (`HouseholdPlanReader`); người dùng không phải Thành viên trẻ em ở Hộ đó (`is_child`, khi FR-47 có; chưa có thì coi là không); đã có đồng ý xử lý cốt lõi (AD-24); S6 và S7 không đang hiện; ngược lại trả `blocked(lý do)` (`disabled`, `web`, `paid_plan`, `child`, `no_consent`, `locked`) (FR-35, FR-47, CR-8, AD-32)
+**And** đổi Hộ, Gói đổi (mua Premium, chuyển Gói), Vai trò hay cờ trẻ em đổi → đánh giá lại ngay; từ `allowed` sang `blocked` thì mọi quảng cáo đang hiện biến mất ở lần dựng kế tiếp và quảng cáo đã tải bị `dispose`
+
+**Given** Remote Config (qua `FeatureFlags` của Story 1.10)
+**When** thêm khoá
+**Then** có đủ khoá `ads_*` của AD-32 với mặc định đóng gói trong `featureFlagDefaults` và `remoteconfig.template.json` (test hiện có giữ hai bên bằng nhau); `ads_enabled` mặc định `false`, `ads_rewarded_enabled` mặc định `false`; hàm thuần `parseAdsConfig` đưa giá trị sai kiểu hay ngoài khoảng về mặc định và ghi một cảnh báo không có nội dung qua `ErrorReporter`; `ads_banner_screens` chỉ giữ giá trị trong `reports`, `accounts`, `book_periods` (FR-36, AD-14, AD-32)
+**And** Remote Config không mở được chỗ "không bao giờ" nào của FR-35: không khoá nào bật quảng cáo ở màn nhập liệu, web, Gói trả phí, trẻ em
+
+**Given** trạng thái quảng cáo trên máy (giờ ✕ thẻ native, bộ đếm video)
+**When** đăng xuất hoặc xoá tài khoản
+**Then** kho trạng thái quảng cáo (port `AdsStateStore`, adapter trên máy) bị dọn cùng dữ liệu trên máy của Story 1.8 (AD-15)
+
+**Given** sổ tay vận hành
+**When** story xong
+**Then** có `docs/ads.md` (tiếng Anh như `docs/firebase-environments.md`), ngắn: tạo app và mã quảng cáo trên AdMob cho `prod`; mã thử cho `dev`; `app-ads.txt` (FR-48); chặn nhóm danh mục nhạy cảm (cờ bạc, vay tiêu dùng, tiền mã hoá) [ASSUMPTION]; bật SSV cho mã video có thưởng với URL của `admobRewardCallback` (Story 17.5); bảng khoá `ads_*`; thứ tự bật trên `prod` (cổng của epic này, do Vuong làm); khai Advertising ID trong mục An toàn dữ liệu của Google Play (PRD Q-ADS-2)
+
+**Given** test
+**When** chạy
+**Then** unit test: `adsEligibility` cho từng lý do chặn và tổ hợp; `parseAdsConfig` cho mọi khoá (mặc định, sai kiểu, ngoài khoảng, `ads_banner_screens` lạ); request luôn `npa=1` (qua một hàm thuần dựng tuỳ chọn request); sự kiện Analytics chỉ có `placement`, `reason`; contract test `AdsService`; test `check_imports`. Không có widget hay màn mới nên không có golden; `integration_test` của story này: khởi động app `dev` với `FakeAdsService` và `ads_enabled` tắt → không có khung quảng cáo nào trên Home, Sổ, Báo cáo, Tài khoản (`takeScreenshot` Home)
+
+### Story 17.2: Thẻ quảng cáo native ở Trang chủ và Sổ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want quảng cáo ở Trang chủ và Sổ chỉ là một thẻ nhỏ có nhãn rõ ràng, không chen vào giữa các Giao dịch,
+So that tôi vẫn đọc sổ dễ dàng và không bao giờ nhầm quảng cáo với một khoản chi.
+
+**Acceptance Criteria:**
+
+**Given** DESIGN.md có `ad-label` và `ad-native-card` (sprint-change-proposal-2026-12-11-ads.md)
+**When** dựng widget `AdNativeCard` trong `lib/presentation/ads/`
+**Then** thẻ dùng đúng token: nền cùng khối ngày (`surface-container-lowest`; tối `surface-container`), viền đứt 1px `outline`, bo `rounded.md`, không bóng, cao tối thiểu 64 và lớn lên theo cỡ chữ; dòng đầu là chip `ad-label` "QC" (en "Ad") rồi tiêu đề `label-lg`; dòng phụ `body-sm` một dòng; nút hành động `button-secondary`; nút ✕ 20 (vùng chạm 48, nhãn đọc "Ẩn quảng cáo"); dưới thẻ link chữ "Bỏ quảng cáo" `body-sm` `primary` (vùng chạm 48); nội dung quảng cáo do `AdsService.buildView` dựng, app không vẽ đè lên (UX-DR466, UX-DR467, UX-DR472)
+**And** thẻ không có số tiền, icon Danh mục, tổng ngày; không chọn được ở chế độ chọn nhiều; không tính vào tổng nào
+**And** cách dựng phần quảng cáo (template nhỏ của SDK tô theo theme, hay layout native riêng trên Android) chọn trong story và ghi lại ở DESIGN O-15; mạng quảng cáo phải nhận chữ "QC", nếu không thì dùng "Quảng cáo" [ASSUMPTION]
+
+**Given** Home ở Gói Miễn phí, cổng `adsEligibility` cho phép, `ads_home_native_enabled` bật, một quảng cáo native đã tải xong lúc Home dựng
+**When** mở Home
+**Then** một `ad-native-card` nằm ngay dưới khối "Giao dịch gần đây", trên "Số dư"; expanded hai cột: cuối cột trái; không bao giờ trên Period card, "Ghi nhanh", hàng Mẫu hay "Giao dịch gần đây"; vị trí của Period card và "Ghi nhanh" ở 360 × 800 không đổi so với khi không có quảng cáo (FR-35, UX-DR467)
+**And** quảng cáo tải xong sau khi Home đã dựng thì không chèn vào lúc đó, để lần dựng Home sau [ASSUMPTION]; đang tải hay tải lỗi (`no_fill`, `offline`, `blocked`, `error`) → không có thẻ, không khung chờ, không chỗ trống, không thông báo
+
+**Given** Sổ › Ngày ở Gói Miễn phí, `ads_book_native_enabled` bật, Kỳ đang xem có N khối ngày có Giao dịch
+**When** hiện danh sách
+**Then** hàm thuần `bookAdSlots(N, cấu hình)` cho vị trí chèn sau khối thứ 8, 16, 24 (theo `ads_book_native_every_days`), tối đa 3 (theo `ads_book_native_max_per_period`); N < 8 → không thẻ; thẻ nằm giữa hai khối, cách khối trên `space-sm`, không bao giờ trong một khối hay trên `book-toolbar`; mỗi vị trí chỉ có thẻ khi quảng cáo cho vị trí đó đã tải (FR-35, UX-DR468)
+**And** kết quả tìm, lọc và chế độ chọn nhiều không có thẻ [ASSUMPTION]; Lịch, Tuần, Tháng, Tổng kết, Notes không có thẻ native; đổi Kỳ → tính lại
+
+**Given** một thẻ native đang hiện
+**When** chạm ✕
+**Then** thẻ biến mất ngay; mọi thẻ native (Home và Sổ) ẩn trên máy này trong `ads_native_dismiss_hours` giờ (mặc định 24) theo hàm thuần `nativeAdVisible(dismissedAt, now, cấu hình)`, không đồng bộ giữa các máy [ASSUMPTION]; tiêu điểm sang phần kế tiếp; Analytics `ad_closed` (FR-35, UX-DR467)
+
+**Given** một thẻ native
+**When** chạm "Bỏ quảng cáo"
+**Then** mở `/plan` qua hàm kiểm route của AD-29; màn Gói chưa có (trước epic Gói) → link không hiện [ASSUMPTION]; Analytics `ad_remove_ads_tapped` (FR-33, FR-35)
+**And** chạm nút hành động hay nội dung quảng cáo: SDK mở trang nhà quảng cáo; quay lại app thì về đúng chỗ cũ
+
+**Given** Hộ có Gói trả phí, Thành viên trẻ em, bản web, chưa đồng ý, hoặc `ads_enabled` tắt
+**When** mở Home hoặc Sổ
+**Then** không có thẻ, không link "Bỏ quảng cáo", không giữ chỗ; bố cục giống hệt khi không có tính năng này (FR-35, CR-8)
+
+**Given** trình đọc màn hình, cỡ chữ 200%, màn 360, sáng/tối, 5 chủ đề miễn phí
+**When** hiện thẻ
+**Then** thẻ đọc "Quảng cáo. <tiêu đề>. <dòng phụ>", rồi nút hành động, "Ẩn quảng cáo", "Bỏ quảng cáo"; không phải live region; chữ xuống dòng, không cắt; chữ `ad-label` đạt ≥ 4.5:1 trên nền chip và viền đứt đạt ≥ 3:1 trên nền thẻ ở mọi chủ đề miễn phí, sáng và tối (đo trong test từ theme, không thêm hàng vào hai bảng §Độ tương phản của DESIGN để `contrast_test` giữ số hàng) (NFR-11, UX-DR466)
+
+**Given** test
+**When** chạy
+**Then** unit test `bookAdSlots` (N = 0, 7, 8, 15, 16, 24, 40; cấu hình 1 và 60; max 0) và `nativeAdVisible` với đồng hồ giả (23:59 giờ, 24:00 giờ, đổi cấu hình); widget test với `FakeAdsService`: Home có thẻ đúng chỗ, tải lỗi không có chỗ trống, quảng cáo tải muộn không chèn, ✕, "Bỏ quảng cáo" ẩn/hiện, Gói trả phí và trẻ em không có thẻ, Sổ có thẻ đúng sau khối 8 và 16 và không có trong kết quả lọc, semantics, 200%; test design-md cho `ad-label` và `ad-native-card` (test hiện có của DESIGN.md không sửa); golden `AdNativeCard` và Home có thẻ, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService` tải được, `ads_enabled` bật qua `FeatureFlags` giả): Home thấy thẻ dưới "Giao dịch gần đây" (`takeScreenshot`) → Sổ với 9 ngày có Giao dịch thấy một thẻ sau khối thứ 8 (`takeScreenshot`) → ✕ → cả hai nơi hết thẻ; đổi `FakeAdsService` sang `no_fill` → không có chỗ trống (`takeScreenshot`)
+
+### Story 17.3: Banner mỏng ở Báo cáo, Tài khoản và danh sách Kỳ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want quảng cáo ở màn xem số liệu chỉ là một dải mỏng cố định phía dưới,
+So that biểu đồ và số liệu vẫn đọc đủ, và tôi không gặp quảng cáo khi đang nhập.
+
+**Acceptance Criteria:**
+
+**Given** DESIGN.md có `ad-banner-slot`
+**When** dựng `AdBannerSlot` trong `lib/presentation/ads/`
+**Then** dải cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; banner thích ứng theo bề rộng (khoảng 50 dp trên điện thoại, tối đa 64); SDK vẽ quảng cáo và nhãn của nó, app không vẽ đè (UX-DR469)
+
+**Given** Gói Miễn phí, cổng cho phép, `ads_banner_enabled` bật
+**When** mở màn gốc trong `ads_banner_screens`: Báo cáo (ba tab Báo cáo, Xu hướng, Ngân sách), Tài khoản (S24, cả đoạn Tài khoản tiền và Quỹ [ASSUMPTION]), Sổ › Tuần và Tháng (danh sách Kỳ, UX-Q40 [ASSUMPTION])
+**Then** banner hiện khi đã tải; nội dung cuộn của màn có đệm dưới bằng chiều cao banner nên hàng cuối, biểu đồ và chú giải không bị che (FR-35, UX-DR469)
+**And** không có banner ở màn nào khác: Home, Sổ › Ngày, Lịch, Tổng kết, Notes, màn con (S12, S26, S27, sửa Ngân sách), S11, mọi form, hub "Hộ và Cài đặt" và màn con, S35, Trợ lý AI
+
+**Given** banner đang hiện
+**When** bàn phím mở (ví dụ ô tìm), S6 phủ, chế độ chọn nhiều thay bottom-nav bằng `batch-action-bar`, hoặc tải lỗi
+**Then** banner ẩn và không giữ chỗ; điều đó hết thì banner hiện lại nếu còn quảng cáo đã tải; tải lỗi thì thử lại khi màn dựng lại hoặc có mạng lại, không thử liên tục [ASSUMPTION] (FR-35)
+
+**Given** expanded (máy tính bảng Android)
+**When** mở các màn trên
+**Then** banner ở cuối vùng nội dung, rộng theo cột nội dung, không dưới sidebar [ASSUMPTION]; bản web không bao giờ có banner
+
+**Given** Gói trả phí, trẻ em, web, chưa đồng ý, `ads_enabled` hoặc `ads_banner_enabled` tắt, hoặc màn không có trong `ads_banner_screens`
+**When** mở các màn trên
+**Then** không có banner, không đệm dưới thừa (FR-35)
+
+**Given** trình đọc màn hình và cỡ chữ 200%
+**When** banner hiện
+**Then** banner là một vùng đọc "Quảng cáo" rồi nội dung SDK cung cấp; thứ tự tiêu điểm: nội dung màn → banner → bottom-nav; cỡ chữ lớn không làm banner che nội dung (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** unit test hàm thuần `bannerVisible(màn, bàn phím, khoá, chọn nhiều, cấu hình)`; widget test với `FakeAdsService`: từng màn được phép có banner, màn không được phép không có, bàn phím mở thì ẩn, chọn nhiều thì ẩn, tải lỗi không chỗ trống, đệm dưới bằng chiều cao banner (hàng cuối danh sách cuộn tới được, không bị che), Gói trả phí không có; test design-md cho `ad-banner-slot`; golden Báo cáo có banner, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService`): Báo cáo có banner (`takeScreenshot`) → Tài khoản có banner → Sổ › Tháng có banner, Sổ › Ngày không có (`takeScreenshot`) → mở S11 bằng [+] → không có banner → lưu → về màn trước, banner còn
+
+### Story 17.4: Video toàn màn sau khi lưu Giao dịch mới
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want video quảng cáo chỉ thỉnh thoảng hiện sau khi tôi đã lưu xong, không bao giờ lúc đang ghi,
+So that ghi sổ vẫn nhanh, và quảng cáo không làm tôi bỏ app.
+
+**Acceptance Criteria:**
+
+**Given** hàm thuần `interstitialDecision(InterstitialState, SaveEvent, cấu hình, now)` trong `lib/domain/ads/` (AD-32)
+**When** một lần lưu xảy ra
+**Then** chỉ `SaveEvent` có `is_new`, `source = in_app_form` (S11 mở từ [+], Ghi nhanh, hàng Mẫu, tiêu đề ngày, "+ Ghi giao dịch", nút "Trả" ở S27), không `save_and_continue`, và `online` mới tính là lần lưu hợp lệ; hàm trả `show` chỉ khi đây là lần hợp lệ thứ `ads_interstitial_min_saves` (4) trở lên kể từ lần hiện trước (hay từ khi cài), đã ≥ `ads_interstitial_min_interval_minutes` (10) phút từ lần hiện trước, số lần trong ngày (giờ Việt Nam, UTC+7) < `ads_interstitial_max_per_day` (4), và Hộ đã tạo ≥ `ads_interstitial_grace_days` (3) ngày (`households/{hid}.created_at`); còn lại trả `skip(lý do)`; trạng thái mới chỉ đếm lần hợp lệ và chỉ ghi "đã hiện" khi video thật sự hiện (FR-35, UX-DR470)
+**And** không bao giờ `show` khi: sửa, xoá, sao chép rồi sửa, sửa hàng loạt; ghi từ widget, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (`source = outside_entry`, AD-28); nhập file (`import`); xác nhận đề xuất từ AI (`proposal`); offline; app ở nền; nút "Lưu & tiếp" (khi S11 có nút này, UX-Q33)
+
+**Given** lần lưu được `show` và một video đã tải sẵn (`preloadInterstitial` sau lần hiện trước và khi app vào foreground ở Gói Miễn phí)
+**When** S11 lưu xong
+**Then** form đóng như cũ, `snackbar` "Đã lưu" hiện trên màn trước trong `ads_interstitial_snackbar_ms` (800 ms), rồi `showInterstitial()`; video bỏ qua được sau 5 giây theo cài đặt mã quảng cáo, luôn có nút đóng; đóng xong ở lại đúng màn đó, snackbar không lặp lại, tiêu điểm như sau Lưu (UX-DR470)
+**And** chưa có video tải sẵn → bỏ qua lần này, không chờ, không tính là đã hiện; lần lưu ghi vào outbox xong trước khi có video, video không bao giờ chặn hay làm chậm lần ghi (AD-20)
+**And** người dùng rời màn, mở S11 lại, khoá app (S6) hay đưa app ra nền trong lúc snackbar → huỷ video lần này
+
+**Given** expanded (máy tính bảng Android), form là `record-form-panel`
+**When** lưu
+**Then** cùng quy tắc; video hiện sau khi panel đóng
+
+**Given** Gói trả phí, trẻ em, web, chưa đồng ý, `ads_enabled` hoặc `ads_interstitial_enabled` tắt
+**When** lưu
+**Then** không bao giờ có video; trạng thái không đổi (FR-35)
+
+**Given** test
+**When** chạy
+**Then** unit test `interstitialDecision` với đồng hồ giả: lần hợp lệ thứ 1–3 bỏ qua, thứ 4 hiện; lần thứ 8 nhưng mới 9 phút 59 giây → bỏ qua, 10 phút → hiện; lần thứ 5 trong ngày bị chặn, qua 00:00 giờ Việt Nam thì được (kiểm cả 23:59 và 00:00 khi máy ở múi giờ khác); Hộ tạo 2 ngày 23 giờ trước → bỏ qua, đủ 3 ngày → hiện; mỗi nguồn và cờ trong "không bao giờ" không tính và không hiện; video không tải sẵn không ghi "đã hiện"; cấu hình 1, 0 và ngoài khoảng; widget test với `FakeAdsService`: snackbar "Đã lưu" trước, video sau 800 ms, huỷ khi rời màn, không có video khi Gói trả phí; test design-md cho `ad-interstitial`; không có golden mới (SDK vẽ video)
+**And** `integration_test` (Emulator, `FakeAdsService` có video tải sẵn, đồng hồ giả, Hộ tạo 4 ngày trước): ghi 4 Giao dịch mới bằng [+] → sau lần 4 thấy snackbar rồi màn video giả (`takeScreenshot`) → đóng → về Home; ghi lần 5 ngay sau → không có video; sửa một Giao dịch → không có video; ghi từ hàng Mẫu ở chế độ offline của Emulator → không có video
+
+### Story 17.5: Video có thưởng nhận thêm Lượt AI, xác minh ở máy chủ
+
+As a Thành viên ở Hộ dùng Gói Miễn phí,
+I want tự chọn xem một video để Hộ có thêm Lượt AI trong ngày,
+So that tôi dùng Trợ lý AI nhiều hơn mà không phải mua Gói, và người gian lận không nhận được thưởng.
+
+**Phụ thuộc:** epic Trợ lý AI (FR-37…FR-40: khung trò chuyện, bộ đếm Lượt AI của Hộ). Làm story này cùng hoặc sau epic đó; trước đó `ads_rewarded_enabled` tắt.
+
+**Acceptance Criteria:**
+
+**Given** Command `startRewardedAd` viết bằng `defineCommand` (kiểm đăng nhập, `server_updated_at`, một dòng `audit_log`, log có cấu trúc)
+**When** app gọi với `hid`
+**Then** Command kiểm người gọi là Thành viên đang hoạt động của Hộ, không phải Thành viên trẻ em, Hộ ở Gói Miễn phí, `ads_rewarded_enabled` bật, và Hộ chưa nhận quá `ads_rewarded_max_per_day` (3) lần thưởng trong ngày giờ Việt Nam; rồi tạo `reward_tickets/{ticket_id}` (UUID v7; `uid`, `hid`, `purpose: ai_uses`, `amount` = `ads_rewarded_ai_uses` (5), `status: pending`, `created_at`, `expires_at` = +1 giờ) và trả `ticket_id`; sai điều kiện → lỗi có loại (`permission-denied`, `failed-precondition`, `resource-exhausted`) (FR-40, AD-5, AD-32)
+
+**Given** HTTP function `admobRewardCallback` (GET, ngoại lệ như endpoint MCP, AD-5)
+**When** AdMob gọi callback SSV
+**Then** hàm kiểm chữ ký ECDSA bằng khoá công khai của Google (cache theo `key_id`, URL khoá tiêm được để test), `ad_unit` thuộc danh sách của flavor, `custom_data` là vé `pending` chưa hết hạn, `user_id` khớp `uid` của vé, `transaction_id` chưa có trong `reward_transactions`; đủ thì trong một transaction Firestore: vé thành `granted`, tạo `reward_transactions/{transaction_id}`, cộng `amount` vào `households/{hid}/server/ai_usage/{yyyy-mm-dd}.bonus` (ngày giờ Việt Nam), ghi một dòng `audit_log` không có chữ ký hay token (AD-32)
+**And** chữ ký sai, vé lạ, hết hạn, đã `granted`, `user_id` khác, `transaction_id` lặp → không cộng gì, log có cấu trúc, vẫn trả 200 [ASSUMPTION]; gọi lại cùng `transaction_id` không cộng hai lần
+
+**Given** Rules
+**When** client đọc hay ghi `reward_tickets`, `reward_transactions`, `server/ai_usage`
+**Then** client không ghi được gì; chỉ người tạo vé đọc được vé của mình; có test Rules cho từng trường hợp (AD-6)
+
+**Given** khung Trợ lý AI ở Gói Miễn phí trên app mobile, còn ≤ 1 Lượt AI hay đã hết, `ads_rewarded_enabled` bật, Hộ còn lần thưởng hôm nay, có mạng
+**When** hiện số lượt còn lại
+**Then** có `ad-rewarded-offer`: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + dòng phụ "Còn N lần hôm nay"; không bao giờ tự mở video; offline → nút tắt kèm "Cần mạng" (FR-40, UX-DR471)
+**And** chạm → `startRewardedAd` → `showRewarded(customData: ticket_id, userId: uid)` → xem hết → "Đang xác nhận…" → nghe vé tới khi `granted` → "+5 Lượt AI cho Hộ hôm nay", số lượt còn lại tăng (đọc từ bộ đếm của Trợ lý AI); đóng sớm, lỗi hay chưa `granted` sau 60 giây → "Chưa nhận được thưởng. Thử lại sau." [ASSUMPTION]; client không bao giờ tự cộng Lượt AI
+
+**Given** Gói trả phí, trẻ em, web
+**When** mở Trợ lý AI
+**Then** không có lời mời video; Command từ chối nếu bị gọi thẳng (FR-35, FR-40, CR-8)
+
+**Given** test
+**When** chạy
+**Then** Command test `startRewardedAd` qua `firebase-functions-test` trên Firestore Emulator (Gói trả phí, trẻ em, quá 3 lần, đổi ngày giờ Việt Nam với đồng hồ giả, vé đúng hình dạng, `audit_log`); test `admobRewardCallback` với cặp khoá ECDSA sinh trong test và URL khoá giả (chữ ký đúng, sai, `key_id` lạ, vé hết hạn, `user_id` khác, `transaction_id` lặp, gọi song song cùng `transaction_id` chỉ cộng một lần); test Rules; widget test lời mời (hiện, ẩn, offline, đang xác nhận, quá 60 giây) với `FakeAdsService` và kho vé giả; test design-md cho `ad-rewarded-offer`; golden lời mời, compact sáng và tối
+**And** `integration_test` (Emulator, `FakeAdsService` trả `earned`, một bước test gọi `admobRewardCallback` trên Emulator với chữ ký từ khoá thử thay AdMob): hết Lượt AI → thấy lời mời (`takeScreenshot`) → xem → "+5 Lượt AI" (`takeScreenshot`); không test nào gọi AdMob thật
+
+## Epic 18: Nguồn quyền lợi Gói, mã ưu đãi và trang quản trị
+
+Gói trả phí của một Hộ đến từ mua, quà tặng của OurMoney hay mã ưu đãi; người vận hành có trang quản trị trên bản web để xem thống kê sử dụng, tặng và thu hồi Premium, tạo mã ưu đãi và xử lý dấu hiệu gian lận, mà không bao giờ thấy dữ liệu sổ của gia đình nào. Quyết định của Vuong, 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md, phần B): Premium miễn phí cho gia đình Vuong, quà tặng Premium trong khuyến mãi, cấp và thu hồi từ trang quản trị; trang quản trị có số người dùng, thời lượng và tần suất dùng; thu hồi Premium khi phát hiện gian lận. Mọi chi tiết cách làm là `[ASSUMPTION]`. Chỉ có ở OurMoney, không theo Money Manager.
+
+**Vì sao là epic riêng, không gộp vào Epic 17:** Epic 17 (quảng cáo) xây sau công tắc và chỉ cần port Gói; epic này là nền quyền lợi Gói và công cụ vận hành, dùng được độc lập (tặng Premium cho gia đình khi giới hạn Gói bật) và là điều kiện để bật quảng cáo trên `prod` (không quảng cáo khi Hộ có Premium từ bất kỳ nguồn nào). Tách hai epic giữ mỗi PR của `run_epic.sh --batch` vừa sức review. Làm trước epic Gói trả phí (màn mua, FR-33); màn mua sau này chỉ thêm nguồn `store` vào mô hình của Story 18.1.
+
+**Phụ thuộc:** Epic 2 (Hộ, Thành viên, Command), Story 1.6 (đồng ý), Story 1.10 (Remote Config), Story 12.9 (port `HouseholdPlanReader`). Bật thống kê trên `prod` cần chính sách bảo mật có mục CR-11 và Vuong quyết PRD Q-ADM-1. Đặt claim `admin` trên `prod` là việc "Ask Vuong".
+
+**FRs:** FR-33 (phần quyền lợi do máy chủ quyết), FR-34, FR-69, FR-70, FR-71 · **CR:** CR-2, CR-11 · **Kiến trúc:** AD-1, AD-3, AD-5, AD-6, AD-7, AD-15, AD-17, AD-23, AD-24, AD-29, AD-33, AD-34 · **UX-DR:** UX-DR473–UX-DR480; component `settings-row`, `confirm-dialog`, `text-field`, `chart-frame`, `admin-stat-tile`, `empty-state`, `page-layout`
+
+**Quy tắc chung của epic:** mọi ghi vào nguồn Gói, mã ưu đãi và dữ liệu quản trị đi qua Command, webhook hay job (AD-5); client chỉ đọc `households/{hid}/server/plan` và nguồn của chính mình; Command quản trị kiểm claim `admin` và ghi `audit_log`; không Command quản trị nào đọc dữ liệu sổ hay tên Hộ; mọi hàm tính (Gói hiệu lực, thống kê, luật gian lận) là hàm thuần với đồng hồ tiêm vào; Command, webhook, job test trên Emulator qua `firebase-functions-test`; mỗi collection mới có test Rules; không test nào gọi RevenueCat, GA4 hay AdMob thật; mỗi màn có bố cục compact và expanded; golden Windows ở story, Linux ở bước QA.
+
+### Story 18.1: Quyền lợi Gói từ nhiều nguồn
+
+As a Thành viên của một Hộ,
+I want Hộ có Premium dù Premium đến từ mua, quà tặng hay mã ưu đãi, và thấy rõ nguồn và hạn,
+So that gia đình tôi dùng được Premium được tặng, và app luôn biết đúng Gói của Hộ.
+
+**Acceptance Criteria:**
+
+**Given** collection `entitlements/{id}` theo AD-33
+**When** máy chủ tạo hay sửa một nguồn
+**Then** document có `owner_uid`, `source` (`store` · `grant` · `promo`), `tier`, `applied_hid`, `starts_at`, `expires_at` (null chỉ với `grant`), `revoked_at`, `revoked_by`, `reason`, `store_ref`, `promo_batch_id`, `created_by`, `created_at`, `server_updated_at`; ID UUID v7; Rules: client không ghi, chỉ `owner_uid` đọc bản của mình; có test Rules (FR-69, AD-6, AD-7, AD-33)
+
+**Given** hàm thuần `effectivePlan(nguồn, now)` trong `lib/domain/plan/` và bản TypeScript trong `functions/src/plan/`
+**When** tính Gói của một Hộ
+**Then** nguồn còn hiệu lực là chưa thu hồi, `starts_at ≤ now`, `expires_at` null hoặc > now, chủ còn là Thành viên đang hoạt động; trả tier cao nhất (`ai_ultra_plus` > `premium` > `free`), bằng nhau thì hạn xa nhất (null xa nhất), kèm `source` và `expires_at` của nguồn được chọn; không nguồn nào → `free` (FR-33, FR-69)
+**And** hai bản chạy cùng bộ ca thử `test/fixtures/effective_plan_cases.json` (ít nhất: không nguồn; một grant trọn đời; grant hết hạn đúng lúc `now`; promo + store khác tier; hai nguồn cùng tier khác hạn; nguồn bị thu hồi; chủ đã rời Hộ); test Dart và test TS đọc cùng file
+
+**Given** một nguồn hay Thành viên của Hộ đổi (tạo, áp, đổi Hộ, thu hồi, hết hạn, rời Hộ, bị xoá, xoá tài khoản)
+**When** Command, webhook hay job xử lý xong
+**Then** hàm máy chủ `recomputeHouseholdPlan(hid)` ghi `households/{hid}/server/plan` (`tier`, `source`, `expires_at`, `sources` rút gọn, `server_updated_at`) trong cùng transaction; các Command Thành viên hiện có (`leaveHousehold`, `removeMember`, `deleteAccount`, `deleteHousehold`) gọi nó và đưa nguồn của người rời về chưa áp; có Command test cho từng đường (FR-34, AD-33)
+
+**Given** Command `applyEntitlement(entitlement_id, hid)` (`defineCommand`, cần mạng)
+**When** người nhận áp nguồn của mình cho một Hộ
+**Then** chỉ chủ nguồn gọi được; Hộ phải là Hộ người đó là Chủ hộ hoặc Người ghi (kể cả tạm khoá); nguồn bị thu hồi hay hết hạn bị từ chối; Hộ cũ và Hộ mới đều được tính lại; một dòng `audit_log` (FR-33, FR-69)
+**And** khi một nguồn được tạo cho người chỉ có đúng một Hộ đủ điều kiện, máy chủ tự áp; nhiều Hộ → để chưa áp
+
+**Given** app
+**When** đọc Gói
+**Then** adapter `FirestoreHouseholdPlanReader` thay `FreeHouseholdPlanReader` (Story 12.9) và adapter `ThemeEntitlement` P3 đọc `households/{hid}/server/plan` rồi chạy `effectivePlan(sources, now)` trên máy, nên Gói hết hạn đổi ngay cả khi job chưa chạy; offline dùng bản cache; chọn adapter theo Remote Config `plan_source_enabled` (mặc định `false`: vẫn luôn Miễn phí như P1–P2, để merge an toàn) (FR-25, FR-36, AD-29, AD-33)
+
+**Given** job `expireEntitlements` (theo lịch, mỗi giờ)
+**When** chạy
+**Then** mọi Hộ có nguồn vừa hết hạn từ lần chạy trước được tính lại; không xoá nguồn; chạy lại không đổi kết quả (AD-33)
+
+**Given** S23 Cài đặt Hộ và S55 Cài đặt › Gói (app Android và web)
+**When** mở
+**Then** S23 có hàng chỉ đọc "Gói" ("Premium · Quà tặng · đến 11/03/2027", "trọn đời", "Mua", "Mã ưu đãi", "Miễn phí") cho mọi Thành viên; S55 hiện Gói của Hộ đang mở và danh sách "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ <tên>" / "Chưa áp" / "Đã thu hồi"), nút "Áp cho Hộ" mở sheet chọn Hộ đủ điều kiện rồi gọi `applyEntitlement`; offline nút tắt kèm "Cần mạng"; thu hồi hiện "Đã thu hồi" + "Liên hệ hỗ trợ nếu bạn nghĩ đây là nhầm lẫn" [ASSUMPTION] (FR-33, FR-69, UX-DR473, UX-DR474)
+
+**Given** test
+**When** chạy
+**Then** unit test `effectivePlan` (Dart, đồng hồ giả, bộ ca JSON) và adapter đọc plan; TS test cùng bộ ca; Command test `applyEntitlement` và `recomputeHouseholdPlan` qua các Command Thành viên; job test `expireEntitlements` với đồng hồ giả; test Rules `entitlements` và `server/plan`; widget test S23 hàng Gói và S55 (mỗi trạng thái, offline, 200%, semantics); golden S55 compact sáng và tối
+**And** `integration_test` (Emulator, `plan_source_enabled` bật): seed một `grant` Premium 3 tháng cho người dùng thử có hai Hộ → S55 thấy "Chưa áp" (`takeScreenshot`) → "Áp cho Hộ" → chọn Hộ → S23 của Hộ đó thấy "Premium · Quà tặng" (`takeScreenshot`); chủ đề trả phí mở được ở Hộ đó
+
+### Story 18.2: Webhook RevenueCat cho Gói mua qua cửa hàng
+
+As a chủ sản phẩm,
+I want máy chủ ghi nhận mua, gia hạn, hết hạn, huỷ và hoàn tiền từ cửa hàng thành nguồn Gói `store`,
+So that Gói mua đi chung mô hình với quà tặng và mã ưu đãi, và hoàn tiền được thu hồi đúng.
+
+**Acceptance Criteria:**
+
+**Given** HTTP function `revenueCatWebhook` (POST, ngoại lệ như `mcp`, AD-5)
+**When** RevenueCat gọi
+**Then** hàm kiểm header `Authorization` bằng bí mật `REVENUECAT_WEBHOOK_SECRET` (Secret Manager), so sánh thời gian hằng; sai → 401, không ghi gì; đúng → idempotent theo `event.id` qua `revenuecat_events/{event_id}` (chỉ máy chủ) (AD-33)
+
+**Given** sự kiện hợp lệ với `app_user_id` = `uid`
+**When** loại là `INITIAL_PURCHASE`, `RENEWAL`, `PRODUCT_CHANGE`, `UNCANCELLATION`
+**Then** tạo hoặc cập nhật một nguồn `store` (`store_ref` = mã giao dịch gốc, `tier` theo entitlement RevenueCat `premium` / `ai_ultra_plus`, `expires_at` theo sự kiện), tự áp nếu người đó chỉ có một Hộ đủ điều kiện, tính lại Gói (FR-33, FR-69)
+**And** `EXPIRATION` → giữ nguồn, `expires_at` đã qua, tính lại; `CANCELLATION` không kèm hoàn tiền → chỉ ghi `will_renew: false` (vẫn hiệu lực tới hạn); `REFUND` hoặc `CANCELLATION` có hoàn tiền → `revoked_at`, `reason: store_refund`, tính lại, và tạo dấu hiệu gian lận `refund_after_use` nếu nguồn đã hiệu lực ≥ 3 ngày [ASSUMPTION] (Story 18.7 dùng); `TRANSFER` → chuyển nguồn sang `uid` mới, nguồn về chưa áp
+
+**Given** `app_user_id` không phải `uid` có thật, hay sản phẩm lạ
+**When** xử lý
+**Then** trả 200, không ghi nguồn, log có cấu trúc không có dữ liệu thanh toán; sự kiện được đánh dấu đã xử lý
+
+**Given** sổ tay vận hành
+**When** story xong
+**Then** `docs/plans.md` (tiếng Anh) ghi: cấu hình webhook RevenueCat cho `dev` và `prod`, entitlement `premium` / `ai_ultra_plus`, cách hoàn tiền hay thu hồi trên Google Play Console và RevenueCat (OurMoney không tự thu hồi Gói mua), Offer Codes của Apple cho iOS sau này
+
+**Given** test
+**When** chạy
+**Then** test HTTP function trên Emulator với payload mẫu từng loại sự kiện (ghi trong `functions/test/fixtures/revenuecat/`), bí mật sai, sự kiện lặp, `uid` lạ, gọi song song cùng `event.id`; Gói Hộ được tính lại đúng; không gọi RevenueCat thật; không có màn mới nên không widget test hay golden; `integration_test`: không có (không có giao diện; Story 18.1 đã phủ hiển thị Gói)
+
+### Story 18.3: Quyền quản trị và khung trang quản trị
+
+As a chủ sản phẩm,
+I want một trang quản trị chỉ người được cấp quyền vào được, mọi thao tác đều có nhật ký,
+So that tôi vận hành OurMoney an toàn mà không ai, kể cả tôi, xem được sổ của gia đình khác.
+
+**Acceptance Criteria:**
+
+**Given** script `tool/admin/set_admin_claim.ts` (Node 24, `firebase-admin`)
+**When** chạy `--project <id> --email <email>` (hoặc `--revoke`)
+**Then** đặt hoặc bỏ custom claim `admin: true` cho tài khoản đó, giữ các claim khác, in kết quả, ghi một dòng `audit_log` (`actor: script`); từ chối project không có trong danh sách `dev` / `prod`; README ngắn ở đầu file nói chạy trên `prod` là việc "Ask Vuong" (AD-34)
+**And** không Command hay màn nào cấp claim
+
+**Given** `defineCommand` (`functions/src/command/`)
+**When** thêm tuỳ chọn `requireAdmin` và `requireRecentAuthMinutes`
+**Then** Command có `requireAdmin` từ chối (`permission-denied`) khi token không có `admin === true`; có `requireRecentAuthMinutes: 15` thì từ chối (`unauthenticated`, lý do `reauth`) khi `auth_time` cũ hơn; mỗi lần gọi thành công ghi `audit_log` có `actor_uid`, `action`, `target`, `reason`; không có đường xoá `audit_log` (Rules từ chối, không Command xoá) (AD-5, AD-34)
+
+**Given** Rules
+**When** client đọc hay ghi `admin_stats_daily`, `admin_user_meta`, `fraud_flags`, `promo_*`, `revenuecat_events`, `audit_log`
+**Then** mọi truy cập trực tiếp bị từ chối, kể cả với token có claim `admin`; claim `admin` không mở thêm quyền đọc sổ của Hộ người đó không thuộc; có test Rules cho từng collection và cho "admin đọc `transactions` của Hộ khác bị từ chối" (AD-6, AD-34)
+
+**Given** bản web, người dùng có claim `admin`
+**When** mở app
+**Then** có mục "Quản trị" cuối sidebar (expanded) và hàng "Quản trị" cuối S34 (compact); `/admin` mở trang ngoài shell của Hộ: thanh trên "Quản trị OurMoney", chip môi trường (`dev` trung tính, `prod` `error-container`), nút "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận (màn của Story 18.4–18.7; chưa có thì `empty-state`); app làm mới ID token khi mở `/admin` (FR-71, UX-DR475)
+**And** người không có claim, app Android (UX-Q35 [ASSUMPTION]): không có lối vào; gõ `/admin` → `/home` qua `redirect` của router; có unit test cổng
+
+**Given** port `AdminApi` (`lib/services/admin_api.dart`) và adapter gọi callable (`lib/services/impl/admin/`)
+**When** trang quản trị cần dữ liệu
+**Then** mọi dữ liệu đi qua Command quản trị; `presentation/admin` không truy vấn Firestore; lỗi `reauth` mở hộp thoại đăng nhập lại rồi gọi lại một lần (AD-1, AD-34)
+
+**Given** test
+**When** chạy
+**Then** TS test `defineCommand` với `requireAdmin` / `requireRecentAuthMinutes` (không claim, claim sai kiểu, `auth_time` 14 và 16 phút) và `audit_log`; test script với Auth Emulator; test Rules; unit test cổng router; widget test khung trang (có claim, không claim, compact, expanded, semantics); golden khung trang expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` giả): tài khoản thường không thấy "Quản trị", `/admin` về Trang chủ; tài khoản có claim (đặt bằng Auth Emulator) thấy "Quản trị" → khung trang (`takeScreenshot`)
+
+### Story 18.4: Dấu ngày dùng và thống kê cho trang quản trị
+
+As a chủ sản phẩm,
+I want xem có bao nhiêu người dùng, họ dùng thường xuyên ra sao và trên nền tảng nào,
+So that tôi biết app có được dùng thật không mà không phải đọc dữ liệu của ai.
+
+**Acceptance Criteria:**
+
+**Given** app đã đăng nhập, `usage_markers_enabled` (Remote Config, mặc định `false` tới khi chính sách bảo mật có CR-11; dấu ngày dùng là xử lý cốt lõi, không cần đồng ý riêng — Q-ADM-1)
+**When** app vào foreground và ngày hôm nay (giờ Việt Nam) khác ngày đã ghi trên máy
+**Then** app ghi một lần: `users/{uid}.last_active_on` = `YYYY-MM-DD` và `users/{uid}/activity/{YYYY-MM}` với `days` (`arrayUnion` số ngày) và `platforms` (`arrayUnion` `android` · `web` · `ios`); không số tiền, không nội dung; offline thì ghi khi có mạng; không ghi lặp trong ngày (CR-11, AD-34, UX-DR476)
+**And** lần đầu trong ngày có thêm, sửa hoặc xoá giao dịch, `LedgerWriter` phát tín hiệu "đã ghi" (không kèm nội dung) và bộ ghi dấu thêm số ngày vào `recorded_days` của document tháng; ngày theo giờ Việt Nam trên máy lúc thao tác (ghi offline vẫn vào đúng ngày); tối đa 2 lần ghi dấu mỗi người mỗi ngày; không suy ngày dùng từ dữ liệu sổ (Vuong chốt 11/12/2026, AD-34)
+**And** Rules: chỉ chính người đó ghi; `last_active_on` trong ±1 ngày của giờ máy chủ; `days` và `recorded_days` chỉ số 1–31; `platforms` chỉ ba giá trị; trường khác bị từ chối; có test Rules
+**And** dấu ngày dùng không phụ thuộc đồng ý Analytics (Q-ADM-1); quyết định ghi hay không nằm ở một hàm thuần `shouldWriteUsageMarker`
+
+**Given** job `aggregateAdminStats` (01:00 giờ Việt Nam)
+**When** chạy cho ngày d (hôm qua)
+**Then** ghi `admin_stats_daily/{d}` đúng AD-34: `users_total`, `households_total`, `signups`, `dau`, `wau`, `mau` (truy vấn `count()` trên `last_active_on`), `stickiness`, `recorders_dau`, `frequency_buckets` và `recording_buckets` (1, 2–7, 8–20, 21+), `platforms`, `premium_by_source`; ghi `admin_user_meta/{uid}` cho người dùng có hoạt động; xoá `activity` cũ hơn 13 tháng (PRD Q-ADM-3); chạy lại cùng ngày cho cùng kết quả (FR-71, AD-34)
+**And** phép tính bucket và tỷ lệ là hàm thuần TS `functions/src/admin/stats.ts` với dữ liệu giả và đồng hồ giả; ngày tính theo giờ Việt Nam
+
+**Given** Command `adminGetStats(from, to)` (`requireAdmin`)
+**When** S56 Tổng quan mở
+**Then** trả các document `admin_stats_daily` trong khoảng (tối đa 90 ngày); S56 hiện các `admin-stat-tile` (Người dùng, Hộ, Người dùng mới hôm qua, DAU, WAU, MAU, DAU/MAU, Người ghi sổ hôm qua), biểu đồ người dùng mới 30 ngày trong `chart-frame` có dạng bảng, nhóm số ngày dùng, nhóm số ngày ghi sổ, nền tảng, Premium theo nguồn, dòng "Số liệu đến hết ngày <d>, cập nhật lúc 01:00"; chưa có số liệu → `empty-state` (FR-71, UX-DR477)
+**And** thẻ "Thời lượng sử dụng" chỉ có câu "Xem trên Google Analytics (chỉ gồm người đã đồng ý Analytics)" và link tới GA4 của project theo flavor (hằng lúc build), mở tab mới; app không tự đo thời lượng (AD-17, AD-34)
+
+**Given** test
+**When** chạy
+**Then** unit test `shouldWriteUsageMarker` và bộ ghi dấu với đồng hồ giả (đổi ngày lúc 00:00 giờ Việt Nam khi máy ở múi giờ khác, không ghi lặp, offline; tín hiệu "đã ghi" từ `LedgerWriter` giả: lần ghi đầu thêm `recorded_days`, lần sau không ghi, ghi offline lúc 23:59 vào đúng ngày đó); TS test hàm thống kê (bucket biên 1, 2, 7, 8, 20, 21, 30; tháng chuyển; người không hoạt động); job test trên Emulator (seed 20 người dùng với dấu khác nhau → số đúng; xoá dấu 13 tháng); test Rules `activity`; Command test `adminGetStats` (không claim bị từ chối, khoảng > 90 ngày bị cắt); widget test S56 (có số, trống, 200%, semantics của ô số); test design-md cho `admin-stat-tile`; golden S56 expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` giả trả số liệu mẫu): vào `/admin` → thấy các ô và biểu đồ (`takeScreenshot`); không gọi GA4 thật
+
+### Story 18.5: Quản trị người dùng: tặng, thu hồi Premium, khoá tài khoản
+
+As a chủ sản phẩm,
+I want tìm một người dùng, tặng Premium cho gia đình hay khách hàng, thu hồi khi gian lận và khoá tài khoản xấu,
+So that tôi tặng Premium cho gia đình và chặn lạm dụng mà không động tới sổ của ai.
+
+**Acceptance Criteria:**
+
+**Given** Command `adminSearchUsers(query)` (`requireAdmin`)
+**When** S57 tìm theo email (≥ 3 ký tự, khớp đầy đủ hoặc tiền tố, tối đa 20 kết quả)
+**Then** trả email, `uid`, ngày tạo, `last_active_on`, Gói; không liệt kê toàn bộ người dùng [ASSUMPTION]; S57 hiện danh sách `settings-row` (FR-71, UX-DR478)
+
+**Given** Command `adminGetUser(uid)` (`requireAdmin`)
+**When** mở S58
+**Then** trả email, ngày tạo, `last_active_on`, `active_days_30`, nền tảng (`admin_user_meta`), trạng thái khoá (Admin Auth), cờ chặn đổi mã, các Hộ (ID rút gọn, Vai trò, số Thành viên; **không** tên Hộ), nguồn Gói (nguồn, tier, hạn, Hộ đang áp, lý do), dấu hiệu gian lận đang mở, 20 dòng `audit_log` gần nhất về người này; Command test kiểm nó không đọc collection sổ nào (FR-71, AD-34)
+
+**Given** S58, admin chọn "Tặng Premium" (1 · 3 · 12 tháng · trọn đời) và nhập lý do (bắt buộc, ≤ 200 ký tự)
+**When** xác nhận trong `confirm-dialog`
+**Then** `adminGrantPlan(uid, tier: premium, duration, reason)` (`requireAdmin`, `requireRecentAuthMinutes: 15`) tạo nguồn `grant` (`expires_at` null với trọn đời), tự áp nếu người đó có đúng một Hộ đủ điều kiện, tính lại Gói, ghi `audit_log`; người nhận thấy nguồn ở S55 và Hộ có Premium trong vòng 1 phút (FR-69, FR-71)
+
+**Given** một nguồn `grant` hoặc `promo` đang hiệu lực
+**When** admin chọn "Thu hồi" + lý do
+**Then** `adminRevokeEntitlement(entitlement_id, reason)` đặt `revoked_at`, `revoked_by`, `reason`, tính lại Gói, ghi `audit_log`; Hộ về nguồn còn lại hay Miễn phí theo FR-34 (FR-69, FR-71)
+**And** nguồn `store` không có nút Thu hồi; thay bằng link "Mở Google Play Console" và "Mở RevenueCat" (URL hằng theo flavor); Command từ chối thu hồi `store` (`failed-precondition`)
+
+**Given** S58
+**When** admin chọn "Khoá tài khoản" / "Mở khoá" hoặc "Chặn đổi mã" / "Bỏ chặn" + lý do
+**Then** `adminSetUserDisabled(uid, disabled, reason)` gọi Admin Auth `updateUser({disabled})` và thu hồi refresh token khi khoá; `adminSetRedeemBlocked(uid, blocked, reason)` ghi cờ trên `admin_user_meta/{uid}` mà `redeemCode` đọc; cả hai ghi `audit_log`; không xoá dữ liệu; admin không khoá được chính mình (FR-71, AD-34)
+
+**Given** phiên đăng nhập của admin cũ hơn 15 phút
+**When** gọi một thao tác thay đổi
+**Then** hộp thoại đăng nhập lại, rồi gọi lại một lần; huỷ → không làm gì (AD-34)
+
+**Given** test
+**When** chạy
+**Then** Command test trên Emulator (Auth Emulator + Firestore Emulator): mỗi Command với không claim, `auth_time` cũ, đối tượng lạ, lý do trống, thu hồi `store` bị từ chối, tự khoá mình bị từ chối, `audit_log` đúng, Gói được tính lại, không đọc collection sổ; widget test S57, S58 (mỗi trạng thái nguồn, hành động, hộp thoại lý do, đăng nhập lại); golden S58 expanded sáng và tối
+**And** `integration_test` (web, Emulator, `AdminApi` thật gọi Command trên Emulator, admin đặt claim bằng Auth Emulator): tìm người dùng thử → S58 (`takeScreenshot`) → "Tặng Premium" 3 tháng + lý do → hàng nguồn mới (`takeScreenshot`) → "Thu hồi" → "Đã thu hồi"; đăng nhập bằng người dùng thử → S23 của Hộ đó về "Miễn phí"
+
+### Story 18.6: Mã ưu đãi: tạo lô và đổi mã
+
+As a chủ sản phẩm,
+I want tạo một lô mã Premium cho đợt khuyến mãi, và người dùng nhập mã trong app để nhận Premium,
+So that tôi tặng Premium hàng loạt mà mã không bị đoán hay dùng lặp.
+
+**Acceptance Criteria:**
+
+**Given** S59, admin nhập tiền tố (2–8 chữ A–Z), số mã (1–10.000), thời hạn (1 · 3 · 12 tháng), hạn đổi, số lần dùng mỗi mã (mặc định 1), lý do
+**When** "Tạo lô"
+**Then** `adminCreatePromoBatch` (`requireAdmin`, `requireRecentAuthMinutes: 15`) tạo `promo_batches/{batch_id}` và từng `promo_codes/{code_hmac}` (HMAC-SHA256 với `PROMO_CODE_PEPPER` trong Secret Manager; không lưu mã gốc); mã dạng `PREFIX-XXXX-XXXX-XXXX` (Crockford base32, 60 bit ngẫu nhiên từ `crypto.randomBytes`); trả mã gốc **một lần**; S59 hiện chúng với "Tải CSV" và cảnh báo "Mã chỉ hiện một lần"; ghi `audit_log` không chứa mã (FR-70, AD-33, UX-DR479)
+
+**Given** S59
+**When** xem lô, "Tắt lô", hoặc dán một mã rồi "Tắt mã"
+**Then** `adminListPromoBatches` trả số đã đổi và danh sách lần đổi (email, thời điểm); `adminSetPromoDisabled(batch_id | code, reason)` đặt `disabled_at`; mã đã đổi trước đó không bị thu hồi (thu hồi từng nguồn ở S58) (FR-70)
+
+**Given** người dùng ở S55 trên bản web hoặc app Android, có mạng
+**When** nhập mã (tự viết hoa, bỏ khoảng trắng và gạch) và "Đổi mã"
+**Then** `redeemCode(code, device_hash, hid?)` kiểm App Check trong handler (thiếu hay sai → đếm một lần thất bại cho Story 18.7, từ chối), chuẩn hoá → HMAC, kiểm lô còn hạn và chưa tắt, mã chưa tắt và còn lượt, người gọi chưa đổi mã nào trong lô, người gọi không bị chặn; giới hạn 5 lần mỗi giờ theo `uid`, 10 lần mỗi ngày theo `device_hash` [ASSUMPTION]; đủ thì trong một transaction: tăng `uses`, tạo `promo_redemptions` và nguồn `promo` (`expires_at` = bây giờ + thời hạn), tự áp nếu được, tính lại Gói, `audit_log` (FR-69, FR-70, AD-33)
+**And** kết quả hiện đúng câu của EXPERIENCE: thành công "Đã nhận Premium 3 tháng cho Hộ <tên>" hoặc "Chọn Hộ để áp"; lỗi `invalid` "Mã không đúng", `expired` "Mã đã hết hạn", `used_up` "Mã đã dùng hết lượt", `already_redeemed` "Bạn đã dùng một mã của đợt này", `blocked` "Tài khoản này không đổi được mã", `rate_limited` "Bạn thử quá nhiều lần. Thử lại sau 1 giờ"; không câu nào lộ mã khác có tồn tại; offline nút tắt "Cần mạng" (UX-DR474)
+**And** `device_hash` = HMAC của `deviceId` (của `users/{uid}/devices`) do máy chủ tính lại từ `deviceId` gửi lên, không tin giá trị băm từ client [ASSUMPTION]
+
+**Given** app iOS (khi có)
+**When** mở S55
+**Then** không có hàng "Nhập mã ưu đãi" và không có link ra ngoài để đổi mã (App Store 3.1.1); Gói đổi ở nơi khác vẫn hiện; ghi chú cho epic iOS: ưu đãi trên iOS dùng Offer Codes của Apple (FR-70)
+
+**Given** test
+**When** chạy
+**Then** TS test sinh mã (định dạng, không trùng trong 10.000, chuẩn hoá) và HMAC; Command test trên Emulator: tạo lô (không claim, quá 10.000, lý do trống, `audit_log` không có mã), đổi mã cho từng lỗi, giới hạn tần suất với đồng hồ giả, hai người đổi song song mã còn 1 lượt chỉ một người được, App Check thiếu bị đếm; test Rules `promo_*`; widget test sheet đổi mã (mọi câu lỗi, offline, chuẩn hoá đầu vào, iOS không có hàng) và S59 (tạo, mã hiện một lần, tắt); golden sheet đổi mã compact và S59 expanded, sáng và tối
+**And** `integration_test` (Emulator): admin tạo lô 2 mã (`takeScreenshot` mã hiện một lần) → người dùng thử đổi mã thứ nhất ở S55 → "Đã nhận Premium" và S23 có "Premium · Mã ưu đãi" (`takeScreenshot`) → đổi mã thứ hai cùng lô → "Bạn đã dùng một mã của đợt này"
+
+### Story 18.7: Dấu hiệu gian lận và xử lý tay
+
+As a chủ sản phẩm,
+I want máy chủ tự đánh dấu hành vi đáng ngờ quanh mã ưu đãi và hoàn tiền, còn tôi quyết định xử lý,
+So that tôi thu hồi Premium khi có gian lận mà không phạt nhầm ai tự động.
+
+**Acceptance Criteria:**
+
+**Given** luật dấu hiệu là hàm thuần TS (`functions/src/admin/fraud.ts`) với đồng hồ giả
+**When** `redeemCode`, `revenueCatWebhook` hay một Command bị giới hạn bởi Gói xử lý
+**Then** tạo `fraud_flags/{id}` (`kind`, `uid`, `evidence` chỉ số đếm và ID, `status: open`, `created_at`) khi: `shared_device` ≥ 3 tài khoản đổi mã từ cùng `device_hash` trong 30 ngày; `redeem_burst` ≥ 5 lần đổi trong 10 phút của một `uid`; `app_check_failures` ≥ 3 lần App Check thất bại khi đổi mã trong 24 giờ; `refund_after_use` (Story 18.2); `plan_mismatch` một Command nhận Gói client khai khác Gói máy chủ; không tạo trùng khi đã có dấu `open` cùng `kind` và `uid`; ngưỡng [ASSUMPTION] (FR-71, AD-34)
+**And** không dấu nào tự thu hồi, tự khoá hay tự chặn
+
+**Given** S60 (`adminListFraudFlags`, `requireAdmin`)
+**When** mở
+**Then** danh sách dấu đang mở: câu thường theo loại ("3 tài khoản đổi mã từ cùng một thiết bị"), email người dùng, thời điểm, số đếm; chạm → S58 của người đó, nơi có các hành động của Story 18.5 (UX-DR480)
+**And** "Bỏ qua" hoặc "Đã xử lý" + ghi chú (bắt buộc) → `adminResolveFraudFlag(id, status, note)` đổi `status`, ghi `resolved_by`, `audit_log`; trống → `empty-state` "Không có dấu hiệu nào đang mở"
+
+**Given** test
+**When** chạy
+**Then** TS unit test từng luật ở ngưỡng (2 và 3 tài khoản, 4 và 5 lần, 30 ngày biên, không tạo trùng); Command test `adminListFraudFlags`, `adminResolveFraudFlag` (không claim, ghi chú trống, `audit_log`); test Rules `fraud_flags`; widget test S60 (có dấu, trống, xử lý, 200%); golden S60 expanded sáng và tối
+**And** `integration_test` (web, Emulator): ba tài khoản thử đổi mã với cùng `deviceId` → S60 có một dấu `shared_device` (`takeScreenshot`) → chạm → S58 → thu hồi nguồn `promo` + "Đã xử lý" → dấu biến khỏi danh sách
+
 ## Epic 19: Giao diện Calm Layers
 
 Làm mới thị giác cả app theo "Calm Layers": ba tầng (nền màn → thẻ trắng chứa mọi nhóm nội dung → ô nhập lõm), nút tách khỏi ô nhập (nút chính đặc, nút phụ tonal, nút nguy hiểm tonal hồng, bỏ nút chỉ có viền), chữ tương phản cao (≥ 5.5:1), một con số chính mỗi màn với `hero-card` navy viền champagne, một kiểu bộ chọn chế độ, chủ đề màu chỉ đổi màu nhấn, font Inter đóng gói trong app. Quyết định của chủ sản phẩm, 11/12/2026 (sprint-change-proposal-2026-12-11-calm-layers.md; mockup `ux-designs/.../mockups/calm-layers.html`). Money Manager parity: không áp dụng — đây là cách vẽ riêng của OurMoney; hành vi theo Money Manager giữ nguyên.
@@ -6123,6 +6715,177 @@ So that cả app nhìn như một, sạch và cao cấp, ở mọi kích thướ
 **Then** golden Windows chụp lại và thêm: `reports_category_compact` (+ `_dark`, `_200`), `reports_trend_compact`, `budget_compact`, `accounts_net_worth_hero_compact` (+ `_dark`, `_200`), `accounts_groups_compact_dark`, `shell_expanded`, `book_table_expanded` (+ `_dark`), `household_settings_expanded`; `layout_stress_test` có S16, S24 ở 320 × 200% và 840 × 200%; golden Linux của **cả epic** chụp ở bước QA của epic
 **And** `integration_test/app_test.dart` (Emulator, web headless như CI): Báo cáo → `takeScreenshot` ("calm_reports"); Tài khoản → chạm hero → biểu đồ mở → `takeScreenshot` ("calm_accounts"); bản web 1280 × 800: Cài đặt Hộ, Sổ, Báo cáo → `takeScreenshot`; chế độ tối Báo cáo và Tài khoản → `takeScreenshot`; GIF của PR epic cho thấy trước/sau
 **And** story này **không đổi logic hay dữ liệu**
+
+## Epic 20: Hoàn thiện: sửa nhanh Danh mục, kết nối claude.ai và hiệu năng
+
+Bốn việc hoàn thiện sau Đám tiệc (Epic 15) và Vàng (Epic 16), Vuong yêu cầu 12–13/12/2026 (sprint-change-proposal-2026-12-13-epic-20.md): Chủ hộ sửa Danh mục ngay từ bảng chọn Danh mục khi đang ghi (như Money Manager), S41 đưa đúng URL máy chủ MCP để claude.ai kết nối qua OAuth, và app nhanh, mượt hơn ở mọi danh sách dài. Chạy không người trông bằng `run_epic.sh 20 --batch`, sau Story 9.5; mỗi story tự đứng được, không story nào cần việc "Ask Vuong" (không deploy `prod`, không đổi Rules, Functions hay dữ liệu).
+
+**Quyết định của Vuong (12–13/12/2026):** (1) Bảng chọn Danh mục ở S11, Mẫu, Định kỳ có nút Sửa (bút chì) cho Chủ hộ, mở S30 trên form, quay lại form giữ nguyên và bảng chọn mở lại với danh sách mới; không có ở Bộ lọc Sổ. (2) URL máy chủ MCP hiện trong app là dạng `https://mcp-<số dự án>.asia-southeast1.run.app` (đã kiểm trên `dev` 12/12/2026: OAuth của claude.ai chỉ chạy ở host riêng của function; qua `https://asia-southeast1-<project>.cloudfunctions.net/mcp` metadata OAuth mất đường dẫn `/mcp` nên `/authorize` trả 404; token cá nhân `om_pat_…` chạy ở cả hai). (3) App phải nhanh và mượt: tối ưu danh sách và việc dựng lại màn theo `docs/riverpod-guide.md`. (4) **Giữ nguyên hiệu ứng làm mờ (`BackdropFilter`) của thanh trên và thanh dưới** — đây là ràng buộc, không phải chỗ để tối ưu.
+
+**Quy tắc chung của epic:**
+- **Thứ tự và phụ thuộc:** 20.1 → 20.2 → 20.3 → 20.4. 20.2 độc lập với ba story kia. 20.4 dựa vào 20.3 (provider `accountLayout`, `accountBalances` dùng chung và bộ đệm formatter do 20.3 tạo). 20.1 và 20.4 cùng chạm bảng chọn Danh mục (`record/record_pickers.dart`), `PickerSheetFrame` và S30 (`categories/categories_screen.dart`): 20.1 làm trước; 20.4 viết lại phần dựng danh sách nhưng **phải giữ nút "Sửa Danh mục", tham số `kind` của route S30 và luồng quay lại của 20.1**, cùng các test của 20.1.
+- **20.3 và 20.4 không đổi thị giác hay hành vi:** không thiết kế lại; không đổi token hay frontmatter DESIGN.md, ARB, key, semantics, thứ tự tiêu điểm, luồng, thứ tự hay nội dung danh sách. **Hiệu ứng mờ của `app_top_bar.dart`, `app_bottom_nav.dart` và `bottom_action_bar.dart` giữ đúng như hiện nay** (cùng `BackdropFilter`, độ mờ, màu phủ, vùng áp dụng). Golden hiện có **không được chụp lại** trong 20.3, 20.4 (không chạy `--update-goldens` cho golden cũ): thay đổi nào làm một golden cũ lệch thì bỏ thay đổi đó, giữ cách cũ, và ghi lại trong spec `[ASSUMPTION — Claude đề xuất: không nhận "lệch nhưng trông như nhau", vì pipeline không người không tự đánh giá được]`. Test hành vi hiện có giữ xanh; khi một danh sách thành lười, test cũ tìm hàng ngoài màn hình chỉ được đổi cách tìm (`tester.scrollUntilVisible` / `dragUntilVisible`), không đổi điều được kiểm. Key dùng trong test và `integration_test` (`ValueKey('category-row-<id>')`, `category-picker-<id>`, `category-icon-tile-<key>`, `reorder-category-<id>`, `reports-category-<id>`, `recurring-row-<id>`, `template-row-<id>`, `account-group-header-…`, …) giữ nguyên.
+- **Theo `docs/riverpod-guide.md`:** số liệu đi qua sổ tính trong provider (§3), watch hẹp bằng `.select` (§4), hàng không watch provider đổi theo cả sổ (§4), danh sách lười, không `IntrinsicHeight`/`LayoutBuilder`/`TextPainter` thừa trong hàng, formatter tạo một lần mỗi ngôn ngữ (§7); mỗi provider dẫn xuất mới có unit test với `ProviderContainer` và backend sổ trong bộ nhớ, gồm cả test "thay đổi không liên quan không báo listener" (`container.listen`, đếm lần gọi) (§8). Giá trị trả về của provider dẫn xuất có `==` theo giá trị (freezed, record, hoặc lớp tự viết `==`/`hashCode`) để Riverpod không báo khi kết quả không đổi.
+- **Đếm lần dựng trong widget test:** dùng hook debug của Flutter `debugOnRebuildDirtyWidget` (đếm element theo `widget.runtimeType` / key) hoặc một bộ đếm `@visibleForTesting` trong `build`, đặt lại trước mỗi bước; không dùng `debugPrintRebuildDirtyWidgets` (chỉ in ra). Kiểm "dựng lười" bằng số widget tìm thấy: với danh sách 200 mục, `find.byKey`/`find.byType` đếm được ít hơn hẳn 200 (ví dụ < 60 ở 390 × 844) và mục cuối chỉ xuất hiện sau khi cuộn.
+- **Không thêm package mới** `[ASSUMPTION]`; không đổi `LedgerStore`, `LedgerWriter`, Firestore, Rules, Functions, mô hình dữ liệu; `domain/` chỉ đổi ở bộ đệm formatter (20.3) và `==` của kiểu trả về.
+- **Đo tay, không bắt buộc (không là AC, pipeline không chạy):** Vuong hoặc Claude chạy bản `flutter run --profile --flavor dev` trên máy ảo Android, xem DevTools › Performance (thời gian build và raster mỗi frame, số frame > 16 ms) khi cuộn Sổ › Ngày ba tháng, mở Home, cuộn Danh mục S30 và bộ chọn icon, cuộn Báo cáo › Danh mục — trước 20.3 và sau 20.4; ghi kết quả vào retrospective của epic.
+
+**FRs:** FR-12 (sửa Danh mục từ bảng chọn), FR-58 (URL máy chủ cho claude.ai); FR-7, FR-14, FR-16, FR-17, FR-24, FR-25, FR-26 chỉ về hiệu năng, không đổi hành vi · **NFR:** NFR-5 (Hộ 5.000 Giao dịch/năm vẫn mượt), NFR-11 · **Kiến trúc:** AD-26 (origin `*.run.app`, không đổi); không AD mới · **UX-DR:** UX-DR503–UX-DR507; component `picker-sheet` (thêm nút Sửa ở biến thể Danh mục), `grouped-list`, `button-tonal`; không component mới · **Money Manager parity:** 20.1 theo Money Manager Android 4.13.3 (bảng chọn Danh mục khi ghi có biểu tượng bút chì mở cài đặt Danh mục); 20.2–20.4 không áp dụng (MCP chỉ có ở OurMoney; hiệu năng không đổi hành vi)
+
+### Story 20.1: Nút Sửa Danh mục trong bảng chọn Danh mục
+
+As a Chủ hộ đang ghi một khoản Chi hay Thu,
+I want mở màn Danh mục ngay từ bảng chọn Danh mục rồi quay lại form như cũ,
+So that thiếu hay sai Danh mục nào thì sửa luôn, không phải bỏ dở Giao dịch đang ghi.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 1. UX-DR503, UX-DR504. Money Manager Android 4.13.3: bảng chọn Danh mục khi ghi có biểu tượng bút chì mở cài đặt Danh mục.*
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ (Vai trò có quyền `HouseholdPermission.manageAccountsAndCategories`, đúng điều kiện `canManage` của S30) mở bảng chọn Danh mục (`showCategoryPicker`, `CategoryPickerSheet`) từ S11 (ô Danh mục của Chi/Thu và ô "Danh mục phí" của Chuyển khoản; cả màn toàn phần lẫn `record-form-panel`; cả khi sheet tự mở sau khi gõ xong số tiền), từ S31 Form Mẫu hoặc S32 Form Giao dịch định kỳ
+**When** sheet hiện
+**Then** hàng tiêu đề của sheet có nút icon `Symbols.edit_rounded` ngay trước nút "Đóng" (cùng hàng, cùng cỡ chữ của theme, vùng chạm ≥ 48 × 48), tooltip và nhãn đọc "Sửa Danh mục" (en "Edit categories"; ARB mới ở `app_vi.arb`, `app_en.arb`), key `ValueKey('category-picker-edit')`; nút có ở mọi trạng thái của sheet: lưới, danh sách (cỡ chữ từ `categoryGridMaxTextScale`), đang tìm, đang mở Danh mục con, trống (cạnh nút "Mở Danh mục" sẵn có) (UX-DR503, FR-12)
+**And** `PickerSheetFrame` nhận thêm hành động phụ trước "Đóng" (ví dụ tham số `extraActions`) mà mọi bảng chọn khác giữ nguyên như cũ; `showCategoryPicker` nhận một tham số tuỳ chọn mới (ví dụ `onEditCategories`) — không truyền thì không có nút
+**And** Người ghi, Người xem và Người ghi tạm khoá không thấy nút (ẩn, không mờ) (FR-5)
+**And** bảng chọn Danh mục mở từ chỗ khác — sửa hàng loạt ở Sổ (`book/book_selection.dart`), Ngân sách (`budgets/budget_tab.dart`), S50 Form Đám tiệc (`events/event_form_screen.dart`), sửa đề xuất AI (`proposals/proposal_edit_sheet.dart`) — và trường Danh mục trong Bộ lọc Sổ **không** có nút `[ASSUMPTION — Vuong chỉ nêu S11, Mẫu, Định kỳ và loại trừ Bộ lọc Sổ; các chỗ còn lại giữ như cũ]`
+
+**Given** Chủ hộ chạm "Sửa Danh mục" trong bảng chọn Danh mục loại Chi (hay Thu)
+**When** nút được chạm
+**Then** sheet đóng và S30 (`AppRoutes.categories`, `/household/categories`, `AppDestination.categories`) được **đẩy** lên trên form bằng `push` (không `go`), mở sẵn đoạn Chi (hay Thu) của `segmented-control` theo loại của bảng chọn (Danh mục phí → Chi): route nhận tham số truy vấn mới `kind` (giá trị wire của `CategoryKind`, `expense` | `income`; thiếu hoặc lạ → Chi như nay, nên ⚙ › Danh mục không đổi), `CategoriesBody` nhận `initialKind`; trong S30 mọi việc chạy như khi mở từ ⚙ (tạo, sửa, đổi icon, ẩn, bỏ ẩn, xoá, sắp xếp, tạo Danh mục con), kể cả khi mất mạng (ghi qua `LedgerWriter` như nay) (UX-DR504)
+**And** form bên dưới giữ nguyên mọi trạng thái: loại, số tiền và biểu thức đang gõ, Danh mục đang chọn, Tài khoản tiền, Ghi chú, Tag, Ảnh đã chọn, Đám tiệc, Ngày giờ, trường điều kiện đang mở (Trả góp, Tỷ giá, Phí, Số tiền đích), Mẫu đang dùng, chế độ sửa Giao dịch; S11 không đóng, không lưu nháp mới, không hỏi "Bỏ thay đổi?" (UX-DR504)
+**And** compact/medium: S30 là màn con của hub như hiện nay (toàn màn, nút quay lại, không bottom-nav); expanded: form là `record-form-panel` (hộp thoại), S30 mở bằng đúng đường đã chạy của nút "Mở Danh mục" (đẩy route lên trên, hộp thoại form vẫn còn bên dưới) `[ASSUMPTION — app chưa có S30 dạng hộp thoại; dùng đường đẩy route sẵn có thay vì vẽ một S30 mới trong hộp thoại]`; Back hệ thống, nút quay lại và Esc trên web đều quay về form
+
+**Given** Chủ hộ ở S30 mở từ bảng chọn
+**When** quay lại form
+**Then** bảng chọn Danh mục cùng loại **tự mở lại**, dựng từ ảnh chụp sổ hiện tại (đọc lại `ledgerStoreProvider` sau khi quay về, không dùng `snapshot` cũ đã truyền vào lần mở trước): Danh mục mới tạo, đổi tên, đổi icon, ẩn, bỏ ẩn, sắp xếp lại hiện đúng; nếu Danh mục đang chọn của form vừa bị ẩn hoặc xoá thì form xử lý như khi việc đó đến từ máy khác (hành vi hiện có, không thêm luật mới) (UX-DR504)
+**And** nếu trong lúc ở S30 có **đúng một** Danh mục mới của loại đó được tạo (so tập id Danh mục của loại đó trong sổ trước khi đẩy S30 và sau khi quay về, chỉ tính id chưa từng có, và Danh mục đó chọn được theo `pickableCategories`) thì form lấy luôn Danh mục đó và bảng chọn mở lại với nó đã được chọn (dấu chọn); đóng bảng chọn vẫn giữ lựa chọn đó; không có hoặc có từ hai Danh mục mới trở lên thì không tự chọn gì, Danh mục đang chọn trước đó giữ nguyên `[ASSUMPTION — Claude đề xuất, Vuong chưa chốt]` (UX-DR504)
+**And** sau khi chọn ở bảng chọn mở lại, tiêu điểm theo quy tắc sẵn có của lần mở đó (lần tự mở sau khi gõ số tiền: tới trường bắt buộc còn trống kế tiếp hoặc Lưu; lần mở tay: về ô Danh mục); bảng chọn tự mở lại không tính là lần "tự mở" thứ hai của Story 4.17
+**And** S30 mở bằng ⚙ › Danh mục (không qua bảng chọn) không đổi gì: không tự quay về form nào, đoạn mặc định vẫn là Chi
+
+**Given** test
+**When** chạy
+**Then** widget test: (a) Chủ hộ thấy nút ở cả năm trạng thái của sheet, Người ghi và Người xem không thấy; bốn chỗ gọi khác không có nút; (b) chạm nút → route `/household/categories?kind=income` được đẩy (GoRouter của test), S30 mở đúng đoạn Thu; (c) quay lại → bảng chọn mở lại, có Danh mục vừa tạo trong bộ nhớ (`MemoryLedgerWriter`), và số tiền, Ghi chú, Tài khoản tiền, Ngày giờ, Tag của form còn nguyên; (d) đúng một Danh mục mới → form chọn sẵn nó; hai Danh mục mới hoặc không có → không tự chọn; (e) expanded: `record-form-panel` còn và giữ trạng thái sau khi quay lại; (f) S31 và S32 có cùng hành vi; (g) Danh mục phí mở S30 đoạn Chi; test route: `kind` thiếu, sai, `expense`, `income`
+**And** golden Windows mới: `category_picker_owner_edit_compact` (+ `_dark`, `_200`), `category_picker_editor_compact` (không có nút); golden hiện có của bảng chọn Danh mục ở góc nhìn Chủ hộ chụp lại có chủ đích (thêm nút), liệt kê trong spec; Linux ở bước QA của epic
+**And** `integration_test` (Emulator, web như CI; Android theo AGENTS.md): Chủ hộ mở S11 Chi, gõ số tiền → bảng chọn tự mở → `takeScreenshot` ("category_picker_edit_button") → chạm "Sửa Danh mục" → S30 đoạn Chi → "Tạo Danh mục" tên "Cà phê sáng" → Lưu → quay lại → bảng chọn mở lại, "Cà phê sáng" đã chọn → `takeScreenshot` ("category_picker_after_edit") → đóng bảng chọn → Lưu → Sổ có Giao dịch Danh mục "Cà phê sáng"; tìm hàng S30 bằng `ValueKey('category-row-<id>')` như các bước cũ
+
+### Story 20.2: URL máy chủ MCP dạng run.app cho claude.ai ở S41
+
+As a Thành viên dùng Claude trên web hoặc điện thoại,
+I want app đưa đúng địa chỉ máy chủ để dán vào connector của claude.ai,
+So that tôi kết nối được qua đăng nhập và Cho phép, không gặp lỗi 404.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 2. UX-DR505. Vuong kiểm trên `dev` ngày 12/12/2026.*
+
+**Acceptance Criteria:**
+
+**Given** `mcpServerUrlFor` trong `lib/domain/integrations/ai_connections.dart`
+**When** tính địa chỉ máy chủ MCP
+**Then** hàm nhận số dự án Firebase (project number) và trả `https://mcp-<số dự án>.asia-southeast1.run.app` (không đường dẫn, không `/` cuối); hằng số mới `devFirebaseProjectNumber = '1082539481188'` và `prodFirebaseProjectNumber = '1029321711137'` thay cho `devFirebaseProjectId` / `prodFirebaseProjectId` (bỏ hai hằng số cũ nếu không còn chỗ dùng); provider `mcpServerUrl` (`lib/presentation/settings/ai_connections_providers.dart`) chọn theo flavor như nay; chú thích `[ASSUMPTION: the cloudfunctions.net form …]` bị bỏ, thay bằng một câu nêu lý do bằng tiếng Anh thường: OAuth của claude.ai chỉ chạy ở host riêng của function (đã kiểm 12/12/2026), qua `cloudfunctions.net` metadata mất đường dẫn `/mcp` nên `/authorize` trả 404, token cá nhân chạy ở cả hai (FR-58, AD-26)
+**And** `test/domain/integrations/ai_connections_test.dart`: URL `dev` đúng `https://mcp-1082539481188.asia-southeast1.run.app`, `prod` đúng `https://mcp-1029321711137.asia-southeast1.run.app`; test canh lệch: hai hằng số bằng `messagingSenderId` của mọi `FirebaseOptions` trong `lib/services/impl/firebase/firebase_options_dev.dart` và `firebase_options_prod.dart` (số dự án và sender id là một), để đổi dự án mà quên hằng số thì test đỏ; `claudeCodeCommand` và `claudeDesktopConfig` có URL mới
+
+**Given** S41 Kết nối AI, Hộ đã bật kết nối AI
+**When** Thành viên (mọi Vai trò được kết nối như nay) mở S41
+**Then** `token-reveal` sau khi tạo mã hiện lệnh Claude Code và cấu hình Claude Desktop với URL dạng `run.app` của môi trường đang chạy (UX-DR505)
+**And** S41 có thêm nhóm `grouped-list` **"Kết nối từ claude.ai"** (en "Connect from claude.ai"), sau nhóm danh sách kết nối: một hàng "Địa chỉ máy chủ" hiện URL (chữ chọn được, không cắt, xuống dòng ở 200%) và nút tonal "Sao chép" (sao chép vào clipboard, snackbar "Đã sao chép địa chỉ"); ghi chú dưới thẻ: "Trên claude.ai (bản web): Customize › Connectors › Add custom connector, dán địa chỉ này, đăng nhập OurMoney rồi chọn Cho phép. App Claude trên điện thoại dùng connector đã thêm trên web. Tài khoản Claude của tổ chức (Team, Enterprise) có thể bị quản trị viên tắt connector tự thêm; khi đó dùng tài khoản Claude cá nhân."; mọi chuỗi qua ARB `vi`, `en`; Hộ chưa bật kết nối AI → nhóm không hiện `[ASSUMPTION — vị trí, câu chữ và điều kiện hiện của nhóm do Claude đề xuất]` (UX-DR505)
+**And** không đổi Functions, Rules, OAuth, `config/app.web_origin` hay luồng S43; story không cần deploy nào ngoài CD web `dev` thường lệ sau merge
+
+**Given** `docs/mcp.md`
+**When** cập nhật
+**Then** mục "Server URL" ghi dạng `https://mcp-<project number>.asia-southeast1.run.app` với số `dev` 1082539481188 và `prod` 1029321711137 (bằng `messagingSenderId` trong `firebase_options_<flavor>.dart`), kèm một câu: dạng `https://asia-southeast1-<project>.cloudfunctions.net/mcp` chỉ dùng được với token cá nhân, không dùng được cho OAuth của claude.ai (metadata mất `/mcp`, `/authorize` 404); ví dụ Claude Code và Claude Desktop dùng URL `prod` dạng `run.app`; mục "Connect from claude.ai (OAuth)" bước 1 ghi đường đi claude.ai web → Customize → Connectors → Add custom connector, dán URL dạng `run.app` (bỏ chữ "or `cloudfunctions.net`"), nói tài khoản tổ chức (Team/Enterprise) có thể bị quản trị viên tắt custom connector nên dùng tài khoản cá nhân, và app Claude trên điện thoại dùng connector đã thêm trên web
+
+**Given** test
+**When** chạy
+**Then** widget test S41: nhóm "Kết nối từ claude.ai" hiện khi bật, ẩn khi tắt; "Sao chép" đưa đúng URL vào clipboard (mock `SystemChannels.platform`); `token-reveal` chứa URL `run.app`; nhãn đọc của hàng URL đọc đủ địa chỉ; golden Windows mới `ai_connections_claude_ai_compact` (+ `_dark`, `_200`); golden S41 hiện có chụp lại có chủ đích (thêm nhóm), liệt kê trong spec
+**And** `integration_test` (Emulator, `FLAVOR=dev`): Chủ hộ ⚙ › Cài đặt › Kết nối AI → bật kết nối AI → nhóm "Kết nối từ claude.ai" hiện `https://mcp-1082539481188.asia-southeast1.run.app` → `takeScreenshot` ("ai_connections_claude_ai")
+**And** kiểm tay, không bắt buộc, không chặn story: sau CD `dev`, Vuong thêm connector trên claude.ai bằng URL `dev` hiện trong app, cho phép ở S43, hỏi đọc sổ; ghi kết quả vào retrospective
+
+### Story 20.3: Sổ, Trang chủ, Tài khoản: dòng nhẹ, số liệu tính sẵn
+
+As a Thành viên có sổ nhiều năm,
+I want Sổ, Trang chủ và Tài khoản cuộn và cập nhật mượt,
+So that ghi xong một khoản là thấy ngay, không giật hay chờ.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 3, 4. UX-DR506, UX-DR507. Phát hiện số 1–4, 7–9, 11 của bản rà soát hiệu năng (đọc mã ngày 12/12/2026; số dòng có thể lệch, kiểm lại trước khi sửa). Áp quy tắc chung của epic: không đổi thị giác, golden cũ không chụp lại, giữ hiệu ứng mờ.*
+
+**Acceptance Criteria:**
+
+**Given** `formatMoney` / `formatSignedMoney` (`lib/domain/money/money_format.dart`, nay tạo `NumberFormat.decimalPattern` mỗi lần gọi) và các hàm ngày `lib/domain/period/day_format.dart` (nay tạo `DateFormat` mỗi lần gọi)
+**When** định dạng số tiền và ngày
+**Then** mỗi formatter tạo một lần cho mỗi `AppLanguage` (và mỗi mẫu) rồi dùng lại (bảng `static final` hoặc tương đương, vẫn là Dart thuần trong `domain/`); chuỗi kết quả giống hệt trước (test hiện có của `money_format`, `day_format` giữ xanh, thêm vài ca vi/en, số âm, tiền tệ có thập phân, vàng nếu Story 16.x đã thêm); test mới: hai lần gọi cùng ngôn ngữ dùng cùng một đối tượng formatter (hàm `@visibleForTesting`); chỗ khác trong `lib/presentation/` tạo `NumberFormat`/`DateFormat` trong `build` của hàng (tìm bằng `rg "NumberFormat\(|DateFormat\("`) cũng dùng bản đã lưu (UX-DR506)
+
+**Given** `TransactionRow` (`lib/presentation/book/transaction_row.dart`, nay mỗi hàng watch 8–10 provider gồm cả `bookSnapshotProvider`, `pendingIdsProvider`, `memberNamesProvider`, `fundOwnerNamesProvider`, `ledgerScopeProvider`, và tự dựng `BookLabels`) ở mọi nơi dùng nó: Sổ › Ngày, kết quả tìm và lọc, "Giao dịch gần đây" ở Home, S26, S27, tab Chi phí của S49
+**When** dựng hàng
+**Then** hàng không watch `bookSnapshotProvider`, `ledgerStateProvider`, `memberNamesProvider`, `fundOwnerNamesProvider` hay cả `pendingIdsProvider`; `BookLabels` (hoặc phần tra tên của nó) dựng **một lần** cho cả danh sách — qua một provider dẫn xuất (tra tên Danh mục, Tài khoản tiền, Quỹ, Thành viên; có `==` theo giá trị để một lần sửa không đổi tên nào thì không báo) hoặc do danh sách dựng rồi truyền xuống qua constructor — rồi truyền vào hàng; trạng thái riêng của hàng watch bằng `.select` theo id: chờ đồng bộ `pendingIdsProvider.select((ids) => ids.contains(id))` (giữ đúng `isEntryPending`), `uid` của `ledgerScopeProvider` bằng `.select`, chọn nhiều và `syncReviewProvider` như nay (UX-DR506, riverpod-guide §4)
+**And** hàng ở S33 Thùng rác (`trash/trash_screen.dart`, nay mỗi hàng watch `bookSnapshotProvider`, `memberNamesProvider`, `fundOwnerNamesProvider`) theo cùng cách
+
+**Given** danh sách Sổ › Ngày (và kết quả tìm/lọc) gom theo `day-group`
+**When** một Giao dịch đổi (sửa ghi chú, số tiền), một id đổi trạng thái chờ đồng bộ, hoặc dữ liệu không liên quan tới hàng đổi (luồng tên Thành viên phát lại cùng giá trị, đổi cài đặt Hộ không ảnh hưởng nhãn)
+**Then** chỉ phần hiển thị thay đổi được dựng lại: danh sách ngoài cùng chỉ dựng lại khi danh sách ngày đổi (thêm/bớt ngày, đổi khoảng, đổi bộ lọc); mỗi khối ngày lấy Giao dịch của ngày mình qua provider (ví dụ family theo ngày, kết quả so sánh được bằng `==`), nên sửa một Giao dịch không dựng lại hàng của ngày khác; `findChildIndexCallback` dùng bảng key → index như `book_screen.dart` (UX-DR506)
+**And** đo chữ trong hàng (`_textWidth`, `_amountWidth`, nay 3–4 lần `TextPainter.layout()` mỗi lần dựng, bên trong một `LayoutBuilder`) dùng bộ đệm có giới hạn (ví dụ LRU 512 mục, khoá theo chuỗi, kiểu chữ, `TextScaler`, hướng chữ; xoá khi font hay cỡ chữ đổi), nên cùng một chuỗi không đo lại; kết quả bố cục **giống hệt** (golden Sổ, Home, S26, S27, S49 không đổi)
+
+**Given** khối `day-group` (`book/day_group.dart`: `ClipRRect` khử răng cưa bao cả khối, bóng `level-1` hai lớp)
+**When** tối ưu
+**Then** bỏ được lớp clip cả khối nếu giữ đúng hình (ví dụ nền hover/chọn của hàng đầu và cuối tự bo góc, hoặc `Clip.hardEdge` khi golden không đổi); bóng giữ đúng token `level-1` của DESIGN.md (không đổi token); nếu không cách nào giữ nguyên golden `day_group*`, `book_day_compact*` thì giữ mã cũ và ghi vào spec
+
+**Given** Home (`home/home_body.dart`, nay watch cả `ledgerStateProvider` rồi chạy `accountLayout` và `incomeExpenseTotals` trong `build`), S24 (`accounts/money_accounts_screen.dart`, nay chạy `accountLayout`, `netWorthTrend` và `snapshot.accounts.any(...)` trong `build`) và S26 (`accounts/account_detail_screen.dart`, nay chạy `accountDays` / `accountMonths` / `accountYears` trong `build`)
+**When** dựng màn
+**Then** số liệu đến từ provider dẫn xuất, mỗi provider một giá trị (riverpod-guide §3): `accountLayout` (theo ảnh chụp sổ và Tiền chính; dùng chung cho Home, S24 và — ở Story 20.4 — bảng chọn Tài khoản tiền), `accountBalances`, tổng Thu/Chi của Kỳ ở Home, `netWorthTrend` (biểu đồ tài sản ròng là một `ConsumerWidget` riêng watch provider của nó, `CustomPaint` bọc `RepaintBoundary`), bảng "xoá được không" của nhóm Tài khoản tiền, và family cho S26 khoá theo `(accountId, chế độ Ngày/Tháng/Năm, khoảng)` (record hoặc freezed có `==`); màn chỉ watch provider đó (và `.select` cờ đang tải), không watch cả `ledgerStateProvider`; giá trị y như hàm thuần trả về trước đây (UX-DR506)
+
+**Given** test
+**When** chạy
+**Then** unit test mỗi provider mới (`ProviderContainer`, backend sổ trong bộ nhớ): giá trị bằng hàm thuần; **sửa ghi chú** một Giao dịch không báo listener của `accountLayout`, `accountBalances`, tổng Kỳ Home, `netWorthTrend`; sửa số tiền thì báo đúng một lần; Giao dịch ngoài Kỳ không báo tổng Kỳ (đếm bằng `container.listen`)
+**And** widget test đếm lần dựng (quy tắc chung của epic): Sổ › Ngày ba khối ngày × 10 hàng — sửa ghi chú một Giao dịch ở ngày A: hàng của ngày B, C dựng lại 0 lần, tổng số `TransactionRow` dựng lại ≤ số hàng của ngày A; một id đổi trạng thái chờ đồng bộ: đúng 1 hàng dựng lại; luồng tên Thành viên phát lại cùng giá trị: 0 hàng; Home: sửa ghi chú không dựng lại thẻ Số dư và Period card; S33: sửa một Giao dịch trong thùng rác không dựng lại hàng khác
+**And** golden hiện có không đổi; `flutter test`, `flutter analyze`, `dart run tool/check_imports.dart` xanh; `integration_test` hiện có (Sổ, Home, S26, S12 sửa và xoá) vẫn chạy; thêm một bước: Sổ › Ngày → sửa ghi chú một Giao dịch → quay lại → hàng hiện ghi chú mới, hàng ngày khác còn nguyên → `takeScreenshot` ("book_after_edit_perf")
+**And** hiệu ứng mờ của thanh trên, thanh dưới và `bottom-action-bar` không đổi (UX-DR507)
+
+### Story 20.4: Danh sách dài dựng lười: Danh mục, bảng chọn, Báo cáo, bảng Sổ
+
+As a Thành viên có nhiều Danh mục, Mẫu và Giao dịch,
+I want mọi danh sách dài mở và cuộn ngay,
+So that chọn Danh mục, xem Báo cáo hay quản lý Mẫu không bao giờ khựng.
+
+*Nguồn: Sprint Change Proposal 13/12/2026, quyết định 3, 4. UX-DR506, UX-DR507. Phát hiện số 5, 6, 10, 12–17 của bản rà soát hiệu năng (đọc mã ngày 12/12/2026; số dòng có thể lệch, kiểm lại trước khi sửa). Cần Story 20.3 (provider `accountLayout`, `accountBalances`, bộ đệm formatter) và giữ nguyên phần của Story 20.1. Áp quy tắc chung của epic.*
+
+**Acceptance Criteria:**
+
+**Given** `PickerSheetFrame` (`record/record_pickers.dart`, nay luôn bọc nội dung trong `SingleChildScrollView`)
+**When** một bảng chọn có danh sách dài
+**Then** khung cho phép nội dung tự cuộn lười (ví dụ tham số nhận sliver hoặc builder, vẫn dùng `scrollController` của `DraggableScrollableSheet` để kéo sheet lên); bảng chọn ngắn giữ cách cũ; hàng tiêu đề giữ nút "Sửa Danh mục" của Story 20.1 và "Đóng" (UX-DR503, UX-DR506)
+**And** bảng chọn Danh mục: lưới cha, danh sách ở cỡ chữ lớn, kết quả tìm và danh sách Danh mục con dựng lười (ví dụ `SliverGrid.builder` / `SliverList.builder`); key `category-picker-<id>`, `category-picker-back`, `category-picker-only`, `category-picker-search`, `category-picker-edit` giữ nguyên
+**And** bảng chọn Tài khoản tiền (`AccountPickerSheet`): dùng provider `accountLayout`, `accountBalances` của Story 20.3 thay vì tính hai lần trong `build`; danh sách dựng lười
+
+**Given** bộ chọn icon Danh mục (`categories/category_icon_picker.dart`, mở từ S30 › form Danh mục: nay mỗi nhóm một `GridView.count(shrinkWrap: true)` trong `SingleChildScrollView`, khoảng 160 ô mỗi ô có `FocusRing`, `Opacity`, `Material`, `InkWell`; gõ tìm thì `setState` dựng lại cả sheet)
+**When** mở và gõ tìm
+**Then** nội dung là một `CustomScrollView`: mỗi nhóm một tiêu đề (sliver) và một `SliverGrid.builder`; chỉ ô trong tầm nhìn được dựng; ô tìm lọc sau khi ngừng gõ 200 ms `[ASSUMPTION]` và chỉ dựng lại phần lưới (ví dụ `ValueListenableBuilder`), không dựng lại cả sheet; key `category-icon-tile-<key>`, `category-icon-none`, `category-icon-search`, thứ tự nhóm và ô, nhãn đọc giữ nguyên (UX-DR506)
+**And** `DuotoneIcon` (`common/category_icon.dart`): lớp phụ không bọc `Opacity` mà đưa độ trong (`CategoryIconTokens.duotoneLayerOpacity`) vào màu vẽ, nếu golden icon Danh mục không đổi; không thì giữ cách cũ
+**And** `FocusRing` (`theme/focus_ring.dart`): lúc nghỉ nhẹ hơn — một bộ nghe chế độ tô sáng dùng chung thay vì mỗi ô một listener, `OverlayPortal` chỉ hiện vòng khi có tiêu điểm; hành vi tiêu điểm, vòng tiêu điểm và golden không đổi
+
+**Given** S30 Danh mục (`categories/categories_screen.dart`, nay `SingleChildScrollView` + `Column` trên mọi Danh mục; chế độ Sắp xếp có `ReorderableListView(shrinkWrap: true)` lồng trong danh sách)
+**When** hiển thị và sắp xếp
+**Then** danh sách là một danh sách lười (ví dụ `CustomScrollView` + `SliverList.builder` trên các hàng đã trải phẳng: tiêu đề đoạn, Danh mục cha, Danh mục con thụt, nhóm "Đã ẩn (N)"), `segmented-control` Chi/Thu, nút "Tạo Danh mục", "Sắp xếp" và trạng thái trống ở vị trí cũ; `initialKind` và luồng quay lại của Story 20.1 giữ nguyên; chế độ Sắp xếp: danh sách cha là `ReorderableListView.builder` (hoặc `SliverReorderableList`), không danh sách `shrinkWrap` nào lồng trong danh sách cuộn khác; danh sách con của một cha (thường ít) được để không lười `[ASSUMPTION]`; luật chỉ sắp Danh mục con trong cha của nó, nút Lên/Xuống, key `reorder-category-<id>`, `categories-reorder-done` giữ nguyên (UX-DR506)
+
+**Given** Báo cáo (`reports/reports_screen.dart`, `category_breakdown_list.dart`, `share_list.dart`, `fund_flow_list.dart`: nay dựng mọi hàng ngay, mỗi hàng một `GlobalKey` để cuộn tới khi chạm biểu đồ, có `FocusRing`, `LayoutBuilder` + `FittedBox`)
+**When** xem breakdown
+**Then** danh sách "Chi tiết theo <tab>" dựng lười trong cuộn của màn (sliver); bỏ `GlobalKey` mỗi hàng: chạm một phần biểu đồ vẫn cuộn hàng đó vào tầm nhìn và tô/tiêu điểm như cũ, bằng cách tính theo chỉ số (ví dụ cuộn tới vị trí ước theo chỉ số rồi `Scrollable.ensureVisible` khi hàng đã dựng); `LayoutBuilder` + `FittedBox` mỗi hàng chỉ bỏ nếu golden không đổi; `CustomPaint` của `category_chart.dart` và `trend_tab.dart` bọc `RepaintBoundary`; mở/gập Danh mục con, key `reports-category-<id>`, `reports-trend-…` giữ nguyên (UX-DR506)
+
+**Given** S32 Định kỳ (`recurring/recurring_screen.dart`: `upcomingOccurrences` chạy trong `build`, danh sách dựng ngay), S31 Mẫu (`templates/templates_screen.dart`) và Ngân sách (`budgets/budget_tab.dart`)
+**When** hiển thị
+**Then** `upcomingOccurrences` và số liệu Ngân sách (dòng tiến độ, Danh mục chưa đặt) đến từ provider dẫn xuất có unit test; ba danh sách dựng lười; key `recurring-row-<id>`, `recurring-skip-…`, `recurring-edit-occurrence-…`, `template-row-<id>`, `templates-create`, nút và thứ tự giữ nguyên
+
+**Given** S14 bảng Sổ trên expanded (`book/book_table.dart`: mỗi hàng hai `IntrinsicHeight` lồng nhau và một `SingleChildScrollView` ngang riêng đồng bộ qua `LinkedScrollGroup`; `findChildIndexCallback` quét cả bảng key mỗi lần)
+**When** cuộn dọc và ngang
+**Then** `findChildIndexCallback` tra bảng key → index O(1) như `book_screen.dart`; mỗi hàng còn nhiều nhất một phép đo chiều cao nội tại (bỏ `IntrinsicHeight` thừa); ưu tiên một thanh cuộn ngang chung cho cả bảng nếu giữ được cột chọn và cột số tiền ghim mà không thêm package, nếu không thì giữ `LinkedScrollGroup` `[ASSUMPTION]`; hàng nhiều dòng (tag, `event-chip`) vẫn cao theo nội dung; thanh cuộn, đầu bảng ghim, chọn nhiều, phím tắt (Story 11.5) và golden `book_table_expanded*` không đổi
+
+**Given** các chỗ nhỏ: `IntrinsicHeight`/`IntrinsicWidth` ở `book/book_calendar.dart`, `book/book_filter_bar.dart`, `home/template_row.dart`, `home/quick_record.dart`, `common/primary_tabs.dart`, `amount/amount_keypad.dart`
+**When** rà
+**Then** bỏ chỗ nào bỏ được mà golden và test không đổi (ví dụ chiều cao tính từ token); chỗ nào cần giữ thì để chú thích một dòng vì sao
+
+**Given** test
+**When** chạy
+**Then** widget test dựng lười (quy tắc chung của epic), mỗi cái với 200 mục ở 390 × 844: bảng chọn Danh mục (200 Danh mục cha), bảng chọn Tài khoản tiền, bộ chọn icon (đếm `category-icon-tile-*` đã dựng < tổng), S30 (200 Danh mục, cả chế độ Sắp xếp), Báo cáo › Danh mục (200 hàng; chạm phần cuối của biểu đồ → hàng cuối vào tầm nhìn), S32, S31, Ngân sách — số mục dựng ít hơn hẳn 200, mục cuối tới được bằng cuộn và chạm được; bộ chọn icon: gõ 5 ký tự trong 200 ms → lưới lọc đúng 1 lần, tiêu đề sheet không dựng lại; S14: test đơn vị bảng key → index sau khi thêm, xoá, sắp lại hàng
+**And** unit test provider mới (Định kỳ, Ngân sách) gồm test thay đổi không liên quan không báo listener; test của Story 20.1 (nút Sửa, `kind`, quay lại, chọn sẵn) giữ xanh
+**And** golden hiện có không đổi; `flutter test`, `flutter analyze`, `dart run tool/check_imports.dart` xanh; `integration_test` hiện có (S30, bảng chọn S11, Báo cáo, S14 trên web 1280 × 800) vẫn chạy; thêm một bước: S30 cuộn tới Danh mục cuối → `takeScreenshot` ("categories_scrolled_end") → mở hàng đó bằng `ValueKey('category-row-<id>')` → quay lại
+**And** hiệu ứng mờ của thanh trên, thanh dưới và `bottom-action-bar` không đổi (UX-DR507)
 
 ## Epic 21: Ăn uống — nền móng, hồ sơ, Thực phẩm, nhập Excel và Hôm nay
 

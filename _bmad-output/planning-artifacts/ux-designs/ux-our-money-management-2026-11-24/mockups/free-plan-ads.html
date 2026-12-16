@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..400,0..1,0" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--page:#0d1014;--card:#1b2029;--sep:#2b313c;--t:#f3f5f8;--s:#aeb4bf;--pri:#A8C8FF;--exp:#FDA4AF;--inc:#6EE7B7;--ad:#F5C26B}
+body{margin:0;background:#08090c;font-family:'Be Vietnam Pro',sans-serif;padding:24px;width:1990px;color:var(--t)}
+h1{font-size:24px;font-weight:500;margin:0 0 4px}
+.lead{color:#9aa1ad;font-size:14px;margin:0 0 20px}
+.wrap{display:grid;grid-template-columns:repeat(4,380px) 1fr;gap:20px;align-items:start}
+.ms{font-family:'Material Symbols Rounded';font-size:24px;line-height:1;font-variation-settings:'wght' 300,'FILL' 0}
+.f1{font-variation-settings:'wght' 400,'FILL' 1}
+.cap{font-size:17px;font-weight:500;margin:0 0 4px}
+.capsub{font-size:13px;color:#9aa1ad;margin:0 0 10px;line-height:1.45;min-height:76px}
+.phone{position:relative;background:var(--page);border-radius:30px;height:800px;overflow:hidden;border:1px solid #222833}
+.status{display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:13px;color:var(--s)}
+.top{display:flex;align-items:center;gap:10px;padding:6px 16px 8px;font-size:20px;font-weight:500}
+.top .ms{margin-left:auto;color:var(--s)}
+.body{padding:0 12px}
+.sumbar{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:14px;padding:10px 14px}
+.sumbar div{font-size:12.5px;color:var(--s)}.sumbar b{display:block;font-size:16px;font-weight:500;margin-top:2px}
+.card{background:var(--card);border-radius:16px;padding:4px 0;margin-top:10px}
+.dh{display:flex;align-items:center;gap:8px;padding:8px 14px 6px}
+.dh .d{font-size:26px;font-weight:500}.dh .w{font-size:12px;background:#2f3540;color:#d0d4db;border-radius:6px;padding:2px 6px}
+.dh .sum{margin-left:auto;font-size:13px;display:flex;gap:10px}
+.row{display:flex;align-items:center;gap:12px;padding:9px 14px}
+.ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.tt{font-size:15.5px}.ss{font-size:12.5px;color:var(--s);margin-top:2px}
+.amt{margin-left:auto;font-size:15.5px;white-space:nowrap}
+.sep{height:1px;background:var(--sep);margin-left:66px}
+.sec{font-size:14px;color:var(--s);margin:14px 4px 0}
+/* native ad row */
+.adrow{position:relative;outline:2px solid var(--ad);outline-offset:3px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);border-radius:16px;margin-top:10px;border:1px dashed #3a4150}
+.adlogo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#22d3ee);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:15px;flex:none}
+.adchip{font-size:10.5px;font-weight:600;color:#1a1306;background:var(--ad);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}
+.adbtn{margin-left:auto;font-size:13px;color:var(--pri);border:1px solid #3a4558;border-radius:999px;padding:6px 12px;white-space:nowrap}
+.adx{color:#6f7682;font-size:18px;margin-left:4px}
+.nav{position:absolute;left:0;right:0;bottom:0;background:#141820;display:flex;justify-content:space-around;padding:10px 0 18px;border-top:1px solid #222833}
+.nav div{display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:var(--s);gap:3px}
+.nav .on{color:var(--pri)}
+.fab{position:absolute;right:18px;bottom:92px;width:56px;height:56px;border-radius:18px;background:#A8C8FF;color:#0b2447;display:flex;align-items:center;justify-content:center}
+.banner{position:absolute;left:0;right:0;bottom:74px;height:52px;background:#12161d;border-top:1px solid #262c37;display:flex;align-items:center;gap:10px;padding:0 12px}
+.banner .adlogo{width:32px;height:32px;border-radius:8px;font-size:12px}
+.banner .bt{font-size:13px}.banner .bs{font-size:11.5px;color:var(--s)}
+.mark{position:absolute;border:2px solid var(--ad);border-radius:18px;pointer-events:none}
+.pin{position:absolute;background:var(--ad);color:#1a1306;font-weight:600;font-size:13px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+/* save + interstitial */
+.snack{position:absolute;left:12px;right:12px;bottom:92px;background:#e6e9ee;color:#111;border-radius:10px;padding:12px 14px;font-size:14px;display:flex;align-items:center;gap:10px}
+.snack .ms{color:#16794a}
+.inter{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
+.inter .vid{flex:1;margin:56px 0 0;background:radial-gradient(circle at 50% 40%,#1e3a8a,#0b1020 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.inter .play{width:70px;height:70px;border-radius:50%;background:#ffffff22;display:flex;align-items:center;justify-content:center;color:#fff}
+.inter .vt{font-size:20px;font-weight:600}.inter .vs{font-size:13px;color:#cbd5e1}
+.inter .bar{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#e5e7eb}
+.inter .skip{margin-left:auto;background:#ffffff1f;border-radius:999px;padding:6px 12px}
+.inter .cta{margin:14px 16px 26px;background:#3b82f6;color:#fff;text-align:center;border-radius:12px;padding:13px;font-weight:500}
+.inter .prog{position:absolute;top:44px;left:14px;right:14px;height:3px;background:#ffffff26;border-radius:2px}
+.inter .prog i{display:block;width:35%;height:100%;background:#fff;border-radius:2px}
+.mini{position:absolute;right:10px;top:64px;width:170px;background:#0d1014;border:1px solid #2b313c;border-radius:16px;overflow:hidden;transform:scale(.9)}
+/* rules */
+.rules{background:#11151b;border:1px solid #222833;border-radius:18px;padding:18px 20px;font-size:14px;line-height:1.55;color:#d6dae1}
+.rules h2{font-size:17px;font-weight:500;margin:0 0 8px;color:var(--t)}
+.rules h3{font-size:14.5px;font-weight:600;margin:14px 0 4px;color:var(--ad)}
+.rules ul{margin:0;padding-left:18px}.rules li{margin:2px 0}
+.rules .no{color:#FDA4AF}
+.prem{margin-top:10px;background:linear-gradient(90deg,#1b2a44,#1b2029);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:13.5px}
+.prem .ms{color:#F5C26B}
+</style></head><body>
+<h1>Quảng cáo gói Miễn phí — đề xuất vị trí (chế độ tối)</h1>
+<p class="lead">Viền vàng + số tròn = vị trí quảng cáo. Màn nhập liệu (Ghi giao dịch, máy tính, chọn danh mục) không bao giờ có quảng cáo.</p>
+<div class="wrap">
+
+<!-- 1 Home -->
+<div>
+<p class="cap">① Tổng quan — một dòng quảng cáo native</p>
+<p class="capsub">Một thẻ nhỏ cao bằng một dòng giao dịch, nằm <b>dưới</b> "Gần đây". Có nhãn "QC" và nút ẩn ✕. Không đẩy nút Ghi nhanh hay số dư xuống.</p>
+<div class="phone">
+ <div class="status"><span>09:41</span><span>5G ▮▮▮</span></div>
+ <div class="top">Tổng quan<span class="ms">notifications</span></div>
+ <div class="body">
+  <div class="card" style="padding:14px"><div class="ss">Tổng tài sản</div><div style="font-size:26px;font-weight:500;margin-top:4px">128.450.000 ₫</div>
+   <div style="display:flex;gap:16px;margin-top:8px;font-size:13px"><span style="color:var(--inc)">Thu +18.200.000</span><span style="color:var(--exp)">Chi −9.640.000</span></div></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+   <div class="card" style="margin:0;text-align:center;padding:12px 0;background:#3a2328"><div class="ic" style="margin:0 auto;background:#FB718533;color:#FDA4AF"><span class="ms f1">remove</span></div><div style="font-size:13px;margin-top:6px">Chi</div></div>
+   <div class="card" style="margin:0;text-align:center;padding:12px 0"><div class="ic" style="margin:0 auto;background:#34D39926;color:#6EE7B7"><span class="ms f1">add</span></div><div style="font-size:13px;margin-top:6px">Thu</div></div>
+   <div class="card" style="margin:0;text-align:center;padding:12px 0"><div class="ic" style="margin:0 auto;background:#A8C8FF26;color:#A8C8FF"><span class="ms f1">sync_alt</span></div><div style="font-size:13px;margin-top:6px">Chuyển</div></div>
+  </div>
+  <div class="sec">Gần đây</div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:#E9B46F29;color:#E9B46F"><span class="ms f1">restaurant</span></div><div><div class="tt">Ăn uống</div><div class="ss">Tiền mặt • 09:26</div></div><div class="amt" style="color:var(--exp)">−45.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#7FBFE429;color:#7FBFE4"><span class="ms f1">local_gas_station</span></div><div><div class="tt">Đi lại</div><div class="ss">MoMo • 08:10</div></div><div class="amt" style="color:var(--exp)">−120.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#7FD6A229;color:#7FD6A2"><span class="ms f1">payments</span></div><div><div class="tt">Lương</div><div class="ss">Vietcombank • Hôm qua</div></div><div class="amt" style="color:var(--inc)">+18.200.000 ₫</div></div>
+  </div>
+  <div class="adrow"><div class="adlogo">Ti</div><div style="min-width:0"><div class="tt" style="font-size:14.5px"><span class="adchip">QC</span>Tiki — Sale 12.12</div><div class="ss">Giảm đến 50% đồ gia dụng</div></div><div class="adbtn">Mở</div><span class="ms adx">close</span><div class="pin" style="left:-14px;top:-14px">1</div></div>
+ </div>
+ <div class="fab"><span class="ms f1">add</span></div>
+ <div class="nav"><div class="on"><span class="ms f1">home</span>Tổng quan</div><div><span class="ms">book_2</span>Sổ</div><div><span class="ms">bar_chart</span>Báo cáo</div><div><span class="ms">more_horiz</span>Thêm</div></div>
+</div></div>
+
+<!-- 2 Book -->
+<div>
+<p class="cap">② Sổ — xen một dòng giữa các ngày</p>
+<p class="capsub">Một thẻ native sau mỗi <b>~8 ngày</b> có giao dịch (không chen vào giữa một ngày). Tối đa 3 thẻ mỗi màn cuộn tháng. Kiểu chữ giống dòng giao dịch nhưng viền đứt + nhãn QC để không nhầm.</p>
+<div class="phone">
+ <div class="status"><span>09:41</span><span>5G ▮▮▮</span></div>
+ <div class="top"><span class="ms" style="margin:0;color:var(--s)">chevron_left</span>Tháng 12/2026<span class="ms">search</span></div>
+ <div class="body">
+  <div class="sumbar"><div>Thu<b style="color:var(--inc)">+18.200.000</b></div><div>Chi<b style="color:var(--exp)">−9.640.000</b></div><div>Còn lại<b>8.560.000</b></div></div>
+  <div class="card"><div class="dh"><span class="d">11</span><span class="w">T6</span><span class="sum"><span style="color:var(--exp)">−165.000</span></span></div>
+   <div class="row"><div class="ic" style="background:#E9B46F29;color:#E9B46F"><span class="ms f1">restaurant</span></div><div><div class="tt">Ăn uống</div><div class="ss">Tiền mặt • 09:26</div></div><div class="amt" style="color:var(--exp)">−45.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#7FBFE429;color:#7FBFE4"><span class="ms f1">local_gas_station</span></div><div><div class="tt">Đi lại</div><div class="ss">MoMo • 08:10</div></div><div class="amt" style="color:var(--exp)">−120.000 ₫</div></div></div>
+  <div class="card"><div class="dh"><span class="d">10</span><span class="w">T5</span><span class="sum"><span style="color:var(--inc)">+18.200.000</span></span></div>
+   <div class="row"><div class="ic" style="background:#7FD6A229;color:#7FD6A2"><span class="ms f1">payments</span></div><div><div class="tt">Lương</div><div class="ss">Vietcombank</div></div><div class="amt" style="color:var(--inc)">+18.200.000 ₫</div></div></div>
+  <div class="adrow"><div class="adlogo" style="background:linear-gradient(135deg,#f97316,#facc15)">Sh</div><div style="min-width:0"><div class="tt" style="font-size:14.5px"><span class="adchip">QC</span>Shopee Food</div><div class="ss">Freeship đơn từ 0đ hôm nay</div></div><div class="adbtn">Đặt</div><span class="ms adx">close</span><div class="pin" style="left:-14px;top:-14px">2</div></div>
+  <div class="card"><div class="dh"><span class="d">09</span><span class="w">T4</span><span class="sum"><span style="color:var(--exp)">−860.000</span></span></div>
+   <div class="row"><div class="ic" style="background:#D9AC8E29;color:#D9AC8E"><span class="ms f1">shopping_bag</span></div><div><div class="tt">Mua sắm</div><div class="ss">Thẻ tín dụng • 20:15</div></div><div class="amt" style="color:var(--exp)">−760.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#6FCABE29;color:#6FCABE"><span class="ms f1">bolt</span></div><div><div class="tt">Hoá đơn</div><div class="ss">Tiền điện • 07:30</div></div><div class="amt" style="color:var(--exp)">−100.000 ₫</div></div></div>
+ </div>
+ <div class="fab"><span class="ms f1">add</span></div>
+ <div class="nav"><div><span class="ms">home</span>Tổng quan</div><div class="on"><span class="ms f1">book_2</span>Sổ</div><div><span class="ms">bar_chart</span>Báo cáo</div><div><span class="ms">more_horiz</span>Thêm</div></div>
+</div></div>
+
+<!-- 3 Report banner -->
+<div>
+<p class="cap">③ Báo cáo — banner mỏng cố định</p>
+<p class="capsub">Banner thích ứng cao ~50dp nằm ngay trên thanh điều hướng, <b>chỉ</b> ở Báo cáo và Tài khoản tiền (màn xem, không nhập). Biểu đồ vẫn cuộn đủ, không bị che.</p>
+<div class="phone">
+ <div class="status"><span>09:41</span><span>5G ▮▮▮</span></div>
+ <div class="top">Báo cáo tháng 12<span class="ms">tune</span></div>
+ <div class="body">
+  <div class="card" style="padding:16px;display:flex;align-items:center;gap:18px">
+   <svg width="150" height="150" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#2b313c" stroke-width="6"/>
+    <circle cx="21" cy="21" r="15.9" fill="none" stroke="#E9B46F" stroke-width="6" stroke-dasharray="34 66" stroke-dashoffset="25"/>
+    <circle cx="21" cy="21" r="15.9" fill="none" stroke="#D9AC8E" stroke-width="6" stroke-dasharray="24 76" stroke-dashoffset="-9"/>
+    <circle cx="21" cy="21" r="15.9" fill="none" stroke="#7FBFE4" stroke-width="6" stroke-dasharray="18 82" stroke-dashoffset="-33"/>
+    <circle cx="21" cy="21" r="15.9" fill="none" stroke="#6FCABE" stroke-width="6" stroke-dasharray="14 86" stroke-dashoffset="-51"/>
+    <circle cx="21" cy="21" r="15.9" fill="none" stroke="#BBA6EC" stroke-width="6" stroke-dasharray="10 90" stroke-dashoffset="-65"/></svg>
+   <div style="font-size:13px;line-height:1.9"><div><span style="color:#E9B46F">●</span> Ăn uống 34%</div><div><span style="color:#D9AC8E">●</span> Mua sắm 24%</div><div><span style="color:#7FBFE4">●</span> Đi lại 18%</div><div><span style="color:#6FCABE">●</span> Hoá đơn 14%</div><div><span style="color:#BBA6EC">●</span> Giải trí 10%</div></div>
+  </div>
+  <div class="card">
+   <div class="row"><div class="ic" style="background:#E9B46F29;color:#E9B46F"><span class="ms f1">restaurant</span></div><div class="tt">Ăn uống</div><div class="amt">3.277.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#D9AC8E29;color:#D9AC8E"><span class="ms f1">shopping_bag</span></div><div class="tt">Mua sắm</div><div class="amt">2.313.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#7FBFE429;color:#7FBFE4"><span class="ms f1">directions_car</span></div><div class="tt">Đi lại</div><div class="amt">1.735.000 ₫</div></div><div class="sep"></div>
+   <div class="row"><div class="ic" style="background:#6FCABE29;color:#6FCABE"><span class="ms f1">bolt</span></div><div class="tt">Hoá đơn</div><div class="amt">1.350.000 ₫</div></div>
+  </div>
+ </div>
+ <div class="banner"><div class="adlogo" style="background:linear-gradient(135deg,#16a34a,#84cc16)">Gr</div><div><div class="bt"><span class="adchip">QC</span>Grab — Ưu đãi 30%</div><div class="bs">Cho chuyến đi đầu tuần</div></div><div class="adbtn" style="padding:5px 10px">Mở</div></div>
+ <div class="nav"><div><span class="ms">home</span>Tổng quan</div><div><span class="ms">book_2</span>Sổ</div><div class="on"><span class="ms f1">bar_chart</span>Báo cáo</div><div><span class="ms">more_horiz</span>Thêm</div></div>
+ <div class="mark" style="left:2px;right:2px;top:672px;height:56px"></div><div class="pin" style="left:4px;top:660px">3</div>
+</div></div>
+
+<!-- 4 Save then interstitial -->
+<div>
+<p class="cap">④ Sau khi lưu — thỉnh thoảng video</p>
+<p class="capsub">Lưu xong → hiện "Đã lưu" (0,8 giây) → <b>đôi khi</b> mới hiện video toàn màn, bỏ qua sau 5 giây. Ô nhỏ góc phải: thứ tự hiển thị. Không bao giờ hiện khi bấm Lưu & tiếp.</p>
+<div class="phone">
+ <div class="inter">
+  <div class="bar"><span class="adchip">Quảng cáo</span>Video 0:15<span class="skip">Bỏ qua sau 5 ›</span></div>
+  <div class="prog"><i></i></div>
+  <div class="vid"><div class="play"><span class="ms f1" style="font-size:40px">play_arrow</span></div><div class="vt">Techcombank Mobile</div><div class="vs">Mở tài khoản 0đ, nhận ngay 100.000đ</div></div>
+  <div class="cta">Tìm hiểu thêm</div>
+ </div>
+ <div class="mini">
+  <div style="font-size:11px;color:var(--s);padding:8px 10px 4px">Thứ tự</div>
+  <div style="font-size:12px;padding:0 10px 10px;line-height:1.7">1. Bấm <b>Lưu</b><br>2. Snackbar<br><span style="display:inline-flex;align-items:center;gap:4px;background:#e6e9ee;color:#111;border-radius:6px;padding:2px 6px;font-size:11px"><span class="ms f1" style="font-size:14px;color:#16794a">check_circle</span>Đã lưu −45.000 ₫</span><br>3. Về Sổ, rồi video<br>4. Đóng → đúng màn cũ</div>
+ </div>
+ <div class="mark" style="left:2px;right:2px;top:2px;bottom:2px;border-radius:28px"></div><div class="pin" style="left:10px;top:60px">4</div>
+</div></div>
+
+<!-- rules -->
+<div class="rules">
+<h2>Quy tắc tần suất (đề xuất)</h2>
+<h3>① ② Dòng native</h3>
+<ul><li>Luôn có nhãn <b>QC</b>, viền đứt, nút ✕ ẩn 24 giờ.</li>
+<li>Sổ: 1 thẻ / ~8 ngày có giao dịch, tối đa 3 thẻ mỗi tháng đang xem.</li>
+<li>Không tải được (chặn QC, mất mạng) → thẻ biến mất, không để chỗ trống.</li></ul>
+<h3>③ Banner</h3>
+<ul><li>Chỉ ở Báo cáo, Tài khoản tiền, Danh sách Kỳ.</li>
+<li>Ẩn khi bàn phím mở và khi đang ở chế độ khoá app.</li></ul>
+<h3>④ Video sau khi lưu (interstitial)</h3>
+<ul><li>Chỉ sau lưu <b>giao dịch mới</b> từ màn Ghi, tối đa <b>1 lần / 4 lần lưu</b> và cách nhau <b>≥ 10 phút</b>, tối đa <b>4 lần / ngày</b>.</li>
+<li>Bỏ qua sau 5 giây; luôn có nút đóng.</li>
+<li class="no">Không hiện: 3 ngày đầu sau khi tạo Hộ · khi Lưu & tiếp · khi ghi từ widget/thông báo ghi nhanh · khi nhập file · khi sửa/xoá · khi đang offline.</li></ul>
+<h3>Quyền riêng tư (AD-24)</h3>
+<ul><li>Chỉ bật sau khi đồng ý; không đồng ý → quảng cáo không cá nhân hoá.</li>
+<li>Không gửi số tiền, ghi chú, tên danh mục cho mạng quảng cáo.</li></ul>
+<h3>Lối ra</h3>
+<div class="prem"><span class="ms f1">workspace_premium</span><div><b>Premium</b> — bỏ toàn bộ quảng cáo.<br><span style="color:var(--s)">Thẻ QC có dòng nhỏ "Bỏ quảng cáo" dẫn tới màn Gói.</span></div></div>
+<div class="prem"><span class="ms f1">smart_display</span><div><b>Xem video có thưởng</b> (tuỳ chọn)<br><span style="color:var(--s)">Ví dụ: +5 lượt Trợ lý AI. Máy chủ xác nhận nên chặn QC thì không nhận thưởng.</span></div></div>
+</div>
+</div></body></html>

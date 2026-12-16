@@ -1078,7 +1078,24 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          // The long lists are lazy: scroll from the top until [finder] is
+          // built.
+          Future<void> reveal(Finder finder) async {
+            if (finder.evaluate().isNotEmpty) return;
+            final scrollable = find
+                .descendant(of: body, matching: find.byType(Scrollable))
+                .first;
+            tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+            await tester.pump();
+            await tester.scrollUntilVisible(
+              finder,
+              300,
+              scrollable: scrollable,
+            );
+          }
+
           Future<void> tap(Finder finder) async {
+            await reveal(finder);
             await Scrollable.ensureVisible(
               tester.element(finder),
               alignment: 0.5,
@@ -1090,6 +1107,9 @@ void main() {
           }
 
           expect(find.byType(ReportsBody), findsOneWidget);
+          await reveal(
+            find.byKey(const ValueKey('reports-category-$bookFoodId')),
+          );
           expect(
             find.byKey(const ValueKey('reports-category-$bookFoodId')),
             findsOneWidget,
@@ -1109,6 +1129,9 @@ void main() {
           );
           await scrollThrough();
           await tap(find.byKey(const ValueKey('reports-kind-income')));
+          await reveal(
+            find.byKey(const ValueKey('reports-category-$bookSalaryId')),
+          );
           expect(
             find.byKey(const ValueKey('reports-category-$bookSalaryId')),
             findsOneWidget,
@@ -1234,7 +1257,24 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          // The long lists are lazy: scroll from the top until [finder] is
+          // built.
+          Future<void> reveal(Finder finder) async {
+            if (finder.evaluate().isNotEmpty) return;
+            final scrollable = find
+                .descendant(of: body, matching: find.byType(Scrollable))
+                .first;
+            tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+            await tester.pump();
+            await tester.scrollUntilVisible(
+              finder,
+              300,
+              scrollable: scrollable,
+            );
+          }
+
           Future<void> tap(Finder finder) async {
+            await reveal(finder);
             await Scrollable.ensureVisible(
               tester.element(finder),
               alignment: 0.5,
@@ -1251,6 +1291,7 @@ void main() {
             findsOneWidget,
           );
           await tap(find.byKey(const ValueKey('reports-breakdown-account')));
+          await reveal(find.byKey(const ValueKey('reports-account-$fundId')));
           expect(
             find.byKey(const ValueKey('reports-account-$fundId')),
             findsOneWidget,
@@ -1269,6 +1310,7 @@ void main() {
           );
           await scrollThrough();
           await tap(find.byKey(const ValueKey('reports-breakdown-creator')));
+          await reveal(find.byKey(const ValueKey('reports-creator-test-uid')));
           expect(
             find.byKey(const ValueKey('reports-creator-test-uid')),
             findsOneWidget,

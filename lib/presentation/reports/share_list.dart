@@ -9,6 +9,7 @@ import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart'
     show categoryRowMinHeight;
 import 'package:our_money/presentation/reports/category_chart.dart';
+import 'package:our_money/presentation/reports/reveal_row.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -26,6 +27,9 @@ import 'package:our_money/presentation/theme/motion.dart';
 /// Above `periodRowStackedTextScale` the name and the amount stack; text
 /// wraps, nothing shrinks or is cut. A breakdown without rows says
 /// [emptyText].
+///
+/// It is a sliver of the scroll view of the reports: the rows are built as
+/// they scroll into view.
 class ShareList extends StatefulWidget {
   /// Creates the list of [breakdown].
   const new({
@@ -66,18 +70,16 @@ class ShareList extends StatefulWidget {
 
 /// The state of a [ShareList]: where its rows are.
 class ShareListState extends State<ShareList> {
-  final Map<String, GlobalKey> _rowKeys = {};
-
   /// Scrolls to the row of [id].
   void reveal(String id) {
-    final target = _rowKeys[id]?.currentContext;
-    if (target == null || !target.mounted) return;
-    final reduce = reduceMotionOf(context);
-    Scrollable.ensureVisible(
-      target,
-      alignment: 0.2,
-      duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+    final index = widget.breakdown.rows.indexWhere((row) => row.id == id);
+    if (index < 0) return;
+    revealRow(
+      context,
+      key: ValueKey('${widget.keyPrefix}-$id'),
+      index: index,
+      estimatedRowExtent: categoryRowMinHeight + 1,
+      reduceMotion: reduceMotionOf(context),
     );
   }
 
@@ -86,32 +88,33 @@ class ShareListState extends State<ShareList> {
     final colors = context.appColors;
     final breakdown = widget.breakdown;
     final stacked = reportsTextStacked(context);
-    final ids = {for (final row in breakdown.rows) row.id};
-    _rowKeys.removeWhere((id, _) => !ids.contains(id));
     if (breakdown.rows.isEmpty) {
-      return GroupedListSection(
-        title: widget.heading,
-        rows: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.spaceMd),
-            child: Text(
-              widget.emptyText,
-              key: const ValueKey('reports-kind-empty'),
-              style: AppTypography.bodyMd.copyWith(
-                color: colors.onSurfaceVariant,
+      return SliverToBoxAdapter(
+        child: GroupedListSection(
+          title: widget.heading,
+          rows: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceMd),
+              child: Text(
+                widget.emptyText,
+                key: const ValueKey('reports-kind-empty'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
-    return GroupedListSection(
-      title: widget.heading,
-      rows: [
-        for (final row in breakdown.rows)
-          KeyedSubtree(
-            key: _rowKeys.putIfAbsent(row.id, GlobalKey.new),
-            child: _ShareRow(
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: GroupedListHeading(widget.heading)),
+        GroupedListSliver(
+          rowCount: breakdown.rows.length,
+          rowBuilder: (context, index) {
+            final row = breakdown.rows[index];
+            return _ShareRow(
               key: ValueKey('${widget.keyPrefix}-${row.id}'),
               row: row,
               tone: categoryAmountTone(breakdown.kind),
@@ -119,8 +122,9 @@ class ShareListState extends State<ShareList> {
               language: widget.language,
               name: widget.nameOf(row.id),
               stacked: stacked,
-            ),
-          ),
+            );
+          },
+        ),
       ],
     );
   }

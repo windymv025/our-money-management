@@ -22,4 +22,10 @@ class FakeImportFilePicker implements ImportFilePicker {
     opened++;
     return file;
   }
+
+  @override
+  Future<PickedFile?> pickBackup() async {
+    opened++;
+    return file;
+  }
 }

@@ -31,9 +31,17 @@ final class MoneyManagerRow {
     required this.accountAmount,
     required this.currency,
     required this.rawKey,
+    this.toAmount = '',
+    this.fee = '',
+    this.feeCategory = '',
+    this.feeSubcategory = '',
+    this.instantMs,
+    this.flagged = false,
+    this.categoryHidden = false,
+    this.subcategoryHidden = false,
   });
 
-  /// The 1-based row number in the sheet.
+  /// The 1-based row number in the sheet (the row ID in a backup).
   final int row;
 
   /// The local day written in the file.
@@ -73,6 +81,31 @@ final class MoneyManagerRow {
   /// Every cell of the row, as stored.
   final String rawKey;
 
+  /// A backup transfer between two currencies: the received amount, plain
+  /// decimal text in the currency of the target account; else empty.
+  final String toAmount;
+
+  /// A backup transfer's fee, in the currency of the source account.
+  final String fee;
+
+  /// The category and subcategory of that fee.
+  final String feeCategory;
+
+  /// See [feeCategory].
+  final String feeSubcategory;
+
+  /// The instant of the row in epoch milliseconds (a backup), or `null`.
+  final int? instantMs;
+
+  /// Whether the preview lists the row under "Cần kiểm tra".
+  final bool flagged;
+
+  /// Whether the category is one the file marks as deleted.
+  final bool categoryHidden;
+
+  /// Whether the subcategory is one the file marks as deleted.
+  final bool subcategoryHidden;
+
   /// Whether the row is a balance adjustment ("Modified Bal.").
   bool get isAdjustment =>
       kind != TransactionKind.transfer && _norm(category) == _modifiedBalance;
@@ -90,8 +123,16 @@ final class ParsedMoneyManager {
     required this.mainCurrency,
     required List<MoneyManagerRow> rows,
     required List<ImportRowError> errors,
+    this.source = moneyManagerSource,
+    this.backup,
   }) : rows = List.unmodifiable(rows),
        errors = List.unmodifiable(errors);
+
+  /// The import source in the ID of a row: the Excel export or the backup.
+  final String source;
+
+  /// What only a backup file has (Story 9.5); `null` for the Excel export.
+  final MoneyManagerBackupInfo? backup;
 
   /// The main currency named in the header of column F.
   final String mainCurrency;
@@ -313,6 +354,7 @@ final class MoneyManagerAccount {
     required this.needsCurrencyChoice,
     required this.calculatedMinor,
     this.seenBalanceInvalid = false,
+    this.suggestedType = AccountType.cash,
   });
 
   /// The key in [ImportMapping.accounts] and the choices.
@@ -340,6 +382,10 @@ final class MoneyManagerAccount {
   /// Whether the balance the owner typed cannot be used: not a number, or
   /// too large. The opening balance is then 0.
   final bool seenBalanceInvalid;
+
+  /// The account type the file suggests (a backup: from the account's
+  /// group); the owner can change it.
+  final AccountType suggestedType;
 
   @override
   String toString() => 'MoneyManagerAccount';
@@ -470,7 +516,10 @@ MoneyManagerConversion convertMoneyManager(
     var toAmount = '';
     final isTransfer = row.kind == TransactionKind.transfer;
     final to = isTransfer ? importAccountKey(row.category) : '';
-    if (isTransfer && currencies[to] != currency) {
+    if (isTransfer && currencies[to] != currency && row.toAmount.isNotEmpty) {
+      // A backup holds the received amount: nothing to guess.
+      toAmount = row.toAmount;
+    } else if (isTransfer && currencies[to] != currency) {
       final toCurrency = currencies[to]!;
       final String? received;
       if (toCurrency == mainCurrency) {
@@ -505,7 +554,13 @@ MoneyManagerConversion convertMoneyManager(
     final received = isTransfer
         ? _minorOf(toAmount.isEmpty ? amount : toAmount, currencies[to]!) ?? 0
         : 0;
-    final source = accounts[from]!;
+    final feeMinor = row.fee.isEmpty ? 0 : _minorOf(row.fee, currency);
+    if (feeMinor == null) {
+      errors.add(ImportRowError(row.row, ImportRowProblem.badFee));
+      continue;
+    }
+    final source = accounts[from]!..calculated -= feeMinor;
+    if (row.flagged) checkRows.add(row.row);
     switch (row.kind) {
       case TransactionKind.income:
         source.calculated += amountMinor;
@@ -529,13 +584,18 @@ MoneyManagerConversion convertMoneyManager(
         toAccount: isTransfer ? row.category : '',
         fxRate: rate,
         toAmount: toAmount,
-        fee: '',
+        fee: row.fee,
         category: isTransfer || row.isAdjustment ? '' : row.category,
         subcategory: isTransfer || row.isAdjustment ? '' : row.subcategory,
         note: row.note,
         tags: row.tags,
         adjustment: row.isAdjustment,
         rawKey: row.rawKey,
+        instantMs: row.instantMs,
+        feeCategory: row.fee.isEmpty ? '' : row.feeCategory,
+        feeSubcategory: row.fee.isEmpty ? '' : row.feeSubcategory,
+        categoryHidden: row.categoryHidden,
+        subcategoryHidden: row.subcategoryHidden,
       ),
     );
   }
@@ -544,7 +604,8 @@ MoneyManagerConversion convertMoneyManager(
   final setups = <String, ImportAccountSetup>{};
   for (final MapEntry(:key, :value) in accounts.entries) {
     final currency = currencies[key]!;
-    final choice = choices[key] ?? const MoneyManagerChoice();
+    final suggestedType = file.backup?.suggestedTypes[key] ?? AccountType.cash;
+    final choice = choices[key] ?? MoneyManagerChoice(type: suggestedType);
     final seen = _signedMinor(choice.seenBalance, currency);
     final opening = seen == null ? 0 : seen - value.calculated;
     final tooLarge = opening.abs() > maxMinorAmount;
@@ -556,6 +617,7 @@ MoneyManagerConversion convertMoneyManager(
         currency: currency,
         needsCurrencyChoice: value.unitRows,
         calculatedMinor: value.calculated,
+        suggestedType: suggestedType,
         seenBalanceInvalid:
             choice.seenBalance.trim().isNotEmpty && (seen == null || tooLarge),
       ),
