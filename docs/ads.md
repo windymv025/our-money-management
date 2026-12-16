@@ -124,3 +124,11 @@ Enabling `ads_enabled` in `prod` is an "Ask Vuong" action. Order:
 
 `ads_rewarded_enabled` stays off until Story 17.5 and the AI assistant epic
 (the AI-use counter) exist.
+
+## Native cards (Story 17.2)
+
+- `NativeAdPool` (`lib/presentation/ads/native_ad_providers.dart`) loads one native ad per slot (Home, up to `ads_book_native_max_per_period` in the Book) as soon as the gate allows and the cards are not hidden; the root widget listens to it.
+- A screen takes the ad of its slot once, when it is built or shown again after another tab. An ad that loads later waits for the next time: nothing is inserted into a screen being read. A failed load leaves nothing and logs `ad_failed` with the reason.
+- ✕ hides every native card on this device for `ads_native_dismiss_hours` hours (`AdsState.nativeDismissedAt`, not synced) and releases the loaded ads.
+- The "Bỏ quảng cáo" link shows only while `planScreenExists` is true (`lib/app/announcement_location.dart`).
+- Book cards go after the 8th, 16th and 24th day block with transactions (by `ads_book_native_every_days`), only between two blocks, never in search or filter results or in selection mode.
