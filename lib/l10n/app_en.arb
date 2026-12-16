@@ -4485,6 +4485,8 @@
   "@planCurrentLabel": {"description":"S55: label of the row with the Plan of the open household."},
   "planOwnedHeading": "Your gifts and codes",
   "@planOwnedHeading": {"description":"S55: heading of the list of the user own plan sources."},
+  "planOwnedError": "Could not load your gifts and codes. Please try again later.",
+  "@planOwnedError": {"description":"S55: shown when the plan sources fail to load."},
   "planOwnedEmpty": "You have no gifts or codes yet.",
   "@planOwnedEmpty": {"description":"S55: shown when the user has no plan source."},
   "planStatusRevoked": "Revoked",

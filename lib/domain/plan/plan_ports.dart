@@ -49,6 +49,8 @@ abstract interface class PlanEntitlementsRepository {
 HouseholdPlanTier householdPlanTierOf(EffectivePlan plan) =>
     plan.isPaid ? HouseholdPlanTier.paid : HouseholdPlanTier.free;
 
+const Duration _maxPlanTimerWait = Duration(hours: 12);
+
 /// [summaries] as the Plan at the moment: [effectivePlan] at [clock] for each
 /// summary, again when its next source expires (so an expiry takes effect
 /// before the server job runs), and only when the Plan changes.
@@ -77,7 +79,12 @@ Stream<EffectivePlan> planOverTime(
       if (next == null || end.isBefore(next)) next = end;
     }
     if (next != null) {
-      timer = Timer(next.difference(now), () => emit(summary));
+      // Capped: a web timer over ~24 days fires at once, so waits are split.
+      final wait = next.difference(now);
+      timer = Timer(
+        wait > _maxPlanTimerWait ? _maxPlanTimerWait : wait,
+        () => emit(summary),
+      );
     }
   }
 

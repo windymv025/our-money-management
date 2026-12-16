@@ -66,7 +66,7 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
     final query = _controller.text.trim();
     setState(() {
       _tooShort = query.length < adminSearchMinLength;
-      if (!_tooShort) _submitted = query;
+      _submitted = _tooShort ? null : query;
     });
     final submitted = _submitted;
     if (!_tooShort && submitted != null) {

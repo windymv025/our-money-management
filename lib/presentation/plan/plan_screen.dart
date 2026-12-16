@@ -115,6 +115,7 @@ class _PlanBody extends ConsumerWidget {
                     for (final entitlement in value)
                       _EntitlementRow(entitlement: entitlement),
                   ],
+                  AsyncError() => [_EmptyRow(text: l10n.planOwnedError)],
                   _ => const [
                     Padding(
                       padding: EdgeInsets.all(AppSpacing.spaceMd),

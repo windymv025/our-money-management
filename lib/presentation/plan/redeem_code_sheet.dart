@@ -91,10 +91,15 @@ class _RedeemCodeSheetState extends ConsumerState<RedeemCodeSheet> {
       _busy = true;
       _failure = null;
     });
-    final deviceId = await ref.read(deviceIdStoreProvider).read();
-    final result = await ref
-        .read(planEntitlementsRepositoryProvider)
-        .redeemCode(code: code, deviceId: deviceId);
+    Result<RedeemOutcome, RedeemFailure> result;
+    try {
+      final deviceId = await ref.read(deviceIdStoreProvider).read();
+      result = await ref
+          .read(planEntitlementsRepositoryProvider)
+          .redeemCode(code: code, deviceId: deviceId);
+    } on Object {
+      result = const Err(RedeemFailure.unknown);
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;

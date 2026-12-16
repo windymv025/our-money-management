@@ -133,7 +133,9 @@ class _AdminPromoPageState extends ConsumerState<AdminPromoPage> {
   AdminPromoMonths _months = AdminPromoMonths.month3;
   bool _formInvalid = false;
   bool _busy = false;
-  _Created? _created;
+  // Every batch made in this visit, newest first: the server keeps only the
+  // hashes, so a new batch must not replace codes the admin has not saved.
+  final List<_Created> _created = [];
   String? _openBatchId;
 
   @override
@@ -201,10 +203,13 @@ class _AdminPromoPageState extends ConsumerState<AdminPromoPage> {
     switch (result) {
       case Ok(:final value):
         setState(() {
-          _created = _Created(
-            prefix: input.prefix,
-            batchId: value.batchId,
-            codes: value.codes,
+          _created.insert(
+            0,
+            _Created(
+              prefix: input.prefix,
+              batchId: value.batchId,
+              codes: value.codes,
+            ),
           );
         });
         ref.invalidate(adminPromoBatchesProvider(null));
@@ -556,7 +561,6 @@ class _AdminPromoPageState extends ConsumerState<AdminPromoPage> {
     final expanded =
         WindowClass.fromWidth(MediaQuery.sizeOf(context).width) ==
         WindowClass.expanded;
-    final created = _created;
     final openBatchId = _openBatchId;
 
     final left = Column(
@@ -568,7 +572,7 @@ class _AdminPromoPageState extends ConsumerState<AdminPromoPage> {
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         _form(l10n),
-        if (created != null) ...[
+        for (final created in _created) ...[
           const SizedBox(height: AppSpacing.spaceMd),
           _codesPanel(l10n, created),
         ],
