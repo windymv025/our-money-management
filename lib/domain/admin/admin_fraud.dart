@@ -43,8 +43,8 @@ class AdminFraudFlag {
       counts: {
         if (counts is Map)
           for (final entry in counts.entries)
-            if (entry.key is String && entry.value is num)
-              entry.key! as String: (entry.value! as num).toInt(),
+            if (entry.key is String && _whole(entry.value) != null)
+              entry.key! as String: _whole(entry.value)!,
       },
     );
   }
@@ -79,4 +79,11 @@ List<AdminFraudFlag> adminFraudFlagsFromMap(Object? map) {
     if (flags is List)
       for (final flag in flags) AdminFraudFlag.fromMap(flag),
   ];
+}
+
+/// A whole count from a JSON number; the web may hand over `30.0` for 30.
+int? _whole(Object? value) {
+  if (value is int) return value;
+  if (value is String || value is bool || value == null) return null;
+  return int.tryParse(value.toString().split('.').first);
 }
