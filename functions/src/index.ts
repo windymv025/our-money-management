@@ -7,6 +7,12 @@
 // (docs/firebase-environments.md).
 export { adminGetSession } from './commands/admin_get_session.ts';
 export { adminGetStats } from './commands/admin_get_stats.ts';
+export { adminGetUser } from './commands/admin_get_user.ts';
+export { adminGrantPlan } from './commands/admin_grant_plan.ts';
+export { adminRevokeEntitlement } from './commands/admin_revoke_entitlement.ts';
+export { adminSearchUsers } from './commands/admin_search_users.ts';
+export { adminSetRedeemBlocked } from './commands/admin_set_redeem_blocked.ts';
+export { adminSetUserDisabled } from './commands/admin_set_user_disabled.ts';
 export { aggregateAdminStats } from './commands/aggregate_admin_stats.ts';
 export { applyEntitlement } from './commands/apply_entitlement.ts';
 export { changeRole } from './commands/change_role.ts';

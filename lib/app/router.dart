@@ -184,6 +184,13 @@ abstract final class AppRoutes {
   /// The admin console, "Người dùng" (Story 18.5).
   static const String adminUsers = '$admin/users';
 
+  /// S58, one user of the admin console (Story 18.5): `/admin/users/:uid`.
+  static const String adminUser = '$adminUsers/:uid';
+
+  /// The path of S58 for the user [uid].
+  static String adminUserPath(String uid) =>
+      '$adminUsers/${Uri.encodeComponent(uid)}';
+
   /// The admin console, "Mã ưu đãi" (Story 18.6).
   static const String adminPromo = '$admin/promo';
 
@@ -792,6 +799,11 @@ List<RouteBase> appRoutes() => [
       GoRoute(
         path: AppRoutes.adminUsers,
         builder: (_, _) => const AdminUsersPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminUser,
+        builder: (_, state) =>
+            AdminUserPage(uid: state.pathParameters['uid'] ?? ''),
       ),
       GoRoute(
         path: AppRoutes.adminPromo,

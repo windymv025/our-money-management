@@ -47,5 +47,18 @@ void main() {
         AdminFailure.unknown,
       );
     });
+
+    test('not-found, failed-precondition and invalid-argument', () {
+      for (final (code, failure) in [
+        ('not-found', AdminFailure.notFound),
+        ('failed-precondition', AdminFailure.failedPrecondition),
+        ('invalid-argument', AdminFailure.invalid),
+      ]) {
+        expect(
+          adminFailureOf(FirebaseFunctionsException(code: code, message: 'x')),
+          failure,
+        );
+      }
+    });
   });
 }

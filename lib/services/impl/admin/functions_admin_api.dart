@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/admin/admin_failure.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
+import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/services/admin_api.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
@@ -13,6 +14,24 @@ const String adminGetSessionCommand = 'adminGetSession';
 
 /// The name of the Command that returns the daily stats.
 const String adminGetStatsCommand = 'adminGetStats';
+
+/// The name of the Command that searches users by email.
+const String adminSearchUsersCommand = 'adminSearchUsers';
+
+/// The name of the Command that returns one user's details.
+const String adminGetUserCommand = 'adminGetUser';
+
+/// The name of the Command that gives Premium.
+const String adminGrantPlanCommand = 'adminGrantPlan';
+
+/// The name of the Command that revokes a gift or promo source.
+const String adminRevokeEntitlementCommand = 'adminRevokeEntitlement';
+
+/// The name of the Command that locks or unlocks an account.
+const String adminSetUserDisabledCommand = 'adminSetUserDisabled';
+
+/// The name of the Command that blocks or allows code redemption.
+const String adminSetRedeemBlockedCommand = 'adminSetRedeemBlocked';
 
 /// The [AdminApi] over the callable admin Commands and the ID token of
 /// Firebase Auth.
@@ -84,6 +103,94 @@ class FunctionsAdminApi implements AdminApi {
       return const Err(AdminFailure.unknown);
     }
   }
+
+  /// Calls the Command [name] with [data]; `Ok` holds the answer's data.
+  Future<Result<Object?, AdminFailure>> _call(
+    String name,
+    Map<String, Object?> data,
+  ) async {
+    try {
+      final functions =
+          _functionsOverride ??
+          FirebaseFunctions.instanceFor(region: functionsRegion);
+      final result = await functions.httpsCallable(name).call<Object?>(data);
+      return Ok(result.data);
+    } on FirebaseFunctionsException catch (error) {
+      return Err(adminFailureOf(error));
+    } on Object {
+      return const Err(AdminFailure.unknown);
+    }
+  }
+
+  Future<Result<void, AdminFailure>> _callVoid(
+    String name,
+    Map<String, Object?> data,
+  ) async => switch (await _call(name, data)) {
+    Ok() => const Ok(null),
+    Err(:final error) => Err(error),
+  };
+
+  @override
+  Future<Result<List<AdminUserHit>, AdminFailure>> searchUsers({
+    required String query,
+  }) async => switch (await _call(adminSearchUsersCommand, {'query': query})) {
+    Ok(:final value) => Ok([
+      if (value is Map && value['users'] is List)
+        for (final entry in value['users'] as List) AdminUserHit.fromMap(entry),
+    ]),
+    Err(:final error) => Err(error),
+  };
+
+  @override
+  Future<Result<AdminUserDetail, AdminFailure>> getUser({
+    required String uid,
+  }) async => switch (await _call(adminGetUserCommand, {'uid': uid})) {
+    Ok(:final value) => Ok(AdminUserDetail.fromMap(value)),
+    Err(:final error) => Err(error),
+  };
+
+  @override
+  Future<Result<void, AdminFailure>> grantPlan({
+    required String uid,
+    required AdminGrantDuration duration,
+    required String reason,
+  }) => _callVoid(adminGrantPlanCommand, {
+    'uid': uid,
+    'tier': 'premium',
+    'duration': duration.wire,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> revokeEntitlement({
+    required String entitlementId,
+    required String reason,
+  }) => _callVoid(adminRevokeEntitlementCommand, {
+    'entitlement_id': entitlementId,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> setUserDisabled({
+    required String uid,
+    required bool disabled,
+    required String reason,
+  }) => _callVoid(adminSetUserDisabledCommand, {
+    'uid': uid,
+    'disabled': disabled,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> setRedeemBlocked({
+    required String uid,
+    required bool blocked,
+    required String reason,
+  }) => _callVoid(adminSetRedeemBlockedCommand, {
+    'uid': uid,
+    'blocked': blocked,
+    'reason': reason,
+  });
 }
 
 /// The [AdminFailure] of a failed admin Command: `unauthenticated` with the
@@ -95,6 +202,11 @@ AdminFailure adminFailureOf(FirebaseFunctionsException error) {
     return AdminFailure.reauth;
   }
   if (error.code == 'permission-denied') return AdminFailure.permissionDenied;
+  if (error.code == 'not-found') return AdminFailure.notFound;
+  if (error.code == 'failed-precondition') {
+    return AdminFailure.failedPrecondition;
+  }
+  if (error.code == 'invalid-argument') return AdminFailure.invalid;
   if (isCommandNetworkErrorCode(error.code)) {
     return AdminFailure.networkRequired;
   }

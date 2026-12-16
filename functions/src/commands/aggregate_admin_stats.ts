@@ -226,13 +226,18 @@ export async function aggregateAdminStatsFor(
   for (let start = 0; start < summary.activeUsers.length; start += BATCH_SIZE) {
     const batch = db.batch();
     for (const user of summary.activeUsers.slice(start, start + BATCH_SIZE)) {
-      batch.set(db.collection(ADMIN_USER_META_COLLECTION).doc(user.uid), {
-        active_days_30: user.activeDays,
-        recorded_days_30: user.recordedDays,
-        platforms: [...user.platforms],
-        last_active_on: user.lastActiveOn,
-        server_updated_at: FieldValue.serverTimestamp(),
-      });
+      // Merged: `redeem_blocked` (adminSetRedeemBlocked) lives on the same document.
+      batch.set(
+        db.collection(ADMIN_USER_META_COLLECTION).doc(user.uid),
+        {
+          active_days_30: user.activeDays,
+          recorded_days_30: user.recordedDays,
+          platforms: [...user.platforms],
+          last_active_on: user.lastActiveOn,
+          server_updated_at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
     }
     await batch.commit();
   }

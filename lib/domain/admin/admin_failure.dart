@@ -9,6 +9,16 @@ enum AdminFailure {
   /// The device could not reach the Command.
   networkRequired,
 
+  /// The user, source or document the Command names does not exist.
+  notFound,
+
+  /// The object is not in a state that allows it: a store source to revoke,
+  /// a source already revoked, the admin's own account to lock.
+  failedPrecondition,
+
+  /// The request was not accepted (a missing or too long reason).
+  invalid,
+
   /// Anything else; the details stay on the server.
   unknown,
 }

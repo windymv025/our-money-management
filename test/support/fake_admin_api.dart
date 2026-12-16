@@ -1,18 +1,39 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
+import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/services/admin_api.dart';
 
+/// One call to a user action of [FakeAdminApi]: its [name] (`grantPlan`,
+/// `revokeEntitlement`, `setUserDisabled`, `setRedeemBlocked`) and its
+/// arguments.
+class AdminActionCall {
+  /// Creates the record.
+  const new(this.name, this.args);
+
+  /// The method called.
+  final String name;
+
+  /// The named arguments of the call.
+  final Map<String, Object?> args;
+}
+
 /// An [AdminApi] for tests: the claim is [admin], `getSession` answers the
 /// first of [sessionAnswers] each call (the last one repeats), `getStats`
-/// answers [stats], and the calls are counted.
+/// answers [stats], `searchUsers` [searchResult], `getUser` [userResult], each
+/// user action the first of [actionAnswers] (the last one repeats), and the
+/// calls are recorded.
 class FakeAdminApi implements AdminApi {
   /// Creates the fake.
   new({
     this.admin = true,
     List<Result<AdminSession, AdminFailure>>? sessionAnswers,
     this.stats = const Ok(AdminStats([])),
-  }) : sessionAnswers = sessionAnswers ?? [const Ok(AdminSession(admin: true))];
+    this.searchResult = const Ok([]),
+    this.userResult = const Err(AdminFailure.notFound),
+    List<Result<void, AdminFailure>>? actionAnswers,
+  }) : sessionAnswers = sessionAnswers ?? [const Ok(AdminSession(admin: true))],
+       actionAnswers = actionAnswers ?? [const Ok(null)];
 
   /// Whether the ID token has the claim.
   bool admin;
@@ -23,8 +44,26 @@ class FakeAdminApi implements AdminApi {
   /// What `getStats` answers; may be changed between calls.
   Result<AdminStats, AdminFailure> stats;
 
+  /// What `searchUsers` answers; may be changed between calls.
+  Result<List<AdminUserHit>, AdminFailure> searchResult;
+
+  /// What `getUser` answers; may be changed between calls.
+  Result<AdminUserDetail, AdminFailure> userResult;
+
+  /// The answers of the user actions, in order; the last one repeats.
+  final List<Result<void, AdminFailure>> actionAnswers;
+
   /// The `(from, to)` of every `getStats` call.
   final List<(String, String)> statsCalls = [];
+
+  /// The query of every `searchUsers` call.
+  final List<String> searchCalls = [];
+
+  /// The uid of every `getUser` call.
+  final List<String> userCalls = [];
+
+  /// Every user action called, in order.
+  final List<AdminActionCall> actionCalls = [];
 
   /// Number of `getSession` calls.
   int sessionCalls = 0;
@@ -55,4 +94,70 @@ class FakeAdminApi implements AdminApi {
     statsCalls.add((from, to));
     return stats;
   }
+
+  @override
+  Future<Result<List<AdminUserHit>, AdminFailure>> searchUsers({
+    required String query,
+  }) async {
+    searchCalls.add(query);
+    return searchResult;
+  }
+
+  @override
+  Future<Result<AdminUserDetail, AdminFailure>> getUser({
+    required String uid,
+  }) async {
+    userCalls.add(uid);
+    return userResult;
+  }
+
+  Result<void, AdminFailure> _action(String name, Map<String, Object?> args) {
+    final index = actionCalls.length < actionAnswers.length
+        ? actionCalls.length
+        : actionAnswers.length - 1;
+    actionCalls.add(AdminActionCall(name, args));
+    return actionAnswers[index];
+  }
+
+  @override
+  Future<Result<void, AdminFailure>> grantPlan({
+    required String uid,
+    required AdminGrantDuration duration,
+    required String reason,
+  }) async => _action('grantPlan', {
+    'uid': uid,
+    'duration': duration,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> revokeEntitlement({
+    required String entitlementId,
+    required String reason,
+  }) async => _action('revokeEntitlement', {
+    'entitlementId': entitlementId,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> setUserDisabled({
+    required String uid,
+    required bool disabled,
+    required String reason,
+  }) async => _action('setUserDisabled', {
+    'uid': uid,
+    'disabled': disabled,
+    'reason': reason,
+  });
+
+  @override
+  Future<Result<void, AdminFailure>> setRedeemBlocked({
+    required String uid,
+    required bool blocked,
+    required String reason,
+  }) async => _action('setRedeemBlocked', {
+    'uid': uid,
+    'blocked': blocked,
+    'reason': reason,
+  });
 }

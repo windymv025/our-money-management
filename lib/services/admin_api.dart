@@ -1,5 +1,6 @@
 import 'package:our_money/domain/admin/admin_failure.dart';
 import 'package:our_money/domain/admin/admin_stats.dart';
+import 'package:our_money/domain/admin/admin_user.dart';
 import 'package:our_money/domain/core/result.dart';
 
 /// The admin console's way to the server (Story 18.3, AD-34): the claim of
@@ -22,6 +23,43 @@ abstract interface class AdminApi {
     required String from,
     required String to,
   });
+
+  /// Calls `adminSearchUsers` (Story 18.5): users whose email is [query] or
+  /// starts with it (3 characters at least), at most 20.
+  Future<Result<List<AdminUserHit>, AdminFailure>> searchUsers({
+    required String query,
+  });
+
+  /// Calls `adminGetUser`: the details of the user [uid].
+  Future<Result<AdminUserDetail, AdminFailure>> getUser({required String uid});
+
+  /// Calls `adminGrantPlan`: gives [uid] Premium for [duration]. Needs a
+  /// recent sign-in ([AdminFailure.reauth] otherwise).
+  Future<Result<void, AdminFailure>> grantPlan({
+    required String uid,
+    required AdminGrantDuration duration,
+    required String reason,
+  });
+
+  /// Calls `adminRevokeEntitlement`: revokes a gift or promo source.
+  Future<Result<void, AdminFailure>> revokeEntitlement({
+    required String entitlementId,
+    required String reason,
+  });
+
+  /// Calls `adminSetUserDisabled`: locks or unlocks the account [uid].
+  Future<Result<void, AdminFailure>> setUserDisabled({
+    required String uid,
+    required bool disabled,
+    required String reason,
+  });
+
+  /// Calls `adminSetRedeemBlocked`: blocks or allows code redemption.
+  Future<Result<void, AdminFailure>> setRedeemBlocked({
+    required String uid,
+    required bool blocked,
+    required String reason,
+  });
 }
 
 /// The [AdminApi] of a build without an admin console: nobody is an admin.
@@ -40,5 +78,42 @@ class NoAdminApi implements AdminApi {
   Future<Result<AdminStats, AdminFailure>> getStats({
     required String from,
     required String to,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<List<AdminUserHit>, AdminFailure>> searchUsers({
+    required String query,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<AdminUserDetail, AdminFailure>> getUser({
+    required String uid,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> grantPlan({
+    required String uid,
+    required AdminGrantDuration duration,
+    required String reason,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> revokeEntitlement({
+    required String entitlementId,
+    required String reason,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> setUserDisabled({
+    required String uid,
+    required bool disabled,
+    required String reason,
+  }) async => const Err(AdminFailure.permissionDenied);
+
+  @override
+  Future<Result<void, AdminFailure>> setRedeemBlocked({
+    required String uid,
+    required bool blocked,
+    required String reason,
   }) async => const Err(AdminFailure.permissionDenied);
 }

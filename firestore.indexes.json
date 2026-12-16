@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "audit_log",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "target", "order": "ASCENDING" },
+        { "fieldPath": "server_time", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "nutrition_plan_items",
       "queryScope": "COLLECTION",
       "fields": [

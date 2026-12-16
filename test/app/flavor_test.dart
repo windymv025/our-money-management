@@ -121,4 +121,41 @@ void main() {
       expect(ga4LinkOf(Flavor.dev, define: 'not a url'), ga4HomeUrl);
     });
   });
+
+  group('playConsoleLinkOf and revenueCatLinkOf', () {
+    test('without a define they are the home pages', () {
+      for (final flavor in Flavor.values) {
+        expect(playConsoleLinkOf(flavor, define: ''), playConsoleHomeUrl);
+        expect(revenueCatLinkOf(flavor, define: ' '), revenueCatHomeUrl);
+      }
+    });
+
+    test('an https define is the link', () {
+      expect(
+        playConsoleLinkOf(
+          Flavor.prod,
+          define: 'https://play.google.com/console/u/0/developers/1/app/2',
+        ),
+        Uri.parse('https://play.google.com/console/u/0/developers/1/app/2'),
+      );
+      expect(
+        revenueCatLinkOf(
+          Flavor.dev,
+          define: 'https://app.revenuecat.com/projects/abc',
+        ),
+        Uri.parse('https://app.revenuecat.com/projects/abc'),
+      );
+    });
+
+    test('a define that is not an https address is ignored', () {
+      expect(
+        playConsoleLinkOf(Flavor.dev, define: 'javascript:alert(1)'),
+        playConsoleHomeUrl,
+      );
+      expect(
+        revenueCatLinkOf(Flavor.dev, define: 'http://example.com'),
+        revenueCatHomeUrl,
+      );
+    });
+  });
 }

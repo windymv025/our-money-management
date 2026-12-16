@@ -2068,3 +2068,13 @@ UsageMarkerRecorder usageMarkerRecorder(Ref ref) => UsageMarkerRecorder(
 /// the admin overview sends the user to see the session time.
 @Riverpod(keepAlive: true)
 Uri ga4Link(Ref ref) => ga4LinkOf(ref.watch(flavorProvider));
+
+/// The Play Console page of this build's app (Story 18.5): where the admin
+/// page of a store source sends the user to refund or end it.
+@Riverpod(keepAlive: true)
+Uri playConsoleLink(Ref ref) => playConsoleLinkOf(ref.watch(flavorProvider));
+
+/// The RevenueCat page of this build's project (Story 18.5), the other link
+/// of a store source.
+@Riverpod(keepAlive: true)
+Uri revenueCatLink(Ref ref) => revenueCatLinkOf(ref.watch(flavorProvider));
