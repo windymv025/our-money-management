@@ -99,6 +99,7 @@ class AdminStatsDay {
       dau: _count(map['dau']),
       wau: _count(map['wau']),
       mau: _count(map['mau']),
+      // no-double-check: a stored ratio, not money.
       stickiness: stickiness is num ? stickiness.toDouble() : 0,
       recordersDau: _count(map['recorders_dau']),
       frequencyBuckets: AdminBuckets.fromMap(map['frequency_buckets']),
@@ -137,6 +138,7 @@ class AdminStatsDay {
   final int mau;
 
   /// [dau] over [mau], 0 to 1.
+  // no-double-check: a 0 to 1 ratio of two user counts, not money.
   final double stickiness;
 
   /// Users who recorded a transaction on [day].
@@ -195,4 +197,5 @@ class AdminStats {
   AdminStatsDay? get latest => days.isEmpty ? null : days.last;
 }
 
+// no-double-check: reads a stored count, which may arrive as a double.
 int _count(Object? value) => value is num && value >= 0 ? value.toInt() : 0;
