@@ -135,15 +135,24 @@ void main() {
     tester,
   ) async {
     final server = _PromoServer();
+    final household = testHousehold();
+    final user = _User(server, household.id);
+    // Every pumpShell call passes the same set of overrides: the scope
+    // cannot gain an override between two calls.
+    final overrides = [
+      adminApiProvider.overrideWithValue(_Admin(server)),
+      adminEnabledProvider.overrideWithValue(true),
+      flavorProvider.overrideWithValue(Flavor.dev),
+      planSourceEnabledProvider.overrideWithValue(true),
+      planReaderProvider.overrideWithValue(user),
+      planEntitlementsRepositoryProvider.overrideWithValue(user),
+    ];
     await pumpShell(
       tester,
       location: AppRoutes.adminPromo,
       size: expandedSize,
-      overrides: [
-        adminApiProvider.overrideWithValue(_Admin(server)),
-        adminEnabledProvider.overrideWithValue(true),
-        flavorProvider.overrideWithValue(Flavor.dev),
-      ],
+      households: FakeHouseholdRepository.owner(household),
+      overrides: overrides,
     );
 
     await tester.enterText(find.byKey(adminPromoPrefixKey), 'TET');
@@ -160,17 +169,11 @@ void main() {
     expect(find.byKey(adminPromoCodesPanelKey), findsOneWidget);
     await takeScreenshot(binding, tester, 'admin_promo_codes');
 
-    final household = testHousehold();
-    final user = _User(server, household.id);
     Future<void> openPlan() => pumpShell(
       tester,
       location: AppRoutes.plan,
       households: FakeHouseholdRepository.owner(household),
-      overrides: [
-        planSourceEnabledProvider.overrideWithValue(true),
-        planReaderProvider.overrideWithValue(user),
-        planEntitlementsRepositoryProvider.overrideWithValue(user),
-      ],
+      overrides: overrides,
     );
     Future<void> redeem(String code) async {
       await tester.ensureVisible(find.byKey(planRedeemRowKey));
@@ -194,11 +197,7 @@ void main() {
       tester,
       location: '/household/household-settings',
       households: FakeHouseholdRepository.owner(household),
-      overrides: [
-        planSourceEnabledProvider.overrideWithValue(true),
-        planReaderProvider.overrideWithValue(user),
-        planEntitlementsRepositoryProvider.overrideWithValue(user),
-      ],
+      overrides: overrides,
     );
     expect(find.byKey(householdPlanRowKey), findsOneWidget);
     expect(find.textContaining('Premium'), findsWidgets);
