@@ -9,6 +9,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/ads/ad_banner_slot.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -19,6 +20,7 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/sync_issue_announcer.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The adaptive navigation frame around the four tab branches (Trang chủ,
@@ -109,23 +111,38 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Widget _compactLayout(bool canRecord) {
+    final location = GoRouterState.of(context).uri.path;
     return Scaffold(
       extendBody: true,
       body: navigationShell,
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: navigationShell.currentIndex,
-        onTabSelected: _goTab,
-        onRecord: canRecord
-            ? () => unawaited(
-                openRecordForm(
-                  context,
-                  kind: TransactionKind.expense,
-                  accountId: openAccountIdOf(context),
-                  returnFocus: _recordFocus,
-                ),
-              )
-            : null,
-        recordFocusNode: _recordFocus,
+      // The ad banner (free plan, a few screens) sits right above the bar;
+      // the Scaffold pads the body by the height of both.
+      bottomNavigationBar: AdBannerSlot(
+        location: location,
+        builder: (context, banner) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ?banner,
+            AppBottomNav(
+              currentIndex: navigationShell.currentIndex,
+              onTabSelected: _goTab,
+              onRecord: canRecord
+                  ? () => unawaited(
+                      openRecordForm(
+                        context,
+                        kind: TransactionKind.expense,
+                        accountId: openAccountIdOf(context),
+                        returnFocus: _recordFocus,
+                      ),
+                    )
+                  : null,
+              recordFocusNode: _recordFocus,
+              stripColor: banner == null
+                  ? null
+                  : context.appColors.surfaceContainerLow,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -252,13 +269,38 @@ class _SidebarFrameState extends ConsumerState<SidebarFrame> {
                 ),
                 // The sidebar already keeps clear of the left system inset.
                 Expanded(
-                  child: Semantics(
-                    container: true,
-                    role: SemanticsRole.main,
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      child: widget.child,
+                  // The ad banner, when one shows, is the bottom of the
+                  // content area, not under the sidebar.
+                  child: AdBannerSlot(
+                    location: location,
+                    builder: (context, banner) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            role: SemanticsRole.main,
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeLeft: true,
+                              // The banner keeps clear of the bottom system
+                              // inset, so the content does not pad it twice.
+                              removeBottom: banner != null,
+                              child: widget.child,
+                            ),
+                          ),
+                        ),
+                        if (banner != null)
+                          ColoredBox(
+                            color: context.appColors.surfaceContainerLow,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: MediaQuery.paddingOf(context).bottom,
+                              ),
+                              child: banner,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),

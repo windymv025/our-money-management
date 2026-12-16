@@ -15,6 +15,14 @@ class FakeAdsService implements AdsService {
   AdLoadResult Function(AdPlacement placement) bannerResult = (_) =>
       const AdLoadFailed(AdFailure.noFill());
 
+  /// What [buildView] answers; by default nothing visible.
+  Widget Function(AdHandle handle) view = _emptyView;
+
+  static Widget _emptyView(AdHandle handle) => const SizedBox.shrink();
+
+  /// When set, [loadBanner] waits for it before it answers.
+  Future<void>? bannerWait;
+
   /// What [showInterstitial] answers.
   AdShowResult interstitialResult = const AdShowFailed(AdFailure.noFill());
 
@@ -59,11 +67,12 @@ class FakeAdsService implements AdsService {
   @override
   Future<AdLoadResult> loadBanner(AdPlacement placement, double width) async {
     bannerLoads.add(placement);
+    await bannerWait;
     return bannerResult(placement);
   }
 
   @override
-  Widget buildView(AdHandle handle) => const SizedBox.shrink();
+  Widget buildView(AdHandle handle) => view(handle);
 
   @override
   Future<void> preloadInterstitial() async {
