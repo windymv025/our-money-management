@@ -148,10 +148,12 @@ void main() {
     tester,
   ) async {
     const inset = 48.0;
+    // After _pump, which sets a view without system bars.
+    await _pump(tester, size: const Size(800, 360));
     tester.view
       ..padding = const FakeViewPadding(right: inset)
       ..viewPadding = const FakeViewPadding(right: inset);
-    await _pump(tester, size: const Size(800, 360));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(tester.getRect(_keypad).right, 800 - inset);
     expect(

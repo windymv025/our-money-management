@@ -497,14 +497,11 @@ so they share its domain:
 - **Google popup on S8** needs the page's domain in Authentication >
   Settings > Authorized domains: see "Web
   addresses" below.
-- **Still open on the page:** the retention period of the consent records,
-  the action log and the deletion marker (PRD Q7) reads "đang được xác
-  định"; the paragraph `id="consent-retention"`, marked
-  `<!-- RELEASE-GATE Q7 -->`, must state it before the first Google Play
-  release. The contact section names no developer and no privacy contact
-  yet: the `<!-- RELEASE-GATE contact -->` comment marks where Vuong writes
-  the developer's name and a privacy contact email before the first
-  release (Story 5.6).
+- **Retention (PRD Q7) and contact**, decided by Vuong on 29/12/2026: the
+  consent records, the action log and the deletion marker are kept 2 years
+  after the account deletion, then deleted. No job deletes them yet: it must
+  run before 29/12/2028. The page names the data controller and
+  `contact@wmv.io.vn`.
 - **Google Play:** both links go in the Data safety section of the Play
   listing in Story 5.6 (the deletion link and the privacy policy link), on
   the production domain.
@@ -1309,7 +1306,10 @@ reaches `main` (its deploy fails without the zone):
    with Zone > Workers Routes > Edit.
 4. `ourmoney-dev`: add `ourmoney-dev.wmv.io.vn` to Authentication > Settings >
    Authorized domains, and `wmv.io.vn` to the domains of the reCAPTCHA key
-   `ourmoney-dev-web`. Keep the old domains for the previews.
+   `ourmoney-dev-web`. In Google Cloud > APIs & Services > Credentials, add
+   `https://ourmoney-dev.wmv.io.vn/*` to the website restrictions of the
+   Browser key; without it every sign-in fails with "Could not sign in".
+   Keep the old domains for the previews.
 5. After the deploy, set `config/app.web_origin` on `dev` to
    `https://ourmoney-dev.wmv.io.vn` (the claude.ai connection).
 
@@ -1350,6 +1350,9 @@ First release, in this order:
    - Firebase > App Check: register the web app with that key.
    - Firebase > Authentication > Settings > Authorized domains: add
      `ourmoney.wmv.io.vn`.
+   - Google Cloud > APIs & Services > Credentials > Browser key: when it has
+     website restrictions, add `https://ourmoney.wmv.io.vn/*`; without it
+     every sign-in fails.
 2. Repository variables: `gh variable set RECAPTCHA_SITE_KEY_PROD`; optional
    `WEB_PUSH_VAPID_KEY_PROD` (Firebase > Cloud Messaging > Web Push
    certificates; without it there is no web reminder). Both are public values.

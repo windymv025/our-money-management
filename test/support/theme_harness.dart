@@ -8,6 +8,8 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 /// [brightness], the system [textScale], the device languages ([locales],
 /// Vietnamese by default, the language the app shows), the reduced-motion
 /// flag ([disableAnimations]) and the high-contrast flag ([highContrast]).
+/// No system bars and no keyboard: on an Android device the real ones are
+/// measured in physical pixels, which at ratio 1 would cover most of the view.
 /// Everything is reset when the test ends.
 void setUpTestView(
   WidgetTester tester, {
@@ -21,7 +23,10 @@ void setUpTestView(
   final dispatcher = tester.platformDispatcher;
   tester.view
     ..physicalSize = size
-    ..devicePixelRatio = 1;
+    ..devicePixelRatio = 1
+    ..padding = FakeViewPadding.zero
+    ..viewPadding = FakeViewPadding.zero
+    ..viewInsets = FakeViewPadding.zero;
   dispatcher
     ..platformBrightnessTestValue = brightness
     ..textScaleFactorTestValue = textScale

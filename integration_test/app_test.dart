@@ -3846,7 +3846,7 @@ Future<void> _removeAndLeave(
   await _pumpUntilFound(tester, chip(l10n.roleEditor));
   router().go(AppRoutes.householdMembers);
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
-  final leave = find.text(l10n.leaveHouseholdAction);
+  final leave = find.byKey(const ValueKey('leave-household'));
   await _pumpUntilFound(tester, leave);
   await _tap(tester, leave);
   expect(
@@ -10586,11 +10586,13 @@ Future<void> _creditCard(
             .settleCycle !=
         null,
   );
-  final settledFields = await _readDocument(
+  // The store shows the write at once; the server gets it a little later.
+  final settledFields = await _readFieldsWhere(
     '$householdsCollection/$householdId/installment_plans/${plan.id}',
+    (fields) => fields['settle_cycle']?['stringValue'] != null,
   );
-  expect(settledFields['n']?['integerValue'], '12');
-  expect(settledFields['settle_cycle']?['stringValue'], isNotNull);
+  expect(settledFields?['n']?['integerValue'], '12');
+  expect(settledFields?['settle_cycle']?['stringValue'], isNotNull);
   await takeScreenshot(binding, tester, '27i-installment-settled');
 
   // 3. Delete the card from S25 so later steps are unchanged.
@@ -14102,10 +14104,13 @@ Future<void> _eventGuests(
   await _tap(tester, find.byKey(const ValueKey('event-guests-sort')));
   await _tap(tester, find.text(l10n.eventsGuestsSortGift).last);
 
-  // 4. Change the attendance of one guest on S51.
+  // 4. Change the attendance of one guest on S51. On Android the open keyboard
+  // covers the rows, so it closes first.
+  FocusManager.instance.primaryFocus?.unfocus();
   final hoa = store.current.snapshot.eventGuests.singleWhere(
     (g) => g.name == 'Lê Hoa',
   );
+  await _pumpUntilFound(tester, find.byKey(ValueKey('event-guest-${hoa.id}')));
   await _tap(tester, find.byKey(ValueKey('event-guest-${hoa.id}')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('guest-sheet')));
   await _tap(tester, find.byKey(const ValueKey('guest-attendance-yes')));
