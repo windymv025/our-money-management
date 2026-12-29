@@ -22,8 +22,8 @@ part 'ads_providers.g.dart';
 /// Fixed `reason` of the report about ads settings that cannot be read.
 const String invalidAdsConfigReason = 'invalid ads config';
 
-/// The app's single [AdsService]: [NoAdsService] by default (web, P1 and P2);
-/// `bootstrap` overrides it with AdMob on mobile. Tests override it with a
+/// The app's single [AdsService]: [NoAdsService] by default; `bootstrap`
+/// overrides it with AdMob on Android and AdSense on web. Tests override it with a
 /// `FakeAdsService`.
 @Riverpod(keepAlive: true)
 AdsService adsService(Ref ref) => const NoAdsService();
@@ -72,17 +72,34 @@ AdsConfig adsConfig(Ref ref) {
 /// when the setting, the household, its plan, the consent, the app lock or
 /// the update screen changes. `is_child` does not exist yet (FR-47), so
 /// the child condition is always false.
+///
+/// On web it also needs `ads_web_enabled`, a consent to terms that name the
+/// web ads, and a household known to have Ăn uống off.
 @Riverpod(keepAlive: true)
 AdsDecision adsEligibility(Ref ref) {
   // Loading or failed counts as not Free: a paid household must never see
   // ads while its plan is unknown.
   final plan = ref.watch(householdPlanProvider).value;
+  final isWeb = ref.watch(isWebProvider);
   return gate.adsEligibility(
     AdsContext(
       adsEnabled: ref.watch(adsConfigProvider.select((c) => c.enabled)),
-      isWeb: ref.watch(isWebProvider),
+      isWeb: isWeb,
       isFreePlan: plan == HouseholdPlanTier.free,
       isChild: false,
+      webAdsEnabled: ref.watch(adsConfigProvider.select((c) => c.webEnabled)),
+      webAdsTermsAccepted:
+          ref.watch(
+            consentStateProvider.select((s) => s.value?.policy.namesWebAds),
+          ) ??
+          false,
+      mayHoldHealthData:
+          isWeb &&
+          ref.watch(
+            nutritionSettingsProvider.select(
+              (s) => s.isLoading || s.hasError || (s.value?.enabled ?? true),
+            ),
+          ),
       consentAccepted:
           ref.watch(
             consentStateProvider.select((s) => s.value?.coreAccepted),

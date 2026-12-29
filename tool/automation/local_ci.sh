@@ -152,7 +152,7 @@ browser_tests() {
       RESULTS+=("| $name | ⏭️ skipped on Windows | 0s |")
       log "$name: skipped (flutter test --platform chrome hangs on Windows)"
       ;;
-    *) step "$name" flutter test --platform chrome test/services/impl/device_lock_web_test.dart ;;
+    *) step "$name" flutter test --platform chrome test/services/impl/device_lock_web_test.dart test/services/impl/adsense_ads_service_web_test.dart ;;
   esac
 }
 

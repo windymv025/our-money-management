@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show Widget;
 import 'package:our_money/domain/ads/ad_analytics.dart';
 import 'package:our_money/domain/ads/ad_placement.dart';
@@ -11,7 +12,7 @@ export 'package:our_money/domain/ads/ad_placement.dart' show AdPlacement;
 /// frame.
 ///
 /// Nothing of the ledger goes through this port. The adapter initializes its
-/// SDK lazily, at the first load that the gate allows, and never on web.
+/// SDK lazily, at the first load that the gate allows.
 /// Every method never throws; a problem is an [AdFailure] in the result.
 abstract interface class AdsService {
   /// Prepares the SDK for requests that follow [policy]. Safe to call again.
@@ -62,6 +63,11 @@ final class AdRequestPolicy {
 abstract interface class AdHandle {
   /// Where the ad was loaded for.
   AdPlacement get placement;
+
+  /// Becomes `true` when the network turns out to have no ad after the view
+  /// is on the screen (AdSense answers only then); the app then takes the
+  /// place away. `null` when the load already gave the answer.
+  ValueListenable<bool>? get unfilled;
 
   /// Releases the ad. Safe to call again.
   void dispose();

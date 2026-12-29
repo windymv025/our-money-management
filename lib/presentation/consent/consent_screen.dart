@@ -33,6 +33,10 @@ class ConsentScreen extends ConsumerWidget {
     final colors = context.appColors;
     final state = ref.watch(consentControllerProvider);
     final controller = ref.read(consentControllerProvider.notifier);
+    // Terms from before the web ads do not name them.
+    final namesWebAds = ref.watch(
+      consentStateProvider.select((s) => s.value?.policy.namesWebAds ?? false),
+    );
     final busy = state.busy;
     final failure = state.failure;
     final locale = Localizations.localeOf(context).languageCode;
@@ -67,6 +71,15 @@ class ConsentScreen extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.spaceXs),
         Text(l10n.consentStorageBody, style: body),
+        if (namesWebAds) ...[
+          const SizedBox(height: AppSpacing.spaceMd),
+          Semantics(
+            header: true,
+            child: Text(l10n.consentAdsHeading, style: heading),
+          ),
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(l10n.consentAdsBody, style: body),
+        ],
         const SizedBox(height: AppSpacing.spaceSm),
         Align(
           alignment: AlignmentDirectional.centerStart,

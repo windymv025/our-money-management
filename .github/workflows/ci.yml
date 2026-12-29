@@ -94,8 +94,8 @@ jobs:
         run: flutter test --dart-define=FLAVOR=prod test/app/current_flavor_test.dart
 
       # Browser-only tests (@TestOn('browser')), skipped by the VM run above.
-      - name: Browser tests (Web Locks device lock)
-        run: flutter test --platform chrome test/services/impl/device_lock_web_test.dart
+      - name: Browser tests (Web Locks device lock, AdSense)
+        run: flutter test --platform chrome test/services/impl/device_lock_web_test.dart test/services/impl/adsense_ads_service_web_test.dart
 
       - name: Upload golden failures
         if: failure()

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show Orientation, SizedBox, Widget;
 import 'package:google_mobile_ads/google_mobile_ads.dart' as gma;
 import 'package:our_money/services/ads_service.dart';
@@ -384,6 +385,10 @@ final class _AdMobHandle implements AdHandle {
 
   @override
   final AdPlacement placement;
+
+  @override
+  ValueListenable<bool>? get unfilled => null;
+
   final gma.AdWithView ad;
   final void Function(_AdMobHandle) _onDispose;
   bool disposed = false;

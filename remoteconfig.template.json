@@ -25,7 +25,14 @@
       "defaultValue": {
         "value": "false"
       },
-      "description": "Whether ads are shown (Free plan, mobile only). Off until the prod checklist in docs/ads.md is done.",
+      "description": "Whether ads are shown (Free plan). Off until the prod checklist in docs/ads.md is done.",
+      "valueType": "BOOLEAN"
+    },
+    "ads_web_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether the web app shows ads too (AdSense banner; needs ads_enabled and terms version 2). Off until the web checklist in docs/ads.md is done.",
       "valueType": "BOOLEAN"
     },
     "plan_source_enabled": {

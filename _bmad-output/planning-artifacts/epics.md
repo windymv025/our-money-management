@@ -1742,7 +1742,7 @@ UX-DR468: **ad-native-card ở Sổ › Ngày** (Story 17.2) — giữa hai kh�
 UX-DR469: **ad-banner-slot** (Story 17.3) — banner thích ứng (~50 dp, tối đa 64) cố định ngay trên `bottom-nav`, nền `surface-container-low`, đường mảnh trên `outline-variant`; SDK vẽ quảng cáo, app không vẽ đè; nội dung cuộn có đệm dưới bằng chiều cao banner. Chỉ ở Báo cáo (ba tab), Tài khoản (S24, hai đoạn `[ASSUMPTION]`), Sổ › Tuần, Tháng ("danh sách Kỳ", UX-Q40 `[ASSUMPTION]`). Ẩn, không giữ chỗ khi bàn phím mở, S6 phủ, chọn nhiều, tải lỗi. Expanded: cuối vùng nội dung `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo ③)
 UX-DR470: **ad-interstitial sau khi lưu** (Story 17.4) — chỉ sau khi lưu Giao dịch mới từ S11 mở trong app; `snackbar` "Đã lưu" 0,8 giây trên màn trước rồi đôi khi video toàn màn (bỏ qua sau 5 giây, luôn đóng được), về đúng màn đó. Tối đa 1 lần mỗi 4 lần lưu hợp lệ, ≥ 10 phút, ≤ 4 lần/ngày (giờ Việt Nam); chỉ khi video đã tải sẵn. Không bao giờ: 3 ngày đầu của Hộ, "Lưu & tiếp" (UX-Q33), widget và lối tắt ghi nhanh ngoài app, nhập file, sửa/xoá/sao chép/sửa hàng loạt, xác nhận đề xuất AI, offline. (EXPERIENCE §Quảng cáo ④)
 UX-DR471: **ad-rewarded-offer** (Story 17.5) — trong Trợ lý AI khi còn ≤ 1 Lượt AI hay đã hết: `button-secondary` icon `smart_display` "Xem video, nhận +5 Lượt AI" + "Còn N lần hôm nay" (tối đa 3); cần mạng; "Đang xác nhận…" tới khi máy chủ xác nhận → "+5 Lượt AI cho Hộ hôm nay"; quá 60 giây → "Chưa nhận được thưởng. Thử lại sau." `[ASSUMPTION]`. (EXPERIENCE §Quảng cáo › Video có thưởng)
-UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — chỉ app mobile, Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
+UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — app mobile (bản web chỉ banner, Story 17.6), Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
 UX-DR473: **Hàng "Gói" ở S23** (Story 18.1) — `settings-row` chỉ đọc cho mọi Thành viên: "Premium · Quà tặng · đến 11/03/2027" / "trọn đời" / "Mua" / "Mã ưu đãi" / "Miễn phí"; người mua hay người nhận hiện tên Thành viên, không tên người tặng.
 UX-DR474: **S55 Gói của bạn** (Story 18.1, 18.6) — Cài đặt › Gói: Gói của Hộ đang mở; "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ …" / "Chưa áp" / "Đã thu hồi", nút "Áp cho Hộ" mở sheet chọn Hộ); hàng "Nhập mã ưu đãi" (web, Android; không có trên iOS) mở sheet có ô mã chữ in hoa và "Đổi mã"; câu lỗi cố định theo EXPERIENCE; offline nút tắt "Cần mạng".
 UX-DR475: **Khung trang quản trị** (Story 18.3) — chỉ bản web, chỉ tài khoản có claim `admin`; lối vào "Quản trị" cuối sidebar / cuối S34; ngoài shell của Hộ; thanh trên "Quản trị OurMoney" + chip môi trường (`dev` trung tính, `prod` `error-container`) + "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận; `page-layout` một cột 1200.
@@ -2047,7 +2047,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-32 | — | P2, ngoài phạm vi lần này |
 | FR-33 | — (Epic 18, Story 18.1, 18.2: phần quyền lợi do máy chủ quyết và webhook) | P3; màn mua chưa có epic |
 | FR-34 | — (Epic 18, Story 18.1: tính lại Gói khi rời Hộ) | P3; chọn Người ghi giữ quyền chưa có epic |
-| FR-35 | Epic 17 | Quảng cáo Gói Miễn phí: nền và cổng (17.1), thẻ native Home và Sổ (17.2), banner (17.3), video sau khi lưu (17.4); thêm 11/12/2026 |
+| FR-35 | Epic 17 | Quảng cáo Gói Miễn phí: nền và cổng (17.1), thẻ native Home và Sổ (17.2), banner (17.3), video sau khi lưu (17.4); thêm 11/12/2026; banner AdSense bản web (17.6), thêm 29/12/2026 |
 | FR-36 | Epic 1 | Cấu hình từ xa |
 | FR-37 | — | P3, ngoài phạm vi lần này |
 | FR-38 | — | P3, ngoài phạm vi lần này |
@@ -6300,6 +6300,36 @@ So that tôi dùng Trợ lý AI nhiều hơn mà không phải mua Gói, và ng�
 **When** chạy
 **Then** Command test `startRewardedAd` qua `firebase-functions-test` trên Firestore Emulator (Gói trả phí, trẻ em, quá 3 lần, đổi ngày giờ Việt Nam với đồng hồ giả, vé đúng hình dạng, `audit_log`); test `admobRewardCallback` với cặp khoá ECDSA sinh trong test và URL khoá giả (chữ ký đúng, sai, `key_id` lạ, vé hết hạn, `user_id` khác, `transaction_id` lặp, gọi song song cùng `transaction_id` chỉ cộng một lần); test Rules; widget test lời mời (hiện, ẩn, offline, đang xác nhận, quá 60 giây) với `FakeAdsService` và kho vé giả; test design-md cho `ad-rewarded-offer`; golden lời mời, compact sáng và tối
 **And** `integration_test` (Emulator, `FakeAdsService` trả `earned`, một bước test gọi `admobRewardCallback` trên Emulator với chữ ký từ khoá thử thay AdMob): hết Lượt AI → thấy lời mời (`takeScreenshot`) → xem → "+5 Lượt AI" (`takeScreenshot`); không test nào gọi AdMob thật
+
+### Story 17.6: Banner AdSense trên bản web
+
+As a chủ sản phẩm (Vuong),
+I want Hộ ở Gói Miễn phí thấy banner AdSense trên bản web, trừ các tài khoản tôi tặng Gói,
+So that bản web, nơi app đang được dùng, cũng có nguồn thu.
+
+Quyết định của Vuong, 29/12/2026 (sprint-change-proposal-2026-12-29-web-ads.md); thay các câu "web không bao giờ có banner" của Story 17.1 và 17.3.
+
+**Acceptance Criteria:**
+
+**Given** bản web, `ads_enabled` và `ads_web_enabled` bật, Hộ Miễn phí, điều khoản phiên bản 2 đã đồng ý, Hộ không bật Ăn uống
+**When** mở màn có banner (`ads_banner_screens`)
+**Then** script AdSense được thêm một lần rồi banner hiện trong `ad-banner-slot`; yêu cầu không cá nhân hoá; mạng không có quảng cáo thì khung biến mất
+
+**Given** Hộ có Gói trả phí hoặc được tặng, Hộ bật Ăn uống (hay chưa biết), điều khoản cũ, hoặc một trong hai công tắc tắt
+**When** mở bất kỳ màn nào
+**Then** không có banner và script của Google không được thêm vào trang
+
+**Given** `config/app.policy_version` lên 2
+**When** Người dùng mở app
+**Then** S2 hiện lại, có đoạn "Quảng cáo trên bản web" nói mã của Google đọc được gì; chính sách bảo mật có mục Quảng cáo
+
+**Given** bản dựng không có `ADSENSE_CLIENT`
+**When** mở màn có banner
+**Then** `dev` hiện banner mẫu do app vẽ, `prod` không hiện gì
+
+**Given** test
+**When** chạy
+**Then** unit test cổng và provider cho từng điều kiện web; test trình duyệt cho adapter với script giả; không test nào gọi Google
 
 ## Epic 18: Nguồn quyền lợi Gói, mã ưu đãi và trang quản trị
 

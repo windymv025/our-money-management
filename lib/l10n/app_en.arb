@@ -87,6 +87,8 @@
   "consentPurposeBody": "To record, sync and show your household's money book to you and the members you allow, on every device you sign in on.",
   "consentStorageHeading": "Where it is stored",
   "consentStorageBody": "Your data is stored on Google Firebase in Singapore, which means it is transferred outside Vietnam. Usage statistics and error reports, if you turn them on, are also stored outside Vietnam.",
+  "consentAdsHeading": "Ads in the web app",
+  "consentAdsBody": "On the Free plan, the web app may show Google AdSense ads. Google's code then runs inside the OurMoney page and uses cookies. This code is able to read what the page holds, including amounts, notes, account names and the copy of the book in the browser; OurMoney cannot prevent that. OurMoney itself sends no book data to Google for ads and asks only for non-personalized ads. A household on a paid plan, or with Meals turned on, does not load this code when the page opens.",
   "consentPolicyLink": "Read the privacy policy",
   "consentPolicyUnavailable": "The privacy policy could not be opened. Please try again later.",
   "consentOptionalHeading": "Optional",
@@ -536,6 +538,7 @@
   "@adDismissLabel": {
     "description": "Screen reader name of the close button of an ad card; hides ad cards on this device for a while."
   },
+  "adSampleBanner": "Sample ad",
   "adRemoveAdsLink": "Remove ads",
   "@adRemoveAdsLink": {
     "description": "Link under an ad card that opens the plans screen."

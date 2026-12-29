@@ -22,6 +22,9 @@ abstract final class AdsKeys {
   /// Whether ads are shown at all.
   static const String enabled = 'ads_enabled';
 
+  /// Whether ads are shown in the web app too (needs `ads_enabled`).
+  static const String webEnabled = 'ads_web_enabled';
+
   /// Whether the rewarded video is offered.
   static const String rewardedEnabled = 'ads_rewarded_enabled';
 
@@ -74,6 +77,7 @@ abstract final class AdsKeys {
   /// Every ads key.
   static const List<String> all = [
     enabled,
+    webEnabled,
     rewardedEnabled,
     homeNativeEnabled,
     bookNativeEnabled,
@@ -102,6 +106,7 @@ final class AdsConfig {
   /// Creates the settings; the defaults are the bundled ones.
   const new({
     this.enabled = false,
+    this.webEnabled = false,
     this.rewardedEnabled = false,
     this.homeNativeEnabled = true,
     this.bookNativeEnabled = true,
@@ -130,6 +135,9 @@ final class AdsConfig {
 
   /// Whether ads are shown at all (`ads_enabled`).
   final bool enabled;
+
+  /// Whether ads are shown in the web app too (`ads_web_enabled`).
+  final bool webEnabled;
 
   /// Whether the rewarded video is offered (`ads_rewarded_enabled`).
   final bool rewardedEnabled;
@@ -184,6 +192,7 @@ final class AdsConfig {
 
   List<Object> get _fields => [
     enabled,
+    webEnabled,
     rewardedEnabled,
     homeNativeEnabled,
     bookNativeEnabled,
@@ -279,6 +288,7 @@ AdsConfig parseAdsConfig(Map<String, String> raw) {
 
   return AdsConfig(
     enabled: boolean(AdsKeys.enabled, fallback: defaults.enabled),
+    webEnabled: boolean(AdsKeys.webEnabled, fallback: defaults.webEnabled),
     rewardedEnabled: boolean(
       AdsKeys.rewardedEnabled,
       fallback: defaults.rewardedEnabled,

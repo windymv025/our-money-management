@@ -5,7 +5,7 @@ enum AdsBlockReason {
   /// `ads_enabled` is off.
   disabled('disabled'),
 
-  /// The app runs on web.
+  /// The app runs on web and web ads (`ads_web_enabled`) are off.
   web('web'),
 
   /// The household is on a paid plan.
@@ -14,7 +14,12 @@ enum AdsBlockReason {
   /// The member is a child.
   child('child'),
 
-  /// The core-processing consent is not given.
+  /// On web: the household keeps health data (Ăn uống), or it is not known
+  /// yet whether it does. The ad script could read it (AD-32, AD-35).
+  healthData('health_data'),
+
+  /// The core-processing consent is not given; on web, not for terms that
+  /// name the ads of the web app.
   noConsent('no_consent'),
 
   /// The app lock (S6) or the update screen (S7) is showing.
@@ -37,6 +42,9 @@ final class AdsContext {
     required this.isChild,
     required this.consentAccepted,
     required this.isLocked,
+    this.webAdsEnabled = false,
+    this.webAdsTermsAccepted = false,
+    this.mayHoldHealthData = true,
   });
 
   /// `ads_enabled`.
@@ -56,6 +64,17 @@ final class AdsContext {
 
   /// Whether S6 (app lock) or S7 (update required) shows.
   final bool isLocked;
+
+  /// `ads_web_enabled`. Only read on web.
+  final bool webAdsEnabled;
+
+  /// Whether the terms the user accepted name the ads of the web app
+  /// (`webAdsPolicyVersion`). Only read on web.
+  final bool webAdsTermsAccepted;
+
+  /// Whether the open household has Ăn uống on, or that is not known. Only
+  /// read on web.
+  final bool mayHoldHealthData;
 }
 
 /// The gate's answer.
@@ -104,14 +123,20 @@ final class AdsBlocked extends AdsDecision {
 }
 
 /// Whether ads may show: [AdsAllowed], or [AdsBlocked] with the first failing
-/// condition, checked in this order: disabled, web, paid plan, child, no
-/// consent, locked. No Remote Config value reaches past it.
+/// condition, checked in this order: disabled, web, paid plan, child, health
+/// data, no consent, locked. No Remote Config value reaches past it.
 AdsDecision adsEligibility(AdsContext context) {
   if (!context.adsEnabled) return const AdsBlocked(AdsBlockReason.disabled);
-  if (context.isWeb) return const AdsBlocked(AdsBlockReason.web);
+  if (context.isWeb && !context.webAdsEnabled) {
+    return const AdsBlocked(AdsBlockReason.web);
+  }
   if (!context.isFreePlan) return const AdsBlocked(AdsBlockReason.paidPlan);
   if (context.isChild) return const AdsBlocked(AdsBlockReason.child);
-  if (!context.consentAccepted) {
+  if (context.isWeb && context.mayHoldHealthData) {
+    return const AdsBlocked(AdsBlockReason.healthData);
+  }
+  if (!context.consentAccepted ||
+      (context.isWeb && !context.webAdsTermsAccepted)) {
     return const AdsBlocked(AdsBlockReason.noConsent);
   }
   if (context.isLocked) return const AdsBlocked(AdsBlockReason.locked);

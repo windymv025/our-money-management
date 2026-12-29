@@ -7,6 +7,7 @@ import 'package:our_money/data/memory/memory_ads_state_store.dart';
 import 'package:our_money/domain/ads/ads_eligibility.dart';
 import 'package:our_money/domain/announcements/announcement.dart';
 import 'package:our_money/domain/consent/consent.dart';
+import 'package:our_money/domain/nutrition/nutrition_settings.dart';
 import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/services/feature_flags.dart';
@@ -42,11 +43,16 @@ class _Harness {
     bool adsOn = true,
     bool isWeb = false,
     bool locked = false,
+    int policyVersion = 1,
+    Stream<NutritionSettings>? nutrition,
+    Map<String, String> moreFlags = const {},
     Stream<HouseholdPlanTier>? planStream,
   }) {
-    flags = FakeFeatureFlags(initial: _flags(adsEnabled: adsOn));
+    flags = FakeFeatureFlags(
+      initial: _flags(adsEnabled: adsOn, more: moreFlags),
+    );
     plan.add(HouseholdPlanTier.free);
-    consent.add(acceptedConsent());
+    consent.add(acceptedConsent(policy: PolicyInfo(version: policyVersion)));
     container =
         ProviderContainer(
             overrides: [
@@ -57,6 +63,8 @@ class _Harness {
                 (ref) => planStream ?? plan.stream,
               ),
               consentStateProvider.overrideWith((ref) => consent.stream),
+              if (nutrition != null)
+                nutritionSettingsProvider.overrideWith((ref) => nutrition),
               errorReporterProvider.overrideWithValue(reporter),
               adsServiceProvider.overrideWithValue(ads),
             ],
@@ -225,6 +233,53 @@ void main() {
       addTearDown(harness.close);
 
       expect(await harness.decision(), const AdsBlocked(AdsBlockReason.web));
+    });
+
+    group('with web ads on', () {
+      Future<AdsDecision> decide({
+        int policyVersion = 2,
+        Stream<NutritionSettings>? nutrition,
+      }) {
+        final harness = _Harness(
+          isWeb: true,
+          policyVersion: policyVersion,
+          moreFlags: const {'ads_web_enabled': 'true'},
+          nutrition: nutrition,
+        );
+        addTearDown(harness.close);
+        return harness.decision();
+      }
+
+      Stream<NutritionSettings> meals({required bool enabled}) => Stream.value(
+        NutritionSettings(editedAt: DateTime.utc(2026), enabled: enabled),
+      );
+
+      test('allows ads after consent to the terms that name them', () async {
+        expect(
+          await decide(nutrition: meals(enabled: false)),
+          const AdsAllowed(),
+        );
+      });
+
+      test('a consent to earlier terms does not count', () async {
+        expect(
+          await decide(policyVersion: 1, nutrition: meals(enabled: false)),
+          const AdsBlocked(AdsBlockReason.noConsent),
+        );
+      });
+
+      test('blocks with Ăn uống on, not known yet or failed', () async {
+        for (final nutrition in [
+          meals(enabled: true),
+          const Stream<NutritionSettings>.empty(),
+          Stream<NutritionSettings>.error(StateError('no access')),
+        ]) {
+          expect(
+            await decide(nutrition: nutrition),
+            const AdsBlocked(AdsBlockReason.healthData),
+          );
+        }
+      });
     });
 
     test('blocks while the update screen shows', () async {

@@ -358,6 +358,14 @@
   "@consentStorageBody": {
     "description": "Consent screen: where the data is stored (outside Vietnam)."
   },
+  "consentAdsHeading": "Quảng cáo trên bản web",
+  "@consentAdsHeading": {
+    "description": "Consent screen: heading of the paragraph on the ads of the web app. Shown for terms version 2 and later."
+  },
+  "consentAdsBody": "Ở Gói Miễn phí, bản web có thể hiện quảng cáo Google AdSense. Khi đó mã của Google chạy ngay trong trang OurMoney và dùng cookie. Mã này có khả năng đọc những gì trang đang có, gồm số tiền, ghi chú, tên Tài khoản tiền và bản sao sổ trong trình duyệt; OurMoney không ngăn được việc đó. OurMoney không tự gửi dữ liệu sổ cho Google để quảng cáo và chỉ yêu cầu quảng cáo không cá nhân hoá. Hộ có Gói trả phí hoặc đã bật Ăn uống không tải mã này khi mở trang.",
+  "@consentAdsBody": {
+    "description": "Consent screen: what the AdSense script of the web app can read, and who does not load it."
+  },
   "consentPolicyLink": "Đọc chính sách bảo mật",
   "@consentPolicyLink": {
     "description": "Consent screen: link that opens the privacy policy in the browser."
@@ -2719,6 +2727,10 @@
   "adDismissLabel": "Ẩn quảng cáo",
   "@adDismissLabel": {
     "description": "Screen reader name of the close button of an ad card; hides ad cards on this device for a while."
+  },
+  "adSampleBanner": "Quảng cáo mẫu",
+  "@adSampleBanner": {
+    "description": "Text of the sample banner of the dev web app, which has no real ads."
   },
   "adRemoveAdsLink": "Bỏ quảng cáo",
   "@adRemoveAdsLink": {

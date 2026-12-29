@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show SizedBox, Widget;
 import 'package:our_money/services/ads_service.dart';
 
@@ -107,6 +108,9 @@ class FakeAdHandle implements AdHandle {
 
   @override
   final AdPlacement placement;
+
+  @override
+  final ValueNotifier<bool> unfilled = ValueNotifier(false);
 
   /// How often [dispose] was called.
   int disposeCalls = 0;

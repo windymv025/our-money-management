@@ -112,6 +112,10 @@ final class ConsentChoices {
 /// not valid. The Command uses the same default.
 const int defaultPolicyVersion = 1;
 
+/// The first terms version that names the ads of the web app (AdSense, CR-4).
+/// A consent to earlier terms never allows them.
+const int webAdsPolicyVersion = 2;
+
 /// The current terms, from `config/app`.
 @immutable
 final class PolicyInfo {
@@ -124,6 +128,9 @@ final class PolicyInfo {
   /// Where the privacy policy is published (`config/app.privacy_policy_url`),
   /// always `https`; `null` when not set or not valid.
   final Uri? privacyPolicyUrl;
+
+  /// Whether these terms name the ads of the web app.
+  bool get namesWebAds => version >= webAdsPolicyVersion;
 
   @override
   bool operator ==(Object other) =>

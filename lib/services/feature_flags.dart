@@ -73,6 +73,7 @@ const Map<String, Object> featureFlagDefaults = {
   'backend_provider': 'firestore',
   'ai_assistant_enabled': false,
   'ads_enabled': false,
+  'ads_web_enabled': false,
   'plan_source_enabled': false,
   'usage_markers_enabled': false,
   'ads_rewarded_enabled': false,

@@ -147,19 +147,35 @@ class _AdBannerSlotState extends ConsumerState<AdBannerSlot> {
     switch (result) {
       case AdLoaded(:final handle):
         setState(() => _handle = handle);
+        handle.unfilled?.addListener(() => _onUnfilled(handle));
       case AdLoadFailed(:final failure):
         _failed = true;
-        unawaited(
-          ref
-              .read(analyticsServiceProvider)
-              .logAdEvent(
-                AdEvent.failed,
-                placement: placement,
-                reason: failure.reason.key,
-              ),
-        );
+        _logFailed(placement, failure);
     }
   }
+
+  /// The network had no ad for the strip that shows [handle]: takes the strip
+  /// away, as after a failed load.
+  void _onUnfilled(AdHandle handle) {
+    if (!mounted || !identical(handle, _handle)) return;
+    if (handle.unfilled?.value != true) return;
+    setState(() {
+      _handle = null;
+      _failed = true;
+    });
+    _logFailed(handle.placement, const AdFailure.noFill());
+    handle.dispose();
+  }
+
+  void _logFailed(AdPlacement placement, AdFailure failure) => unawaited(
+    ref
+        .read(analyticsServiceProvider)
+        .logAdEvent(
+          AdEvent.failed,
+          placement: placement,
+          reason: failure.reason.key,
+        ),
+  );
 
   @override
   Widget build(BuildContext context) {

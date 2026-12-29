@@ -181,6 +181,25 @@ void main() {
   });
 
   group('content', () {
+    testWidgets('the ads of the web app are named only by the terms that '
+        'have them', (tester) async {
+      final consent = FakeConsentRepository.none();
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        consent: consent,
+      );
+      expect(find.text(l10n.consentAdsBody), findsNothing);
+
+      consent.emit(
+        noConsent(policy: const PolicyInfo(version: webAdsPolicyVersion)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.consentAdsHeading), findsOneWidget);
+      expect(find.text(l10n.consentAdsBody), findsOneWidget);
+    });
+
     testWidgets('Vietnamese: every part of S2, switches off', (tester) async {
       await pumpAuthApp(
         tester,
