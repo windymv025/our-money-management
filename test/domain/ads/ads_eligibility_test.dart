@@ -11,6 +11,7 @@ AdsContext _with({
   bool webAdsEnabled = false,
   bool webAdsTermsAccepted = false,
   bool mayHoldHealthData = true,
+  bool serverConfirmed = false,
 }) => AdsContext(
   adsEnabled: adsEnabled,
   isWeb: isWeb,
@@ -21,6 +22,7 @@ AdsContext _with({
   webAdsEnabled: webAdsEnabled,
   webAdsTermsAccepted: webAdsTermsAccepted,
   mayHoldHealthData: mayHoldHealthData,
+  serverConfirmed: serverConfirmed,
 );
 
 /// The web app with everything that web ads need, but what is given.
@@ -30,7 +32,9 @@ AdsContext _web({
   bool consentAccepted = true,
   bool webAdsTermsAccepted = true,
   bool mayHoldHealthData = false,
+  bool serverConfirmed = true,
 }) => _with(
+  serverConfirmed: serverConfirmed,
   isWeb: true,
   webAdsEnabled: true,
   isFreePlan: isFreePlan,
@@ -129,6 +133,10 @@ void main() {
         const AdsBlocked(AdsBlockReason.healthData),
       );
       expect(
+        adsEligibility(_web(serverConfirmed: false)),
+        const AdsBlocked(AdsBlockReason.unconfirmed),
+      );
+      expect(
         adsEligibility(_web(isFreePlan: false)),
         const AdsBlocked(AdsBlockReason.paidPlan),
       );
@@ -145,6 +153,7 @@ void main() {
         'paid_plan',
         'child',
         'health_data',
+        'unconfirmed',
         'no_consent',
         'locked',
       ]);

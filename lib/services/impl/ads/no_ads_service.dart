@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart' show SizedBox, Widget;
 import 'package:our_money/services/ads_service.dart';
 
 /// [AdsService] that never shows an ad: for a platform or a build without an
-/// ad network, and while the gate blocks ads. Initializes nothing and touches no SDK; every load and
-/// show answers "blocked".
+/// ad network, and while the gate blocks ads. Initializes nothing and
+/// touches no SDK; every load and show answers "blocked".
 final class NoAdsService implements AdsService {
   /// Creates the service.
   const new();

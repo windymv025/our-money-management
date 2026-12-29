@@ -91,7 +91,7 @@ void main() {
   // AdSense. Nothing here calls Google.
   for (final (name, plan, shown) in [
     ('free', HouseholdPlanTier.free, true),
-    ('gifted', HouseholdPlanTier.premium, false),
+    ('gifted', HouseholdPlanTier.paid, false),
   ]) {
     testWidgets('web: a household on the $name plan '
         '${shown ? 'sees' : 'does not see'} the banner', (tester) async {
@@ -121,6 +121,7 @@ void main() {
               ),
             ),
           ),
+          webAdsCheckProvider.overrideWithValue(FakeWebAdsCheck()),
           adsServiceProvider.overrideWithValue(ads),
           analyticsServiceProvider.overrideWithValue(FakeAnalyticsService()),
         ],

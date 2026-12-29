@@ -63,6 +63,11 @@ class _Harness {
                 (ref) => planStream ?? plan.stream,
               ),
               consentStateProvider.overrideWith((ref) => consent.stream),
+              isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+              currentHouseholdIdProvider.overrideWithValue(
+                const AsyncData('h1'),
+              ),
+              webAdsCheckProvider.overrideWithValue(check),
               if (nutrition != null)
                 nutritionSettingsProvider.overrideWith((ref) => nutrition),
               errorReporterProvider.overrideWithValue(reporter),
@@ -79,6 +84,7 @@ class _Harness {
   final _Feed<ConsentState> consent = _Feed();
   final RecordingErrorReporter reporter = RecordingErrorReporter();
   final FakeAdsService ads = FakeAdsService();
+  final FakeWebAdsCheck check = FakeWebAdsCheck();
 
   /// Lets the streams of the inputs deliver their first values.
   Future<void> settle() async {
@@ -106,6 +112,15 @@ FeatureFlagValues _flags({
   bool adsEnabled = true,
   Map<String, String> more = const {},
 }) => FeatureFlagValues.fromRaw({'ads_enabled': '$adsEnabled', ...more});
+
+/// Free for the first listener, then nothing.
+Stream<HouseholdPlanTier> _freeThenSilent() {
+  var first = true;
+  return Stream.multi((controller) {
+    if (first) controller.add(HouseholdPlanTier.free);
+    first = false;
+  });
+}
 
 void main() {
   test('adsServiceProvider is NoAdsService by default and the state store '
@@ -228,6 +243,18 @@ void main() {
       );
     });
 
+    test('a plan that reloads is not Free, though the last one was', () async {
+      final harness = _Harness(planStream: _freeThenSilent());
+      addTearDown(harness.close);
+      expect(await harness.decision(), const AdsAllowed());
+
+      harness.container.invalidate(householdPlanProvider);
+      expect(
+        harness.container.read(adsEligibilityProvider),
+        const AdsBlocked(AdsBlockReason.paidPlan),
+      );
+    });
+
     test('blocks on web', () async {
       final harness = _Harness(isWeb: true);
       addTearDown(harness.close);
@@ -239,6 +266,7 @@ void main() {
       Future<AdsDecision> decide({
         int policyVersion = 2,
         Stream<NutritionSettings>? nutrition,
+        bool confirmed = true,
       }) {
         final harness = _Harness(
           isWeb: true,
@@ -246,6 +274,7 @@ void main() {
           moreFlags: const {'ads_web_enabled': 'true'},
           nutrition: nutrition,
         );
+        harness.check.clear = confirmed;
         addTearDown(harness.close);
         return harness.decision();
       }
@@ -258,6 +287,14 @@ void main() {
         expect(
           await decide(nutrition: meals(enabled: false)),
           const AdsAllowed(),
+        );
+      });
+
+      test('blocks until the server confirms, whatever the device '
+          'remembers', () async {
+        expect(
+          await decide(nutrition: meals(enabled: false), confirmed: false),
+          const AdsBlocked(AdsBlockReason.unconfirmed),
         );
       });
 

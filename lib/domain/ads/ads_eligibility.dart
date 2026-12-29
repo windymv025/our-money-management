@@ -18,6 +18,10 @@ enum AdsBlockReason {
   /// yet whether it does. The ad script could read it (AD-32, AD-35).
   healthData('health_data'),
 
+  /// On web: the server has not confirmed yet that the household has no paid
+  /// plan and no health data (`WebAdsCheck`).
+  unconfirmed('unconfirmed'),
+
   /// The core-processing consent is not given; on web, not for terms that
   /// name the ads of the web app.
   noConsent('no_consent'),
@@ -45,6 +49,7 @@ final class AdsContext {
     this.webAdsEnabled = false,
     this.webAdsTermsAccepted = false,
     this.mayHoldHealthData = true,
+    this.serverConfirmed = false,
   });
 
   /// `ads_enabled`.
@@ -75,6 +80,10 @@ final class AdsContext {
   /// Whether the open household has Ăn uống on, or that is not known. Only
   /// read on web.
   final bool mayHoldHealthData;
+
+  /// Whether the server confirmed the plan and the health data of the open
+  /// household on this visit (`WebAdsCheck`). Only read on web.
+  final bool serverConfirmed;
 }
 
 /// The gate's answer.
@@ -124,7 +133,8 @@ final class AdsBlocked extends AdsDecision {
 
 /// Whether ads may show: [AdsAllowed], or [AdsBlocked] with the first failing
 /// condition, checked in this order: disabled, web, paid plan, child, health
-/// data, no consent, locked. No Remote Config value reaches past it.
+/// data, unconfirmed, no consent, locked. No Remote Config value reaches past
+/// it.
 AdsDecision adsEligibility(AdsContext context) {
   if (!context.adsEnabled) return const AdsBlocked(AdsBlockReason.disabled);
   if (context.isWeb && !context.webAdsEnabled) {
@@ -134,6 +144,9 @@ AdsDecision adsEligibility(AdsContext context) {
   if (context.isChild) return const AdsBlocked(AdsBlockReason.child);
   if (context.isWeb && context.mayHoldHealthData) {
     return const AdsBlocked(AdsBlockReason.healthData);
+  }
+  if (context.isWeb && !context.serverConfirmed) {
+    return const AdsBlocked(AdsBlockReason.unconfirmed);
   }
   if (!context.consentAccepted ||
       (context.isWeb && !context.webAdsTermsAccepted)) {

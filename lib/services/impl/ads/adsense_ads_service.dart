@@ -33,7 +33,7 @@ const int _maxLayoutFrames = 120;
 ///
 /// Every request is non-personalized. The app passes nothing of the ledger.
 final class AdSenseAdsService implements AdsService {
-  /// Creates the service. [testAds] marks requests as tests (`dev`).
+  /// Creates the service. `testAds` marks requests as tests (`dev`).
   new({
     required this._config,
     required this._testAds,

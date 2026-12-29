@@ -15,7 +15,8 @@ outside the app (widget, quick-entry notification, tile, shortcuts, import, AI
 proposal). Remote Config can tune numbers and switches only; no key opens one
 of these "never" cases. The gate is `adsEligibility` in
 `lib/domain/ads/ads_eligibility.dart`; its blocks are `disabled`, `web`,
-`paid_plan`, `child`, `health_data`, `no_consent` and `locked`, checked in that order.
+`paid_plan`, `child`, `health_data`, `unconfirmed`, `no_consent` and
+`locked`, checked in that order.
 
 `is_child` does not exist yet (FR-47): the gate treats every member as not a
 child until that flag exists.
@@ -134,7 +135,10 @@ Enabling `ads_enabled` in `prod` is an "Ask Vuong" action. Order:
 The web app shows the thin banner only, from Google AdSense
 (`AdSenseAdsService`). It needs, besides the gate of Android:
 `ads_web_enabled`, a consent to terms version 2 or later
-(`webAdsPolicyVersion`), and a household known to have Ăn uống off.
+(`webAdsPolicyVersion`), and a household with Ăn uống off. Before the first
+load the app asks the server for the plan and `settings/nutrition` (never the
+cache, `FirestoreWebAdsCheck`); no answer, no ads. A gift counts there even while
+`plan_source_enabled` is off.
 
 **What this accepts (Vuong, 29/12/2026).** Google's script runs in the app's
 page. It can read everything there: amounts, notes and names (web always has

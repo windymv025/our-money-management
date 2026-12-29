@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show SizedBox, Widget;
+import 'package:our_money/domain/ads/web_ads_check.dart';
 import 'package:our_money/services/ads_service.dart';
 
 /// An [AdsService] that answers from a script and counts every call; no SDK,
@@ -118,5 +119,20 @@ class FakeAdHandle implements AdHandle {
   @override
   void dispose() {
     disposeCalls++;
+  }
+}
+
+/// A [WebAdsCheck] that answers [clear].
+class FakeWebAdsCheck implements WebAdsCheck {
+  /// What [isClear] answers.
+  bool clear = true;
+
+  /// The households asked about, in order.
+  final List<String> calls = [];
+
+  @override
+  Future<bool> isClear(String householdId) async {
+    calls.add(householdId);
+    return clear;
   }
 }
