@@ -48,16 +48,18 @@ void main() {
     }
   });
 
-  test('states the region, the backups, the deletion page and the open '
-      'retention period (Q7)', () {
+  test('states the region, the backups, the deletion page, the '
+      'retention period (Q7) and the contact', () {
     expect(html, contains('asia-southeast1'));
     expect(html, contains('us-east1'));
     expect(html, contains('14 ngày'));
     expect(html, contains('href="/delete-account"'));
     expect(html, contains('id="consent-retention"'));
-    expect(html, contains('RELEASE-GATE Q7'));
-    expect(html, contains('<!-- RELEASE-GATE contact:'));
-    expect(html, contains('27/12/2026'));
+    expect(html, contains('2 năm kể từ ngày bạn xoá tài khoản'));
+    expect(html, contains('Phạm Minh Vương'));
+    expect(html, contains('mailto:contact@wmv.io.vn'));
+    expect(html, isNot(contains('RELEASE-GATE')));
+    expect(html, contains('29/12/2026'));
     expect(html, contains('Phiên bản điều khoản 1'));
   });
 
