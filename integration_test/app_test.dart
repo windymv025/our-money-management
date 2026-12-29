@@ -10586,11 +10586,13 @@ Future<void> _creditCard(
             .settleCycle !=
         null,
   );
-  final settledFields = await _readDocument(
+  // The store shows the write at once; the server gets it a little later.
+  final settledFields = await _readFieldsWhere(
     '$householdsCollection/$householdId/installment_plans/${plan.id}',
+    (fields) => fields['settle_cycle']?['stringValue'] != null,
   );
-  expect(settledFields['n']?['integerValue'], '12');
-  expect(settledFields['settle_cycle']?['stringValue'], isNotNull);
+  expect(settledFields?['n']?['integerValue'], '12');
+  expect(settledFields?['settle_cycle']?['stringValue'], isNotNull);
   await takeScreenshot(binding, tester, '27i-installment-settled');
 
   // 3. Delete the card from S25 so later steps are unchanged.
