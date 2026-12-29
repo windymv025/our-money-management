@@ -96,6 +96,8 @@ void main() {
     testWidgets('web: a household on the $name plan '
         '${shown ? 'sees' : 'does not see'} the banner', (tester) async {
       final ads = SampleAdsService();
+      // As the app's root does when the gate opens (`adsLifecycle`).
+      await ads.initialize(AdRequestPolicy());
       await pumpBook(
         tester,
         location: '/reports',
@@ -110,6 +112,8 @@ void main() {
             ),
           ),
           householdPlanProvider.overrideWith((ref) => Stream.value(plan)),
+          isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+          currentHouseholdIdProvider.overrideWithValue(const AsyncData('h1')),
           nutritionSettingsProvider.overrideWith(
             (ref) =>
                 Stream.value(NutritionSettings(editedAt: DateTime.utc(2026))),
@@ -126,9 +130,6 @@ void main() {
           analyticsServiceProvider.overrideWithValue(FakeAnalyticsService()),
         ],
       );
-      // The app's root starts the ad service; this harness has only the shell.
-      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
-          .listen(adsLifecycleProvider, (_, _) {});
       for (var i = 0; i < 4; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)),
