@@ -1309,7 +1309,10 @@ reaches `main` (its deploy fails without the zone):
    with Zone > Workers Routes > Edit.
 4. `ourmoney-dev`: add `ourmoney-dev.wmv.io.vn` to Authentication > Settings >
    Authorized domains, and `wmv.io.vn` to the domains of the reCAPTCHA key
-   `ourmoney-dev-web`. Keep the old domains for the previews.
+   `ourmoney-dev-web`. In Google Cloud > APIs & Services > Credentials, add
+   `https://ourmoney-dev.wmv.io.vn/*` to the website restrictions of the
+   Browser key; without it every sign-in fails with "Could not sign in".
+   Keep the old domains for the previews.
 5. After the deploy, set `config/app.web_origin` on `dev` to
    `https://ourmoney-dev.wmv.io.vn` (the claude.ai connection).
 
@@ -1350,6 +1353,9 @@ First release, in this order:
    - Firebase > App Check: register the web app with that key.
    - Firebase > Authentication > Settings > Authorized domains: add
      `ourmoney.wmv.io.vn`.
+   - Google Cloud > APIs & Services > Credentials > Browser key: when it has
+     website restrictions, add `https://ourmoney.wmv.io.vn/*`; without it
+     every sign-in fails.
 2. Repository variables: `gh variable set RECAPTCHA_SITE_KEY_PROD`; optional
    `WEB_PUSH_VAPID_KEY_PROD` (Firebase > Cloud Messaging > Web Push
    certificates; without it there is no web reminder). Both are public values.
