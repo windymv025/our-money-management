@@ -721,8 +721,8 @@ ImportFilePicker importFilePicker(Ref ref) => const SystemImportFilePicker();
 
 /// Where invite links lead: on web, the origin of the page itself (right
 /// for a preview build as for production); elsewhere the web app of the
-/// flavor ([webOriginOf]); `null` when there is none, so invites carry only
-/// their code. Tests override it.
+/// flavor ([webOriginOf]). `null` when the page is not http(s), so invites
+/// carry only their code. Tests override it.
 @Riverpod(keepAlive: true)
 Uri? inviteLinkOrigin(Ref ref) {
   if (ref.watch(isWebProvider)) {

@@ -75,16 +75,17 @@ void main() {
   });
 
   group('webOriginOf', () {
-    test('dev: the dev web app on workers.dev', () {
+    test('dev: the dev web app', () {
       expect(
         webOriginOf(Flavor.dev),
-        Uri.parse('https://ourmoney-dev.windymv.workers.dev'),
+        Uri.parse('https://ourmoney-dev.wmv.io.vn'),
       );
     });
 
-    test('prod: none until its domain is chosen', () {
-      expect(webOriginOf(Flavor.prod), isNull);
-      expect(webOriginOf(Flavor.prod, define: '  '), isNull);
+    test('prod: the prod web app, also with a blank WEB_ORIGIN', () {
+      final prod = Uri.parse('https://ourmoney.wmv.io.vn');
+      expect(webOriginOf(Flavor.prod), prod);
+      expect(webOriginOf(Flavor.prod, define: '  '), prod);
     });
 
     test('WEB_ORIGIN wins for both flavors', () {

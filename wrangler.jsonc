@@ -6,6 +6,9 @@
 {
   "name": "ourmoney-dev",
   "compatibility_date": "2026-11-01",
+  // Its address. The zone wmv.io.vn must be active on this Cloudflare account,
+  // or the deploy fails. workers.dev stays on for the pr-<number> previews.
+  "routes": [{ "pattern": "ourmoney-dev.wmv.io.vn", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   "assets": {

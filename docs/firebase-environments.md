@@ -255,7 +255,7 @@ the current terms; nothing else in the app opens before that.
   the page the web app serves, `<web origin>/privacy/` (Story 5.5, see
   "Public account deletion page and privacy policy" below), and show
   "Chưa mở được chính sách bảo mật" only when there is no web origin
-  either (a `prod` Android build without `WEB_ORIGIN`) or the browser fails.
+  either or the browser fails.
 - **Error reports and Analytics** are turned off at every start on Android
   (both SDKs keep the last setting across launches, overriding the
   manifest), and stay off while the consent state is
@@ -311,9 +311,8 @@ origin is the page's own, so preview and production builds each link to
 themselves. Builds that are not on the web (Android) take it from the
 `WEB_ORIGIN` dart-define, for example
 `--dart-define=WEB_ORIGIN=https://ourmoney.example`. Without it, `dev` links
-to `https://ourmoney-dev.windymv.workers.dev` and `prod` has no
-origin, so `prod` Android invites carry only the code until the production
-domain (Q1) is chosen.
+to `https://ourmoney-dev.wmv.io.vn` and `prod` to `https://ourmoney.wmv.io.vn`
+(`lib/app/flavor.dart`).
 
 ## Joining with an invite (Story 2.4)
 
@@ -494,15 +493,10 @@ so they share its domain:
 - **Which policy link the app opens:** `config/app.privacy_policy_url` when
   set (see Consent above); otherwise `<origin>/privacy/`, where the origin
   is the one of invite links (the page's own on web; `WEB_ORIGIN` or the
-  `dev` Worker on Android; none on `prod` Android until its domain is
-  chosen, which shows "Chưa mở được chính sách bảo mật"). `dev` and web
-  need nothing in `config/app`; `prod` Android does, before the first
-  release (Story 5.6): either choose the `prod` domain and build with
-  `WEB_ORIGIN`, or set `config/app.privacy_policy_url` on `prod`
-  (`deferred-work.md`).
+  web app of the flavor on Android), so `config/app` needs nothing.
 - **Google popup on S8** needs the page's domain in Authentication >
-  Settings > Authorized domains: the `workers.dev` domain is there on
-  `dev`; `prod` needs its real domain (Story 5.6).
+  Settings > Authorized domains: see "Web
+  addresses" below.
 - **Still open on the page:** the retention period of the consent records,
   the action log and the deletion marker (PRD Q7) reads "đang được xác
   định"; the paragraph `id="consent-retention"`, marked
@@ -1294,6 +1288,37 @@ cache holds financial data.
 
 ## Web hosting and previews (AD-18)
 
+### Web addresses
+
+| | Address | Worker, config |
+| --- | --- | --- |
+| `prod` | `https://ourmoney.wmv.io.vn` | `ourmoney`, `wrangler.prod.jsonc` |
+| `dev` | `https://ourmoney-dev.wmv.io.vn` | `ourmoney-dev`, `wrangler.jsonc` |
+
+PR previews and the old `dev` address stay on `windymv.workers.dev`. Wrangler
+creates the DNS records and certificates on deploy, so do not add records for
+these two names by hand. Set up once, **before** the code with these addresses
+reaches `main` (its deploy fails without the zone):
+
+1. Buy `wmv.io.vn` at a registrar accredited by VNNIC, and finish its identity
+   check.
+2. Cloudflare > Add a domain > `wmv.io.vn` (Free plan), on the account that
+   holds the Workers. At the registrar, replace the name servers with the two
+   Cloudflare shows, with DNSSEC off. Wait until the zone says Active.
+3. Cloudflare API token of `CLOUDFLARE_API_TOKEN`: zone `wmv.io.vn` included,
+   with Zone > Workers Routes > Edit.
+4. `ourmoney-dev`: add `ourmoney-dev.wmv.io.vn` to Authentication > Settings >
+   Authorized domains, and `wmv.io.vn` to the domains of the reCAPTCHA key
+   `ourmoney-dev-web`. Keep the old domains for the previews.
+5. After the deploy, set `config/app.web_origin` on `dev` to
+   `https://ourmoney-dev.wmv.io.vn` (the claude.ai connection).
+
+Browsers keep the sign-in and offline data per address: on the new `dev`
+address everyone signs in and installs the web app again. Sync edits made
+offline on the old address first.
+
+### Workers
+
 `wrangler.jsonc` defines the Cloudflare Worker `ourmoney-dev`, serving
 `build/web` as static assets with single-page-application fallback. The CI
 job `web-preview` always builds flavor `dev` and moves the source maps out
@@ -1307,6 +1332,54 @@ Fork PRs and runs without the secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` skip the upload and stay green. Preview versions need
 an existing Worker: until the first push to `main` deploys it, PR previews
 are skipped with a notice and the job stays green.
+
+## Web release on `prod`
+
+The `prod` web app is the Cloudflare Worker `ourmoney`
+(`wrangler.prod.jsonc`), at `https://ourmoney.wmv.io.vn` (set up the zone first:
+"Web addresses" above). Only `tool/release/prod_web.sh` builds and deploys it, by
+hand, from a clean `origin/main`; CI never does. Every step that writes to
+`prod` is an "Ask Vuong" action. `prod_web.sh check` is read only and lists
+what is missing.
+
+First release, in this order:
+
+1. Console, project `ourmoney-prod`:
+   - Google Cloud > reCAPTCHA Enterprise: a website key for
+     `ourmoney.wmv.io.vn`, without `localhost`.
+   - Firebase > App Check: register the web app with that key.
+   - Firebase > Authentication > Settings > Authorized domains: add
+     `ourmoney.wmv.io.vn`.
+2. Repository variables: `gh variable set RECAPTCHA_SITE_KEY_PROD`; optional
+   `WEB_PUSH_VAPID_KEY_PROD` (Firebase > Cloud Messaging > Web Push
+   certificates; without it there is no web reminder). Both are public values.
+3. Secrets, a new random value each, never copied from `dev`:
+   `MCP_TOKEN_PEPPER`, `PROMO_CODE_PEPPER` and `REVENUECAT_WEBHOOK_SECRET`. The
+   deploy needs all three, also before RevenueCat is used. This prints no value:
+
+   ```bash
+   openssl rand -hex 32 | tr -d '\n' | npx firebase-tools@15.37.0 functions:secrets:set MCP_TOKEN_PEPPER --data-file - --project ourmoney-prod
+   ```
+
+4. Backups, before any real data:
+
+   ```bash
+   npx firebase-tools@15.37.0 firestore:backups:schedules:create --recurrence DAILY --retention 14d --project ourmoney-prod
+   npx firebase-tools@15.37.0 firestore:databases:update "(default)" --point-in-time-recovery ENABLED --delete-protection ENABLED --project ourmoney-prod
+   ```
+
+5. `bash tool/release/prod_web.sh deploy-firebase --confirm-prod`, then the
+   Remote Config template and `init-app-config` (see "Remote config and forced
+   update").
+6. `config/app.web_origin` = `https://ourmoney.wmv.io.vn`,
+   used by the claude.ai connection (`docs/mcp.md`).
+7. `bash tool/release/prod_web.sh deploy-web --confirm-prod`.
+8. Sign in once with Google and once with email, then enforce App Check for
+   Firestore and Storage. Commands always enforce it.
+
+Later releases: step 5 (`deploy-firebase` only) when the Rules, indexes or
+Functions changed, then step 7. To take back a bad web version, run
+`npx wrangler@4.159.0 rollback --config wrangler.prod.jsonc`.
 
 ## Installable web app (Story 1.9)
 

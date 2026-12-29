@@ -69,7 +69,7 @@
 <body>
   <main>
     <h1>Chính sách bảo mật của OurMoney</h1>
-    <p class="meta">Cập nhật ngày 04/12/2026 · Phiên bản điều khoản 1</p>
+    <p class="meta">Cập nhật ngày 27/12/2026 · Phiên bản điều khoản 1</p>
 
     <h2 id="scope">Ai và phạm vi</h2>
     <p>OurMoney là app quản lý tài chính gia đình: các Thành viên trong một Hộ cùng ghi và xem sổ thu chi chung. Chính sách này nói OurMoney xử lý dữ liệu nào của bạn, để làm gì, lưu ở đâu, giữ bao lâu và bạn có những quyền gì.</p>
@@ -81,7 +81,9 @@
       <li><strong>Tài khoản đăng nhập:</strong> email; với tài khoản Google, thêm tên hiển thị của Google.</li>
       <li><strong>Hộ và Thành viên:</strong> tên Hộ, tên và vai trò của từng Thành viên. Sổ chung của Hộ được các Thành viên trong Hộ xem theo vai trò; Quỹ riêng của bạn và Giao dịch trong đó chỉ mình bạn xem được, kể cả Chủ hộ cũng không xem được.</li>
       <li><strong>Sổ:</strong> Giao dịch (số tiền, ngày, ghi chú, Danh mục, Tài khoản tiền, Quỹ), mẫu Giao dịch và gợi ý ghi chú.</li>
+      <li><strong>Ảnh hoá đơn</strong> bạn đính kèm vào Giao dịch.</li>
       <li><strong>Cài đặt</strong> của bạn trong app.</li>
+      <li><strong>Mã nhận thông báo</strong> của máy hoặc trình duyệt, khi bạn bật nhắc ghi sổ hoặc nhận thông báo.</li>
       <li><strong>Bản ghi đồng ý:</strong> mục đích, phiên bản điều khoản, ngôn ngữ, nền tảng, phiên bản app và thời điểm đồng ý hoặc rút lại.</li>
       <li><strong>Nhật ký thao tác</strong> trên máy chủ: thao tác nào, ai làm, lúc nào; không chứa số tiền, ghi chú hay tên.</li>
       <li><strong>Báo lỗi và thống kê sử dụng</strong>, chỉ khi bạn đồng ý: không chứa số tiền, ghi chú hay tên, và không dùng mã quảng cáo (Advertising ID).</li>
@@ -100,6 +102,9 @@
     <h2 id="storage">Nơi lưu</h2>
     <ul>
       <li>Google Firebase (Firestore, Cloud Functions, Authentication) tại vùng <code>asia-southeast1</code> (Singapore), tức là ngoài Việt Nam.</li>
+      <li>Ảnh hoá đơn lưu ở Cloud Storage for Firebase tại vùng <code>us-east1</code> (Hoa Kỳ).</li>
+      <li>Thông báo được gửi qua Firebase Cloud Messaging của Google.</li>
+      <li>Trợ lý AI: chỉ khi Chủ hộ cho phép và Thành viên tự kết nối trợ lý AI của mình thì trợ lý đó mới đọc được sổ chung và Quỹ riêng của chính Thành viên đó. Dữ liệu trợ lý đọc được gửi tới nhà cung cấp trợ lý.</li>
       <li>Một bản sao trên máy của bạn để dùng được khi mất mạng; bản sao này bị xoá khi bạn đăng xuất.</li>
       <li>Đăng nhập bằng Google do Google xử lý, qua Firebase Authentication.</li>
       <li>Firebase App Check kiểm tra mỗi yêu cầu đến từ đúng app OurMoney: reCAPTCHA Enterprise trên bản web, Play Integrity trên app Android; Google xử lý tín hiệu của thiết bị hoặc trình duyệt cho việc này.</li>
