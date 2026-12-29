@@ -51,12 +51,13 @@ void main() {
   test('states the region, the backups, the deletion page and the open '
       'retention period (Q7)', () {
     expect(html, contains('asia-southeast1'));
+    expect(html, contains('us-east1'));
     expect(html, contains('14 ngày'));
     expect(html, contains('href="/delete-account"'));
     expect(html, contains('id="consent-retention"'));
     expect(html, contains('RELEASE-GATE Q7'));
     expect(html, contains('<!-- RELEASE-GATE contact:'));
-    expect(html, contains('04/12/2026'));
+    expect(html, contains('27/12/2026'));
     expect(html, contains('Phiên bản điều khoản 1'));
   });
 
@@ -74,6 +75,9 @@ void main() {
     }
     for (final phrase in [
       'dữ liệu nhạy cảm',
+      'Ảnh hoá đơn',
+      'Firebase Cloud Messaging',
+      'Trợ lý AI',
       'Thành viên cũ',
       'Excel, CSV hoặc JSON',
       'Rút lại đồng ý',

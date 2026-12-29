@@ -15,9 +15,9 @@ void main() {
     return container.read(inviteLinkOriginProvider);
   }
 
-  test('Android: the web app of the flavor, none for prod yet', () {
+  test('Android: the web app of the flavor', () {
     expect(originFor(Flavor.dev, isWeb: false), Uri.parse(devWebOrigin));
-    expect(originFor(Flavor.prod, isWeb: false), isNull);
+    expect(originFor(Flavor.prod, isWeb: false), Uri.parse(prodWebOrigin));
   });
 
   test('web: the page origin, none when the page is not http(s)', () {

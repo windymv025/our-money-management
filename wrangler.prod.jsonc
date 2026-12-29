@@ -1,0 +1,15 @@
+// Cloudflare Worker that serves the `prod` web build (AD-18). Deployed only by
+// hand with tool/release/prod_web.sh, never by CI: CI and wrangler.jsonc serve
+// `dev`. The build sits in its own folder, so a `dev` build in build/web can
+// never be uploaded here. Address: https://ourmoney.wmv.io.vn only
+{
+  "name": "ourmoney",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "ourmoney.wmv.io.vn", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./build/web-prod",
+    "not_found_handling": "single-page-application"
+  }
+}

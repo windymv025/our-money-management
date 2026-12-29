@@ -17,7 +17,7 @@ void main() {
       );
       expect(
         defaultPrivacyPolicyUrl(Uri.parse(devWebOrigin)),
-        Uri.parse('https://ourmoney-dev.windymv.workers.dev/privacy/'),
+        Uri.parse('https://ourmoney-dev.wmv.io.vn/privacy/'),
       );
     });
 
@@ -82,12 +82,15 @@ void main() {
     test('Android dev: the privacy page of the dev web app', () async {
       expect(
         await urlFor(flavor: Flavor.dev),
-        Uri.parse('https://ourmoney-dev.windymv.workers.dev/privacy/'),
+        Uri.parse('https://ourmoney-dev.wmv.io.vn/privacy/'),
       );
     });
 
-    test('Android prod without WEB_ORIGIN: none', () async {
-      expect(await urlFor(flavor: Flavor.prod), isNull);
+    test('Android prod: the privacy page of the prod web app', () async {
+      expect(
+        await urlFor(flavor: Flavor.prod),
+        Uri.parse('https://ourmoney.wmv.io.vn/privacy/'),
+      );
     });
   });
 }
