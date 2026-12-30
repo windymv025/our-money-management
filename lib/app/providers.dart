@@ -19,6 +19,7 @@ import 'package:our_money/data/memory/memory_plan_entitlements_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_reminder_settings_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/accounts/account_purger.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/admin/usage_marker.dart';
@@ -1461,6 +1462,11 @@ AccountUseCases? accountUseCases(Ref ref) {
     receiving: ref.watch(privateReceivingPublisherProvider),
   );
 }
+
+/// Deletes accounts for good (`purgeAccount`): `null` by default and while
+/// no household is open; `bootstrap` overrides it with the Command.
+@Riverpod(keepAlive: true)
+AccountPurger? accountPurger(Ref ref) => null;
 
 /// The gold type use cases (Story 16.1) on the [goldTypeRepositoryProvider]
 /// and the [ledgerWriterProvider]: `null` while there is no writer.

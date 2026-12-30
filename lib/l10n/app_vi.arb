@@ -3861,6 +3861,46 @@
       }
     }
   },
+  "deletedAccountsPurge": "Xoá vĩnh viễn",
+  "@deletedAccountsPurge": {
+    "description": "Button on a deleted money account: delete it for good."
+  },
+  "deletedAccountsPurgeLabel": "Xoá vĩnh viễn {account}",
+  "@deletedAccountsPurgeLabel": {
+    "description": "Screen reader label of that button; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsPurgeTitle": "Xoá vĩnh viễn {account}?",
+  "@deletedAccountsPurgeTitle": {
+    "description": "Title of the dialog that confirms deleting a money account for good; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsPurgeBody": "{count, plural, =0{Tài khoản tiền này không có Thu/Chi nào.} other{{count} Thu/Chi của Tài khoản tiền này, cùng ảnh và lịch sử sửa, cũng bị xoá.}} Không khôi phục được. Chuyển khoản với Tài khoản tiền khác được giữ lại để Số dư của chúng không đổi.",
+  "@deletedAccountsPurgeBody": {
+    "description": "Body of that dialog: count is how many incomes and expenses are erased; transfers stay.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedAccountsPurged": "Đã xoá vĩnh viễn {account}.",
+  "@deletedAccountsPurged": {
+    "description": "Snackbar after a money account was deleted for good; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "deletedAccountsRestoreFirst": "Khôi phục {bank} trước",
   "@deletedAccountsRestoreFirst": {
     "description": "Line of a deleted debit card (S28) whose bank account is deleted too, instead of its restore button; bank is that account's name.",

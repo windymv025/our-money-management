@@ -964,7 +964,9 @@ final class RestoreAccount {
     final account = snapshot.account(accountId);
     if (account == null) return const Err(NotFoundFailure());
     final deletedAt = account.deletedAt;
-    if (deletedAt == null) return const Err(InvalidDataFailure());
+    if (deletedAt == null || account.purgedAt != null) {
+      return const Err(InvalidDataFailure());
+    }
     if (restoreBlockerOf(snapshot, account) != null) {
       return const Err(InvalidDataFailure());
     }

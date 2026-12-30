@@ -139,6 +139,11 @@ abstract class Account with _$Account {
 
     /// When the account was deleted (soft delete), or `null`.
     DateTime? deletedAt,
+
+    /// When the account was deleted for good (`purgeAccount`), or `null`.
+    /// It is deleted too, and stays only to name the other side of its
+    /// transfers: nothing lists it and it cannot be restored.
+    DateTime? purgedAt,
   }) = _Account;
 
   const new _();

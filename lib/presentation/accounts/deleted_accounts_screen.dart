@@ -19,6 +19,7 @@ import 'package:our_money/presentation/accounts/account_card.dart'
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
@@ -46,6 +47,10 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// No balance: with the account deleted its incomes and expenses count for
 /// nothing, so a number would mislead. A debit card whose bank is deleted
 /// too has "Khôi phục {ngân hàng} trước" instead of the button.
+///
+/// "Xoá vĩnh viễn", on under the same conditions, asks first with the number
+/// of incomes and expenses it erases ([purgedTransactionCount]), then calls
+/// the `purgeAccount` Command, which needs the network.
 ///
 /// Restoring asks nothing (`RestoreAccount`, at any time after the
 /// deletion), says "Đã khôi phục {tên}." and gives the focus to the next
@@ -221,7 +226,7 @@ class DeletedAccountRow extends ConsumerStatefulWidget {
 class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
   final FocusNode _focus = FocusNode(debugLabel: 'DeletedAccountRow restore');
   RowFocusController? _group;
-  bool _restoring = false;
+  bool _busy = false;
 
   Account get _account => widget.account;
 
@@ -240,7 +245,7 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
   }
 
   Future<void> _restore() async {
-    if (_restoring) return;
+    if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final group = _group;
@@ -249,14 +254,14 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
     final name = _account.name;
     final useCases = ref.read(accountUseCasesProvider);
     final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
-    setState(() => _restoring = true);
+    setState(() => _busy = true);
     final Result<void, Failure> result;
     if (useCases == null || snapshot == null) {
       result = const Err(NotFoundFailure());
     } else {
       result = await useCases.restoreAccount(snapshot, id);
     }
-    if (mounted) setState(() => _restoring = false);
+    if (mounted) setState(() => _busy = false);
     switch (result) {
       case Ok():
         messenger
@@ -278,6 +283,59 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
             ),
           );
     }
+  }
+
+  Future<void> _purge() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final group = _group;
+    final account = _account;
+    final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
+    if (snapshot == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.deletedAccountsPurgeTitle(account.name),
+        body: l10n.deletedAccountsPurgeBody(
+          purgedTransactionCount(snapshot, account),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('deleted-account-purge-confirm'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.appColors.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.deletedAccountsPurge),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final before = group?.order ?? const <String>[];
+    setState(() => _busy = true);
+    final result =
+        await ref.read(accountPurgerProvider)?.purge(account) ??
+        const Err<void, Failure>(NotFoundFailure());
+    if (mounted) setState(() => _busy = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('account-purge-snackbar'),
+          content: Text(switch (result) {
+            Ok() => l10n.deletedAccountsPurged(account.name),
+            Err(:final error) => failureMessage(l10n, error),
+          }),
+        ),
+      );
+    if (result.isOk) group?.focusAfterDelete(account.id, before);
   }
 
   @override
@@ -356,9 +414,26 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
         ],
       ),
     );
-    final Widget footer;
+    final onPurge = widget.canRestore && !_busy
+        ? () => unawaited(_purge())
+        : null;
+    final purge = Semantics(
+      button: true,
+      enabled: onPurge != null,
+      label: l10n.deletedAccountsPurgeLabel(account.name),
+      excludeSemantics: true,
+      onTap: onPurge,
+      child: TextButton.icon(
+        key: ValueKey('deleted-account-purge-${account.id}'),
+        style: TextButton.styleFrom(foregroundColor: colors.error),
+        onPressed: onPurge,
+        icon: const Icon(Symbols.delete_forever_rounded),
+        label: Text(l10n.deletedAccountsPurge),
+      ),
+    );
+    final Widget restore;
     if (blocker != null) {
-      footer = Padding(
+      restore = Padding(
         padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
         child: Text(
           l10n.deletedAccountsRestoreFirst(blocker.name),
@@ -367,24 +442,21 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
         ),
       );
     } else {
-      final onPressed = widget.canRestore && !_restoring
+      final onPressed = widget.canRestore && !_busy
           ? () => unawaited(_restore())
           : null;
-      footer = Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: Semantics(
-          button: true,
-          enabled: onPressed != null,
-          label: l10n.deletedAccountsRestoreLabel(account.name),
-          excludeSemantics: true,
-          onTap: onPressed,
-          child: TextButton.icon(
-            key: ValueKey('deleted-account-restore-${account.id}'),
-            focusNode: _focus,
-            onPressed: onPressed,
-            icon: const Icon(Symbols.restore_rounded),
-            label: Text(l10n.trashRestore),
-          ),
+      restore = Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: l10n.deletedAccountsRestoreLabel(account.name),
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: TextButton.icon(
+          key: ValueKey('deleted-account-restore-${account.id}'),
+          focusNode: _focus,
+          onPressed: onPressed,
+          icon: const Icon(Symbols.restore_rounded),
+          label: Text(l10n.trashRestore),
         ),
       );
     }
@@ -400,7 +472,15 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
           padding: const EdgeInsets.all(AppSpacing.spaceMd),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [content, footer],
+            children: [
+              content,
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.spaceSm,
+                children: [purge, restore],
+              ),
+            ],
           ),
         ),
       ),

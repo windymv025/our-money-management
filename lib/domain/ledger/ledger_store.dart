@@ -824,6 +824,25 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _transactionOverlays.entries)
         key: value.value,
     };
+    // The incomes and expenses of an account deleted for good are gone from
+    // the server; this device may still hold them, as a hard delete does not
+    // reach a listener that starts from its mark. Dropping them lets the
+    // same file be imported again.
+    final purged = {
+      for (final account in accounts.values)
+        if (account.purgedAt != null) account.id,
+    };
+    if (purged.isNotEmpty) {
+      transactions.removeWhere(
+        (_, transaction) => switch (transaction) {
+          Income(account: Owned(:final accountId)) ||
+          Expense(
+            account: Owned(:final accountId),
+          ) => purged.contains(accountId),
+          Income() || Expense() || Transfer() => false,
+        },
+      );
+    }
     final groups = <String, AccountGroup>{
       ..._synced.accountGroups,
       for (final MapEntry(:key, :value) in _groupOverlays.entries)

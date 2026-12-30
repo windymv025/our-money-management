@@ -8,6 +8,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_purger.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
@@ -88,6 +90,7 @@ Future<GoRouter> _pump(
   Locale locale = fallbackLocale,
   AccountUseCases? useCases,
   FakePrivateReceivingPublisher? receiving,
+  AccountPurger? purger,
 }) => pumpShell(
   tester,
   location: location,
@@ -98,6 +101,7 @@ Future<GoRouter> _pump(
   ledger: MemoryLedgerBackend(server),
   overrides: [
     if (useCases != null) accountUseCasesProvider.overrideWithValue(useCases),
+    if (purger != null) accountPurgerProvider.overrideWithValue(purger),
     if (receiving != null)
       privateReceivingPublisherProvider.overrideWithValue(receiving),
   ],
@@ -114,11 +118,94 @@ final class _FailingWriter implements LedgerWriter {
   ) async => Err(failure);
 }
 
+/// Answers [result], and on success marks the account purged like the
+/// Command.
+final class _FakePurger implements AccountPurger {
+  new(this.server, {this.result = const Ok(null)});
+
+  final MemoryLedgerServer server;
+  final Result<void, Failure> result;
+  final List<String> purged = [];
+
+  @override
+  Future<Result<void, Failure>> purge(Account account) async {
+    purged.add(account.id);
+    if (result.isOk) {
+      seedAccount(server, account.copyWith(purgedAt: _lastDelete));
+    }
+    return result;
+  }
+}
+
 void main() {
   late AppLocalizations vi;
 
   setUpAll(() async {
     vi = await AppLocalizations.delegate.load(fallbackLocale);
+  });
+
+  testWidgets('"Xoá vĩnh viễn" asks with the count, "Huỷ" does nothing, '
+      'confirming purges the account and it leaves the list', (tester) async {
+    final server = _seeded();
+    seedTransaction(
+      server,
+      expense('e1', amount: vnd(1), account: const Owned('old')),
+    );
+    seedTransaction(
+      server,
+      income('i1', amount: vnd(1), account: const Owned('old')),
+    );
+    seedTransaction(
+      server,
+      transfer(
+        't1',
+        amount: vnd(1),
+        from: const Owned('old'),
+        to: const Owned('W'),
+      ),
+    );
+    final purger = _FakePurger(server);
+    await _pump(tester, server, purger: purger);
+    final button = find.byKey(const ValueKey('deleted-account-purge-old'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text(vi.deletedAccountsPurgeTitle('Ví cũ')), findsOneWidget);
+    expect(find.text(vi.deletedAccountsPurgeBody(2)), findsOneWidget);
+    await tester.tap(find.text(vi.commonCancel));
+    await tester.pumpAndSettle();
+    expect(purger.purged, isEmpty);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('deleted-account-purge-confirm')),
+    );
+    await tester.pumpAndSettle();
+    expect(purger.purged, ['old']);
+    expect(_row('old'), findsNothing);
+    expect(find.text(vi.deletedAccountsPurged('Ví cũ')), findsOneWidget);
+  });
+
+  testWidgets('a failed purge keeps the account and says why', (tester) async {
+    final server = _seeded();
+    await _pump(
+      tester,
+      server,
+      purger: _FakePurger(server, result: const Err(NetworkRequiredFailure())),
+    );
+    await tester.tap(find.byKey(const ValueKey('deleted-account-purge-N')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('deleted-account-purge-confirm')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('account-purge-snackbar')),
+      findsOneWidget,
+    );
+    expect(_row('N'), findsOneWidget);
   });
 
   testWidgets('a root screen: ✕, no bottom bar; the intro, then the latest '

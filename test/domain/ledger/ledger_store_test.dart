@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -230,6 +231,34 @@ void main() {
       await pumpEventQueue();
       expect(noteOf('e1'), 'b');
     });
+  });
+
+  test('drops what is left of an account deleted for good: its incomes and '
+      'expenses, not its transfers', () async {
+    final items = [
+      expense('e', amount: vnd(1), account: const Owned('gone')),
+      income('i', amount: vnd(1), account: const Owned('gone')),
+      expense('kept', amount: vnd(1), account: const Owned('live')),
+      transfer(
+        't',
+        amount: vnd(1),
+        from: const Owned('gone'),
+        to: const Owned('live'),
+      ),
+    ];
+    source.emit(
+      LedgerSourceState(
+        accounts: {
+          'gone': account('gone', deletedAt: _t1).copyWith(purgedAt: _t1),
+          'live': account('live'),
+        },
+        transactions: {for (final item in items) item.id: item},
+      ),
+    );
+    await pumpEventQueue();
+    final snapshot = store.current.snapshot;
+    expect({for (final item in snapshot.transactions) item.id}, {'kept', 't'});
+    expect(deletedAccounts(snapshot), isEmpty);
   });
 
   group('holdSource', () {

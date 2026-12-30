@@ -1793,13 +1793,14 @@ service cloud.firestore {
 
       // Money accounts and shared funds (manage_accounts_and_categories,
       // the owner only). A deleted account may be restored at any time
-      // (FR-7).
+      // (FR-7), unless `purgeAccount` deleted it for good (`purged_at`).
       match /accounts/{accountId} {
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedWrite()
           && validCreate(accountId, ['create'])
           && validAccountCurrency(null);
         allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && resource.data.get('purged_at', null) == null
           && validChange(true)
           && validAccountCurrency(null);
         allow delete: if false;
@@ -1961,6 +1962,7 @@ service cloud.firestore {
             && validCreate(accountId, ['create'])
             && validAccountCurrency(membershipId);
           allow update: if canWriteZone() && stampedWrite()
+            && resource.data.get('purged_at', null) == null
             && validChange(true)
             && validAccountCurrency(membershipId);
           allow delete: if false;

@@ -275,6 +275,7 @@ Chủ hộ có thể tạo, sửa, ẩn, xoá Tài khoản tiền loại tiền 
 - **Ẩn:** Tài khoản tiền đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch của nó vẫn ở lại, báo cáo lịch sử vẫn đúng.
 - **Xoá và khôi phục:** Chủ hộ xoá được Tài khoản tiền và khôi phục Tài khoản tiền đã xoá từ danh sách "Tài khoản tiền đã xoá". Xoá cần xác nhận và nói rõ số Giao dịch bị ảnh hưởng. `[ASSUMPTION: như Money Manager, Thu/Chi của Tài khoản tiền đã xoá không hiện trong sổ và báo cáo cho tới khi khôi phục; khôi phục không giới hạn thời gian — kiểm tra trên máy đang dùng MM]`
   - Chuyển khoản nội bộ giữa Tài khoản tiền bị xoá và một Tài khoản tiền còn dùng (kể cả lần Trả thẻ tín dụng, FR-9) vẫn hiện ở phía còn dùng và vẫn tính vào Số dư của nó, để Số dư các Tài khoản tiền khác không đổi khi xoá. Màn xác nhận xoá liệt kê các Tài khoản tiền khác có Chuyển khoản với Tài khoản tiền bị xoá. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+  - **Xoá vĩnh viễn** (Vuong, 30/12/2026): từ danh sách "Tài khoản tiền đã xoá", người khôi phục được cũng xoá vĩnh viễn được, sau khi xác nhận; cần mạng, không khôi phục được. Thu/Chi của Tài khoản tiền đó bị xoá hẳn cùng ảnh và lịch sử sửa. Chuyển khoản với Tài khoản tiền khác ở lại để Số dư của chúng không đổi. Xoá vĩnh viễn một ngân hàng thì xoá luôn các thẻ ghi nợ đã xoá gắn với nó.
 - **Chi tiết Tài khoản tiền:** mọi Thành viên xem được một Tài khoản tiền theo ngày, tháng hoặc năm: Giao dịch, tổng tiền vào, tổng tiền ra và Số dư cuối mỗi khoảng — trừ Quỹ riêng của người khác (FR-13).
 
 #### FR-8: Điều chỉnh số dư
