@@ -50,18 +50,21 @@ const int importChunkSize = 100;
 final class ImportRunner {
   /// Creates a runner. `isOnline` says whether the device has a network
   /// now; while a chunk waits for the server it is asked every
-  /// `pollInterval`.
+  /// `pollInterval`. `hold` is called when a run starts and what it returns
+  /// when the run ends (`LedgerStore.holdSource`).
   const new(
     this._writer, {
     required this._isOnline,
     this._chunkSize = importChunkSize,
     this._pollInterval = const Duration(milliseconds: 500),
+    this._hold,
   });
 
   final LedgerWriter _writer;
   final bool Function() _isOnline;
   final int _chunkSize;
   final Duration _pollInterval;
+  final void Function() Function()? _hold;
 
   /// Writes the operations of [plan] in order, calling [onProgress] with the
   /// rows written and the rows in all after each confirmed chunk. Never
@@ -70,6 +73,18 @@ final class ImportRunner {
     ImportPlan plan, {
     void Function(int written, int total)? onProgress,
   }) async {
+    final release = _hold?.call();
+    try {
+      return await _run(plan, onProgress);
+    } finally {
+      release?.call();
+    }
+  }
+
+  Future<ImportRunResult> _run(
+    ImportPlan plan,
+    void Function(int written, int total)? onProgress,
+  ) async {
     final operations = _byStage(plan.operations);
     final total = plan.rowCount;
     var written = 0;

@@ -18,7 +18,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import '../../support/ledger_fixtures.dart';
 
 /// A [LedgerSource] the test feeds by hand.
-final class _FakeSource implements LedgerSource {
+class _FakeSource implements LedgerSource {
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
   bool closed = false;
@@ -33,6 +33,18 @@ final class _FakeSource implements LedgerSource {
     closed = true;
     await _states.close();
   }
+}
+
+/// A [PausableLedgerSource] that counts its pauses and resumes.
+final class _FakePausableSource extends _FakeSource
+    implements PausableLedgerSource {
+  final List<String> calls = [];
+
+  @override
+  void pause() => calls.add('pause');
+
+  @override
+  void resume() => calls.add('resume');
 }
 
 /// A [LedgerWriter] that answers [result].
@@ -217,6 +229,45 @@ void main() {
       first.complete(const Err(SyncRejectedFailure()));
       await pumpEventQueue();
       expect(noteOf('e1'), 'b');
+    });
+  });
+
+  group('holdSource', () {
+    test('pauses the source once and resumes it after the last hold; '
+        'writes of this device show meanwhile', () async {
+      final pausable = _FakePausableSource();
+      final held = LedgerStore(pausable);
+      addTearDown(held.dispose);
+
+      final first = held.holdSource();
+      final second = held.holdSource();
+      expect(pausable.calls, ['pause']);
+      held.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.create(expense('e1', amount: vnd(1))),
+        ], confirmed: Future.value(const Ok(null))),
+      ]);
+      await pumpEventQueue();
+      expect(held.current.snapshot.transaction('e1'), isNotNull);
+
+      first();
+      first();
+      expect(pausable.calls, ['pause']);
+      second();
+      expect(pausable.calls, ['pause', 'resume']);
+    });
+
+    test('a store closed during a hold does not resume its source', () async {
+      final pausable = _FakePausableSource();
+      final held = LedgerStore(pausable);
+      final release = held.holdSource();
+      await held.dispose();
+      release();
+      expect(pausable.calls, ['pause']);
+    });
+
+    test('a source that cannot pause is left alone', () {
+      expect(store.holdSource(), returnsNormally);
     });
   });
 

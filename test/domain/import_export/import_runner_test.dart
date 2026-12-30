@@ -202,6 +202,36 @@ void main() {
     });
   });
 
+  group('holds the sync for the whole run', () {
+    Future<(ImportRunResult, List<String>)> runHeld(_Writer writer) async {
+      final log = <String>[];
+      final result = await ImportRunner(
+        writer,
+        isOnline: () => true,
+        chunkSize: 2,
+        hold: () {
+          log.add('hold');
+          return () => log.add('release after ${writer.calls.length}');
+        },
+      ).run(_plan(4));
+      return (result, log);
+    }
+
+    test('and lets it go when the run completes', () async {
+      final (result, log) = await runHeld(_Writer());
+      expect(result.status, ImportRunStatus.completed);
+      expect(log, ['hold', 'release after 2']);
+    });
+
+    test('and lets it go when a chunk is refused', () async {
+      final (result, log) = await runHeld(
+        _Writer()..answer = (_) => const Err(InvalidDataFailure()),
+      );
+      expect(result.status, ImportRunStatus.failed);
+      expect(log, ['hold', 'release after 1']);
+    });
+  });
+
   test('counts the guests of an event as rows and writes their updates '
       'after their restores (Story 15.6)', () async {
     final writer = _Writer();

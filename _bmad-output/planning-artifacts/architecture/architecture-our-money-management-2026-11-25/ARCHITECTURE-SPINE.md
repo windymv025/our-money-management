@@ -364,6 +364,9 @@ flowchart LR
   - Chỉ đẩy mốc từ snapshot có `!isFromCache && !hasPendingWrites`.
   - Mốc lưu cùng chỗ với cache và được đặt lại về 0 mỗi khi cache bị dọn (AD-15).
   - Có đối soát định kỳ theo collection (đếm hoặc băm), tự kéo lại khi lệch.
+  - SDK giao lại **mọi** document của listener ở mỗi thay đổi, nên listener phải hẹp (thêm 30/12/2026):
+    - listener đã đồng bộ mà có hơn 200 document thì mở lại từ `mốc − 10 giây` (lùi 10 giây để không sót lần ghi đóng dấu trước mốc nhưng lưu sau mốc);
+    - lần nhập file và hoàn tác nhập giữ `LedgerStore.holdSource()` suốt lúc ghi: listener của Giao dịch, Lịch sử sửa, `transfer_sides` và Khách mời tạm dừng, bản lạc quan vẫn hiện; xong thì nghe lại từ `mốc − 10 giây`. Bỏ đi thì thời gian nhập tăng theo bình phương số dòng.
   - `LedgerStore` nhận cả bản lạc quan từ `LedgerWriter`. Contract test bắt buộc: "ghi offline → hiện ngay ở Sổ".
   - Tác vụ nền (sinh định kỳ, ghim `pf:`, tải ảnh, dọn) chỉ chạy sau khi listener liên quan có snapshot từ máy chủ, dưới **một khoá cho mỗi máy** (Web Locks trên web).
 

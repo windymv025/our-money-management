@@ -226,6 +226,48 @@ void main() {
     expect(_imported(server), 3);
   });
 
+  testWidgets('leaving the screen during an import keeps its progress: back '
+      'on it there is no second run, and no undo of the running one', (
+    tester,
+  ) async {
+    final server = bookServer();
+    final picker = FakeImportFilePicker()
+      ..pick(_workbook([_row(day: 1), _row(day: 2)]));
+    final router = await pumpShell(
+      tester,
+      location: _importPath,
+      households: FakeHouseholdRepository.owner(testHousehold()),
+      ledger: MemoryLedgerBackend(server),
+      fileSharer: FakeFileSharer(),
+      overrides: [importFilePickerProvider.overrideWithValue(picker)],
+    );
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('import-run'));
+    // The server answers only once it is reachable again.
+    server.reachable = false;
+    await tester.tap(_key('import-run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_key('import-progress'), findsOneWidget);
+
+    router.go('/home');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_key('import-progress'), findsNothing);
+    router.go(_importPath);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(vi.importProgress('0', '2')), findsOneWidget);
+    expect(_key('import-pick'), findsNothing);
+    expect(find.text(vi.importUndoAction), findsNothing);
+
+    server.reachable = true;
+    await tester.pumpAndSettle();
+    expect(find.text(vi.importDone('2')), findsOneWidget);
+    expect(_imported(server), 2);
+  });
+
   testWidgets('undo: lists the import, asks with the count, deletes its rows '
       'and proposes what is left; the same file then comes back', (
     tester,
