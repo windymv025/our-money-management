@@ -210,7 +210,7 @@ service cloud.firestore {
     // The settings of one user (Story 1.7; spine AD-3: data of one user
     // lives in users/{uid}): `locale` ('vi' or 'en'), `theme_mode`
     // ('system', 'light' or 'dark'), `text_scale_percent` (a whole number
-    // from 100 to 200, or null to follow the system text size) and
+    // from 50 to 200, or null to follow the system text size) and
     // `last_household_id` (Story 2.5: the lowercase UUID v7 of the household
     // the user used last, never null and never removed) and `theme_scheme`
     // (Story 1.11: the `FlexScheme` name of the colour theme, a string of 1
@@ -294,7 +294,7 @@ service cloud.firestore {
             && value in ['system', 'light', 'dark'])
           || (key == 'text_scale_percent'
             && (value == null
-              || (value is int && value >= 100 && value <= 200)))
+              || (value is int && value >= 50 && value <= 200)))
           || (key == 'last_household_id' && value is string
             && value.matches(
               '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'))

@@ -367,7 +367,7 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     for (const theme_mode of ['system', 'light', 'dark']) {
       await assertSucceeds(ref.set({ theme_mode }, { merge: true }));
     }
-    for (const text_scale_percent of [100, 150, 200, null]) {
+    for (const text_scale_percent of [50, 100, 150, 200, null]) {
       await assertSucceeds(ref.set({ text_scale_percent }, { merge: true }));
     }
     await assertSucceeds(ref.update({ locale: 'en' }));
@@ -404,7 +404,7 @@ describe('users/{uid} (settings, Story 1.7)', () => {
       { locale: 1 },
       { theme_mode: 'blue' },
       { theme_mode: null },
-      { text_scale_percent: 99 },
+      { text_scale_percent: 49 },
       { text_scale_percent: 201 },
       { text_scale_percent: 1.5 },
       { text_scale_percent: 150.5 },

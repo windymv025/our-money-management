@@ -43,6 +43,35 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!--
+    "Theo cỡ chữ của hệ thống": Flutter web takes the text size from the font
+    size of <html>, which phones do not change. This sets it from the text
+    size of the phone: Dynamic Type on iPhone and iPad (`-apple-system-body`
+    is 17px at the default size), `preferred-text-scale` in Chrome on
+    Android. Elsewhere, and in a browser with neither, it stays as it is.
+  -->
+  <style>
+    html { font-size: calc(100% * env(preferred-text-scale, 1)); }
+  </style>
+  <script>
+    (function () {
+      if (!CSS.supports('font', '-apple-system-body') ||
+          !navigator.maxTouchPoints) return;
+      function followSystemTextSize() {
+        var probe = document.createElement('span');
+        probe.style.font = '-apple-system-body';
+        document.documentElement.appendChild(probe);
+        var size = parseFloat(getComputedStyle(probe).fontSize);
+        probe.remove();
+        if (size > 0) {
+          document.documentElement.style.fontSize = (size / 17 * 100) + '%';
+        }
+      }
+      followSystemTextSize();
+      document.addEventListener('visibilitychange', followSystemTextSize);
+    })();
+  </script>
+
   <title>OurMoney</title>
   <link rel="manifest" href="manifest.json">
 </head>

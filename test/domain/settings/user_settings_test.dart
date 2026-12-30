@@ -64,11 +64,11 @@ void main() {
   });
 
   group('textScalePercentFrom', () {
-    test('keeps whole numbers from 100 to 200', () {
-      expect(minTextScalePercent, 100);
+    test('keeps whole numbers from 50 to 200', () {
+      expect(minTextScalePercent, 50);
       expect(maxTextScalePercent, 200);
       expect(textScalePercentStep, 10);
-      for (final value in [100, 110, 150, 155, 200, 150.0]) {
+      for (final value in [50, 60, 100, 150, 155, 200, 150.0]) {
         expect(textScalePercentFrom(value), value.toInt(), reason: '$value');
       }
     });
@@ -76,7 +76,7 @@ void main() {
     test('anything else follows the system', () {
       for (final value in <Object?>[
         null,
-        99,
+        49,
         201,
         250,
         0,

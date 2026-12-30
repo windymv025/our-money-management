@@ -59,8 +59,9 @@ enum ThemePreference {
   }
 }
 
-/// The smallest text size the user can choose, in percent.
-const int minTextScalePercent = 100;
+/// The smallest text size the user can choose, in percent (asked for by the
+/// owner of the product on 31/12/2026; 100 before).
+const int minTextScalePercent = 50;
 
 /// The largest text size the user can choose, in percent (NFR-11).
 const int maxTextScalePercent = 200;

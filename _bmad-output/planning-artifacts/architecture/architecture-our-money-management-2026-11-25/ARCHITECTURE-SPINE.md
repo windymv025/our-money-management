@@ -327,7 +327,7 @@ flowchart LR
   - Đăng nhập Google trên web bằng **popup**.
   - **Bật semantics ngay khi khởi động trên máy tính.** Trên trình duyệt điện thoại và máy tính bảng thì để tắt (sửa 31/12/2026): cây DOM thứ hai làm cuộn chậm khoảng 2,6 lần, giữ mỗi cú chạm tới 200 ms và có thể làm bàn phím không mở; trình đọc màn hình ở đó bật bằng nút "Enable accessibility" có sẵn của Flutter.
   - Build web bằng `--wasm`: Chrome/Edge chạy bản WebAssembly, trình duyệt khác tự dùng bản JavaScript trong cùng lần build.
-  - Cỡ chữ trong app (100–200%) áp **một lần ở gốc app** qua `textScaler`.
+  - Cỡ chữ trong app (50–200%; sửa 31/12/2026, trước là từ 100%) áp **một lần ở gốc app** qua `textScaler`.
   - Tuổi của thay đổi chờ cũ nhất (đọc từ outbox, AD-20) dùng cho cảnh báo 24 giờ trên Safari iPhone.
 
 ### AD-19 — Ảnh đính kèm
