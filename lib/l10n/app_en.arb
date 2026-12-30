@@ -326,6 +326,7 @@
   "accountUnhideLabel": "Unhide {account}",
   "accountFormEditTitle": "Edit money account",
   "accountFormTypeLabel": "Type",
+  "accountFormTypeCountsTransfers": "To use another type, turn off “Count transfers as expense” and save first.",
   "accountFormTypeFixed": "The type cannot change once the account exists.",
   "accountFormNameLabel": "Name",
   "accountFormNameEmpty": "Enter a name for the money account.",

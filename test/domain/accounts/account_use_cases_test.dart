@@ -688,6 +688,14 @@ void main() {
       );
       expect(typesAfterEdit(snapshot, bank), {AccountType.bank});
       expect(typesAfterEdit(snapshot, wallet), payingAccountTypes);
+      // Changing it would drop its past transfers from the reports.
+      expect(
+        typesAfterEdit(
+          snapshot,
+          account('i', type: AccountType.savings, transferAsExpense: true),
+        ),
+        accountTypesCountingTransfers,
+      );
       expect(typesAfterEdit(snapshot, snapshot.account('credit')!), {
         AccountType.creditCard,
       });

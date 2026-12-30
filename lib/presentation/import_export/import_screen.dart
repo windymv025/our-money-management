@@ -8,7 +8,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart'
     show defaultGroupFor, liveGroupsInOrder;
 import 'package:our_money/domain/accounts/account_use_cases.dart'
-    show creatableAccountTypes;
+    show changeableAccountTypes, creatableAccountTypes;
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -740,11 +740,10 @@ class _AccountSetupState extends State<_AccountSetup> {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final account = widget.account;
+    // Cards and gold need data the file does not have.
     final types = [
       for (final type in creatableAccountTypes)
-        if (type != AccountType.debitCard && type != AccountType.creditCard)
-          type,
-      AccountType.fund,
+        if (changeableAccountTypes.contains(type)) type,
     ];
     final calculated = formatMoney(
       Money(account.calculatedMinor, account.currency),

@@ -403,6 +403,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_key('import-total-$cash'));
     await tester.pumpAndSettle();
+    // A fund can be chosen; a card or gold cannot.
+    await tester.tap(_key('import-type-$cash'));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountTypeGold), findsNothing);
+    await tester.tap(find.text(vi.accountTypeFund).last);
+    await tester.pumpAndSettle();
     // No submit and no focus change: tapping Nhập must still use it.
     await tester.enterText(_key('import-balance-$cash'), '5000000');
     await tester.pump();
@@ -424,8 +430,9 @@ void main() {
     final group = server.document(
       'households/$testHouseholdId/account_groups/${accounts['group_id']}',
     )!;
-    expect(group['name'], vi.accountGroupDefaultCash);
-    expect(group['default_for_type'], 'cash');
+    expect(accounts['type'], 'fund');
+    expect(group['name'], vi.accountGroupDefaultFund);
+    expect(group['default_for_type'], 'fund');
     final calculated = convertMoneyManager(
       (parseMoneyManager(
         bytes,

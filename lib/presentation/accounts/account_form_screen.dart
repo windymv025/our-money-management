@@ -1081,8 +1081,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: l10n.accountFormTypeLabel,
-          helperText: stored != null && types.length == 1
+          helperText: stored == null
+              ? null
+              : types.length == 1
               ? l10n.accountFormTypeFixed
+              : stored.transferAsExpense
+              ? l10n.accountFormTypeCountsTransfers
               : null,
           helperMaxLines: 3,
         ),
@@ -1107,6 +1111,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     _groupPicked = false;
                   }
                   _type = type;
+                  if (type == stored?.type && !_groupPicked) {
+                    // Back to the stored type: nothing has changed.
+                    _group = stored?.groupId;
+                    _groupPicked = _group != null;
+                  }
                   _goldCode = null;
                   if (!_groupPicked) {
                     _group = _defaultGroupValue(snapshot);

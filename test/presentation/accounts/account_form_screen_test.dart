@@ -620,6 +620,26 @@ void main() {
     expect(stored['write_op'], 'update');
   });
 
+  testWidgets('changing the type and back is no change: closing asks '
+      'nothing', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(
+      server,
+      accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+    );
+    seedAccount(server, account('A', name: 'Techcombank', groupId: 'G'));
+    await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+    for (final label in [vi.accountTypeChoiceFund, vi.accountTypeBank]) {
+      await tester.tap(find.byKey(_type));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(vi.discardChangesTitle), findsNothing);
+  });
+
   testWidgets('an imported account becomes a shared fund: choose "Quỹ", '
       'save, and it is in the funds', (tester) async {
     final server = MemoryLedgerServer();

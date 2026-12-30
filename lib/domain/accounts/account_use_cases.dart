@@ -40,9 +40,11 @@ const Set<AccountType> changeableAccountTypes = {
 };
 
 /// The types [account] can have after an edit: only its own for a private
-/// fund, a card or gold; for a bank account a debit card is linked to; and
-/// for the account a credit card is paid from, the types that can pay it.
-/// Deleted cards count too, since they may be restored.
+/// fund, a card or gold, and for a bank account a debit card is linked to.
+/// The account a credit card is paid from keeps a type that can pay it
+/// (deleted cards count too, since they may be restored). While transfers
+/// into the account count as expenses, only the types that can do so: losing
+/// that would change past reports, which its own switch asks about first.
 Set<AccountType> typesAfterEdit(LedgerSnapshot snapshot, Account account) {
   if (account.visibility is PrivateVisibility ||
       !changeableAccountTypes.contains(account.type) ||
@@ -58,8 +60,9 @@ Set<AccountType> typesAfterEdit(LedgerSnapshot snapshot, Account account) {
         other.type == AccountType.creditCard &&
         other.payingAccountId == account.id,
   );
-  return paysCard
-      ? {account.type, ...payingAccountTypes}
+  if (paysCard) return {account.type, ...payingAccountTypes};
+  return account.transferAsExpense
+      ? accountTypesCountingTransfers
       : changeableAccountTypes;
 }
 

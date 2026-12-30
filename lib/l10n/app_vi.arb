@@ -1693,6 +1693,10 @@
   "@accountFormTypeLabel": {
     "description": "Label of the account type choice of the money account form."
   },
+  "accountFormTypeCountsTransfers": "Muốn đổi sang loại khác, tắt “Chuyển khoản tính như Chi” và lưu trước.",
+  "@accountFormTypeCountsTransfers": {
+    "description": "Helper under the account type while transfers into the account count as expenses: only some types can do that."
+  },
   "accountFormTypeFixed": "Không đổi được loại sau khi tạo.",
   "@accountFormTypeFixed": {
     "description": "Helper under the account type when editing an account."
