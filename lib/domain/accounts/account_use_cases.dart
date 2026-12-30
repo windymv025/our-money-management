@@ -39,14 +39,14 @@ const Set<AccountType> changeableAccountTypes = {
   AccountType.borrowed,
 };
 
-/// The types [account] can have after an edit: only its own for a private
-/// fund, a card or gold, and for a bank account a debit card is linked to.
+/// The types [account] can have after an edit: only its own for a
+/// card or an account counting gold, and for a bank account a debit card is linked to.
 /// The account a credit card is paid from keeps a type that can pay it
 /// (deleted cards count too, since they may be restored). While transfers
 /// into the account count as expenses, only the types that can do so: losing
 /// that would change past reports, which its own switch asks about first.
 Set<AccountType> typesAfterEdit(LedgerSnapshot snapshot, Account account) {
-  if (account.visibility is PrivateVisibility ||
+  if (isGoldCode(account.currency) ||
       !changeableAccountTypes.contains(account.type) ||
       snapshot.accounts.any(
         (other) =>
@@ -366,8 +366,7 @@ Result<_DefaultPlan, Failure> _planDefault(
   final usable =
       changed.deletedAt == null &&
       !changed.hidden &&
-      isPrivateFund(changed) &&
-      !isGoldFund(changed);
+      canReceivePrivateTransfers(changed);
   final String? target;
   if (before != null && before.id == changed.id && !usable) {
     final candidates = receivingCandidates(afterFunds, excludeId: changed.id);
@@ -455,9 +454,9 @@ Result<AccountGroup, Failure> _liveGroup(LedgerSnapshot snapshot, String id) {
 ///   account, in the same write, unless a default group of the type exists
 ///   by now; [NoGroup] leaves the account without a group. A new account,
 ///   or one moved to another group, goes last in it.
-/// - A private fund ([AccountDraft.private]) is a fund in the main
-///   currency, with the visibility of the writer's membership; an edit
-///   never changes the visibility. Its group is a group of the shared book.
+/// - A private account ([AccountDraft.private]) has a type of
+///   [privateAccountTypes] and the visibility of the writer's membership; an
+///   edit never changes the visibility. Its group is a group of the shared book.
 ///   The default receiving fund follows the rules of `_planDefault`: the
 ///   zone document change goes in the same operation, and once written the
 ///   member's receiving fields are published when they change.
@@ -518,7 +517,7 @@ final class SaveAccount {
     }
     final membershipId = _membershipId;
     if (draft.private &&
-        (draft.type != AccountType.fund || membershipId == null)) {
+        (!privateAccountTypes.contains(draft.type) || membershipId == null)) {
       return const Err(InvalidDataFailure());
     }
     final isCard = draft.type == AccountType.debitCard;
@@ -528,7 +527,11 @@ final class SaveAccount {
     var initialFxToMain = before?.initialFxToMain;
     final chosen = draft.currency;
     final goldChoice =
-        isGold || (draft.private && chosen != null && isGoldCode(chosen));
+        isGold ||
+        (draft.private &&
+            draft.type == AccountType.fund &&
+            chosen != null &&
+            isGoldCode(chosen));
     if (before == null && goldChoice) {
       // A gold account counts gold of a Household type; a private fund may
       // also count gold of one of its holder's private types (Story 16.2).
@@ -648,6 +651,7 @@ final class SaveAccount {
     final includeInTotal = isCard || draft.includeInTotal;
     final transferAsExpense =
         draft.transferAsExpense &&
+        !draft.private &&
         accountTypesCountingTransfers.contains(draft.type);
 
     final Account after;
@@ -1095,7 +1099,7 @@ final class GroupAccountsByType {
   }
 }
 
-/// Puts the accounts of one section in a new order (the owner only):
+/// Puts the shared accounts of one section in a new order (the owner only):
 /// numbers them 0 to n − 1 and writes only the ones whose `sortOrder`
 /// changes.
 ///
@@ -1118,6 +1122,7 @@ final class ReorderAccounts {
       for (final account in snapshot.accounts)
         if (account.deletedAt == null &&
             !account.hidden &&
+            account.visibility is SharedVisibility &&
             groupKeyOf(account, snapshot) == sectionKey)
           account.id: account,
     };
