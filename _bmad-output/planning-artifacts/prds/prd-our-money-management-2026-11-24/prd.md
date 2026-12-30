@@ -1073,7 +1073,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 - **NFR-8 Quan sát:** ghi nhận lỗi crash, số liệu sử dụng ẩn danh, cảnh báo chi phí. Số liệu sử dụng không chứa số tiền, ghi chú, tên Tài khoản tiền hay Danh mục.
 - **NFR-9 Sao lưu:** dữ liệu được sao lưu định kỳ ở máy chủ, Người dùng không phải tự sao lưu; mất dữ liệu tối đa 24 giờ khi khôi phục từ sao lưu. `[ASSUMPTION: RPO]`
 - **NFR-10 Độ ổn định:** tỷ lệ phiên không crash ≥ 99,5%. `[ASSUMPTION]`
-- **NFR-11 Khả năng tiếp cận:** hỗ trợ cỡ chữ hệ thống và trình đọc màn hình ở các luồng ghi Giao dịch và xem báo cáo; cỡ chữ hệ thống tới 200% không làm vỡ luồng ghi Giao dịch. `[ASSUMPTION]` App có cài đặt "Cỡ chữ" riêng (100–200%, mặc định theo hệ thống trên app native), vì Safari trên iPhone không truyền cỡ chữ hệ thống cho bản web (chủ sản phẩm quyết 25/11/2026, từ review UX).
+- **NFR-11 Khả năng tiếp cận:** hỗ trợ cỡ chữ hệ thống và trình đọc màn hình ở các luồng ghi Giao dịch và xem báo cáo; cỡ chữ hệ thống tới 200% không làm vỡ luồng ghi Giao dịch. `[ASSUMPTION]` App có cài đặt "Cỡ chữ" riêng (50–200%, mặc định theo cỡ chữ hệ thống, cả trên bản web; chủ sản phẩm quyết 25/11/2026, mở xuống 50% ngày 31/12/2026).
 - **NFR-12 Thời gian:** ngày giờ lưu theo chuẩn quốc tế (UTC), hiển thị theo múi giờ thiết bị. Các mốc theo ngày của hệ thống (đặt lại Lượt AI FR-40, huỷ Giao dịch đề xuất FR-39) dùng giờ Việt Nam.
 
 ## 7. Quyền riêng tư và pháp lý
