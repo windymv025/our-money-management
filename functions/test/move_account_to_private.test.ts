@@ -90,8 +90,8 @@ describe('moveAccountToPrivate', () => {
   });
 
   it('moves the account and its incomes and expenses, and hides them from the shared book', async () => {
-    const group = await seedDoc(shared, 'account_groups', { default_for_type: 'fund' });
-    const old = await seedDoc(shared, 'accounts', account());
+    const group = await seedDoc(shared, 'account_groups', { default_for_type: 'bank' });
+    const old = await seedDoc(shared, 'accounts', account({ type: 'bank', group_id: group.id }));
     const kept = await seedDoc(shared, 'accounts', account());
     const refs = [];
     for (let i = 0; i < 70; i++) {
@@ -119,7 +119,7 @@ describe('moveAccountToPrivate', () => {
     const fund = await dataOf(zone.collection('accounts').doc(fundId));
     assert.deepEqual(
       [fund.id, fund.name, fund.type, fund.initial_balance, fund.group_id, fund.deleted_at],
-      [fundId, 'Lương của Minh', 'fund', 500, group.id, null],
+      [fundId, 'Lương của Minh', 'bank', 500, group.id, null],
     );
     const tombstone = await dataOf(old);
     assert.equal(tombstone.name, 'Tài khoản riêng');
@@ -154,6 +154,13 @@ describe('moveAccountToPrivate', () => {
     // Calling again changes nothing.
     assert.equal(await move(seeded, 'owner', old.id), fundId);
     assert.equal((await zone.collection('accounts').get()).size, 1);
+  });
+
+  it('an account that does not receive money is never made the default one', async () => {
+    const old = await seedDoc(shared, 'accounts', account({ type: 'investment' }));
+    const fundId = await move(seeded, 'owner', old.id);
+    assert.equal((await dataOf(zone.collection('accounts').doc(fundId))).type, 'investment');
+    assert.equal((await zone.get()).get('default_receiving_fund_id') ?? null, null);
   });
 
   it('a transfer stays shared under the alias; one with another own fund goes private', async () => {
