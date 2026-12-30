@@ -376,6 +376,22 @@ List<Account> linkableBankAccounts(LedgerSnapshot snapshot, {String? keepId}) =>
           account,
     ];
 
+/// The types of account that can pay a credit card.
+const Set<AccountType> payingAccountTypes = {
+  AccountType.bank,
+  AccountType.cash,
+  AccountType.eWallet,
+};
+
+/// The live shared accounts, hidden ones included, that are in no live
+/// group, in display order.
+List<Account> ungroupedSharedAccounts(LedgerSnapshot snapshot) => [
+  for (final account in liveAccountsInOrder(snapshot))
+    if (account.visibility is SharedVisibility &&
+        groupKeyOf(account, snapshot) == ungroupedSectionKey)
+      account,
+];
+
 /// The accounts a credit card may be paid from: live shared bank, cash and
 /// e-wallet accounts in [currency] that are not hidden, in display order.
 /// [keepId], the paying account now, stays in the list even when hidden.
@@ -385,9 +401,7 @@ List<Account> payingAccountCandidates(
   String? keepId,
 }) => [
   for (final account in liveAccountsInOrder(snapshot))
-    if ((account.type == AccountType.bank ||
-            account.type == AccountType.cash ||
-            account.type == AccountType.eWallet) &&
+    if (payingAccountTypes.contains(account.type) &&
         account.visibility is SharedVisibility &&
         account.currency == currency &&
         (!account.hidden || account.id == keepId))

@@ -120,6 +120,7 @@ flowchart LR
     - `setAnnouncementTopic` (đăng ký/huỷ token Web Push của thiết bị vào topic thông báo chung, AD-29; thêm 08/12/2026).
     - `refreshMarketPrices` (chạy theo lịch, lấy giá vàng và tỷ giá vào `market_prices/latest`; không đọc, không ghi dữ liệu Hộ; AD-31).
     - `purgeNutritionProfile` (xoá hẳn một hồ sơ ăn uống cùng thực đơn và nhật ký cân của nó; AD-35; thêm 13/12/2026).
+    - `purgeAccount` (xoá vĩnh viễn một Tài khoản tiền **đã xoá**: ghi `purged_at` lên nó và các thẻ ghi nợ đã xoá gắn với nó, rồi xoá cứng Thu/Chi của chúng cùng lịch sử sửa và ảnh; Chuyển khoản và document Tài khoản tiền ở lại; FR-7, AD-12; thêm 30/12/2026).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
   - P3, Gói và quản trị (AD-33, AD-34; thêm 11/12/2026): `applyEntitlement`, `redeemCode`; Command quản trị `admin*` (kiểm claim `admin`): `adminGetStats`, `adminSearchUsers`, `adminGetUser`, `adminGrantPlan`, `adminRevokeEntitlement`, `adminSetUserDisabled`, `adminSetRedeemBlocked`, `adminCreatePromoBatch`, `adminListPromoBatches`, `adminSetPromoDisabled`, `adminListFraudFlags`, `adminResolveFraudFlag`; chạy theo lịch: `aggregateAdminStats`, `expireEntitlements`. HTTP function `revenueCatWebhook` (ngoại lệ như `mcp`): chỉ ghi `entitlements` nguồn `store`.
@@ -238,7 +239,7 @@ flowchart LR
   - **Bản sửa có `edited_at` muộn hơn thắng** (FR-15). Quy tắc này chỉ áp cho `update`: Rules nhận `update` chỉ khi `edited_at` mới hơn bản đang lưu và không vượt quá `request.time` + 5 phút. Máy lệch đồng hồ quá 5 phút nhận lỗi "Kiểm tra giờ trên máy".
   - **Gửi lại đúng một lần ghi không bị coi là xung đột:** Rules nhận `update`, `delete`, `restore` khi `write_id` và `edited_at` trùng đúng bản đang lưu (lần gửi lại của chính lần ghi đó, do Firestore tự gửi lại hoặc outbox gửi lại). Nhờ vậy gửi đôi không sinh "bản sửa cũ hơn" giả.
   - App chỉ xoá mềm (`deleted_at`). **Xoá thắng sửa, bất kể `edited_at`:** `delete` luôn được nhận trên document còn sống; document đã xoá chỉ nhận `restore`, trong vòng 30 ngày, do người có quyền sửa nó. Xoá cứng chỉ trong Command.
-    - **Ngoại lệ `accounts`** (FR-7, theo Money Manager): Tài khoản tiền đã xoá nhận `restore` **không giới hạn thời gian**, do người có quyền sửa nó (Chủ hộ; chủ Quỹ với Quỹ riêng); không tác vụ dọn nào xoá cứng Tài khoản tiền. Chỉ xoá Hộ hoặc xoá tài khoản (Command) mới xoá cứng.
+    - **Ngoại lệ `accounts`** (FR-7, theo Money Manager): Tài khoản tiền đã xoá nhận `restore` **không giới hạn thời gian**, do người có quyền sửa nó (Chủ hộ; chủ Quỹ với Quỹ riêng); không tác vụ dọn nào xoá cứng Tài khoản tiền. Chỉ xoá Hộ hoặc xoá tài khoản (Command) mới xoá cứng. Tài khoản tiền có `purged_at` (Command `purgeAccount`) không nhận `restore` hay lần ghi nào nữa; document ở lại làm xác ghi vì Chuyển khoản cũ cần tên của nó, và `LedgerStore` bỏ Thu/Chi của nó còn sót trong cache.
   - Mỗi batch phải nằm trong giới hạn tra cứu của Rules (tối đa 20 lần `get`/`exists`), nên `LedgerWriter` chia batch theo số tra cứu, không theo mức 500 thao tác.
   - Thay đổi schema chỉ được thêm trường. Thay đổi phá vỡ thì phải nâng `min_write_schema` và `min_app_version` trước khi phát hành.
 
@@ -364,6 +365,9 @@ flowchart LR
   - Chỉ đẩy mốc từ snapshot có `!isFromCache && !hasPendingWrites`.
   - Mốc lưu cùng chỗ với cache và được đặt lại về 0 mỗi khi cache bị dọn (AD-15).
   - Có đối soát định kỳ theo collection (đếm hoặc băm), tự kéo lại khi lệch.
+  - SDK giao lại **mọi** document của listener ở mỗi thay đổi, nên listener phải hẹp (thêm 30/12/2026):
+    - listener đã đồng bộ mà có hơn 200 document thì mở lại từ `mốc − 10 giây` (lùi 10 giây để không sót lần ghi đóng dấu trước mốc nhưng lưu sau mốc);
+    - lần nhập file và hoàn tác nhập giữ `LedgerStore.holdSource()` suốt lúc ghi: listener của Giao dịch, Lịch sử sửa, `transfer_sides` và Khách mời tạm dừng, bản lạc quan vẫn hiện; xong thì nghe lại từ `mốc − 10 giây`. Bỏ đi thì thời gian nhập tăng theo bình phương số dòng.
   - `LedgerStore` nhận cả bản lạc quan từ `LedgerWriter`. Contract test bắt buộc: "ghi offline → hiện ngay ở Sổ".
   - Tác vụ nền (sinh định kỳ, ghim `pf:`, tải ảnh, dọn) chỉ chạy sau khi listener liên quan có snapshot từ máy chủ, dưới **một khoá cho mỗi máy** (Web Locks trên web).
 

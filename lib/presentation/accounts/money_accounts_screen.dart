@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
@@ -16,6 +17,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/net_worth_chart.dart';
 import 'package:our_money/presentation/accounts/price_strip.dart';
@@ -25,6 +27,7 @@ import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -353,6 +356,30 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                       )
                     : null,
               ),
+              if (canManage &&
+                  layout.sections.any(
+                    (section) =>
+                        section.kind == AccountSectionKind.ungrouped &&
+                        section.entries.any(
+                          (entry) =>
+                              entry.account.visibility is SharedVisibility,
+                        ),
+                  )) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                TonalButton.icon(
+                  key: const ValueKey('money-accounts-group-by-type'),
+                  onPressed: () => unawaited(
+                    _run(
+                      (useCases, snapshot) => useCases.groupByType(
+                        snapshot,
+                        (type) => defaultGroupName(l10n, type),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Symbols.folder_rounded),
+                  label: Text(l10n.moneyAccountsGroupByType),
+                ),
+              ],
               if (deletedEntry != null) ...[
                 const SizedBox(height: AppSpacing.spaceMd),
                 deletedEntry,

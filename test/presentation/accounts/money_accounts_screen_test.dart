@@ -354,6 +354,29 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('"Xếp tài khoản chưa có nhóm theo loại" groups them, then '
+      'goes away', (tester) async {
+    final server = _seeded();
+    seedAccount(server, account('S', name: 'Sổ', type: AccountType.savings));
+    await _pump(tester, server);
+    final button = find.byKey(const ValueKey('money-accounts-group-by-type'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    expect(find.text(vi.accountSectionUngrouped), findsNothing);
+    final id = server.document(
+      'households/$testHouseholdId/accounts/S',
+    )!['group_id'];
+    expect(
+      server.document(
+        'households/$testHouseholdId/account_groups/$id',
+      )!['name'],
+      vi.accountGroupDefaultSavings,
+    );
+  });
+
   testWidgets('an account whose group is gone shows under "Chưa xếp nhóm"', (
     tester,
   ) async {

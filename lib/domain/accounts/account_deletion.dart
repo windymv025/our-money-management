@@ -128,13 +128,41 @@ AccountDeletionImpact accountDeletionImpact(
 /// The deleted accounts of [snapshot], as the deleted accounts screen (S28)
 /// lists them: shared accounts and the signed-in member's own private funds
 /// (Story 6.1; the snapshot never has anyone else's), the latest deleted
-/// first, then by (`sortOrder`, name, id).
+/// first, then by (`sortOrder`, name, id). An account deleted for good is
+/// not listed.
 List<Account> deletedAccounts(LedgerSnapshot snapshot) =>
-    snapshot.accounts.where((account) => account.deletedAt != null).toList()
+    snapshot.accounts
+        .where(
+          (account) => account.deletedAt != null && account.purgedAt == null,
+        )
+        .toList()
       ..sort((a, b) {
         final byDeletion = b.deletedAt!.compareTo(a.deletedAt!);
         return byDeletion != 0 ? byDeletion : compareAccounts(a, b);
       });
+
+/// What deleting the deleted account [account] for good erases: its own
+/// incomes and expenses and those of the deleted debit cards linked to it.
+/// Transfers stay, so they do not count.
+int purgedTransactionCount(LedgerSnapshot snapshot, Account account) {
+  final ids = {
+    account.id,
+    for (final other in snapshot.accounts)
+      if (other.linkedAccountId == account.id && other.deletedAt != null)
+        other.id,
+  };
+  var count = 0;
+  for (final transaction in snapshot.transactions) {
+    if (transaction.deletedAt != null) continue;
+    switch (transaction) {
+      case Income(account: Owned(:final accountId)) ||
+          Expense(account: Owned(:final accountId)):
+        if (ids.contains(accountId)) count++;
+      case Income() || Expense() || Transfer():
+    }
+  }
+  return count;
+}
 
 /// The deleted bank account that debit card [account] is linked to, which
 /// must be restored first; `null` when there is none (the card is not a

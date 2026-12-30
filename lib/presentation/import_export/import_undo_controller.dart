@@ -105,17 +105,25 @@ class ImportUndoController extends _$ImportUndoController {
       done: base,
       total: total,
     );
-    final result =
-        await ImportRunner(
-          writer,
-          isOnline: () =>
-              !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
-        ).run(
-          plan,
-          onProgress: (written, _) {
-            if (ref.mounted) state = state.copyWith(done: base + written);
-          },
-        );
+    final runner = ImportRunner(
+      writer,
+      isOnline: () =>
+          !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
+      hold: ref.read(ledgerStoreProvider)?.holdSource,
+    );
+    // Closing the screen mid-run must not drop the state of a running undo.
+    final keepAlive = ref.keepAlive();
+    final ImportRunResult result;
+    try {
+      result = await runner.run(
+        plan,
+        onProgress: (written, _) {
+          if (ref.mounted) state = state.copyWith(done: base + written);
+        },
+      );
+    } finally {
+      keepAlive.close();
+    }
     if (!ref.mounted) return;
     switch (result.status) {
       case ImportRunStatus.completed:

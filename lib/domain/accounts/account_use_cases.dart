@@ -20,6 +20,52 @@ import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/domain/money/money.dart';
 
+/// The types an account can change between after it is made (Money Manager:
+/// moving an account to another group), such as an imported account to a
+/// fund. The balance and the transactions stay. A debit card, a credit card
+/// and gold have data of their own, so they keep their type.
+const Set<AccountType> changeableAccountTypes = {
+  AccountType.cash,
+  AccountType.bank,
+  AccountType.eWallet,
+  AccountType.fund,
+  AccountType.loan,
+  AccountType.overdraft,
+  AccountType.savings,
+  AccountType.investment,
+  AccountType.insurance,
+  AccountType.realEstate,
+  AccountType.lent,
+  AccountType.borrowed,
+};
+
+/// The types [account] can have after an edit: only its own for a private
+/// fund, a card or gold, and for a bank account a debit card is linked to.
+/// The account a credit card is paid from keeps a type that can pay it
+/// (deleted cards count too, since they may be restored). While transfers
+/// into the account count as expenses, only the types that can do so: losing
+/// that would change past reports, which its own switch asks about first.
+Set<AccountType> typesAfterEdit(LedgerSnapshot snapshot, Account account) {
+  if (account.visibility is PrivateVisibility ||
+      !changeableAccountTypes.contains(account.type) ||
+      snapshot.accounts.any(
+        (other) =>
+            other.type == AccountType.debitCard &&
+            other.linkedAccountId == account.id,
+      )) {
+    return {account.type};
+  }
+  final paysCard = snapshot.accounts.any(
+    (other) =>
+        other.type == AccountType.creditCard &&
+        other.payingAccountId == account.id,
+  );
+  if (paysCard) return {account.type, ...payingAccountTypes};
+  return account.transferAsExpense
+      ? accountTypesCountingTransfers
+      : changeableAccountTypes;
+}
+
 /// The longest account name, in characters after trimming.
 const int accountNameMaxLength = 50;
 
@@ -402,7 +448,7 @@ Result<AccountGroup, Failure> _liveGroup(LedgerSnapshot snapshot, String id) {
 /// - A new account has a type of [creatableAccountTypes] and the main
 ///   currency; a debit card instead has the currency of its linked account,
 ///   an initial balance of 0 and counts in the total. An edit keeps the
-///   type and the currency.
+///   currency, and the type may change within [typesAfterEdit].
 /// - A debit card needs a linked account: a live shared bank account in the
 ///   card's currency, not hidden unless it is the one linked now.
 /// - [NewDefaultGroup] creates the group (with `defaultForType`) before the
@@ -460,7 +506,9 @@ final class SaveAccount {
         case Ok(:final value):
           before = value;
       }
-      if (before.type != draft.type) return const Err(InvalidDataFailure());
+      if (!typesAfterEdit(snapshot, before).contains(draft.type)) {
+        return const Err(InvalidDataFailure());
+      }
       // The scope of an account never changes (shared ⇄ private).
       if ((before.visibility is PrivateVisibility) != draft.private) {
         return const Err(InvalidDataFailure());
@@ -626,6 +674,7 @@ final class SaveAccount {
     } else {
       after = before.copyWith(
         name: name,
+        type: draft.type,
         initialBalance: initialBalance,
         groupId: groupId,
         linkedAccountId: linkedId,
@@ -915,7 +964,9 @@ final class RestoreAccount {
     final account = snapshot.account(accountId);
     if (account == null) return const Err(NotFoundFailure());
     final deletedAt = account.deletedAt;
-    if (deletedAt == null) return const Err(InvalidDataFailure());
+    if (deletedAt == null || account.purgedAt != null) {
+      return const Err(InvalidDataFailure());
+    }
     if (restoreBlockerOf(snapshot, account) != null) {
       return const Err(InvalidDataFailure());
     }
@@ -926,7 +977,9 @@ final class RestoreAccount {
                   card.id != accountId &&
                   card.type == AccountType.debitCard &&
                   card.linkedAccountId == accountId &&
-                  card.deletedAt == deletedAt,
+                  card.deletedAt == deletedAt &&
+                  // Deleted for good: the Rules refuse to restore it.
+                  card.purgedAt == null,
             )
             .toList()
           ..sort(compareAccounts);
@@ -983,6 +1036,62 @@ final class MoveAccountToGroup {
     return await _write(_writer, [
       LedgerOperation(AccountChange.update(before: before, after: after)),
     ]);
+  }
+}
+
+/// Puts every live shared account without a group, hidden ones included, in
+/// the default group of its type (the owner only), such as accounts imported
+/// before the household had groups. A missing default group is made with
+/// the names given to [call]. Accounts already in a group stay.
+final class GroupAccountsByType {
+  /// Creates the use case writing through [_writer]; [newId] makes the IDs
+  /// of new groups (UUID v7 by default).
+  const new(this._writer, {this._newId});
+
+  final LedgerWriter _writer;
+  final String Function()? _newId;
+
+  /// Groups the accounts.
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String Function(AccountType type) names,
+  ) async {
+    final groups = <AccountType, String>{};
+    final nextOrder = <String, int>{};
+    final created = <LedgerOperation>[];
+    final moved = <LedgerOperation>[];
+    for (final account in ungroupedSharedAccounts(snapshot)) {
+      var groupId = groups[account.type];
+      if (groupId == null) {
+        groupId = defaultGroupFor(account.type, snapshot)?.id;
+        if (groupId == null) {
+          final name = names(account.type);
+          if (validateName(name, accountGroupNameMaxLength) != null) {
+            return const Err(InvalidDataFailure());
+          }
+          final group = AccountGroup(
+            id: (_newId ?? newId)(),
+            name: name.trim(),
+            sortOrder: _nextGroupOrder(snapshot) + created.length,
+            defaultForType: account.type,
+          );
+          created.add(LedgerOperation(AccountGroupChange.create(group)));
+          groupId = group.id;
+        }
+        groups[account.type] = groupId;
+      }
+      final order = nextOrder[groupId] ?? _nextAccountOrder(snapshot, groupId);
+      nextOrder[groupId] = order + 1;
+      moved.add(
+        LedgerOperation(
+          AccountChange.update(
+            before: account,
+            after: account.copyWith(groupId: groupId, sortOrder: order),
+          ),
+        ),
+      );
+    }
+    return await _write(_writer, [...created, ...moved]);
   }
 }
 
@@ -1097,6 +1206,7 @@ final class AccountUseCases {
          receiving: receiving,
        ),
        moveToGroup = MoveAccountToGroup(writer),
+       groupByType = GroupAccountsByType(writer, newId: newId),
        reorderAccounts = ReorderAccounts(writer),
        reorderGroups = ReorderAccountGroups(writer),
        deleteAccount = DeleteAccount(
@@ -1127,6 +1237,9 @@ final class AccountUseCases {
 
   /// See [MoveAccountToGroup].
   final MoveAccountToGroup moveToGroup;
+
+  /// Puts the accounts without a group in the group of their type.
+  final GroupAccountsByType groupByType;
 
   /// See [ReorderAccounts].
   final ReorderAccounts reorderAccounts;

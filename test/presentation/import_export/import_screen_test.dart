@@ -226,6 +226,48 @@ void main() {
     expect(_imported(server), 3);
   });
 
+  testWidgets('leaving the screen during an import keeps its progress: back '
+      'on it there is no second run, and no undo of the running one', (
+    tester,
+  ) async {
+    final server = bookServer();
+    final picker = FakeImportFilePicker()
+      ..pick(_workbook([_row(day: 1), _row(day: 2)]));
+    final router = await pumpShell(
+      tester,
+      location: _importPath,
+      households: FakeHouseholdRepository.owner(testHousehold()),
+      ledger: MemoryLedgerBackend(server),
+      fileSharer: FakeFileSharer(),
+      overrides: [importFilePickerProvider.overrideWithValue(picker)],
+    );
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('import-run'));
+    // The server answers only once it is reachable again.
+    server.reachable = false;
+    await tester.tap(_key('import-run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_key('import-progress'), findsOneWidget);
+
+    router.go('/home');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_key('import-progress'), findsNothing);
+    router.go(_importPath);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(vi.importProgress('0', '2')), findsOneWidget);
+    expect(_key('import-pick'), findsNothing);
+    expect(find.text(vi.importUndoAction), findsNothing);
+
+    server.reachable = true;
+    await tester.pumpAndSettle();
+    expect(find.text(vi.importDone('2')), findsOneWidget);
+    expect(_imported(server), 2);
+  });
+
   testWidgets('undo: lists the import, asks with the count, deletes its rows '
       'and proposes what is left; the same file then comes back', (
     tester,
@@ -403,6 +445,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_key('import-total-$cash'));
     await tester.pumpAndSettle();
+    // A fund can be chosen; a card or gold cannot.
+    // In the middle: at the top the app bar would cover it.
+    await Scrollable.ensureVisible(
+      tester.element(_key('import-type-$cash')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-type-$cash'));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountTypeGold), findsNothing);
+    // It is the last item of a menu that builds what it shows.
+    await tester.scrollUntilVisible(
+      find.text(vi.accountTypeChoiceFund),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(vi.accountTypeChoiceFund).last);
+    await tester.pumpAndSettle();
     // No submit and no focus change: tapping Nhập must still use it.
     await tester.enterText(_key('import-balance-$cash'), '5000000');
     await tester.pump();
@@ -421,6 +482,12 @@ void main() {
           server.document(path)!,
     ].where((doc) => doc['name'] == 'Tiền mặt (Cash)').single;
     expect(accounts['include_in_total'], isFalse);
+    final group = server.document(
+      'households/$testHouseholdId/account_groups/${accounts['group_id']}',
+    )!;
+    expect(accounts['type'], 'fund');
+    expect(group['name'], vi.accountGroupDefaultFund);
+    expect(group['default_for_type'], 'fund');
     final calculated = convertMoneyManager(
       (parseMoneyManager(
         bytes,

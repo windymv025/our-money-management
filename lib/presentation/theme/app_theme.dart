@@ -29,6 +29,9 @@ const double textFieldErrorBorderWidth = 1.5;
 /// `focusedBorderWidth`, Calm Layers).
 const double textFieldFocusedBorderWidth = 1.5;
 
+/// Border width of a field at rest (DESIGN `text-field` `borderWidth`).
+const double textFieldBorderWidth = 1;
+
 /// Border width of an unchecked checkbox (DESIGN `checkbox` `borderWidth`).
 const double checkboxBorderWidth = 2;
 
@@ -275,10 +278,12 @@ ButtonStyle _iconButtonStyle() => IconButton.styleFrom(
   ),
 ).copyWith(backgroundBuilder: focusRingLayer(AppRadius.full));
 
-/// DESIGN `text-field` and `field-error` (Calm Layers): a recessed field,
-/// filled `surface-container-low`, no border at rest, `rounded.md` corners.
-/// Focused, the fill turns white (`surface-container-lowest`) and a 1.5px
-/// `primary` border appears; on error a 1px `error` border. An empty,
+/// DESIGN `text-field` and `field-error` : filled
+/// `surface-container-lowest` with a 1px `outline-field` border, so a field
+/// is seen as one on the screen, in a card and in a sheet, with `rounded.md`
+/// corners. Focused, the border is 1.5px `primary`; on error `error`. A
+/// field that cannot be edited is filled `surface-container` with a faint
+/// `outline-variant` border, and stays readable. An empty,
 /// unfocused field shows its label inside in `body-lg`; focused or filled,
 /// the label floats in `body-sm` (`primary` when focused). Labels, hints
 /// and helper text are `on-surface-muted`. The hint shows only while the
@@ -291,17 +296,11 @@ InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
     borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
     borderSide: BorderSide(color: color, width: width),
   );
-  const noBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
-    borderSide: BorderSide.none,
-  );
   final restingStyle = AppTypography.bodyLg.copyWith(
     color: colors.onSurfaceMuted,
   );
   Color labelColor(Set<WidgetState> states, {required bool floating}) {
-    if (states.contains(WidgetState.disabled)) {
-      return colors.onSurfaceMuted.withValues(alpha: disabledOpacity);
-    }
+    if (states.contains(WidgetState.disabled)) return colors.onSurfaceMuted;
     if (states.contains(WidgetState.error)) return colors.error;
     if (floating && states.contains(WidgetState.focused)) return colors.primary;
     return colors.onSurfaceMuted;
@@ -321,11 +320,9 @@ InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
     filled: true,
     fillColor: WidgetStateColor.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) {
-        return colors.surfaceContainerLow.withValues(alpha: disabledOpacity);
+        return colors.surfaceContainer;
       }
-      return states.contains(WidgetState.focused)
-          ? colors.surfaceContainerLowest
-          : colors.surfaceContainerLow;
+      return colors.surfaceContainerLowest;
     }),
     contentPadding: textFieldPadding,
     constraints: const BoxConstraints(minHeight: textFieldMinHeight),
@@ -336,12 +333,12 @@ InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
     helperMaxLines: 3,
     errorStyle: AppTypography.bodySm.copyWith(color: colors.error),
     errorMaxLines: 3,
-    border: noBorder,
-    enabledBorder: noBorder,
+    border: border(colors.outlineField, textFieldBorderWidth),
+    enabledBorder: border(colors.outlineField, textFieldBorderWidth),
     focusedBorder: border(colors.primary, textFieldFocusedBorderWidth),
     errorBorder: border(colors.error, textFieldErrorBorderWidth),
     focusedErrorBorder: border(colors.error, textFieldFocusedBorderWidth),
-    disabledBorder: noBorder,
+    disabledBorder: border(colors.outlineVariant, textFieldBorderWidth),
   );
 }
 

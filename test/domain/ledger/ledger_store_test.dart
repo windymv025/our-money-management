@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/attachments/attachment.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -18,7 +19,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import '../../support/ledger_fixtures.dart';
 
 /// A [LedgerSource] the test feeds by hand.
-final class _FakeSource implements LedgerSource {
+class _FakeSource implements LedgerSource {
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
   bool closed = false;
@@ -33,6 +34,18 @@ final class _FakeSource implements LedgerSource {
     closed = true;
     await _states.close();
   }
+}
+
+/// A [PausableLedgerSource] that counts its pauses and resumes.
+final class _FakePausableSource extends _FakeSource
+    implements PausableLedgerSource {
+  final List<String> calls = [];
+
+  @override
+  void pause() => calls.add('pause');
+
+  @override
+  void resume() => calls.add('resume');
 }
 
 /// A [LedgerWriter] that answers [result].
@@ -217,6 +230,73 @@ void main() {
       first.complete(const Err(SyncRejectedFailure()));
       await pumpEventQueue();
       expect(noteOf('e1'), 'b');
+    });
+  });
+
+  test('drops what is left of an account deleted for good: its incomes and '
+      'expenses, not its transfers', () async {
+    final items = [
+      expense('e', amount: vnd(1), account: const Owned('gone')),
+      income('i', amount: vnd(1), account: const Owned('gone')),
+      expense('kept', amount: vnd(1), account: const Owned('live')),
+      transfer(
+        't',
+        amount: vnd(1),
+        from: const Owned('gone'),
+        to: const Owned('live'),
+      ),
+    ];
+    source.emit(
+      LedgerSourceState(
+        accounts: {
+          'gone': account('gone', deletedAt: _t1).copyWith(purgedAt: _t1),
+          'live': account('live'),
+        },
+        transactions: {for (final item in items) item.id: item},
+      ),
+    );
+    await pumpEventQueue();
+    final snapshot = store.current.snapshot;
+    expect({for (final item in snapshot.transactions) item.id}, {'kept', 't'});
+    expect(deletedAccounts(snapshot), isEmpty);
+  });
+
+  group('holdSource', () {
+    test('pauses the source once and resumes it after the last hold; '
+        'writes of this device show meanwhile', () async {
+      final pausable = _FakePausableSource();
+      final held = LedgerStore(pausable);
+      addTearDown(held.dispose);
+
+      final first = held.holdSource();
+      final second = held.holdSource();
+      expect(pausable.calls, ['pause']);
+      held.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.create(expense('e1', amount: vnd(1))),
+        ], confirmed: Future.value(const Ok(null))),
+      ]);
+      await pumpEventQueue();
+      expect(held.current.snapshot.transaction('e1'), isNotNull);
+
+      first();
+      first();
+      expect(pausable.calls, ['pause']);
+      second();
+      expect(pausable.calls, ['pause', 'resume']);
+    });
+
+    test('a store closed during a hold does not resume its source', () async {
+      final pausable = _FakePausableSource();
+      final held = LedgerStore(pausable);
+      final release = held.holdSource();
+      await held.dispose();
+      release();
+      expect(pausable.calls, ['pause']);
+    });
+
+    test('a source that cannot pause is left alone', () {
+      expect(store.holdSource(), returnsNormally);
     });
   });
 

@@ -1519,6 +1519,10 @@
   "@moneyAccountsTotal": {
     "description": "Label of the total of every money account, at the top of the money accounts screen and of the Balances block on Home."
   },
+  "moneyAccountsGroupByType": "Xếp tài khoản chưa có nhóm theo loại",
+  "@moneyAccountsGroupByType": {
+    "description": "S24 button (owner): puts every account without a group in the default group of its type, making the group when missing."
+  },
   "accountSectionUngrouped": "Chưa xếp nhóm",
   "@accountSectionUngrouped": {
     "description": "Section of the money accounts whose group is missing or deleted."
@@ -1688,6 +1692,10 @@
   "accountFormTypeLabel": "Loại",
   "@accountFormTypeLabel": {
     "description": "Label of the account type choice of the money account form."
+  },
+  "accountFormTypeCountsTransfers": "Muốn đổi sang loại khác, tắt “Chuyển khoản tính như Chi” và lưu trước.",
+  "@accountFormTypeCountsTransfers": {
+    "description": "Helper under the account type while transfers into the account count as expenses: only some types can do that."
   },
   "accountFormTypeFixed": "Không đổi được loại sau khi tạo.",
   "@accountFormTypeFixed": {
@@ -3849,6 +3857,46 @@
     "description": "Line of a deleted money account (S28): the day it was deleted, in the device time zone; date is a formatted day.",
     "placeholders": {
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsPurge": "Xoá vĩnh viễn",
+  "@deletedAccountsPurge": {
+    "description": "Button on a deleted money account: delete it for good."
+  },
+  "deletedAccountsPurgeLabel": "Xoá vĩnh viễn {account}",
+  "@deletedAccountsPurgeLabel": {
+    "description": "Screen reader label of that button; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsPurgeTitle": "Xoá vĩnh viễn {account}?",
+  "@deletedAccountsPurgeTitle": {
+    "description": "Title of the dialog that confirms deleting a money account for good; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsPurgeBody": "{count, plural, =0{Tài khoản tiền này không có Thu/Chi nào.} other{{count} Thu/Chi của Tài khoản tiền này, cùng ảnh và lịch sử sửa, cũng bị xoá.}} Không khôi phục được. Chuyển khoản với Tài khoản tiền khác được giữ lại để Số dư của chúng không đổi.",
+  "@deletedAccountsPurgeBody": {
+    "description": "Body of that dialog: count is how many incomes and expenses are erased; transfers stay.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedAccountsPurged": "Đã xoá vĩnh viễn {account}.",
+  "@deletedAccountsPurged": {
+    "description": "Snackbar after a money account was deleted for good; account is its name.",
+    "placeholders": {
+      "account": {
         "type": "String"
       }
     }

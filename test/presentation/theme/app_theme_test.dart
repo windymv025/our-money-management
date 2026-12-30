@@ -365,20 +365,23 @@ void main() {
         }
       });
 
-      test('text field is recessed, borderless, white and primary when '
-          'focused (${brightness.name})', () {
+      test('text field has a visible border, primary when focused, and is '
+          'grey when it cannot be edited (${brightness.name})', () {
         final input = buildAppTheme(brightness).inputDecorationTheme;
         expect(input.filled, isTrue);
         expect(
           (input.fillColor! as WidgetStateColor).resolve(const {}),
-          colors.surfaceContainerLow,
-        );
-        expect(
-          (input.fillColor! as WidgetStateColor).resolve({WidgetState.focused}),
           colors.surfaceContainerLowest,
         );
-        expect(input.enabledBorder!.borderSide, BorderSide.none);
-        expect(input.border!.borderSide, BorderSide.none);
+        expect(
+          (input.fillColor! as WidgetStateColor).resolve({
+            WidgetState.disabled,
+          }),
+          colors.surfaceContainer,
+        );
+        expect(input.enabledBorder!.borderSide.color, colors.outlineField);
+        expect(input.border!.borderSide.color, colors.outlineField);
+        expect(input.disabledBorder!.borderSide.color, colors.outlineVariant);
         final focused = input.focusedBorder! as OutlineInputBorder;
         expect(focused.borderSide.color, colors.primary);
         expect(focused.borderSide.width, 1.5);

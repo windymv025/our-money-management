@@ -595,14 +595,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(vi.accountFormEditTitle), findsOneWidget);
-    expect(find.text(vi.accountFormTypeFixed), findsOneWidget);
+    expect(find.text(vi.accountFormTypeFixed), findsNothing);
     expect(find.text(vi.accountFormCurrencyFixed), findsOneWidget);
-    expect(
-      tester
-          .widget<DropdownButtonFormField<AccountType>>(find.byKey(_type))
-          .onChanged,
-      isNull,
-    );
     expect(
       tester.widget<TextFormField>(find.byKey(_name)).controller!.text,
       'Techcombank',
@@ -624,6 +618,52 @@ void main() {
     expect(stored['type'], 'bank');
     expect(stored['initial_balance'], 1000000);
     expect(stored['write_op'], 'update');
+  });
+
+  testWidgets('changing the type and back is no change: closing asks '
+      'nothing', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(
+      server,
+      accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+    );
+    seedAccount(server, account('A', name: 'Techcombank', groupId: 'G'));
+    await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+    for (final label in [vi.accountTypeChoiceFund, vi.accountTypeBank]) {
+      await tester.tap(find.byKey(_type));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(vi.discardChangesTitle), findsNothing);
+  });
+
+  testWidgets('an imported account becomes a shared fund: choose "Quỹ", '
+      'save, and it is in the funds', (tester) async {
+    final server = MemoryLedgerServer();
+    seedAccount(
+      server,
+      account('A', name: 'Quỹ du lịch', initialBalance: vnd(500000)),
+    );
+    await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+    await tester.tap(find.byKey(_type));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountTypeCreditCard), findsNothing);
+    await tester.tap(find.text(vi.accountTypeChoiceFund).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(_save));
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    final stored = _doc(server, 'accounts/A')!;
+    expect(stored['type'], 'fund');
+    expect(stored['initial_balance'], 500000);
+    final group = _doc(server, 'account_groups/${stored['group_id']}')!;
+    expect(group['default_for_type'], 'fund');
+    expect(find.byType(FundsBody), findsOneWidget);
+    expect(find.text('Quỹ du lịch'), findsOneWidget);
   });
 
   testWidgets('an insurance account: "Chuyển khoản tính như Chi" asks first, '

@@ -50,6 +50,9 @@ abstract final class AccountFields {
   /// `sort_order`: see [AccountDto.sortOrder].
   static const String sortOrder = 'sort_order';
 
+  /// `purged_at`: see [AccountDto.purgedAt].
+  static const String purgedAt = 'purged_at';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -67,6 +70,7 @@ abstract final class AccountFields {
     initialFxToMain,
     hidden,
     sortOrder,
+    purgedAt,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -103,6 +107,7 @@ final class AccountDto {
     this.dueDay,
     this.initialFxToMain,
     this.deletedAt,
+    this.purgedAt,
     this.createdBy,
     this.createdAt,
     this.extra = const {},
@@ -132,6 +137,7 @@ final class AccountDto {
     hidden: account.hidden,
     sortOrder: account.sortOrder,
     deletedAt: account.deletedAt?.toUtc(),
+    purgedAt: account.purgedAt?.toUtc(),
     createdBy: createdBy,
     createdAt: createdAt?.toUtc(),
     stamp: stamp,
@@ -163,6 +169,7 @@ final class AccountDto {
       hidden: reader.boolean(AccountFields.hidden),
       sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
+      purgedAt: reader.optionalTime(AccountFields.purgedAt),
       createdBy: reader.optionalString(LedgerFields.createdBy),
       createdAt: reader.optionalTime(LedgerFields.createdAt),
       stamp: switch (stamp) {
@@ -233,6 +240,10 @@ final class AccountDto {
   /// When the account was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
+  /// When `purgeAccount` deleted the account for good, or `null`. Only the
+  /// Command writes it.
+  final DateTime? purgedAt;
+
   /// The uid of the creator, when known.
   final String? createdBy;
 
@@ -265,6 +276,7 @@ final class AccountDto {
     AccountFields.hidden: hidden,
     AccountFields.sortOrder: sortOrder,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
+    AccountFields.purgedAt: ?purgedAt?.toUtc(),
     LedgerFields.createdBy: ?createdBy,
     LedgerFields.createdAt: ?createdAt?.toUtc(),
     ...stamp.toMap(),
@@ -289,5 +301,6 @@ final class AccountDto {
     hidden: hidden,
     sortOrder: sortOrder,
     deletedAt: deletedAt,
+    purgedAt: purgedAt,
   );
 }

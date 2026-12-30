@@ -279,6 +279,7 @@ class EventImportController extends _$EventImportController {
       writer,
       isOnline: () =>
           !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
+      hold: ref.read(ledgerStoreProvider)?.holdSource,
     );
     // Closing the screen mid-run must not drop the state of a running import
     // (a reopened screen would offer a second run beside it).

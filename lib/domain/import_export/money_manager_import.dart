@@ -294,6 +294,9 @@ Result<MoneyManagerRow, ImportRowProblem> _parseMoneyManagerRow(
   );
 }
 
+/// The [MoneyManagerChoice.groupId] of an account in no group.
+const String noImportGroup = '_no_group';
+
 /// What the owner says about one account of the file that the household
 /// does not have; the file has none of it.
 @immutable
@@ -320,7 +323,8 @@ final class MoneyManagerChoice {
   /// given (the opening balance is then 0).
   final String seenBalance;
 
-  /// The account group, or empty for none.
+  /// The account group; empty for the default group of [type], or
+  /// [noImportGroup] for none.
   final String groupId;
 
   /// A copy with the given fields replaced.
@@ -626,7 +630,10 @@ MoneyManagerConversion convertMoneyManager(
       type: choice.type,
       currency: currency,
       includeInTotal: choice.includeInTotal,
-      groupId: choice.groupId.isEmpty ? null : choice.groupId,
+      groupId: choice.groupId.isEmpty || choice.groupId == noImportGroup
+          ? null
+          : choice.groupId,
+      ungrouped: choice.groupId == noImportGroup,
       openingMinor: tooLarge ? 0 : opening,
       fxToMain: currency == mainCurrency
           ? null

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/import_export/money_manager_backup_reader.dart';
+import 'package:our_money/domain/accounts/account.dart' show AccountType;
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -15,6 +16,8 @@ import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart' show LedgerSnapshot;
 import 'package:our_money/domain/money/gold_type.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart'
+    show defaultGroupName;
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -416,13 +419,22 @@ class ImportController extends _$ImportController {
       writer,
       isOnline: () =>
           !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
+      hold: ref.read(ledgerStoreProvider)?.holdSource,
     );
-    final result = await runner.run(
-      plan,
-      onProgress: (written, _) {
-        if (ref.mounted) state = state.copyWith(written: base + written);
-      },
-    );
+    // Closing the screen mid-run must not drop the state of a running import
+    // (a reopened screen shows its progress, not a second run beside it).
+    final keepAlive = ref.keepAlive();
+    final ImportRunResult result;
+    try {
+      result = await runner.run(
+        plan,
+        onProgress: (written, _) {
+          if (ref.mounted) state = state.copyWith(written: base + written);
+        },
+      );
+    } finally {
+      keepAlive.close();
+    }
     if (!ref.mounted) return;
     state = state.copyWith(
       phase: switch (result.status) {
@@ -495,6 +507,10 @@ class ImportController extends _$ImportController {
         feeCategoryName: l10n.importFeeCategoryName,
         adjustmentCategoryName: l10n.balanceAdjustmentCategoryName,
         accountSetups: conversion?.setups ?? const {},
+        groupNames: {
+          for (final type in AccountType.values)
+            type: defaultGroupName(l10n, type),
+        },
         mapping: base.mapping,
         source: file == null || conversion == null
             ? importTemplateSource

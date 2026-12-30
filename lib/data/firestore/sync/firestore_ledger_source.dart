@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
@@ -56,7 +57,7 @@ final class LedgerSyncError implements Exception {
 /// one document: its listener reads it whole each time
 /// (`doc(...).snapshots`), with no mark and no reconciling. A missing
 /// document is a snapshot with no document.
-final class FirestoreLedgerSource implements LedgerSource {
+final class FirestoreLedgerSource implements PausableLedgerSource {
   /// Creates the source of [scope]; nothing is read before [watch].
   /// `firestore` is called once, at the start.
   new({
@@ -85,6 +86,24 @@ final class FirestoreLedgerSource implements LedgerSource {
   final Map<LedgerChannel, StreamSubscription<Object?>> _listeners = {};
   final Map<LedgerChannel, bool> _pendingWrites = {};
   final Set<LedgerChannel> _reconciled = {};
+
+  /// The channels whose cached documents were read: they listen, or will at
+  /// [resume].
+  final Set<LedgerChannel> _ready = {};
+  bool _paused = false;
+
+  /// Where the listener of each channel starts, in microseconds.
+  final Map<LedgerChannel, int> _listensFrom = {};
+
+  /// A listener over more documents than this starts again from the mark once
+  /// it is in sync: the SDK hands every document of a listener again at each
+  /// change, so a wide one (after a first load or an import) makes every
+  /// save slow.
+  static const int _wideListener = 200;
+
+  /// How far before the mark a listener started again reads, so a write
+  /// stamped just before the mark but stored just after it is not missed.
+  static const Duration _overlap = Duration(seconds: 10);
   FirebaseFirestore? _instance;
   Timer? _timer;
   bool _started = false;
@@ -96,6 +115,52 @@ final class FirestoreLedgerSource implements LedgerSource {
     return _feed.watch();
   }
 
+  /// The channels [pause] stops: the ones an import or its undo writes by the
+  /// thousand. The others stay live, so new accounts and categories, or the
+  /// end of the membership, are seen at once.
+  static const Set<LedgerChannel> _pausable = {
+    LedgerChannel.sharedTransactions,
+    LedgerChannel.privateTransactions,
+    LedgerChannel.privateTransferSides,
+    LedgerChannel.sharedHistory,
+    LedgerChannel.privateHistory,
+    LedgerChannel.sharedEventGuests,
+  };
+
+  bool _isPaused(LedgerChannel channel) =>
+      _paused && _pausable.contains(channel);
+
+  @override
+  void pause() {
+    if (_paused || _closed) return;
+    _paused = true;
+    // Cancelled, not paused: a paused subscription would keep every snapshot
+    // of the run in memory and convert them all afterwards.
+    for (final channel in _pausable) {
+      final listener = _listeners.remove(channel);
+      if (listener != null) unawaited(_cancel(listener));
+    }
+  }
+
+  @override
+  void resume() {
+    if (!_paused || _closed) return;
+    _paused = false;
+    // From the mark, so everything written meanwhile comes, by this device
+    // or another.
+    for (final channel in _pausable.where(_ready.contains)) {
+      _listen(channel, from: _beforeMark(channel));
+    }
+  }
+
+  static Future<void> _cancel(StreamSubscription<Object?> listener) async {
+    try {
+      await listener.cancel();
+    } on Object {
+      // Never throws by contract.
+    }
+  }
+
   @override
   Future<void> close() async {
     if (_closed) return;
@@ -104,11 +169,7 @@ final class FirestoreLedgerSource implements LedgerSource {
     final listeners = _listeners.values.toList();
     _listeners.clear();
     for (final listener in listeners) {
-      try {
-        await listener.cancel();
-      } on Object {
-        // Never throws by contract.
-      }
+      await _cancel(listener);
     }
     await _feed.close();
   }
@@ -177,11 +238,21 @@ final class FirestoreLedgerSource implements LedgerSource {
     _feed
       ..apply(channel, ChannelSnapshot(base, fromCache: true, base: true))
       ..startFrom(channel, start);
-    final mark = _feed.mark(channel);
-    final query = mark > 0
+    _ready.add(channel);
+    if (!_isPaused(channel)) _listen(channel, from: _feed.mark(channel));
+  }
+
+  int _beforeMark(LedgerChannel channel) =>
+      max(0, _feed.mark(channel) - _overlap.inMicroseconds);
+
+  /// Listens to [channel] from the server time [from], to everything when 0.
+  void _listen(LedgerChannel channel, {required int from}) {
+    _listensFrom[channel] = from;
+    final collection = _collection(channel);
+    final query = from > 0
         ? collection.where(
             LedgerFields.serverUpdatedAt,
-            isGreaterThanOrEqualTo: timestampOfMicros(mark),
+            isGreaterThanOrEqualTo: timestampOfMicros(from),
           )
         : collection;
     _listeners[channel] = query
@@ -235,6 +306,18 @@ final class FirestoreLedgerSource implements LedgerSource {
     if (fromCache || pending) return;
     _saveMark(channel);
     if (_reconciled.add(channel)) unawaited(_reconcile(channel));
+    if (snapshot.docs.length > _wideListener) _narrow(channel);
+  }
+
+  /// Starts the listener of [channel] again from just before its mark, when
+  /// that is later than where it starts now.
+  void _narrow(LedgerChannel channel) {
+    final from = _beforeMark(channel);
+    if (from <= (_listensFrom[channel] ?? 0)) return;
+    final listener = _listeners.remove(channel);
+    if (listener == null) return;
+    unawaited(_cancel(listener));
+    _listen(channel, from: from);
   }
 
   void _saveMark(LedgerChannel channel) => unawaited(
@@ -248,17 +331,19 @@ final class FirestoreLedgerSource implements LedgerSource {
     if (_closed || _instance == null) return;
     // One document, read whole by its listener.
     if (channel == LedgerChannel.privateZone) return;
+    // The feed misses what is written during a pause, on purpose.
+    if (_isPaused(channel)) return;
     if (!_feed.isServerSynced(channel)) return;
     if (_pendingWrites[channel] ?? true) return;
     try {
       final collection = _collection(channel);
       final counted = await collection.count().get();
-      if (_closed) return;
+      if (_closed || _isPaused(channel)) return;
       if (counted.count == _feed.count(channel)) return;
       final read = await collection.get(
         const GetOptions(source: Source.server),
       );
-      if (_closed) return;
+      if (_closed || _isPaused(channel)) return;
       _feed.apply(
         channel,
         ChannelSnapshot(_rawDocs(read.docs), replaceAll: true),
@@ -271,6 +356,7 @@ final class FirestoreLedgerSource implements LedgerSource {
 
   void _onListenError(LedgerChannel channel, Object error) {
     _listeners.remove(channel);
+    _ready.remove(channel);
     final code = error is FirebaseException ? error.code : null;
     // The membership ended: the app clears the device next (AD-15).
     if (code == 'permission-denied') return;

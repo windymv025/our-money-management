@@ -35,6 +35,7 @@ import 'package:our_money/data/firestore/firestore_proposal_repository.dart';
 import 'package:our_money/data/firestore/firestore_reminder_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_usage_marker_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/functions_account_purger.dart';
 import 'package:our_money/data/firestore/nutrition/firestore_nutrition_backend.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -368,6 +369,15 @@ void bootstrap(
                     epoch: cacheEpoch,
                   ),
             ),
+            accountPurgerProvider.overrideWith((ref) {
+              final scope = ref.watch(ledgerScopeProvider);
+              return scope == null
+                  ? null
+                  : FunctionsAccountPurger(
+                      householdId: scope.householdId,
+                      connectivity: connectivityService,
+                    );
+            }),
             nutritionBackendProvider.overrideWithValue(
               FirestoreNutritionBackend(
                 marks: syncMarks,

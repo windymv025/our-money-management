@@ -344,6 +344,20 @@ abstract interface class LedgerSource {
   Future<void> close();
 }
 
+/// A [LedgerSource] that can stop delivering rows for a while, for a long run
+/// of writes on this device (an import, AD-25): the database hands every row
+/// of a listener again at each write, so thousands of writes would cost the
+/// square of their number.
+abstract interface class PausableLedgerSource implements LedgerSource {
+  /// Stops delivering transactions, their history, transfer sides and event
+  /// guests; what was delivered stays. Never throws.
+  void pause();
+
+  /// Delivers again, starting with everything missed since [pause]. Never
+  /// throws.
+  void resume();
+}
+
 /// What the screens and reports read (AD-2): every account and transaction
 /// of the household the signed-in member sees, with the changes written on
 /// this device that the sync has not delivered yet.
@@ -405,6 +419,7 @@ final class LedgerStore {
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
+  int _holds = 0;
   bool _disposed = false;
   LedgerState _current = LedgerState(snapshot: LedgerSnapshot(), loaded: false);
 
@@ -557,6 +572,22 @@ final class LedgerStore {
     }
     _dropSettled();
     _publish();
+  }
+
+  /// Pauses a [PausableLedgerSource] during a long run of writes on this
+  /// device; [applyBatches] still shows them. Returns what ends the hold:
+  /// call it once the run is over (a second call does nothing). With several
+  /// holds the source resumes at the end of the last one.
+  void Function() holdSource() {
+    final source = _source;
+    if (source is! PausableLedgerSource) return () {};
+    if (_holds++ == 0) source.pause();
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (--_holds == 0 && !_disposed) source.resume();
+    };
   }
 
   /// Completes with `true` once every channel in [channels] delivered a
@@ -793,6 +824,28 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _transactionOverlays.entries)
         key: value.value,
     };
+    // The incomes and expenses of an account deleted for good are gone from
+    // the server; this device may still hold them, as a hard delete does not
+    // reach a listener that starts from its mark. Dropping them lets the
+    // same file be imported again, and keeps their history, photos and
+    // plans out of the exports.
+    final purged = {
+      for (final account in accounts.values)
+        if (account.purgedAt != null) account.id,
+    };
+    final erased = <String>{
+      if (purged.isNotEmpty)
+        for (final transaction in transactions.values)
+          if (switch (transaction) {
+            Income(account: Owned(:final accountId)) ||
+            Expense(
+              account: Owned(:final accountId),
+            ) => purged.contains(accountId),
+            Income() || Expense() || Transfer() => false,
+          })
+            transaction.id,
+    };
+    transactions.removeWhere((id, _) => erased.contains(id));
     final groups = <String, AccountGroup>{
       ..._synced.accountGroups,
       for (final MapEntry(:key, :value) in _groupOverlays.entries)
@@ -866,16 +919,24 @@ final class LedgerStore {
         transactions: transactions.values,
         accountGroups: groups.values,
         categories: categories.values,
-        history: _synced.history.values,
+        history: erased.isEmpty
+            ? _synced.history.values
+            : _synced.history.values.where(
+                (entry) => !erased.contains(entry.transactionId),
+              ),
         templates: templates.values,
         recurringRules: rules.values,
         storedCategoryIds: storedCategoryIds,
-        installmentPlans: plans.values,
+        installmentPlans: plans.values.where(
+          (plan) => !erased.contains(plan.transactionId),
+        ),
         budgets: budgets.values,
         dayNotes: dayNotes.values,
         events: events.values,
         eventGuests: eventGuests.values,
-        attachments: attachments.values,
+        attachments: attachments.values.where(
+          (attachment) => !erased.contains(attachment.transactionId),
+        ),
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
         // A move waiting on this device leaves a tombstone where the

@@ -46,7 +46,7 @@ colors:
   group-title: '#3A3A42'          # title of a grouped-list, on the screen background: 10.08:1
   outline: '#75757F'              # non-text details only (toggle off track border and thumb, sheet handle): 4.56:1 on card
   outline-variant: '#E9E9EE'      # divider and card border; decorative hairline only, never a state or boundary cue
-  outline-field: '#8A8A94'        # checkbox and radio border: 3.42:1 on card, 3.06:1 on screen (WCAG 1.4.11); fields have no border
+  outline-field: '#8A8A94'        # checkbox and radio border: 3.42:1 on card, 3.06:1 on screen (WCAG 1.4.11); also the border of every field at rest
   error: '#BA1A1A'
   on-error: '#FFFFFF'
   error-container: '#FFDAD6'
@@ -464,8 +464,9 @@ components:
     radius: '{rounded.full}'
     padding: '{spacing.space-2xs} {spacing.space-sm}'
   amount-input:
-    background: '{colors.surface-container-low}'
-    border: none
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-field}'     # 3.42:1 on card, 3.06:1 on screen: a field is seen as a field (Vuong 30/12/2026)
+    borderWidth: 1px
     focusedBackground: '{colors.surface-container-lowest}'
     focusedBorder: '{colors.primary}'
     focusedBorderWidth: 1.5px
@@ -515,11 +516,13 @@ components:
     selectedIncomeForeground: '{colors.income-text}'
     selectedTransferForeground: '{colors.on-surface}'
   text-field:
-    # Calm Layers (11/12/2026): a filled, recessed field inside a card; no border at rest. Replaces the
-    # outlined style of the Sprint Change Proposal 07/12/2026.
-    background: '{colors.surface-container-low}'
-    backgroundOnScreen: '{colors.surface-container-lowest}'   # rare field that sits on the screen, not in a card (Book search)
-    border: none
+    # Vuong 30/12/2026: a visible border at rest, on every surface. Replaces the borderless recessed
+    # field of 11/12/2026, which could not be told from plain text.
+    background: '{colors.surface-container-lowest}'
+    disabledBackground: '{colors.surface-container}'   # a value that cannot be edited: grey fill, faint border
+    disabledBorder: '{colors.outline-variant}'
+    border: '{colors.outline-field}'     # 3.42:1 on card, 3.06:1 on screen: a field is seen as a field (Vuong 30/12/2026)
+    borderWidth: 1px
     focusedBackground: '{colors.surface-container-lowest}'
     focusedBorder: '{colors.primary}'
     focusedBorderWidth: 1.5px
@@ -551,8 +554,9 @@ components:
     textColor: '{colors.error}'
     typography: '{typography.body-sm}'
   date-time-field:
-    background: '{colors.surface-container-low}'
-    border: none
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline-field}'     # 3.42:1 on card, 3.06:1 on screen: a field is seen as a field (Vuong 30/12/2026)
+    borderWidth: 1px
     focusedBackground: '{colors.surface-container-lowest}'
     focusedBorder: '{colors.primary}'
     focusedBorderWidth: 1.5px
@@ -1874,9 +1878,9 @@ Ngưỡng WCAG: chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px
 | núm `surface-container-highest-dark` / rãnh `surface-container-low-dark` | trạng thái chọn (tối) | 1.34 | cố định | **giới hạn đã chấp nhận** `[ASSUMPTION]` |
 | `expense-text` / núm trắng · `expense-text-dark` / núm tối | nhãn "Chi" đang chọn ở S11 | 6.29 · 5.82 | cố định | 4.5 |
 | thẻ / nền màn | tách tầng (không phải cặp WCAG) | 1.12 sáng · 1.11 tối | cố định | ≥ 1.10 |
-| ô nhập / thẻ | ô lõm trong thẻ (không có viền) | 1.12 sáng · 1.14 tối | cố định | `[ASSUMPTION]` nhận diện ô nhờ nhãn luôn hiện |
+| viền ô nhập / thẻ | viền `outline-field` 1px quanh ô | 3.42 sáng · 3.71 tối | cố định | Vuong 30/12/2026: ô nhập phải nhận ra ngay |
 
-*Vì sao `on-danger-tonal` là `#AD2045`:* màu Vuong chọn `#B4234A` cho 5.46:1 trên `#FCE8EC`, dưới sàn 5.5; `#AD2045` cùng sắc, đậm hơn một chút, cho 5.83:1 `[ASSUMPTION]`. *Ranh giới ô nhập (WCAG 1.4.11):* ô lõm nền xám không viền chỉ cách thẻ 1.12:1; ô được nhận diện nhờ nhãn luôn hiện trong ô, vị trí trong thẻ và (khi có tiêu điểm) viền `primary` 1.5px + quầng — giống iOS. Đây là giới hạn đã chấp nhận `[ASSUMPTION — cần Vuong xác nhận]`.
+*Vì sao `on-danger-tonal` là `#AD2045`:* màu Vuong chọn `#B4234A` cho 5.46:1 trên `#FCE8EC`, dưới sàn 5.5; `#AD2045` cùng sắc, đậm hơn một chút, cho 5.83:1 `[ASSUMPTION]`. *Ranh giới ô nhập (WCAG 1.4.11):* từ 30/12/2026 mọi ô nhập có viền `{colors.outline-field}` 1px (≥ 3:1 trên thẻ và trên nền màn), thay cho ô lõm không viền 1.12:1 mà Vuong không nhận ra là ô nhập.
 
 
 ### Bảng màu biểu đồ (V1 "Rực rỡ, không cam")
@@ -1985,7 +1989,7 @@ Cả dọc và ngang đều được hỗ trợ; lớp tính theo bề rộng hi
 | 2 — Nổi | `button-primary`, `fab-record`, nút Lưu, `bottom-sheet`, `snackbar`, `note-suggestion`, `batch-action-bar` | `{elevation.level-2}` |
 | 3 — Hộp thoại | `confirm-dialog`, `record-form-panel` | `{elevation.level-3}` |
 
-Ô nhập (`text-field`, `amount-input`, `date-time-field`) **không** có bóng: ô lõm xuống bằng nền `{colors.surface-container-low}`. Nút tonal và nút nguy hiểm không có bóng; chỉ nút chính có bóng. Thanh trên và thanh dưới trong mờ (85% / 90% + blur). Khi hệ điều hành bật "Giảm độ trong suốt" hoặc tương phản cao, cả hai thành nền `{colors.surface}` đặc và `hero-card` thành nền đặc `gradientMid`. Trạng thái nhấn: thu nhỏ nhẹ (0.95–0.98) và giảm bóng; tắt thu nhỏ khi bật giảm chuyển động.
+Ô nhập (`text-field`, `amount-input`, `date-time-field`) **không** có bóng: nền `{colors.surface-container-lowest}`, viền 1px `{colors.outline-field}`. Nút tonal và nút nguy hiểm không có bóng; chỉ nút chính có bóng. Thanh trên và thanh dưới trong mờ (85% / 90% + blur). Khi hệ điều hành bật "Giảm độ trong suốt" hoặc tương phản cao, cả hai thành nền `{colors.surface}` đặc và `hero-card` thành nền đặc `gradientMid`. Trạng thái nhấn: thu nhỏ nhẹ (0.95–0.98) và giảm bóng; tắt thu nhỏ khi bật giảm chuyển động.
 
 ## Shapes
 
@@ -2002,7 +2006,7 @@ Thang bo góc Calm Layers (11/12/2026; trước là "roundness 8"): `{rounded.sm
 
 Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến thể và điều cấm. Mỗi nhóm có link tới mockup minh hoạ bố cục (mock `key-*` vẽ theo chủ đề A cũ); bề mặt, nút, ô nhập, chữ và font theo [calm-layers](mockups/calm-layers.html) từ 11/12/2026.
 
-**Quy tắc Calm Layers cho mọi màn** (Vuong 11/12/2026): (1) ba tầng nền → thẻ → ô nhập, không tầng thứ tư; (2) **mọi nhóm nội dung nằm trong một thẻ** (`grouped-list`), tiêu đề nhóm nhỏ đậm ở ngoài thẻ — không còn chữ nằm thẳng trên nền màn trừ tiêu đề màn, tiêu đề nhóm và chú thích dưới thẻ; (3) nút ra nút, ô ra ô: nút chính đặc có bóng, nút phụ tonal, nút nguy hiểm tonal hồng, ô nhập nền xám không viền, **không còn nút chỉ có viền**; (4) chữ tương phản cao (≥ 5.5:1); (5) một con số chính mỗi màn, `hero-card` là điểm nhấn; (6) một kiểu bộ chọn chế độ (`segmented-control`), tab gạch chân chỉ cho tab cấp trang (`primary-tabs`). Hành động phá huỷ ở nhóm `danger-zone` cuối màn hoặc vị trí riêng, không bao giờ sát nút chính. Đây là thay đổi thị giác: không đổi hành vi, dữ liệu hay nội dung.
+**Quy tắc Calm Layers cho mọi màn** (Vuong 11/12/2026): (1) ba tầng nền → thẻ → ô nhập, không tầng thứ tư; (2) **mọi nhóm nội dung nằm trong một thẻ** (`grouped-list`), tiêu đề nhóm nhỏ đậm ở ngoài thẻ — không còn chữ nằm thẳng trên nền màn trừ tiêu đề màn, tiêu đề nhóm và chú thích dưới thẻ; (3) nút ra nút, ô ra ô: nút chính đặc có bóng, nút phụ tonal, nút nguy hiểm tonal hồng, ô nhập nền trắng có viền mảnh (30/12/2026), **không còn nút chỉ có viền**; (4) chữ tương phản cao (≥ 5.5:1); (5) một con số chính mỗi màn, `hero-card` là điểm nhấn; (6) một kiểu bộ chọn chế độ (`segmented-control`), tab gạch chân chỉ cho tab cấp trang (`primary-tabs`). Hành động phá huỷ ở nhóm `danger-zone` cuối màn hoặc vị trí riêng, không bao giờ sát nút chính. Đây là thay đổi thị giác: không đổi hành vi, dữ liệu hay nội dung.
 
 **Nền chung**
 - **focus-ring** — mọi phần tử tương tác (hàng, hàng bảng, chip, phím số, đoạn chọn, mục nav, nút ‹ ›, ô chọn, ô nhập) hiện vòng này khi nhận tiêu điểm bàn phím: vòng trong 2px `{colors.surface}` + vòng ngoài 2px `{colors.on-surface}`, bo theo thành phần + 4px. Hai tông nên đọc được cả trên nền sáng lẫn trên phần tử nền `{colors.primary}` (`filter-chip-active`, mục sidebar đang chọn, nút chính). Không thay vòng này bằng đổi màu nền.
@@ -2012,7 +2016,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **button-text** — hành động phụ và nút trong hộp thoại. Hành động phá huỷ (Xoá) dùng `destructiveForeground` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu.
 - **button-tonal** — *thay `button-secondary` có viền từ Calm Layers (11/12/2026); không còn nút chỉ có viền trong app.* Nút phụ: nền `{colors.primary}` phủ 10% trên thẻ (tối: `{colors.primary-container}`), chữ và icon `{colors.primary}` (tối: `{colors.on-primary-container}`), không viền, không bóng, bo `{rounded.md}`, cao tối thiểu 48. Dùng cho hành động phụ cạnh nút chính hoặc hành động của một nhóm: "+ Thêm Tiền tệ phụ", "Tạo Mẫu", "Gắn Trả góp", "Lưu & ghi tiếp", "Chuyển khoản" trên đầu Book, Bộ lọc trên Book desktop, phím phép tính, nút phụ của widget. Hành động của nhóm nằm **trong** thẻ của nhóm, rộng hết ở cuối thẻ (điện thoại) hoặc cuối hàng (desktop). Màu theo chủ đề đang chọn; không bao giờ tô màu Thu/Chi. Tiêu điểm chỉ là `focus-ring`; hover/nhấn dùng lớp trạng thái Material 3 của màu chữ.
 - **button-danger-tonal** — hành động phá huỷ dạng nút: nền `{colors.danger-tonal}`, chữ `{colors.on-danger-tonal}`, không viền, không bóng. Nhãn là động từ rõ ("Rời Hộ", "Xoá Hộ", "Xoá"); vẫn qua `confirm-dialog` như hiện nay. Chỉ đứng trong `danger-zone` hoặc ở đầu `bottom-action-bar` của S12, không bao giờ ngay cạnh nút chính của một nhóm. Hộp thoại xác nhận giữ hai `button-text` (hành động phá huỷ dùng `destructiveForeground`).
-- **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm) và ô chọn mở sheet (Nguồn, Danh mục, Tài khoản tiền…). *Kiểu ô lõm Calm Layers (11/12/2026), thay kiểu viền làm nhẹ của 07/12/2026:* nền `{colors.surface-container-low}` **không viền**, bo `{rounded.md}`, luôn nằm trong một thẻ (ô hiếm khi nằm trên nền màn, ví dụ ô tìm của Sổ desktop, dùng nền trắng `backgroundOnScreen`). Ô trống chưa có tiêu điểm: nhãn nằm trong ô, cỡ `body-lg`, màu `{colors.on-surface-muted}`; có tiêu điểm hoặc có giá trị: nhãn nhỏ `body-sm` ở dòng trên **bên trong** ô, giá trị `body-lg` đậm 500 ở dưới. Nhãn không bao giờ mất; gợi ý (hint) chỉ hiện khi ô có tiêu điểm và còn trống. **Tiêu điểm:** nền chuyển trắng `{colors.surface-container-lowest}` + viền 1.5px `{colors.primary}` + quầng mềm 4px `{colors.primary}` 10%, nhãn đổi `{colors.primary}`. Lỗi: viền 1.5px `{colors.error}` + `field-error` bên dưới. Ô chọn mở sheet có icon `chevron_right` ở cuối; ô gõ chữ không có mũi tên. `date-time-field` và `amount-input` cùng kiểu.
+- **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm) và ô chọn mở sheet (Nguồn, Danh mục, Tài khoản tiền…). *Từ 30/12/2026 (Vuong), thay kiểu ô lõm không viền của 11/12/2026:* nền `{colors.surface-container-lowest}`, **viền 1px `{colors.outline-field}`**, bo `{rounded.md}`, như nhau trên nền màn, trong thẻ và trong sheet. Ô chỉ đọc hoặc đang khoá: nền `{colors.surface-container}`, viền mờ `{colors.outline-variant}`, chữ và nhãn vẫn đọc rõ. Ô trống chưa có tiêu điểm: nhãn nằm trong ô, cỡ `body-lg`, màu `{colors.on-surface-muted}`; có tiêu điểm hoặc có giá trị: nhãn nhỏ `body-sm` ở dòng trên **bên trong** ô, giá trị `body-lg` đậm 500 ở dưới. Nhãn không bao giờ mất; gợi ý (hint) chỉ hiện khi ô có tiêu điểm và còn trống. **Tiêu điểm:** nền chuyển trắng `{colors.surface-container-lowest}` + viền 1.5px `{colors.primary}` + quầng mềm 4px `{colors.primary}` 10%, nhãn đổi `{colors.primary}`. Lỗi: viền 1.5px `{colors.error}` + `field-error` bên dưới. Ô chọn mở sheet có icon `chevron_right` ở cuối; ô gõ chữ không có mũi tên. `date-time-field` và `amount-input` cùng kiểu.
 - **field-error** — biểu tượng `error` + chữ lỗi `{colors.error}`; không bao giờ chỉ đổi màu viền.
 - **toggle-switch** — tắt: rãnh `{colors.surface-container-highest}` viền 2px `{colors.outline}`, núm `{colors.outline}`; bật: rãnh `{colors.primary}`, núm `{colors.on-primary}` có dấu `check`. Vị trí núm + dấu check là tín hiệu không phụ thuộc màu. Tắt (disabled): độ mờ 0.38 cả rãnh lẫn núm.
 - **checkbox** — ô chọn ở chế độ chọn nhiều và cột chọn của bảng; đã chọn: nền `{colors.primary}` + dấu check. Viền khi chưa chọn `{colors.outline-field}` (≥ 3:1).
@@ -2149,7 +2153,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 
 **Vàng và giá thị trường (S52–S54)** — thêm 08/12/2026 (FR-66…FR-68, EXPERIENCE §Vàng và giá thị trường); theo Quy tắc Calm Layers từ 11/12/2026. Chỉ dùng token, bậc bề mặt và typography đã có; không thêm token màu hay chữ mới, không màu vàng kim hay amber. Chưa có mock `[ASSUMPTION]`.
 - **gold-account-row** — biến thể của `account-card` cho Tài khoản vàng: icon `toll` (Material Symbols Rounded) `[ASSUMPTION — UX-Q32]`; dòng loại ghi tên Loại vàng ("SJC miếng"); bên phải số lượng kèm đơn vị ("12,5 chỉ") kiểu Số dư, dưới là "≈ 106.500.000 ₫" `{typography.body-sm}` `{colors.on-surface-muted}`. Nằm trong thẻ `grouped-list` của nhóm "Vàng" như mọi nhóm Tài khoản tiền. Tổng nhóm "Vàng" (`account-group-header`) là tổng giá trị quy đổi theo Tiền chính. Quỹ riêng bằng vàng (Vuong xác nhận 08/12; chỉ chủ Quỹ thấy): cùng hàng, nằm trong nhóm của Quỹ, thêm `private-fund-badge` biến thể chủ Quỹ trên dòng loại ("SJC miếng · Quỹ riêng"); không thêm token. Đầu màn chi tiết của nó dùng đầu S52 với `price-freshness` (chỉ đọc với Loại vàng của Hộ; Loại vàng riêng có `price-update-banner` "Áp dụng" cho chủ Quỹ). S54 biến thể "Loại vàng riêng": cùng bố cục S54, thêm dòng chú thích `{typography.body-sm}` `{colors.on-surface-muted}` có icon `lock` 16px.
-- **quantity-input** — biến thể của `amount-input` cho số lượng vàng, cùng kiểu ô lõm Calm Layers (nền `{colors.surface-container-low}`, không viền; tiêu điểm như `text-field`): hậu tố đơn vị ("chỉ", "lượng", "g") `{typography.body-lg}` `{colors.on-surface-variant}` bên phải số; bàn phím số có dấu thập phân theo Ngôn ngữ giao diện, không có phím `000`; số chữ số lẻ theo đơn vị (chỉ 2, lượng 3, gram 2); dòng phụ "≈ 17.040.000 ₫" `{colors.on-surface-muted}` dưới ô.
+- **quantity-input** — biến thể của `amount-input` cho số lượng vàng, cùng kiểu ô của `text-field` (nền trắng, viền `{colors.outline-field}`): hậu tố đơn vị ("chỉ", "lượng", "g") `{typography.body-lg}` `{colors.on-surface-variant}` bên phải số; bàn phím số có dấu thập phân theo Ngôn ngữ giao diện, không có phím `000`; số chữ số lẻ theo đơn vị (chỉ 2, lượng 3, gram 2); dòng phụ "≈ 17.040.000 ₫" `{colors.on-surface-muted}` dưới ô.
 - **price-freshness** — một dòng `{typography.body-sm}` `{colors.on-surface-muted}`: "Giá quy đổi 8.520.000 ₫/chỉ · áp dụng 09:15 08/12 · Nguồn: SJC"; giá cũ hơn 24 giờ thêm `row-tag` "Có thể đã cũ" (không màu cảnh báo). Có chữ "Giá tham khảo" ở S53 và S52.
 - **price-update-banner** — thẻ trắng như `announcement-banner` Calm Layers (`{colors.surface-container-lowest}`, viền 1px `{colors.outline-variant}`, `{rounded.lg}`, `{elevation.level-1}`): icon `update` `{colors.primary}`, "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" (hoặc "Có giá mới cho 3 mục"), `button-tonal` "Áp dụng" / "Xem" và `button-text` "Để sau"; không chấm đỏ, không màu Thu/Chi.
 - **price-update-sheet** — `bottom-sheet` (expanded: hộp thoại 560) của S53: mỗi hàng `checkbox` + tên + "hiện hành → mới" + mức đổi bằng chữ ("+0,9%", `{colors.on-surface-muted}`, không xanh/đỏ) + nguồn, giờ; `button-primary` "Áp dụng N giá"; cuối sheet `toggle-switch` "Tự áp dụng giá thị trường" và dòng ghi công nguồn `{typography.body-sm}`.
@@ -2195,7 +2199,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 | **Ba tầng:** nền màn → thẻ trắng chứa **mọi** nhóm nội dung → ô nhập lõm trong thẻ (Calm Layers) | Chữ và hàng nằm thẳng trên nền màn; chỗ có thẻ, chỗ không; thẻ lồng thẻ (tầng thứ tư) |
 | Tiêu đề nhóm nhỏ, đậm 700, `{colors.group-title}`, **ngoài** thẻ | Tiêu đề nhóm màu `{colors.primary}` (trông như link) hay chữ xám nhạt ~4:1 |
 | Nút chính đặc có bóng; nút phụ `button-tonal`; nút phá huỷ `button-danger-tonal` trong `danger-zone` | Nút chỉ có viền (trông như ô nhập); nút Xoá/Rời ngay cạnh nút chính; nút tắt màu xám như ô trống |
-| Ô nhập nền `{colors.surface-container-low}` không viền, nhãn luôn hiện; đang nhập: nền trắng + viền primary + quầng | Ô nhập có viền giống nút; ô nhập nằm thẳng trên nền màn |
+| Ô nhập nền trắng, viền 1px `{colors.outline-field}`, nhãn luôn hiện; đang nhập: viền primary 1.5px + quầng; ô chỉ đọc: nền xám `{colors.surface-container}` | Ô nhập không viền, nhìn như chữ thường; ô chỉ đọc nhìn như ô nhập được |
 | Một con số chính mỗi màn (`currency-display` 34/800); `hero-card` chỉ cho con số đó | Hai số to cạnh nhau; dùng hero cho thẻ phụ; màu champagne ngoài hero |
 | Một kiểu bộ chọn chế độ (`segmented-control`); tab gạch chân chỉ ở tab cấp trang Báo cáo | Năm kiểu bộ chọn khác nhau (viên thuốc đặc, viền ô, chip màu, ô vuông) |
 | Font Inter đóng gói trong app, chữ số bằng chiều rộng cho mọi số tiền | Tải font từ mạng; font không có `tnum` |
@@ -2209,7 +2213,7 @@ Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả đ
 
 - **O-4 `primary-container` trùng `primary`** — chip lọc đang chọn và mục sidebar đang chọn trông như nút chính. Giữ, hay dùng `{colors.primary-fixed}` / `{colors.on-primary-fixed-variant}` (7.25:1)? Focus ring hai tông đã xử lý vấn đề tiêu điểm; còn lại là thẩm mỹ. *Calm Layers: với deepBlue `primary-container` là `#D6E3FF` (khác `primary` `#3F5F90`), nên chip lọc và mục sidebar đang chọn đã khác nút chính; xem lại khi đóng Epic 19.*
 - **O-13 Màu primary của deepBlue — ĐÃ QUYẾT (Vuong 11/12/2026):** nút chính navy đậm `#223A5E` như mockup: bật `keepPrimary` cho chế độ sáng (trắng trên `#223A5E` 11.44:1); chế độ tối giữ `#A8C8FF`. Chủ đề có màu seed dưới 4.5:1 trên thẻ trắng giữ primary tông 40.
-- **O-14 Giới hạn đã chấp nhận của Calm Layers** — núm `segmented-control` / rãnh 1.27:1 (tối 1.34:1) và ô nhập / thẻ 1.12:1 (không viền) dưới 3:1 của WCAG 1.4.11; bù bằng chữ đậm 700 + bóng núm + semantics, và nhãn luôn hiện trong ô. `[ASSUMPTION]` — Vuong xác nhận khi duyệt Story 19.2.
+- **O-14 Giới hạn đã chấp nhận của Calm Layers** — núm `segmented-control` / rãnh 1.27:1 (tối 1.34:1) dưới 3:1 của WCAG 1.4.11; bù bằng chữ đậm 700 + bóng núm + semantics. (Ô nhập không còn trong giới hạn này từ 30/12/2026: có viền `outline-field`.) `[ASSUMPTION]` — Vuong xác nhận khi duyệt Story 19.2.
 - **O-11 Biểu đồ có theo màu icon Danh mục không** — từ Story 4.21 icon Danh mục có họ màu (`category-colors`), còn thanh xếp chồng và chấm chú giải của Báo cáo vẫn theo `chart-1` … `chart-8`, nên cùng một Danh mục có thể có màu icon khác màu biểu đồ. Tạm giữ biểu đồ như cũ `[ASSUMPTION]`; Vuong chưa quyết (đặt 10/12/2026). Xem lại trên bản dev sau Story 4.21.
 - ~~**O-12 Các thẻ khác ở chế độ tối**~~ — đóng 11/12/2026 (Vuong, Calm Layers): mọi thẻ dùng `{colors.surface-container-lowest}` `#1C1D21` trên nền `#111214` ở mọi chủ đề; ngoại lệ `day-group` của Story 4.20 bỏ đi.
 - **O-15 Nhãn và khung quảng cáo** (đặt 11/12/2026, Epic 17) — nhãn "QC" trung tính (`ad-label`, token sẵn có) thay chip amber của mockup `[ASSUMPTION]`; cần kiểm chính sách AdMob có nhận chữ "QC" không (nếu không: "Quảng cáo"), và xem trên bản dev ở 5 chủ đề miễn phí, sáng và tối. Thẻ native dùng template nhỏ của SDK hay layout native riêng quyết ở Story 17.2. **Đã quyết ở Story 17.2 (16/12/2026):** template `small` của SDK (icon, tiêu đề, dòng phụ, nút hành động do SDK vẽ trong một vùng cao 100); app vẽ khung đứt, chip `ad-label` và ✕ ở hàng trên cùng của thẻ, vì SDK không cho chèn chip vào dòng tiêu đề; link "Bỏ quảng cáo" chỉ hiện khi có màn Gói. Chưa xem trên thiết bị với mạng thật.

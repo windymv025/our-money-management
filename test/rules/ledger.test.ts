@@ -2352,8 +2352,31 @@ describe('write protocol (AD-12)', () => {
       await admin
         .doc(`households/${id}/private/${membershipIdOf(OWNER)}/accounts/fund-old`)
         .set({ ...newAccount('fund-old', OWNER), ...deleted(ago(400 * DAY)) });
+      // Deleted for good by `purgeAccount`: no write any more.
+      const purged = { ...deleted(ago(DAY)), purged_at: ago(DAY) };
+      await admin.doc(`households/${id}/accounts/acc-purged`).set({ ...newAccount('acc-purged', OWNER), ...purged });
+      await admin
+        .doc(`households/${id}/private/${membershipIdOf(OWNER)}/accounts/fund-purged`)
+        .set({ ...newAccount('fund-purged', OWNER), ...purged });
     });
     const db = dbOf(OWNER);
+    for (const path of ['accounts/acc-purged', `private/${membershipIdOf(OWNER)}/accounts/fund-purged`]) {
+      await assertFails(
+        db.doc(`households/${hid}/${path}`).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }),
+      );
+    }
+    // Nor may a client write `purged_at`, or record on a purged account.
+    await assertFails(
+      db.doc(`households/${hid}/accounts/acc-p`).set({ ...newAccount('acc-p', OWNER), purged_at: ago(0) }),
+    );
+    await assertFails(
+      db
+        .doc(`households/${hid}/accounts/acc-old`)
+        .set({ deleted_at: null, purged_at: ago(0), ...stamp('restore', OWNER) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid, 'on-purged')).set({ ...newExpense('on-purged', OWNER), account_id: 'acc-purged' }),
+    );
     const restore = { deleted_at: null, ...stamp('restore', OWNER) };
     await assertFails(db.doc(txPath(hid, 'old')).set(restore, { merge: true }));
     await assertFails(db.doc(txPath(hid)).set({ ...restore, note: 'x' }, { merge: true }));
