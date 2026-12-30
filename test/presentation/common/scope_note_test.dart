@@ -64,14 +64,14 @@ void main() {
     await tester.pumpWidget(
       themedApp(home: _note(), locale: const Locale('en')),
     );
-    expect(find.text("Excludes transfers, others' private funds"), findsOne);
+    expect(find.text("Excludes transfers, others' private accounts"), findsOne);
     await tester.pumpWidget(
       themedApp(
         home: _note(privateFundsOnly: true),
         locale: const Locale('en'),
       ),
     );
-    expect(find.text("Excludes others' private funds"), findsOneWidget);
+    expect(find.text("Excludes others' private accounts"), findsOneWidget);
   });
 
   testWidgets('screen readers read the full sentence and the button as '

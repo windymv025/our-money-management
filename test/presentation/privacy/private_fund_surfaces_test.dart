@@ -526,9 +526,9 @@ void main() {
       expect(find.textContaining(vi.bookPrivateFundOf('Lan')), findsNothing);
     });
 
-    testWidgets('S24: her fund by its name with the badge', (tester) async {
+    testWidgets('S29: her fund by its name with the badge', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpLan(tester, location: AppRoutes.accounts);
+      await pumpLan(tester, location: AppRoutes.funds);
 
       final card = find.byKey(const ValueKey('account-card-$secretFundId'));
       expect(card, findsOneWidget);
