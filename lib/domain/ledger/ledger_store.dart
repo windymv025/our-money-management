@@ -827,22 +827,25 @@ final class LedgerStore {
     // The incomes and expenses of an account deleted for good are gone from
     // the server; this device may still hold them, as a hard delete does not
     // reach a listener that starts from its mark. Dropping them lets the
-    // same file be imported again.
+    // same file be imported again, and keeps their history, photos and
+    // plans out of the exports.
     final purged = {
       for (final account in accounts.values)
         if (account.purgedAt != null) account.id,
     };
-    if (purged.isNotEmpty) {
-      transactions.removeWhere(
-        (_, transaction) => switch (transaction) {
-          Income(account: Owned(:final accountId)) ||
-          Expense(
-            account: Owned(:final accountId),
-          ) => purged.contains(accountId),
-          Income() || Expense() || Transfer() => false,
-        },
-      );
-    }
+    final erased = <String>{
+      if (purged.isNotEmpty)
+        for (final transaction in transactions.values)
+          if (switch (transaction) {
+            Income(account: Owned(:final accountId)) ||
+            Expense(
+              account: Owned(:final accountId),
+            ) => purged.contains(accountId),
+            Income() || Expense() || Transfer() => false,
+          })
+            transaction.id,
+    };
+    transactions.removeWhere((id, _) => erased.contains(id));
     final groups = <String, AccountGroup>{
       ..._synced.accountGroups,
       for (final MapEntry(:key, :value) in _groupOverlays.entries)
@@ -916,16 +919,24 @@ final class LedgerStore {
         transactions: transactions.values,
         accountGroups: groups.values,
         categories: categories.values,
-        history: _synced.history.values,
+        history: erased.isEmpty
+            ? _synced.history.values
+            : _synced.history.values.where(
+                (entry) => !erased.contains(entry.transactionId),
+              ),
         templates: templates.values,
         recurringRules: rules.values,
         storedCategoryIds: storedCategoryIds,
-        installmentPlans: plans.values,
+        installmentPlans: plans.values.where(
+          (plan) => !erased.contains(plan.transactionId),
+        ),
         budgets: budgets.values,
         dayNotes: dayNotes.values,
         events: events.values,
         eventGuests: eventGuests.values,
-        attachments: attachments.values,
+        attachments: attachments.values.where(
+          (attachment) => !erased.contains(attachment.transactionId),
+        ),
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
         // A move waiting on this device leaves a tombstone where the

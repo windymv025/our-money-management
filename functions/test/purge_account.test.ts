@@ -82,6 +82,7 @@ describe('purgeAccount', () => {
     gone.push(await seedDoc(zone, 'transactions', { kind: 'expense', account_id: card }));
     gone.push(await seedDoc(zone, 'history', { transaction_id: gone[0]!.id }));
     gone.push(await seedDoc(zone, 'attachments', { transaction_id: gone[1]!.id }));
+    gone.push(await seedDoc(zone, 'installment_plans', { transaction_id: gone[2]!.id }));
     const kept = [
       await seedDoc(zone, 'transactions', { kind: 'transfer', account_id: bank, to_account_id: live }),
       await seedDoc(zone, 'transactions', { kind: 'expense', account_id: live }),

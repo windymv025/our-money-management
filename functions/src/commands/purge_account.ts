@@ -11,7 +11,7 @@
 //    debit cards linked to it, which cannot be restored without it.
 //
 // After the commit every income and expense of those accounts is deleted
-// with its edit history and its photos. Until then, and on a device that
+// with its edit history, photos and installment plan. Until then, and on a device that
 // still has them in its cache, they are hidden: their account is purged.
 //
 // The account document stays as a tombstone, and so do its transfers: a
@@ -21,7 +21,7 @@
 //
 // Calling again continues an interrupted purge. The audit row and the logs
 // hold IDs only (AD-15).
-import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentReference, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError } from 'firebase-functions/https';
 
@@ -44,6 +44,9 @@ const PARALLEL_PAGES = 10;
 
 /** Largest batch Firestore takes. */
 const BATCH_LIMIT = 500;
+
+/** gRPC status of a batch whose `lastUpdateTime` no longer matches. */
+const FAILED_PRECONDITION = 9;
 
 /** A checked `purgeAccount` request. */
 export interface PurgeAccountRequest {
@@ -88,7 +91,7 @@ async function deletePhoto(path: string): Promise<void> {
 
 /**
  * Hard-deletes every income and expense of account [accountId] in [zone],
- * with their edit history and photos. Safe to run again.
+ * with their edit history, photos and installment plans. Safe to run again.
  */
 export async function deleteAccountTransactions(
   db: Firestore,
@@ -103,28 +106,42 @@ export async function deleteAccountTransactions(
   for (;;) {
     const found = await own.limit(PAGE * PARALLEL_PAGES).get();
     if (found.empty) return;
-    const pages: DocumentReference[][] = [];
+    const pages: QueryDocumentSnapshot[][] = [];
     for (let i = 0; i < found.docs.length; i += PAGE) {
-      pages.push(found.docs.slice(i, i + PAGE).map((doc) => doc.ref));
+      pages.push(found.docs.slice(i, i + PAGE));
     }
     await Promise.all(
       pages.map(async (page) => {
-        const ids = page.map((ref) => ref.id);
-        const [history, photos] = await Promise.all([
+        const ids = page.map((doc) => doc.id);
+        const [history, photos, plans] = await Promise.all([
           zone.collection('history').where('transaction_id', 'in', ids).get(),
           zone.collection('attachments').where('transaction_id', 'in', ids).get(),
+          zone.collection('installment_plans').where('transaction_id', 'in', ids).get(),
         ]);
+        const companions = [...history.docs, ...photos.docs, ...plans.docs].map((doc) => doc.ref);
+        // The last batch holds the transactions, so an interrupted purge
+        // finds them again.
+        const room = BATCH_LIMIT - page.length;
+        while (companions.length > room) {
+          const batch = db.batch();
+          for (const ref of companions.splice(0, BATCH_LIMIT)) batch.delete(ref);
+          await batch.commit();
+        }
+        const batch = db.batch();
+        for (const ref of companions) batch.delete(ref);
+        // A transaction edited since it was read may be on another account
+        // now: the batch fails and the next round reads it again.
+        for (const doc of page) batch.delete(doc.ref, { lastUpdateTime: doc.updateTime });
+        try {
+          await batch.commit();
+        } catch (error) {
+          if ((error as { code?: unknown }).code === FAILED_PRECONDITION) return;
+          throw error;
+        }
         for (const photo of photos.docs) {
           const path: unknown = photo.get('path');
           // Members write the path: only a photo of this zone is deleted.
           if (typeof path === 'string' && path.startsWith(`${zone.path}/attachments/`)) await removePhoto(path);
-        }
-        // The transactions go last, so an interrupted purge finds them again.
-        const refs = [...history.docs, ...photos.docs].map((doc) => doc.ref).concat(page);
-        for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
-          const batch = db.batch();
-          for (const ref of refs.slice(i, i + BATCH_LIMIT)) batch.delete(ref);
-          await batch.commit();
         }
       }),
     );
@@ -170,7 +187,7 @@ export const purgeAccount = defineCommand<PurgeAccountRequest, Record<string, ne
     }
     const zone = zoneRef(db, householdId, membershipId);
     const cards = await zone.collection('accounts').where('linked_account_id', '==', accountId).get();
-    const purged = cards.docs.filter((doc) => isSet(doc.get('purged_at'))).map((doc) => doc.id);
+    const purged = cards.docs.filter((doc) => isSet(doc.get('deleted_at')) && isSet(doc.get('purged_at'))).map((doc) => doc.id);
     for (const id of [accountId, ...purged]) await deleteAccountTransactions(db, zone, id);
   },
 });

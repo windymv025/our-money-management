@@ -977,7 +977,9 @@ final class RestoreAccount {
                   card.id != accountId &&
                   card.type == AccountType.debitCard &&
                   card.linkedAccountId == accountId &&
-                  card.deletedAt == deletedAt,
+                  card.deletedAt == deletedAt &&
+                  // Deleted for good: the Rules refuse to restore it.
+                  card.purgedAt == null,
             )
             .toList()
           ..sort(compareAccounts);

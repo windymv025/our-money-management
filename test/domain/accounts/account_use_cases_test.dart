@@ -1704,6 +1704,30 @@ void main() {
       expect(balanceOf('N'), 1800000);
     });
 
+    test('a card deleted for good stays so: the bank comes back without '
+        'it, and it cannot be restored alone', () async {
+      await env.useCases.deleteAccount(env.snapshot, 'N');
+      final before = env.snapshot;
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          before.account('N')!,
+          before.account('D')!.copyWith(purgedAt: earlier),
+        ],
+      );
+      expect(
+        await env.useCases.restoreAccount(snapshot, 'N'),
+        const Ok<void, Failure>(null),
+      );
+      expect([for (final change in env.lastChanges) change.id], ['N']);
+      expect(
+        await env.useCases.restoreAccount(
+          LedgerSnapshot(accounts: [snapshot.account('D')!]),
+          'D',
+        ),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+    });
+
     test('a card waits for its deleted bank', () async {
       await env.useCases.deleteAccount(env.snapshot, 'N');
       final calls = env.writer.calls.length;

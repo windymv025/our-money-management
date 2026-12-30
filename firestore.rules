@@ -913,9 +913,12 @@ service cloud.firestore {
           || isFundAlias(data.get('to_account_id', null));
       }
 
+      // A shared account that `purgeAccount` has not deleted for good (a
+      // missing document refuses too; one lookup, like `existsAfter`).
       function accountExists(ref) {
         return ref is string && ref.matches('^[^/:]+$')
-          && existsAfter(/databases/$(database)/documents/households/$(hid)/accounts/$(ref));
+          && getAfter(/databases/$(database)/documents/households/$(hid)/accounts/$(ref))
+            .data.get('purged_at', null) == null;
       }
 
       // The source of a shared-book transfer: a shared account, or the
@@ -1776,6 +1779,12 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Only `purgeAccount` writes `purged_at` on an account, and nobody
+      // writes the account after that.
+      function notPurged(data) {
+        return data.get('purged_at', null) == null;
+      }
+
       // The currency of an account as it will be stored (Story 16.1, AD-31):
       // a gold code must be a gold type the account's zone may use
       // (`isCurrency`); a gold account (`type` `gold`) is in the shared book
@@ -1798,9 +1807,10 @@ service cloud.firestore {
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedWrite()
           && validCreate(accountId, ['create'])
+          && notPurged(request.resource.data)
           && validAccountCurrency(null);
         allow update: if isHouseholdOwner(hid) && stampedWrite()
-          && resource.data.get('purged_at', null) == null
+          && notPurged(resource.data) && notPurged(request.resource.data)
           && validChange(true)
           && validAccountCurrency(null);
         allow delete: if false;
@@ -1960,9 +1970,10 @@ service cloud.firestore {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(accountId, ['create'])
+            && notPurged(request.resource.data)
             && validAccountCurrency(membershipId);
           allow update: if canWriteZone() && stampedWrite()
-            && resource.data.get('purged_at', null) == null
+            && notPurged(resource.data) && notPurged(request.resource.data)
             && validChange(true)
             && validAccountCurrency(membershipId);
           allow delete: if false;
