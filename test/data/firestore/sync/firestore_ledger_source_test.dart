@@ -70,7 +70,7 @@ final class _FailingCollection extends Fake
 
 /// A Firestore whose cache holds no document of any collection, and whose
 /// listeners never deliver.
-final class _EmptyCacheFirestore extends Fake implements FirebaseFirestore {
+base class _EmptyCacheFirestore extends Fake implements FirebaseFirestore {
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
       _EmptyCollection();
@@ -93,7 +93,7 @@ final class _SilentDocument extends Fake
 
 // Firestore marks its references sealed; a fake is fine in tests.
 // ignore: subtype_of_sealed_class
-final class _EmptyCollection extends Fake
+base class _EmptyCollection extends Fake
     implements CollectionReference<Map<String, dynamic>> {
   @override
   Future<QuerySnapshot<Map<String, dynamic>>> get([
@@ -148,6 +148,122 @@ Future<int> _epochAfterStart(MemorySyncMarks marks) async {
   return epoch.value;
 }
 
+/// A Firestore whose collections hold nothing and count their live
+/// listeners in [listening], by path.
+final class _CountingFirestore extends _EmptyCacheFirestore {
+  final Map<String, int> listening = {};
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _CountingCollection(path, listening);
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+final class _CountingCollection extends _EmptyCollection {
+  new(this._path, this._listening);
+
+  final String _path;
+  final Map<String, int> _listening;
+
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) {
+    void count(int by) => _listening[_path] = (_listening[_path] ?? 0) + by;
+    late final StreamController<QuerySnapshot<Map<String, dynamic>>> snapshots;
+    snapshots = StreamController(
+      onListen: () => count(1),
+      onCancel: () => count(-1),
+    );
+    return snapshots.stream;
+  }
+}
+
+/// A Firestore whose shared history delivers what [deliver] says to its
+/// newest listener and keeps in [from] where each one starts (`null`: at the
+/// beginning). Every other collection is silent.
+final class _WideFirestore extends _EmptyCacheFirestore {
+  final List<Object?> from = [];
+  late StreamController<QuerySnapshot<Map<String, dynamic>>> _listener;
+
+  static Timestamp stampOf(int n) => Timestamp(1790000000 + n, 5000);
+
+  void deliver(int count, {bool fromCache = false}) => _listener.add(
+    _RowsSnapshot([
+      for (var i = 0; i < count; i++) _Row('row-$i', stampOf(i)),
+    ], _Metadata(fromCache: fromCache, pending: false)),
+  );
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      path == 'households/household-1/history'
+      ? _WideCollection(this)
+      : _EmptyCollection();
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+final class _WideCollection extends _EmptyCollection {
+  new(this._firestore, [this._from]);
+
+  final _WideFirestore _firestore;
+  final Object? _from;
+
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) => _WideCollection(_firestore, isGreaterThanOrEqualTo);
+
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) {
+    _firestore.from.add(_from);
+    return (_firestore._listener = StreamController()).stream;
+  }
+}
+
+final class _RowsSnapshot extends Fake
+    implements QuerySnapshot<Map<String, dynamic>> {
+  new(this.docs, this.metadata);
+
+  @override
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs;
+
+  @override
+  final SnapshotMetadata metadata;
+}
+
+// Firestore marks its snapshots sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+/// An unreadable document: only its ID and server time matter here.
+final class _Row extends Fake
+    implements QueryDocumentSnapshot<Map<String, dynamic>> {
+  new(this.id, this._stamp);
+
+  @override
+  final String id;
+
+  final Timestamp _stamp;
+
+  @override
+  Map<String, dynamic> data() => {'server_updated_at': _stamp};
+}
+
 const LedgerScope _scope = LedgerScope(
   householdId: 'household-1',
   uid: 'uid-1',
@@ -171,7 +287,7 @@ Future<RecordingErrorReporter> _listenFailing(String code) async {
   addTearDown(subscription.cancel);
   await pumpEventQueue();
   // One collection per channel, and the zone document, each listened to.
-  expect(firestore.paths, hasLength(LedgerChannel.values.length));
+  expect(firestore.paths.toSet(), hasLength(LedgerChannel.values.length));
   expect(
     firestore.paths,
     contains('households/household-1/private/membership-1'),
@@ -333,6 +449,99 @@ void main() {
     await pumpEventQueue();
     expect(state.serverSyncedChannels, contains(LedgerChannel.privateZone));
     expect(state.privateZone, isNull);
+  });
+
+  group('pause and resume', () {
+    const shared = 'households/household-1/transactions';
+    const accounts = 'households/household-1/accounts';
+
+    (FirestoreLedgerSource, Map<String, int>) start() {
+      final firestore = _CountingFirestore();
+      final source = FirestoreLedgerSource(
+        firestore: () => firestore,
+        scope: _scope,
+        marks: MemorySyncMarks(),
+        reconcileEvery: const Duration(days: 1),
+      );
+      addTearDown(source.close);
+      final subscription = source.watch().listen((_) {});
+      addTearDown(subscription.cancel);
+      return (source, firestore.listening);
+    }
+
+    test('stops the row listeners only, then listens once again', () async {
+      final (source, listening) = start();
+      await pumpEventQueue();
+      expect(listening[shared], 1);
+
+      source
+        ..pause()
+        ..pause();
+      await pumpEventQueue();
+      expect(listening[shared], 0);
+      expect(listening[accounts], 1);
+
+      source
+        ..resume()
+        ..resume();
+      await pumpEventQueue();
+      expect(listening[shared], 1);
+      expect(listening[accounts], 1);
+    });
+
+    test('paused while it starts, it listens at the resume', () async {
+      final (source, listening) = start();
+      source.pause();
+      await pumpEventQueue();
+      expect(listening[shared], isNull);
+      expect(listening[accounts], 1);
+
+      source.resume();
+      await pumpEventQueue();
+      expect(listening[shared], 1);
+    });
+
+    test('closed during a pause, it does not listen again', () async {
+      final (source, listening) = start();
+      await pumpEventQueue();
+      source.pause();
+      await source.close();
+      source.resume();
+      await pumpEventQueue();
+      expect(listening[shared], 0);
+    });
+  });
+
+  test('a listener over many documents starts again from just before the '
+      'mark once in sync, and only once for the same mark', () async {
+    final firestore = _WideFirestore();
+    final source = FirestoreLedgerSource(
+      firestore: () => firestore,
+      scope: _scope,
+      marks: MemorySyncMarks(),
+      reconcileEvery: const Duration(days: 1),
+    );
+    addTearDown(source.close);
+    final subscription = source.watch().listen((_) {});
+    addTearDown(subscription.cancel);
+    await pumpEventQueue();
+    expect(firestore.from, [null]);
+
+    // Still from the cache: nothing starts again.
+    firestore.deliver(300, fromCache: true);
+    await pumpEventQueue();
+    expect(firestore.from, [null]);
+
+    firestore.deliver(300);
+    await pumpEventQueue();
+    final mark = _WideFirestore.stampOf(299);
+    final from = Timestamp(mark.seconds - 10, mark.nanoseconds);
+    expect(firestore.from, [null, from]);
+
+    // As wide, with nothing newer: the same listener stays.
+    firestore.deliver(300);
+    await pumpEventQueue();
+    expect(firestore.from, [null, from]);
   });
 
   test('a listener refused with permission-denied is not reported', () async {

@@ -187,6 +187,12 @@ final class LedgerFeed {
   final Map<LedgerChannel, Map<String, RawLedgerDoc>> _docs = {
     for (final channel in LedgerChannel.values) channel: {},
   };
+
+  /// The version from the server of each document held as a pending write,
+  /// to show again when the server refuses that write.
+  final Map<LedgerChannel, Map<String, RawLedgerDoc>> _beforePending = {
+    for (final channel in LedgerChannel.values) channel: {},
+  };
   final Map<LedgerChannel, int> _marks = {};
   final Set<LedgerChannel> _loaded = {};
   final Set<LedgerChannel> _serverSynced = {};
@@ -297,6 +303,11 @@ final class LedgerFeed {
       for (final doc in snapshot.docs) {
         final known = docs[doc.id];
         if (known != null && _sameVersion(known, doc)) continue;
+        if (doc.serverMicros != null) {
+          _beforePending[channel]!.remove(doc.id);
+        } else if (known?.serverMicros != null) {
+          _beforePending[channel]![doc.id] = known!;
+        }
         docs[doc.id] = doc;
         _read(channel, doc);
         changed = true;
@@ -321,12 +332,15 @@ final class LedgerFeed {
     return changed;
   }
 
-  /// Drops every document of [channel] still held as a pending write that
+  /// Rolls back every document of [channel] still held as a pending write that
   /// [docs], a whole listener snapshot from the server without pending
   /// writes (whose results include the device's pending writes), no longer
   /// has: the server refused that write and the SDK
   /// rolled it back (Story 3.12: a refused edit leaves no edit history
-  /// entry of its own).
+  /// entry of its own). The version from before the write is held again; it
+  /// is too old for a listener that starts at the mark, so [docs] does not
+  /// have it. A document with no such version was refused when created, and
+  /// goes.
   bool _dropRolledBack(LedgerChannel channel, List<RawLedgerDoc> docs) {
     final held = _docs[channel]!;
     final present = {for (final doc in docs) doc.id};
@@ -335,8 +349,13 @@ final class LedgerFeed {
         if (value.serverMicros == null && !present.contains(key)) key,
     ];
     for (final id in gone) {
-      held.remove(id);
-      _forget(channel, id);
+      if (_beforePending[channel]!.remove(id) case final before?) {
+        held[id] = before;
+        _read(channel, before);
+      } else {
+        held.remove(id);
+        _forget(channel, id);
+      }
     }
     return gone.isNotEmpty;
   }

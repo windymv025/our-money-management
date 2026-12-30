@@ -419,13 +419,22 @@ class ImportController extends _$ImportController {
       writer,
       isOnline: () =>
           !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
+      hold: ref.read(ledgerStoreProvider)?.holdSource,
     );
-    final result = await runner.run(
-      plan,
-      onProgress: (written, _) {
-        if (ref.mounted) state = state.copyWith(written: base + written);
-      },
-    );
+    // Closing the screen mid-run must not drop the state of a running import
+    // (a reopened screen shows its progress, not a second run beside it).
+    final keepAlive = ref.keepAlive();
+    final ImportRunResult result;
+    try {
+      result = await runner.run(
+        plan,
+        onProgress: (written, _) {
+          if (ref.mounted) state = state.copyWith(written: base + written);
+        },
+      );
+    } finally {
+      keepAlive.close();
+    }
     if (!ref.mounted) return;
     state = state.copyWith(
       phase: switch (result.status) {

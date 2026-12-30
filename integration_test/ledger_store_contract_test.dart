@@ -370,6 +370,56 @@ void main() {
       await _eventually(() async => (await h.marks.read(key))?.count == 2);
     });
 
+    testWidgets('held during a run of writes, the store still shows them, and '
+        'at the end brings what another device wrote', (tester) async {
+      final h = await _EmulatorStoreHarness.create(rest, uid);
+      addTearDown(h.dispose);
+      await writeSynced(h);
+
+      final release = h.store.holdSource();
+      final mine = [for (var i = 0; i < 12; i++) newId()];
+      final batches = switch (await h.writer.write([
+        for (final id in mine)
+          LedgerOperation(
+            TransactionChange.create(
+              expense(id, amount: vnd(1000), createdBy: h.uid),
+            ),
+          ),
+      ])) {
+        Ok(:final value) => value,
+        Err(:final error) => fail('$error'),
+      };
+      final theirs = newId();
+      await h.serverWrite(
+        'transactions/$theirs',
+        TransactionDto.fromTransaction(
+          expense(theirs, amount: vnd(7000), createdBy: 'other-device'),
+          accountId: 'A',
+          toAccountId: null,
+          stamp: WriteStamp(
+            writeOp: WriteOp.create,
+            writeId: newId(),
+            editedAt: DateTime.now().toUtc(),
+            updatedBy: 'other-device',
+          ),
+        ).toMap()..remove(LedgerFields.serverUpdatedAt),
+      );
+      for (final batch in batches) {
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+      final held = h.store.current.snapshot;
+      expect(mine.every((id) => held.transaction(id) != null), isTrue);
+      expect(held.transaction(theirs), isNull);
+
+      release();
+      final state = await h.waitFor(
+        (state) => state.snapshot.transaction(theirs) != null,
+      );
+      expect(state.snapshot.transactions, hasLength(14));
+      final key = ledgerMarkKey(h.householdId, sharedZone, 'transactions');
+      await _eventually(() async => (await h.marks.read(key))?.count == 14);
+    });
+
     testWidgets('reconciling offline skips the round; online it runs', (
       tester,
     ) async {

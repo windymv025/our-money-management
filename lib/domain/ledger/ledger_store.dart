@@ -344,6 +344,20 @@ abstract interface class LedgerSource {
   Future<void> close();
 }
 
+/// A [LedgerSource] that can stop delivering rows for a while, for a long run
+/// of writes on this device (an import, AD-25): the database hands every row
+/// of a listener again at each write, so thousands of writes would cost the
+/// square of their number.
+abstract interface class PausableLedgerSource implements LedgerSource {
+  /// Stops delivering transactions, their history, transfer sides and event
+  /// guests; what was delivered stays. Never throws.
+  void pause();
+
+  /// Delivers again, starting with everything missed since [pause]. Never
+  /// throws.
+  void resume();
+}
+
 /// What the screens and reports read (AD-2): every account and transaction
 /// of the household the signed-in member sees, with the changes written on
 /// this device that the sync has not delivered yet.
@@ -405,6 +419,7 @@ final class LedgerStore {
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
+  int _holds = 0;
   bool _disposed = false;
   LedgerState _current = LedgerState(snapshot: LedgerSnapshot(), loaded: false);
 
@@ -557,6 +572,22 @@ final class LedgerStore {
     }
     _dropSettled();
     _publish();
+  }
+
+  /// Pauses a [PausableLedgerSource] during a long run of writes on this
+  /// device; [applyBatches] still shows them. Returns what ends the hold:
+  /// call it once the run is over (a second call does nothing). With several
+  /// holds the source resumes at the end of the last one.
+  void Function() holdSource() {
+    final source = _source;
+    if (source is! PausableLedgerSource) return () {};
+    if (_holds++ == 0) source.pause();
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (--_holds == 0 && !_disposed) source.resume();
+    };
   }
 
   /// Completes with `true` once every channel in [channels] delivered a
