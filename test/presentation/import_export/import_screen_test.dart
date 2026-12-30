@@ -421,6 +421,11 @@ void main() {
           server.document(path)!,
     ].where((doc) => doc['name'] == 'Tiền mặt (Cash)').single;
     expect(accounts['include_in_total'], isFalse);
+    final group = server.document(
+      'households/$testHouseholdId/account_groups/${accounts['group_id']}',
+    )!;
+    expect(group['name'], vi.accountGroupDefaultCash);
+    expect(group['default_for_type'], 'cash');
     final calculated = convertMoneyManager(
       (parseMoneyManager(
         bytes,

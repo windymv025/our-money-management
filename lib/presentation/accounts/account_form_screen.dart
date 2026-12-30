@@ -1044,6 +1044,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final stored = widget.accountId == null
         ? null
         : snapshot.account(widget.accountId!);
+    final types = stored != null
+        ? [
+            for (final type in creatableAccountTypes)
+              if (typesAfterEdit(snapshot, stored).contains(type)) type,
+          ]
+        : _canManageShared
+        ? creatableAccountTypes
+        : const [AccountType.fund];
     final banks = isCard
         ? linkableBankAccounts(snapshot, keepId: stored?.linkedAccountId)
         : const <Account>[];
@@ -1073,16 +1081,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: l10n.accountFormTypeLabel,
-          helperText: _editing ? l10n.accountFormTypeFixed : null,
+          helperText: stored != null && types.length == 1
+              ? l10n.accountFormTypeFixed
+              : null,
           helperMaxLines: 3,
         ),
         items: [
-          for (final type
-              in _editing
-                  ? [_type]
-                  : _canManageShared
-                  ? creatableAccountTypes
-                  : const [AccountType.fund])
+          for (final type in types)
             DropdownMenuItem(
               value: type,
               child: Text(
@@ -1091,11 +1096,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               ),
             ),
         ],
-        onChanged: _editing || _busy
+        onChanged: types.length == 1 || _busy
             ? null
             : (type) {
                 if (type == null || type == _type) return;
                 setState(() {
+                  // An account in the default group of its type follows it to
+                  // the group of the new type.
+                  if (_group != null && _group == defaultGroup?.id) {
+                    _groupPicked = false;
+                  }
                   _type = type;
                   _goldCode = null;
                   if (!_groupPicked) {

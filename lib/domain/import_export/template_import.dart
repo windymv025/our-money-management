@@ -8,6 +8,9 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/account_layout.dart'
+    show defaultGroupFor;
 import 'package:our_money/domain/accounts/account_use_cases.dart'
     show accountNameMaxLength;
 import 'package:our_money/domain/categories/category.dart';
@@ -713,6 +716,7 @@ final class ImportAccountSetup {
     required this.openingMinor,
     this.fxToMain,
     this.groupId,
+    this.ungrouped = false,
   });
 
   /// The account type.
@@ -731,8 +735,11 @@ final class ImportAccountSetup {
   /// was made.
   final String? fxToMain;
 
-  /// The account group, or `null` for none.
+  /// The account group, or `null` for the default group of [type].
   final String? groupId;
+
+  /// Whether the owner wants the account in no group.
+  final bool ungrouped;
 
   @override
   String toString() => 'ImportAccountSetup(${type.name})';
@@ -790,6 +797,7 @@ final class ImportContext {
     required this.feeCategoryName,
     this.adjustmentCategoryName = 'Balance adjustment',
     this.accountSetups = const {},
+    this.groupNames = const {},
     this.rates = const {},
     this.goldTypes = const [],
     this.privateGoldTypes = const [],
@@ -837,6 +845,11 @@ final class ImportContext {
   /// How the new accounts are made, by [importAccountKey]; an account with
   /// no entry is a cash account in the main currency with no balance.
   final Map<String, ImportAccountSetup> accountSetups;
+
+  /// The names of the default groups by account type. A new account goes to
+  /// the default group of its type, which is made with this name when the
+  /// household has none; with no name here it stays without a group.
+  final Map<AccountType, String> groupNames;
 
   /// The owner's choices for names the household does not have.
   final ImportMapping mapping;
@@ -923,6 +936,7 @@ final class _Planner {
   final List<Category> _children = [];
 
   final Map<String, Account> _newAccounts = {};
+  final Map<AccountType, AccountGroup> _newGroups = {};
   final List<ImportNewName> _newAccountNames = [];
   final Map<String, Category> _newCategories = {};
   final List<ImportNewName> _newCategoryNames = [];
@@ -1284,6 +1298,7 @@ final class _Planner {
       initialFxToMain: setup?.fxToMain,
       groupId: setup?.groupId,
     );
+    pending.ungrouped[key] = setup?.ungrouped ?? false;
     if (name.length > accountNameMaxLength) pending.badName = true;
     pending.accounts[key] = account;
     pending.accountNames[key] = ImportNewName(key: key, name: name);
@@ -1429,11 +1444,38 @@ final class _Planner {
     return category.id;
   }
 
+  /// The default group of [type]: the household's, or one made once for this
+  /// import, before the accounts in it.
+  String? _defaultGroup(AccountType type) {
+    final known =
+        defaultGroupFor(type, context.snapshot)?.id ?? _newGroups[type]?.id;
+    final name = context.groupNames[type];
+    if (known != null || name == null) return known;
+    final group = AccountGroup(
+      id: newId(),
+      name: name,
+      sortOrder:
+          context.snapshot.accountGroups.fold(
+            0,
+            (next, group) =>
+                group.sortOrder >= next ? group.sortOrder + 1 : next,
+          ) +
+          _newGroups.length,
+      defaultForType: type,
+    );
+    _newGroups[type] = group;
+    _creates.add(LedgerOperation(AccountGroupChange.create(group)));
+    return group.id;
+  }
+
   void _commit(_Pending pending) {
     for (final MapEntry(:key, :value) in pending.accounts.entries) {
-      _newAccounts[key] = value;
+      final account = value.groupId == null && !pending.ungrouped[key]!
+          ? value.copyWith(groupId: _defaultGroup(value.type))
+          : value;
+      _newAccounts[key] = account;
       _newAccountNames.add(pending.accountNames[key]!);
-      _creates.add(LedgerOperation(AccountChange.create(value)));
+      _creates.add(LedgerOperation(AccountChange.create(account)));
     }
     for (final MapEntry(:key, :value) in pending.categories.entries) {
       _newCategories[key] = value;
@@ -1455,6 +1497,9 @@ final class _Pending {
   bool badName = false;
   final Map<String, Account> accounts = {};
   final Map<String, ImportNewName> accountNames = {};
+
+  /// Which of [accounts] the owner wants in no group.
+  final Map<String, bool> ungrouped = {};
   final Map<String, Category> categories = {};
   final Map<String, ImportNewName> categoryNames = {};
   final List<Category> restores = [];

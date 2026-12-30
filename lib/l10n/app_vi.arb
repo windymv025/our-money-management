@@ -1519,6 +1519,10 @@
   "@moneyAccountsTotal": {
     "description": "Label of the total of every money account, at the top of the money accounts screen and of the Balances block on Home."
   },
+  "moneyAccountsGroupByType": "Xếp tài khoản chưa có nhóm theo loại",
+  "@moneyAccountsGroupByType": {
+    "description": "S24 button (owner): puts every account without a group in the default group of its type, making the group when missing."
+  },
   "accountSectionUngrouped": "Chưa xếp nhóm",
   "@accountSectionUngrouped": {
     "description": "Section of the money accounts whose group is missing or deleted."

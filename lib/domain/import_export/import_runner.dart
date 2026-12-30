@@ -131,7 +131,7 @@ final class ImportRunner {
   ];
 
   static int _stage(LedgerOperation operation) => switch (operation.primary) {
-    AccountChange() => 0,
+    AccountGroupChange() || AccountChange() => 0,
     CategoryChange(:final after) => after.parentId == null ? 1 : 2,
     // An undone row comes back with a restore, then its update (Story 9.4):
     // the update waits for the restore to be confirmed.

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_layout.dart'
+    show defaultGroupFor, liveGroupsInOrder;
 import 'package:our_money/domain/accounts/account_use_cases.dart'
     show creatableAccountTypes;
 import 'package:our_money/domain/categories/category.dart';
@@ -459,9 +461,10 @@ class _ImportBody extends ConsumerWidget {
                   MoneyManagerChoice(type: setup.suggestedType),
               language: ref.watch(appLanguageProvider),
               groups: [
-                for (final group in snapshot.accountGroups)
-                  if (group.deletedAt == null) (group.id, group.name),
+                for (final group in liveGroupsInOrder(snapshot))
+                  (group.id, group.name),
               ],
+              defaultGroupOf: (type) => defaultGroupFor(type, snapshot)?.id,
               onChanged: (choice, {replan = true}) =>
                   controller.setChoice(entry.key, choice, l10n, replan: replan),
             ),
@@ -693,6 +696,7 @@ class _AccountSetup extends StatefulWidget {
     required this.choice,
     required this.language,
     required this.groups,
+    required this.defaultGroupOf,
     required this.onChanged,
   });
 
@@ -700,6 +704,10 @@ class _AccountSetup extends StatefulWidget {
   final MoneyManagerChoice choice;
   final AppLanguage language;
   final List<(String, String)> groups;
+
+  /// The household's default group of a type, or `null` when the import makes
+  /// it.
+  final String? Function(AccountType type) defaultGroupOf;
   final void Function(MoneyManagerChoice choice, {bool replan}) onChanged;
 
   @override
@@ -742,6 +750,9 @@ class _AccountSetupState extends State<_AccountSetup> {
       Money(account.calculatedMinor, account.currency),
       widget.language,
     );
+    final type = widget.choice.type;
+    final defaultGroup = widget.defaultGroupOf(type);
+    final chosenGroup = widget.choice.groupId;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.spaceMd,
@@ -783,31 +794,38 @@ class _AccountSetupState extends State<_AccountSetup> {
               ),
             ],
           ),
-          if (widget.groups.isNotEmpty)
-            Row(
-              children: [
-                Expanded(child: Text(l10n.importAccountGroup)),
-                DropdownButton<String>(
-                  key: ValueKey('import-group-${account.key}'),
-                  value:
-                      widget.groups.any(
-                        (group) => group.$1 == widget.choice.groupId,
-                      )
-                      ? widget.choice.groupId
-                      : '',
-                  onChanged: (id) =>
-                      widget.onChanged(widget.choice.copyWith(groupId: id)),
-                  items: [
+          Row(
+            children: [
+              Expanded(child: Text(l10n.importAccountGroup)),
+              DropdownButton<String>(
+                key: ValueKey('import-group-${account.key}'),
+                // Empty is the default group of the type, made by the import
+                // when the household has none.
+                value:
+                    chosenGroup == noImportGroup ||
+                        widget.groups.any((group) => group.$1 == chosenGroup)
+                    ? chosenGroup
+                    : defaultGroup ?? '',
+                onChanged: (id) =>
+                    widget.onChanged(widget.choice.copyWith(groupId: id)),
+                items: [
+                  if (defaultGroup == null)
                     DropdownMenuItem(
                       value: '',
-                      child: Text(l10n.importAccountGroupNone),
+                      child: Text(
+                        l10n.accountFormNewGroup(defaultGroupName(l10n, type)),
+                      ),
                     ),
-                    for (final (id, name) in widget.groups)
-                      DropdownMenuItem(value: id, child: Text(name)),
-                  ],
-                ),
-              ],
-            ),
+                  for (final (id, name) in widget.groups)
+                    DropdownMenuItem(value: id, child: Text(name)),
+                  DropdownMenuItem(
+                    value: noImportGroup,
+                    child: Text(l10n.importAccountGroupNone),
+                  ),
+                ],
+              ),
+            ],
+          ),
           if (account.needsCurrencyChoice)
             Text(
               l10n.importAccountUnitsHint,

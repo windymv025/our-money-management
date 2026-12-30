@@ -95,6 +95,7 @@ MoneyManagerConversion _convert({
 ImportContext _context(
   MoneyManagerConversion conversion, {
   LedgerSnapshot? snapshot,
+  Map<AccountType, String> groupNames = const {},
 }) => ImportContext(
   householdId: 'hid',
   snapshot: snapshot ?? LedgerSnapshot(),
@@ -103,6 +104,7 @@ ImportContext _context(
   feeCategoryName: 'Phí',
   adjustmentCategoryName: 'Điều chỉnh số dư',
   accountSetups: conversion.setups,
+  groupNames: groupNames,
   source: moneyManagerSource,
 );
 
@@ -491,6 +493,55 @@ void main() {
       expect(cash.seenBalanceInvalid, isTrue);
       expect(conversion.setups[cash.key]?.openingMinor, 0);
       expect(conversion.setups[cash.key]?.groupId, 'group-1');
+    });
+
+    test('puts new accounts in the default group of their type, made once '
+        'before them; the owner can choose another or none', () {
+      final conversion = _convert(
+        choices: {
+          importAccountKey(_cash): const MoneyManagerChoice(
+            groupId: noImportGroup,
+          ),
+        },
+      );
+      final plan = planTemplateImport(
+        conversion.parsed,
+        _context(
+          conversion,
+          groupNames: {for (final type in AccountType.values) type: type.name},
+        ),
+      );
+      final groups = [
+        for (final operation in plan.operations)
+          if (operation.primary case AccountGroupChange(:final after)) after,
+      ];
+      final accounts = [
+        for (final operation in plan.operations)
+          if (operation.primary case AccountChange(:final after)) after,
+      ];
+      expect(accounts.length, greaterThan(2));
+      expect(groups, hasLength(1));
+      expect(groups.single.defaultForType, AccountType.cash);
+      for (final account in accounts) {
+        expect(
+          account.groupId,
+          account.name == _cash ? isNull : groups.single.id,
+        );
+      }
+
+      // The household has the group by now: it is used.
+      final again = planTemplateImport(
+        conversion.parsed,
+        _context(
+          conversion,
+          snapshot: LedgerSnapshot(accountGroups: [groups.single]),
+          groupNames: {for (final type in AccountType.values) type: type.name},
+        ),
+      );
+      expect(
+        again.operations.where((op) => op.primary is AccountGroupChange),
+        isEmpty,
+      );
     });
 
     test('leaves the opening balance at 0 when none is given', () {

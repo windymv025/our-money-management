@@ -295,6 +295,7 @@
   "accountGroupDefaultEWallet": "E-wallet",
   "accountGroupDefaultFund": "Funds",
   "moneyAccountsTotal": "Total",
+  "moneyAccountsGroupByType": "Group ungrouped accounts by type",
   "accountSectionUngrouped": "No group",
   "accountSectionHidden": "Hidden ({count})",
   "accountSectionExpanded": "expanded",

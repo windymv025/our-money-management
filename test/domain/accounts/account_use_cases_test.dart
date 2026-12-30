@@ -565,22 +565,11 @@ void main() {
       );
     });
 
-    test('an edit keeps the type and currency, writes only a real change, '
+    test('an edit keeps the currency, writes only a real change, '
         'and a new group puts the account last there', () async {
       final a = await env.create(_bank('A', balance: 10));
       final b = await env.create(_bank('B'));
       final groupId = env.snapshot.account(a)!.groupId!;
-      expect(
-        await env.save(
-          const AccountDraft(
-            type: AccountType.cash,
-            name: 'A',
-            group: NewDefaultGroup('Tiền mặt'),
-          ),
-          accountId: a,
-        ),
-        const Err<void, Failure>(InvalidDataFailure()),
-      );
       expect(
         await env.save(_bank('A'), accountId: 'missing'),
         const Err<void, Failure>(NotFoundFailure()),
@@ -611,6 +600,137 @@ void main() {
       expect(edited.initialBalance, vnd(-300000));
       expect(edited.currency, 'VND');
       expect(env.snapshot.account(b)!.sortOrder, 1);
+    });
+  });
+
+  group('changing the type', () {
+    const fund = AccountDraft(
+      type: AccountType.fund,
+      name: 'A',
+      initialBalance: 10,
+      group: NewDefaultGroup('Quỹ'),
+    );
+
+    test('an account becomes a shared fund, and an account again, with its '
+        'balance and transactions', () async {
+      final env = _Env(
+        seed: (server) => seedAccount(
+          server,
+          account('a', name: 'A', initialBalance: vnd(10)),
+          householdId: 'h1',
+        ),
+      );
+      await env.loaded();
+      expect(
+        await env.save(fund, accountId: 'a'),
+        const Ok<void, Failure>(null),
+      );
+      final changed = env.snapshot.account('a')!;
+      expect(changed.type, AccountType.fund);
+      expect(changed.visibility, const AccountVisibility.shared());
+      expect(changed.initialBalance, vnd(10));
+      expect(env.snapshot.accountGroup(changed.groupId!)!.name, 'Quỹ');
+      expect(env.doc('accounts/a')!['type'], 'fund');
+      expect(fundLayout(env.snapshot, 'VND').active.single.account.id, 'a');
+
+      expect(
+        await env.save(_bank('A', balance: 10), accountId: 'a'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.snapshot.account('a')!.type, AccountType.bank);
+    });
+
+    test('is refused to a card, gold or a private fund, and to a private '
+        'fund from a shared account', () async {
+      final id = await env.create(_bank('A'));
+      for (final draft in [
+        const AccountDraft(type: AccountType.gold, name: 'A', group: NoGroup()),
+        const AccountDraft(
+          type: AccountType.creditCard,
+          name: 'A',
+          group: NoGroup(),
+        ),
+        const AccountDraft(
+          type: AccountType.fund,
+          name: 'A',
+          group: NoGroup(),
+          private: true,
+        ),
+      ]) {
+        expect(
+          await env.save(draft, accountId: id),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      }
+    });
+
+    test('a bank with a debit card keeps its type, even when the card is '
+        'deleted; the account that pays a credit card keeps a type that '
+        'can', () {
+      final bank = account('bank');
+      final wallet = account('wallet', type: AccountType.eWallet);
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          bank,
+          wallet,
+          account(
+            'debit',
+            type: AccountType.debitCard,
+            linkedAccountId: 'bank',
+            deletedAt: fixedMoment,
+          ),
+          account(
+            'credit',
+            type: AccountType.creditCard,
+            payingAccountId: 'wallet',
+          ),
+        ],
+      );
+      expect(typesAfterEdit(snapshot, bank), {AccountType.bank});
+      expect(typesAfterEdit(snapshot, wallet), payingAccountTypes);
+      expect(typesAfterEdit(snapshot, snapshot.account('credit')!), {
+        AccountType.creditCard,
+      });
+    });
+  });
+
+  group('groupByType', () {
+    test('puts accounts without a group, hidden ones too, in the group of '
+        'their type, making the missing ones once', () async {
+      final env = _Env(
+        seed: (server) {
+          for (final entry in [
+            account('b1'),
+            account('b2', sortOrder: 1, hidden: true),
+            account('c1', type: AccountType.cash),
+            account('kept', type: AccountType.cash, groupId: 'mine'),
+          ]) {
+            seedAccount(server, entry, householdId: 'h1');
+          }
+          seedGroup(
+            server,
+            accountGroup('mine', name: 'Của tôi', sortOrder: 4),
+            householdId: 'h1',
+          );
+        },
+      );
+      await env.loaded();
+      expect(
+        await env.useCases.groupByType(env.snapshot, (type) => type.name),
+        const Ok<void, Failure>(null),
+      );
+      String? groupOf(String id) =>
+          env.snapshot.accountGroup(env.snapshot.account(id)!.groupId!)?.name;
+      expect(groupOf('b1'), 'bank');
+      expect(groupOf('b2'), 'bank');
+      expect(groupOf('c1'), 'cash');
+      expect(groupOf('kept'), 'Của tôi');
+      expect(env.snapshot.accountGroups, hasLength(3));
+      expect(
+        {for (final group in env.snapshot.accountGroups) group.sortOrder},
+        {4, 5, 6},
+      );
+      expect(ungroupedSharedAccounts(env.snapshot), isEmpty);
     });
   });
 
