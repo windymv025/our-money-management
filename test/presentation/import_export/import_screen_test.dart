@@ -446,10 +446,23 @@ void main() {
     await tester.tap(_key('import-total-$cash'));
     await tester.pumpAndSettle();
     // A fund can be chosen; a card or gold cannot.
+    // In the middle: at the top the app bar would cover it.
+    await Scrollable.ensureVisible(
+      tester.element(_key('import-type-$cash')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(_key('import-type-$cash'));
     await tester.pumpAndSettle();
     expect(find.text(vi.accountTypeGold), findsNothing);
-    await tester.tap(find.text(vi.accountTypeFund).last);
+    // It is the last item of a menu that builds what it shows.
+    await tester.scrollUntilVisible(
+      find.text(vi.accountTypeChoiceFund),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(vi.accountTypeChoiceFund).last);
     await tester.pumpAndSettle();
     // No submit and no focus change: tapping Nhập must still use it.
     await tester.enterText(_key('import-balance-$cash'), '5000000');

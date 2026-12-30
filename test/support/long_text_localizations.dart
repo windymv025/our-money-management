@@ -957,6 +957,22 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.deletedAccountsDeletedOn(date));
 
   @override
+  String deletedAccountsPurgeLabel(String account) =>
+      lengthened(_base.deletedAccountsPurgeLabel(account));
+
+  @override
+  String deletedAccountsPurgeTitle(String account) =>
+      lengthened(_base.deletedAccountsPurgeTitle(account));
+
+  @override
+  String deletedAccountsPurgeBody(int count) =>
+      lengthened(_base.deletedAccountsPurgeBody(count));
+
+  @override
+  String deletedAccountsPurged(String account) =>
+      lengthened(_base.deletedAccountsPurged(account));
+
+  @override
   String deletedAccountsRestoreFirst(String bank) =>
       lengthened(_base.deletedAccountsRestoreFirst(bank));
 
