@@ -187,6 +187,7 @@ jobs:
         run: >-
           flutter build web
           --release
+          --wasm
           --dart-define=FLAVOR=${{ matrix.flavor }}
           --source-maps
 
@@ -388,6 +389,7 @@ jobs:
         run: >-
           flutter build web
           --release
+          --wasm
           --dart-define=FLAVOR=dev
           --dart-define=RECAPTCHA_SITE_KEY="$RECAPTCHA_SITE_KEY"
           --dart-define=SENTRY_DSN="$SENTRY_DSN"

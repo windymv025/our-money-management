@@ -172,7 +172,7 @@ build_aab() {
 }
 
 build_web() {
-  flutter build web --release --dart-define=FLAVOR="$1" --source-maps &&
+  flutter build web --release --wasm --dart-define=FLAVOR="$1" --source-maps &&
     bash .github/scripts/move_source_maps.sh
 }
 
@@ -476,7 +476,7 @@ deploy_dev() {
   sentry_dsn=$(gh variable get SENTRY_DSN_WEB 2>/dev/null || true)
   log "deploying $(git rev-parse --short HEAD) to dev"
   flutter pub get >"$OUT/pub-get.log" 2>&1 && dart run build_runner build >"$OUT/build-runner.log" 2>&1 || exit 1
-  step "Web build for the Worker (dev)" bash -c "flutter build web --release --dart-define=FLAVOR=dev --dart-define=RECAPTCHA_SITE_KEY='$site_key' --dart-define=SENTRY_DSN='$sentry_dsn' --source-maps && bash .github/scripts/move_source_maps.sh"
+  step "Web build for the Worker (dev)" bash -c "flutter build web --release --wasm --dart-define=FLAVOR=dev --dart-define=RECAPTCHA_SITE_KEY='$site_key' --dart-define=SENTRY_DSN='$sentry_dsn' --source-maps && bash .github/scripts/move_source_maps.sh"
   [ "$FAILED" -eq 0 ] && step "Deploy Worker ourmoney-dev" npx --yes "wrangler@$WRANGLER_VERSION" deploy
   step "Functions build" bash -c "npm ci --prefix functions --silent && npm --prefix functions run build"
   [ "$FAILED" -eq 0 ] && step "Firebase deploy (dev)" npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" deploy \

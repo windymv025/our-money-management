@@ -325,7 +325,8 @@ flowchart LR
   - Host trên **Cloudflare Workers Static Assets**.
   - Một service worker tự viết lo cả cache vỏ app lẫn Web Push (gộp phần FCM: nhắc ghi sổ và thông báo chung, AD-29), gắn phiên bản theo build. Bản mới có hiệu lực ở lần mở sau; `min_app_version` buộc tải lại.
   - Đăng nhập Google trên web bằng **popup**.
-  - **Bật semantics ngay khi khởi động.**
+  - **Bật semantics ngay khi khởi động trên máy tính.** Trên trình duyệt điện thoại và máy tính bảng thì để tắt (sửa 31/12/2026): cây DOM thứ hai làm cuộn chậm khoảng 2,6 lần, giữ mỗi cú chạm tới 200 ms và có thể làm bàn phím không mở; trình đọc màn hình ở đó bật bằng nút "Enable accessibility" có sẵn của Flutter.
+  - Build web bằng `--wasm`: Chrome/Edge chạy bản WebAssembly, trình duyệt khác tự dùng bản JavaScript trong cùng lần build.
   - Cỡ chữ trong app (100–200%) áp **một lần ở gốc app** qua `textScaler`.
   - Tuổi của thay đổi chờ cũ nhất (đọc từ outbox, AD-20) dùng cho cảnh báo 24 giờ trên Safari iPhone.
 

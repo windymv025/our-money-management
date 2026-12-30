@@ -55,7 +55,7 @@ build() {
   done
   flutter pub get
   dart run build_runner build
-  flutter build web --release --source-maps --output="$BUILD_DIR" \
+  flutter build web --release --wasm --source-maps --output="$BUILD_DIR" \
     --dart-define=FLAVOR=prod \
     --dart-define=RECAPTCHA_SITE_KEY="$site_key" \
     --dart-define=SENTRY_DSN="$(variable SENTRY_DSN_WEB)" \
