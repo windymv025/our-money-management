@@ -10,10 +10,12 @@ Checked on 13/12/2026 (read on the public pages and by one request to each sourc
 
 | Source | Kind | Order | Endpoint | Key | Terms and attribution | `prod` |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vietcombank rate list | exchange rates (buy by transfer) | 1 | `portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx` | none | The file says "For reference only. Only one request every 5 minutes!" (the function asks once an hour). No written permission. | not enabled |
+| Vietcombank rate list | exchange rates (buy by transfer) | 1 | `portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx` | none | The file says "For reference only. Only one request every 5 minutes!" (the function asks once an hour). No written permission. | enabled (Vuong, 31/12/2026) |
 | ExchangeRate-API Open Access | exchange rates (fallback) | 2 | `open.er-api.com/v6/latest/USD` | none | Free, no key; needs attribution ("Rates By Exchange Rate API", link to exchangerate-api.com) wherever its rates show (the UI of Story 16.4 must carry it); updates once a day. | enabled |
-| SJC price service | gold | 1 | `sjc.com.vn/GoldPrice/Services/PriceService.ashx` (POST) | none | The service behind sjc.com.vn price table; no written permission. The old `/xml/tygiavang.xml` feed answers 404. | not enabled |
-| PNJ price service | gold (backup seller) | 2 | `edge-api.pnj.io/ecom-frontend/v1/get-gold-price` | none | The service behind pnj.vn price table; no written permission. | not enabled |
+| SJC price service | gold | 1 | `sjc.com.vn/GoldPrice/Services/PriceService.ashx` (POST) | none | The service behind sjc.com.vn price table; no written permission. The old `/xml/tygiavang.xml` feed answers 404. On 31/12/2026 it answers 403 with a Cloudflare browser check; we do not work around it. | not enabled |
+| PNJ price service | gold (backup seller) | 2 | `edge-api.pnj.io/ecom-frontend/v1/get-gold-price` | none | The service behind pnj.vn price table; no written permission. | enabled (Vuong, 31/12/2026) |
+
+DOJI was considered on 31/12/2026 and not added: `banggia.doji.vn` sends its prices encrypted, so reading them needs DOJI's permission. If PNJ or Vietcombank asks us to stop, set its `termsVerified` to `false` and deploy the Functions.
 
 No source needs an API key, so no Secret Manager secret is bound. If one needs a key later, add it with `defineSecret` and bind it on the function; the secret must exist before the deploy.
 

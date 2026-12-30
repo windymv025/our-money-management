@@ -350,12 +350,12 @@ describe('refreshMarketPrices', () => {
     assert.equal(logs.length, 0);
   });
 
-  it('runs only the sources whose terms are checked when unverified ones are not allowed', async () => {
+  it('runs on prod only the sources Vuong accepted', async () => {
     const { calls, result } = await run(goodAnswers(), T0, { allowUnverified: false });
-    assert.deepEqual(calls, ['open.er-api.com']);
+    assert.deepEqual(calls, ['portal.vietcombank.com.vn', 'open.er-api.com', 'edge-api.pnj.io']);
     assert.deepEqual(
       result.sources.map((source) => `${source.id}:${source.status}`),
-      ['vietcombank:disabled', 'exchangerate_api:ok', 'sjc:disabled', 'pnj:disabled'],
+      ['vietcombank:ok', 'exchangerate_api:ok', 'sjc:disabled', 'pnj:ok'],
     );
   });
 });

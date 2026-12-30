@@ -2,15 +2,18 @@
 // pure `parse` of the text it serves plus a small description of how to fetch
 // it; `refresh.ts` does the fetching, the checks and the writing.
 //
-// Terms of use (checked 13/12/2026, see the spec of Story 16.3):
+// Terms of use (checked 13/12/2026, see the spec of Story 16.3 and
+// `docs/market-prices.md`):
 // - Vietcombank exchange-rate page: public, "for reference only, one request
-//   every 5 minutes"; no written permission. `dev` only until Vuong decides.
+//   every 5 minutes"; no written permission. On `prod` by Vuong's decision
+//   (31/12/2026).
 // - ExchangeRate-API Open Access: free, needs attribution ("Rates By
 //   Exchange Rate API") with a link, no key; updates once a day.
 // - SJC price service: public data the website itself loads; no written
-//   permission. `dev` only until Vuong decides.
+//   permission. `dev` only; it now answers automated requests with a check
+//   for browsers, which we do not work around.
 // - PNJ price service (backup seller): public data the website itself
-//   loads; no written permission. `dev` only until Vuong decides.
+//   loads; no written permission. On `prod` by Vuong's decision (31/12/2026).
 // None needs an API key, so no Secret Manager secret is bound yet.
 import { readPrice, toDecimalString, vietnamTime } from './decimal.ts';
 
@@ -44,7 +47,7 @@ export interface PriceSource {
   readonly url: string;
   readonly method: 'GET' | 'POST';
   readonly body?: string;
-  /** False until the terms of use are checked or permission is given: runs on `dev` only. */
+  /** False until Vuong accepts the terms for `prod`: runs on `dev` only. */
   readonly termsVerified: boolean;
   /** Reads the text of the answer; throws when the format is not the expected one. */
   readonly parse: (text: string) => readonly Quote[];
@@ -227,7 +230,7 @@ export const SOURCES: readonly PriceSource[] = [
     priority: 1,
     url: 'https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx',
     method: 'GET',
-    termsVerified: false,
+    termsVerified: true,
     parse: parseVietcombank,
   },
   {
@@ -255,7 +258,7 @@ export const SOURCES: readonly PriceSource[] = [
     priority: 2,
     url: 'https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00',
     method: 'GET',
-    termsVerified: false,
+    termsVerified: true,
     parse: parsePnj,
   },
 ];
