@@ -1100,6 +1100,33 @@ void main() {
       expect(feed.count(LedgerChannel.sharedHistory), 1);
     });
 
+    test('a refused edit shows the version from the server again, though the '
+        'listener starts after it', () {
+      final stored = historyDoc('h1', after: expense('t1', amount: vnd(1)));
+      RawLedgerDoc edit(int amount, String writeId) => RawLedgerDoc('h1', {
+        ...historyDoc('h1', after: expense('t1', amount: vnd(amount))).data,
+        LedgerFields.writeId: writeId,
+      });
+      feed.apply(LedgerChannel.sharedHistory, _server([stored]));
+      final before = feed.state.history['h1'];
+      // Two edits in a row, both still pending.
+      for (final (amount, writeId) in [(2, 'w2'), (3, 'w3')]) {
+        feed.apply(
+          LedgerChannel.sharedHistory,
+          ChannelSnapshot([edit(amount, writeId)], hasPendingWrites: true),
+        );
+        expect(feed.state.history['h1'], isNot(before));
+      }
+      feed.apply(LedgerChannel.sharedHistory, _server(const []));
+      expect(feed.state.history['h1'], before);
+      expect(feed.count(LedgerChannel.sharedHistory), 1);
+      // Nothing is pending any more: the next snapshot changes nothing.
+      expect(
+        feed.apply(LedgerChannel.sharedHistory, _server(const [])),
+        isFalse,
+      );
+    });
+
     test('the history channels count for the first load', () {
       for (final channel in LedgerChannel.values) {
         if (channel == LedgerChannel.privateHistory) continue;
