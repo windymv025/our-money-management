@@ -988,13 +988,16 @@ service cloud.firestore {
       // transaction with their own private fund, PRD FR-13, Story 6.3).
       // The holder of one side never changes a transfer whose other side
       // is, before or after, another member's fund: only that fund's owner
-      // writes what goes out of or into it.
+      // writes what goes out of or into it. Money leaves a private fund only
+      // by its holder, even in a transfer another member recorded before the
+      // account became that fund (`moveAccountToPrivate`).
       function creatorOrFundHolder() {
         let alias = 'pf:' + myMember().get('membership_id', '');
         let stored = resource.data;
         let data = request.resource.data;
         return !(hasFundAlias(stored) || hasFundAlias(data))
-          || stored.created_by == request.auth.uid
+          || (stored.created_by == request.auth.uid
+            && !othersFundAlias(stored.get('account_id', null), alias))
           || (stored.get('account_id', null) == alias
             && data.get('account_id', null) == alias
             && !othersFundAlias(stored.get('to_account_id', null), alias)

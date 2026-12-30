@@ -39,7 +39,7 @@ Future<Result<void, Failure>> _writeOccurrence(
     return const Err(InvalidDataFailure());
   }
   final id = recurringOccurrenceId(rule.id, day.iso);
-  if (snapshot.transaction(id) != null) return const Err(InvalidDataFailure());
+  if (occurrenceExists(snapshot, id)) return const Err(InvalidDataFailure());
   final base = recurringEligibility(snapshot, rule);
   if (base == null) return const Err(InvalidDataFailure());
   final transaction = recurringOccurrenceTransaction(

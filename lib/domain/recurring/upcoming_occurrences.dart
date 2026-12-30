@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurrence.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
@@ -60,8 +61,7 @@ List<UpcomingOccurrence> upcomingOccurrences(
       through,
     )) {
       if (count >= perRule) break;
-      if (snapshot.transaction(recurringOccurrenceId(rule.id, day.iso)) !=
-          null) {
+      if (occurrenceExists(snapshot, recurringOccurrenceId(rule.id, day.iso))) {
         continue;
       }
       found.add(UpcomingOccurrence(rule, day));

@@ -3607,6 +3607,23 @@ describe('account references of the shared book (AD-4)', () => {
   });
 });
 
+describe('a transfer out of an account that became a private fund', () => {
+  it('its creator no longer changes, deletes or restores it; the fund holder does', async () => {
+    const path = (hid: string): string => `households/${hid}/transactions/pf`;
+    const hid = await household('refs-became-private', async (admin, id) => {
+      await admin.doc(path(id)).set({
+        ...transferContent('pf', EDITOR, `pf:${membershipIdOf(OWNER)}`, ACCOUNT_A),
+        ...stored('create', EDITOR),
+      });
+    });
+    const editor = dbOf(EDITOR).doc(path(hid));
+    await assertFails(editor.set({ note: 'x', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(editor.set({ account_id: ACCOUNT_B, ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(editor.set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    await assertSucceeds(dbOf(OWNER).doc(path(hid)).set({ note: 'x', ...stamp('update', OWNER) }, { merge: true }));
+  });
+});
+
 describe('transfers into the private fund of another member (Story 6.3)', () => {
   const txPath = (hid: string, id: string): string => `households/${hid}/transactions/${id}`;
   // Lan (the editor) holds the fund; "Minh" (the other member) sends to it;

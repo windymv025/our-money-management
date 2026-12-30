@@ -9,6 +9,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/account_privatizer.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/accounts/private_funds.dart';
@@ -173,6 +174,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   bool _canManageShared = false;
   bool _busy = false;
   Failure? _failure;
+
+  // Why the account did not become a private fund, and whether it is moving.
+  String? _moveError;
+  bool _moving = false;
   _Values? _initial;
   bool _closing = false;
 
@@ -416,6 +421,91 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
     if (apply != true || !mounted) return;
     setState(() => _transferAsExpense = value);
+  }
+
+  /// Asks, then turns the shared account into a private fund of the owner
+  /// with the `moveAccountToPrivate` Command. The row listeners pause while
+  /// it runs: it writes every transaction of the account.
+  Future<void> _moveToPrivate() async {
+    if (_busy || _closing) return;
+    final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
+    final account = snapshot?.account(widget.accountId ?? '');
+    if (account == null) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _failure = null;
+      _moveError = null;
+    });
+    // A change still on this device would be refused after the move.
+    if (ref.read(pendingChangeCountProvider).value != 0) {
+      setState(() => _moveError = l10n.accountToPrivatePending);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.accountToPrivateTitle(account.name),
+        body: l10n.accountToPrivateBody,
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('account-to-private-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.accountToPrivate),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final privatizer = ref.read(accountPrivatizerProvider);
+    final release = ref.read(ledgerStoreProvider)?.holdSource();
+    setState(() {
+      _busy = true;
+      _moving = true;
+    });
+    final Result<void, Failure> result;
+    try {
+      result =
+          await privatizer?.moveToPrivate(account) ??
+          const Err<void, Failure>(NotFoundFailure());
+    } finally {
+      release?.call();
+    }
+    // Not in the form: a move cut short has already taken the account away.
+    final message = switch (result) {
+      Ok() => l10n.accountToPrivateDone(account.name),
+      Err(error: SyncRejectedFailure() || NetworkRequiredFailure()) =>
+        l10n.accountToPrivateInterrupted,
+      Err() => null,
+    };
+    if (message != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey('account-to-private-snackbar'),
+            content: Text(message),
+          ),
+        );
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _moving = false;
+    });
+    switch (result) {
+      case Ok():
+        // Not back to the detail of an account that is gone.
+        _closing = true;
+        context.go(AppRoutes.funds);
+      case Err(:final error):
+        setState(() => _failure = error);
+    }
   }
 
   Future<void> _delete() async {
@@ -701,6 +791,51 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         child: body,
       ),
     );
+  }
+
+  /// The button that turns the shared account [stored] into a private fund,
+  /// with what it does, why it is off, or that it is running.
+  List<Widget> _toPrivateFields(
+    AppLocalizations l10n,
+    LedgerSnapshot snapshot,
+    Account stored,
+  ) {
+    final colors = context.appColors;
+    // Kept up to date for [_moveToPrivate].
+    ref.watch(pendingChangeCountProvider.select((count) => count.value));
+    final allowed = canMoveToPrivate(snapshot, stored);
+    return [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TonalButton.icon(
+          key: const ValueKey('account-form-to-private'),
+          onPressed: allowed && !_busy && !_dirty
+              ? () => unawaited(_moveToPrivate())
+              : null,
+          icon: const Icon(Symbols.lock_rounded),
+          label: Text(l10n.accountToPrivate),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.spaceXs),
+      Semantics(
+        liveRegion: _moving,
+        child: Text(
+          _moving
+              ? l10n.accountToPrivateRunning
+              : !allowed
+              ? l10n.accountToPrivateBlocked
+              : _dirty
+              ? l10n.accountToPrivateDirty
+              : l10n.accountToPrivateHelper,
+          key: const ValueKey('account-form-to-private-note'),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        ),
+      ),
+      if (_moving) ...[
+        const SizedBox(height: AppSpacing.spaceSm),
+        const LinearProgressIndicator(),
+      ],
+    ];
   }
 
   /// The "Quỹ nhận mặc định" switch of a private fund and, while the
@@ -1451,6 +1586,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ),
           ),
         ),
+      if (stored != null &&
+          _canManageShared &&
+          canWrite &&
+          stored.visibility is! PrivateVisibility &&
+          changeableAccountTypes.contains(stored.type)) ...[
+        const SizedBox(height: AppSpacing.spaceLg),
+        ..._toPrivateFields(l10n, snapshot, stored),
+      ],
       // Only who manages the account deletes it, the owner a shared one and
       // its holder a private fund: others get no button at all (Stories
       // 3.16, 6.1).
@@ -1466,12 +1609,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           ),
         ),
       ],
-      if (failure != null) ...[
+      if (_moveError ?? (failure == null ? null : failureMessage(l10n, failure))
+          case final message?) ...[
         const SizedBox(height: AppSpacing.spaceMd),
-        Semantics(
-          liveRegion: true,
-          child: FieldError(message: failureMessage(l10n, failure)),
-        ),
+        Semantics(liveRegion: true, child: FieldError(message: message)),
       ],
     ];
 

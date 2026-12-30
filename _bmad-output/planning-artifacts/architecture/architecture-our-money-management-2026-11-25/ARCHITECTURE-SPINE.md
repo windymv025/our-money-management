@@ -121,6 +121,11 @@ flowchart LR
     - `refreshMarketPrices` (chạy theo lịch, lấy giá vàng và tỷ giá vào `market_prices/latest`; không đọc, không ghi dữ liệu Hộ; AD-31).
     - `purgeNutritionProfile` (xoá hẳn một hồ sơ ăn uống cùng thực đơn và nhật ký cân của nó; AD-35; thêm 13/12/2026).
     - `purgeAccount` (xoá vĩnh viễn một Tài khoản tiền **đã xoá**: ghi `purged_at` lên nó và các thẻ ghi nợ đã xoá gắn với nó, rồi xoá cứng Thu/Chi của chúng cùng lịch sử sửa và ảnh; Chuyển khoản và document Tài khoản tiền ở lại; FR-7, AD-12; thêm 30/12/2026).
+    - `moveAccountToPrivate` (chuyển một Tài khoản tiền chung thành Quỹ riêng của Chủ hộ gọi nó; FR-7, FR-13, AD-3, AD-22; thêm 30/12/2026):
+      - Quỹ có ID mới trong vùng riêng; document cũ thành xác ghi `purged_at`, bỏ tên và số dư, nên Rules từ chối mọi lần ghi muộn vào nó.
+      - Sau commit dời theo trang, tiếp tục được bằng job `jobs/move_to_private:{hid}:{account_id}` (gọi lại, hoặc `expireProposals` chạy tiếp mỗi giờ): Thu/Chi và Chuyển khoản giữa hai Quỹ riêng của chính người đó sang vùng riêng với cùng ID, để lại xác ghi `moved: true`; Chuyển khoản khác đổi sang bí danh `pf:` kèm `transfer_side`; Lịch sử sửa, ảnh, Mẫu và quy tắc định kỳ theo cùng. Ảnh nhận ID mới, UUID v5 từ ID cũ và ID Quỹ, vì app giữ ảnh hai vùng chung một bảng theo ID.
+      - Sau đó người đã tạo Chuyển khoản đi ra từ tài khoản cũ không sửa, xoá được nó nữa; chỉ người giữ Quỹ (`creatorOrFundHolder`).
+      - Đây là ngoại lệ của quy tắc "chỉ người tạo dời Giao dịch của mình" (AD-22): Command dời cả khoản người khác tạo, `created_by` giữ nguyên.
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
   - P3, Gói và quản trị (AD-33, AD-34; thêm 11/12/2026): `applyEntitlement`, `redeemCode`; Command quản trị `admin*` (kiểm claim `admin`): `adminGetStats`, `adminSearchUsers`, `adminGetUser`, `adminGrantPlan`, `adminRevokeEntitlement`, `adminSetUserDisabled`, `adminSetRedeemBlocked`, `adminCreatePromoBatch`, `adminListPromoBatches`, `adminSetPromoDisabled`, `adminListFraudFlags`, `adminResolveFraudFlag`; chạy theo lịch: `aggregateAdminStats`, `expireEntitlements`. HTTP function `revenueCatWebhook` (ngoại lệ như `mcp`): chỉ ghi `entitlements` nguồn `store`.
