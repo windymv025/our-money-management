@@ -53,16 +53,25 @@ void main() {
       test('text-field', () {
         final field = component('text-field');
         final decoration = theme.inputDecorationTheme;
-        expect(field['background'], '{colors.surface-container-low}');
+        final fill = decoration.fillColor! as WidgetStateColor;
         expect(decoration.filled, isTrue);
-        expect(field['border'], 'none');
-        expect(decoration.border?.borderSide, BorderSide.none);
-        expect(decoration.enabledBorder?.borderSide, BorderSide.none);
+        expect(fill.resolve(const {}), color(field['background'], colors));
+        expect(
+          fill.resolve({WidgetState.disabled}),
+          color(field['disabledBackground'], colors),
+        );
 
         OutlineInputBorder outline(InputBorder? border) =>
             border! as OutlineInputBorder;
         final radius = BorderRadius.circular(length(field['radius']));
         for (final (border, colour, width) in [
+          (decoration.border, field['border'], field['borderWidth']),
+          (decoration.enabledBorder, field['border'], field['borderWidth']),
+          (
+            decoration.disabledBorder,
+            field['disabledBorder'],
+            field['borderWidth'],
+          ),
           (
             decoration.focusedBorder,
             field['focusedBorder'],

@@ -321,7 +321,7 @@ class _AmountInputState extends State<AmountInput> {
         ? colors.error
         : focused
         ? colors.primary
-        : Colors.transparent;
+        : colors.outlineField;
     final borderWidth = error != null || focused
         ? amountInputFocusedBorderWidth
         : amountInputBorderWidth;
@@ -404,7 +404,7 @@ class _AmountInputState extends State<AmountInput> {
 
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: colors.surfaceContainerLowest,
         border: Border.all(color: borderColor, width: borderWidth),
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
