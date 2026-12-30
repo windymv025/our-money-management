@@ -8,7 +8,13 @@
   "routes": [{ "pattern": "ourmoney.wmv.io.vn", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
+  // Serves the Firebase sign-in pages from this address; only the paths of
+  // `run_worker_first` reach it.
+  "main": "worker/firebase_auth_proxy.js",
+  "vars": { "FIREBASE_AUTH_HOST": "ourmoney-prod.firebaseapp.com" },
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/__/auth/*", "/__/firebase/*"],
     "directory": "./build/web-prod",
     "not_found_handling": "single-page-application"
   }

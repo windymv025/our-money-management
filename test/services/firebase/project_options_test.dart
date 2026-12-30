@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
@@ -12,6 +14,27 @@ void main() {
     );
     expect(emulatorFirebaseOptions.apiKey, emulatorApiKey);
     expect(emulatorFirebaseOptions.projectId, startsWith('demo-'));
+  });
+
+  test('web signs in on the address of the app, served by its Worker', () {
+    // `firebaseapp.com` is blocked by some networks.
+    for (final (flavor, address, config) in [
+      (Flavor.dev, 'ourmoney-dev.wmv.io.vn', 'wrangler.jsonc'),
+      (Flavor.prod, 'ourmoney.wmv.io.vn', 'wrangler.prod.jsonc'),
+    ]) {
+      final options = projectOptionsFor(flavor, isWeb: true);
+      final worker = File(config).readAsStringSync();
+
+      expect(options.authDomain, address);
+      expect(worker, contains('"pattern": "$address"'));
+      expect(
+        worker,
+        contains(
+          '"FIREBASE_AUTH_HOST": "${options.projectId}.firebaseapp.com"',
+        ),
+      );
+      expect(worker, contains('"run_worker_first": ["/__/auth/*"'));
+    }
   });
 
   group('projectOptionsFor', () {

@@ -29,7 +29,10 @@ abstract final class ProdFirebaseOptions {
     appId: '1:1029321711137:web:b013f1efb20404befc4d60',
     messagingSenderId: '1029321711137',
     projectId: 'ourmoney-prod',
-    authDomain: 'ourmoney-prod.firebaseapp.com',
+    // The app's own address, not firebaseapp.com, which some networks block:
+    // worker/firebase_auth_proxy.js serves the sign-in pages there. Keep it
+    // when regenerating this file.
+    authDomain: 'ourmoney.wmv.io.vn',
     storageBucket: 'ourmoney-prod.firebasestorage.app',
   );
 
