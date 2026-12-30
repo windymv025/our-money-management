@@ -8,6 +8,10 @@ AdsContext _with({
   bool isChild = false,
   bool consentAccepted = true,
   bool isLocked = false,
+  bool webAdsEnabled = false,
+  bool webAdsTermsAccepted = false,
+  bool mayHoldHealthData = true,
+  bool serverConfirmed = false,
 }) => AdsContext(
   adsEnabled: adsEnabled,
   isWeb: isWeb,
@@ -15,6 +19,29 @@ AdsContext _with({
   isChild: isChild,
   consentAccepted: consentAccepted,
   isLocked: isLocked,
+  webAdsEnabled: webAdsEnabled,
+  webAdsTermsAccepted: webAdsTermsAccepted,
+  mayHoldHealthData: mayHoldHealthData,
+  serverConfirmed: serverConfirmed,
+);
+
+/// The web app with everything that web ads need, but what is given.
+AdsContext _web({
+  bool isFreePlan = true,
+  bool isLocked = false,
+  bool consentAccepted = true,
+  bool webAdsTermsAccepted = true,
+  bool mayHoldHealthData = false,
+  bool serverConfirmed = true,
+}) => _with(
+  serverConfirmed: serverConfirmed,
+  isWeb: true,
+  webAdsEnabled: true,
+  isFreePlan: isFreePlan,
+  isLocked: isLocked,
+  consentAccepted: consentAccepted,
+  webAdsTermsAccepted: webAdsTermsAccepted,
+  mayHoldHealthData: mayHoldHealthData,
 );
 
 void main() {
@@ -90,12 +117,43 @@ void main() {
       );
     });
 
+    test('on web, allows ads only with the web switch, the new terms and no '
+        'health data', () {
+      expect(adsEligibility(_web()), const AdsAllowed());
+      expect(
+        adsEligibility(_web(webAdsTermsAccepted: false)),
+        const AdsBlocked(AdsBlockReason.noConsent),
+      );
+      expect(
+        adsEligibility(_web(consentAccepted: false)),
+        const AdsBlocked(AdsBlockReason.noConsent),
+      );
+      expect(
+        adsEligibility(_web(mayHoldHealthData: true)),
+        const AdsBlocked(AdsBlockReason.healthData),
+      );
+      expect(
+        adsEligibility(_web(serverConfirmed: false)),
+        const AdsBlocked(AdsBlockReason.unconfirmed),
+      );
+      expect(
+        adsEligibility(_web(isFreePlan: false)),
+        const AdsBlocked(AdsBlockReason.paidPlan),
+      );
+      expect(
+        adsEligibility(_web(isLocked: true)),
+        const AdsBlocked(AdsBlockReason.locked),
+      );
+    });
+
     test('the reason keys are the Analytics values', () {
       expect(AdsBlockReason.values.map((r) => r.key), [
         'disabled',
         'web',
         'paid_plan',
         'child',
+        'health_data',
+        'unconfirmed',
         'no_consent',
         'locked',
       ]);

@@ -60,7 +60,16 @@ void main() {
     expect(html, contains('mailto:contact@wmv.io.vn'));
     expect(html, isNot(contains('RELEASE-GATE')));
     expect(html, contains('29/12/2026'));
-    expect(html, contains('Phiên bản điều khoản 1'));
+    expect(html, contains('Phiên bản điều khoản 2'));
+  });
+
+  test('says what the ad code of the web app can read, and keeps no promise '
+      'it cannot hold', () {
+    expect(html, contains('id="ads"'));
+    expect(html, contains('AdSense'));
+    expect(html, contains('bản sao sổ cùng phiên đăng nhập'));
+    expect(html, isNot(contains('không dùng dữ liệu để quảng cáo')));
+    expect(html, isNot(contains('không bao giờ được gửi tới quảng cáo')));
   });
 
   test('covers each part of the minimum policy', () {

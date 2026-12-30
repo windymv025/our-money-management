@@ -35,8 +35,19 @@ require_released_main() {
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "HEAD is not origin/main"
 }
 
+# What AdSense checks on the site: who may sell its ads (ads.txt) and which
+# account owns it (a meta tag; the ad script itself loads only behind the gate).
+adsense_site_files() {
+  local client=$1 dir=$2
+  echo "google.com, ${client#ca-}, DIRECT, f08c47fec0942fa0" >"$dir/ads.txt"
+  sed -i "s|<meta charset=\"UTF-8\">|&\n  <meta name=\"google-adsense-account\" content=\"$client\">|" "$dir/index.html"
+  grep -q google-adsense-account "$dir/index.html" || die "could not add the AdSense meta tag"
+}
+
 build() {
-  local site_key name
+  local site_key name adsense_client
+  adsense_client=$(variable ADSENSE_CLIENT)
+  [ -z "$adsense_client" ] || [[ "$adsense_client" =~ ^ca-pub-[0-9]{10,20}$ ]] || die "ADSENSE_CLIENT is not a ca-pub- ID"
   site_key=$(variable RECAPTCHA_SITE_KEY_PROD)
   [ -n "$site_key" ] || die "repository variable RECAPTCHA_SITE_KEY_PROD is not set; the prod web app does not start without it"
   for name in SENTRY_DSN_WEB WEB_PUSH_VAPID_KEY_PROD; do
@@ -48,7 +59,10 @@ build() {
     --dart-define=FLAVOR=prod \
     --dart-define=RECAPTCHA_SITE_KEY="$site_key" \
     --dart-define=SENTRY_DSN="$(variable SENTRY_DSN_WEB)" \
-    --dart-define=WEB_PUSH_VAPID_KEY="$(variable WEB_PUSH_VAPID_KEY_PROD)"
+    --dart-define=WEB_PUSH_VAPID_KEY="$(variable WEB_PUSH_VAPID_KEY_PROD)" \
+    --dart-define=ADSENSE_CLIENT="$adsense_client" \
+    --dart-define=ADSENSE_SLOT_BANNER="$(variable ADSENSE_SLOT_BANNER)"
+  [ -z "$adsense_client" ] || adsense_site_files "$adsense_client" "$BUILD_DIR"
   bash .github/scripts/move_source_maps.sh "$BUILD_DIR"
 }
 

@@ -368,7 +368,7 @@ Mở từ [+], nút ghi nhanh, hàng Mẫu, tiêu đề ngày (Sổ › Ngày, S
 | Quyền thông báo bị từ chối | S34 › Nhắc ghi sổ, S34 › Ghi nhanh, S34 › Thông báo | Công tắc không bật được; dòng giải thích cách cho phép trong hệ thống/trình duyệt. iPhone chưa thêm vào màn hình chính: giải thích phải thêm trước (FR-56). |
 | Đăng xuất khi còn thay đổi chưa đồng bộ | S36 | Hộp thoại nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ" (FR-1). Offline: lựa chọn đầu chờ tới khi có mạng `[ASSUMPTION]`. |
 | Quảng cáo đang tải / không tải được (P3) | Home, Sổ, Báo cáo, Tài khoản, sau Lưu | Đang tải: không hiện gì, không khung chờ. Không tải được (chặn quảng cáo, offline, không có quảng cáo, lỗi): vị trí đó không có, không chỗ trống, không thông báo; video sau khi lưu bị bỏ qua, người dùng không bao giờ phải chờ. |
-| Quảng cáo khi chưa đồng ý / Gói trả phí / trẻ em / web (P3) | mọi màn | Chưa có đồng ý xử lý dữ liệu (S2): không tải quảng cáo. Mọi quảng cáo không cá nhân hoá (CR-4). Hộ có Gói trả phí, Thành viên trẻ em, bản web: không có quảng cáo nào, không có link "Bỏ quảng cáo", không giữ chỗ. Đổi sang Hộ có Gói trả phí hay vừa mua Premium: mọi quảng cáo biến mất ngay ở lần dựng màn kế tiếp. |
+| Quảng cáo khi chưa đồng ý / Gói trả phí / trẻ em (P3) | mọi màn | Chưa có đồng ý xử lý dữ liệu (S2): không tải quảng cáo. Mọi quảng cáo không cá nhân hoá (CR-4). Hộ có Gói trả phí, Thành viên trẻ em: không có quảng cáo nào. Bản web chỉ có banner, và không có khi Hộ bật Ăn uống. Hộ không có quảng cáo thì, không có link "Bỏ quảng cáo", không giữ chỗ. Đổi sang Hộ có Gói trả phí hay vừa mua Premium: mọi quảng cáo biến mất ngay ở lần dựng màn kế tiếp. |
 | Giao dịch trong Thùng rác | S33 | "Còn N ngày để khôi phục" (FR-14). |
 
 ## Interaction Primitives
@@ -801,7 +801,7 @@ Thêm 13/12/2026 (FR-72…FR-79, [sprint-change-proposal-2026-12-13-nutrition.md
 
 ## Quảng cáo ở Gói Miễn phí (P3)
 
-FR-35, FR-40, AD-32, Epic 17; Vuong chốt vị trí và tần suất 11/12/2026 từ mockup [free-plan-ads](mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Chỉ app mobile (Android; iOS khi có), chỉ Hộ ở Gói Miễn phí, không bao giờ với Thành viên trẻ em, không có ở bản web. Phần riêng của OurMoney, không theo Money Manager. Mockup dùng tên tab cũ ("Tổng quan", "Thêm"); spine này thắng. Mọi con số dưới đây là mặc định, chỉnh từ xa được (FR-36, AD-32).
+FR-35, FR-40, AD-32, Epic 17; Vuong chốt vị trí và tần suất 11/12/2026 từ mockup [free-plan-ads](mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). App mobile (Android; iOS khi có); bản web chỉ có banner (AdSense, Vuong 29/12/2026, Story 17.6). Chỉ Hộ ở Gói Miễn phí, không bao giờ với Thành viên trẻ em. Phần riêng của OurMoney, không theo Money Manager. Mockup dùng tên tab cũ ("Tổng quan", "Thêm"); spine này thắng. Mọi con số dưới đây là mặc định, chỉnh từ xa được (FR-36, AD-32).
 
 | Phần | Hành vi |
 |---|---|
@@ -1061,7 +1061,7 @@ Cả dọc và ngang; lớp đổi theo bề rộng hiện tại, trạng thái 
 | Ăn uống | Cùng ba lớp cửa sổ; bố cục từng lớp ở §Ăn uống › Cỡ màn. Galaxy Fold mở = medium, gập = compact; iPad dọc = medium, ngang = expanded. Gửi danh sách: bảng chia sẻ Android, Web Share API hoặc chép vào bộ nhớ tạm trên web. |
 | Web máy tính | Phục vụ đối chiếu (UJ-3): bảng, nhiều bộ lọc, thẻ tóm tắt theo Tài khoản tiền; chạy độc lập, không cần điện thoại (FR-21). |
 | iOS app | P3 — ngoài spine này. |
-| Quảng cáo (P3) | Chỉ app mobile ở Gói Miễn phí (§Quảng cáo ở Gói Miễn phí); bản web không bao giờ có quảng cáo. |
+| Quảng cáo (P3) | Gói Miễn phí (§Quảng cáo ở Gói Miễn phí); bản web chỉ có `ad-banner-slot` (AdSense, 29/12/2026). |
 
 **Hiệu năng (Epic 20; Vuong yêu cầu 12/12/2026).** App phải nhanh và mượt trên điện thoại tầm trung với sổ nhiều năm (NFR-5). Mọi danh sách dài (Sổ, kết quả tìm/lọc, "Giao dịch gần đây", S24, S26, S33, S30, bảng chọn Danh mục / Tài khoản tiền / icon, Báo cáo, S31, S32, Ngân sách, S14) chỉ dựng phần trong tầm nhìn; một thay đổi (ghi, sửa, đồng bộ xong) chỉ dựng lại phần hiển thị nó; ô tìm của bộ chọn icon lọc sau khi ngừng gõ ~200 ms `[ASSUMPTION]`. Tối ưu **không đổi gì người dùng thấy**: không thiết kế lại, thứ tự, nội dung, tiêu điểm, nhãn đọc, chạm và phím tắt giữ nguyên. **Thanh trên, thanh dưới và `{components.bottom-action-bar}` giữ nền mờ (làm mờ nội dung cuộn phía sau) đúng như hiện nay** — quyết định của Vuong, không đổi để lấy hiệu năng.
 

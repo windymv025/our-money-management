@@ -11,8 +11,8 @@ Map<String, String> _rawDefaults() => {
 
 void main() {
   group('featureFlagDefaults', () {
-    test('has the 45 keys, in snake_case', () {
-      expect(featureFlagDefaults, hasLength(45));
+    test('has the 46 keys, in snake_case', () {
+      expect(featureFlagDefaults, hasLength(46));
       for (final key in featureFlagDefaults.keys) {
         expect(key, matches(RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')));
       }

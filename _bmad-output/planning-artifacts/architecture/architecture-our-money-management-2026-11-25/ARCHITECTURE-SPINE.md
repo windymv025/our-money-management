@@ -396,7 +396,7 @@ flowchart LR
 - **Prevents:** bằng chứng đồng ý sửa được từ app nên mất giá trị; thao tác quản trị không truy vết được.
 - **Rule:**
   - Đồng ý ghi qua Command `recordConsent` vào `consents/{id}` (collection gốc, chỉ máy chủ ghi). Nội dung: `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng và phiên bản app.
-  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2), MCP, dữ liệu sức khoẻ Ăn uống (`nutrition`, `nutrition_profile`; AD-35, CR-12). Quảng cáo (P3, AD-32) không có mục đích riêng: chỉ tải sau đồng ý xử lý cốt lõi và luôn không cá nhân hoá; mục đích `ads_personalization` chỉ thêm khi Vuong mở quảng cáo cá nhân hoá (PRD Q-ADS-1).
+  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2), MCP, dữ liệu sức khoẻ Ăn uống (`nutrition`, `nutrition_profile`; AD-35, CR-12). Quảng cáo (P3, AD-32) không có mục đích riêng: chỉ tải sau đồng ý xử lý cốt lõi và luôn không cá nhân hoá (bản web: đồng ý cốt lõi với điều khoản phiên bản 2 trở lên, có nêu mã AdSense); mục đích `ads_personalization` chỉ thêm khi Vuong mở quảng cáo cá nhân hoá (PRD Q-ADS-1).
   - Rút lại đồng ý là một bản ghi mới. Phiên bản điều khoản tăng thì use case chặn ghi cho tới khi người dùng đồng ý lại.
   - `audit_log` theo AD-5.
 
@@ -528,9 +528,9 @@ Thêm 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md; vị trí và tần 
 - **Prevents:** SDK AdMob lọt ra ngoài `services/impl/`; dữ liệu sổ đi tới mạng quảng cáo; quảng cáo chen vào luồng ghi; quy tắc tần suất rải trong widget nên không test được; thưởng cộng từ client nên chặn quảng cáo hay sửa app vẫn có thưởng; quảng cáo bật trước P3 vì port Gói ở P1–P2 luôn trả Miễn phí.
 - **Rule:**
   - **Port** `lib/services/ads_service.dart`: interface `AdsService`, không lộ kiểu nào của SDK. `initialize(AdRequestPolicy)`; `loadNative(AdPlacement)` và `loadBanner(AdPlacement, double width)` trả `AdLoadResult` (`loaded(AdHandle)` hoặc `failed(AdFailure)` với `no_fill` · `offline` · `blocked` · `error`); `Widget buildView(AdHandle)` (widget do adapter dựng, `presentation/` chỉ đặt nó vào khung của mình); `preloadInterstitial()`; `showInterstitial()` và `showRewarded({customData, userId})` trả `AdShowResult` (`shown`, `dismissed`, `failed`, với rewarded thêm `earned`); `dispose(AdHandle)`. `AdPlacement` là enum: `home_native`, `book_native`, `banner_reports`, `banner_accounts`, `banner_book_periods`, `interstitial_after_save`, `rewarded_ai_uses`.
-  - **Adapter:** `lib/services/impl/ads/admob_ads_service.dart` (app Android và iOS) là file duy nhất import `google_mobile_ads` (AD-1). `NoAdsService` cho bản web, cho P1–P2 và khi quảng cáo tắt: mọi lần tải trả `failed(blocked)`, không khởi tạo SDK. `FakeAdsService` trong `test/support/` (dùng cả ở `integration_test/`): kết quả tải và hiện theo kịch bản, đếm lần gọi. Contract test chung cho `NoAdsService` và `FakeAdsService`; không test nào gọi AdMob thật.
+  - **Adapter:** `lib/services/impl/ads/admob_ads_service.dart` (app Android và iOS) là file duy nhất import `google_mobile_ads` (AD-1). Bản web dùng `adsense_ads_service.dart` (đoạn "Bản web" dưới đây). `NoAdsService` cho bản dựng không có mạng quảng cáo và khi quảng cáo tắt: mọi lần tải trả `failed(blocked)`, không khởi tạo SDK. `FakeAdsService` trong `test/support/` (dùng cả ở `integration_test/`): kết quả tải và hiện theo kịch bản, đếm lần gọi. Contract test chung cho `NoAdsService` và `FakeAdsService`; không test nào gọi AdMob thật.
   - **Quyết định thuần** trong `lib/domain/ads/` (Dart thuần, không Flutter, không I/O; đồng hồ tiêm vào `DateTime Function() now`):
-    - `adsEligibility(AdsContext)` → `allowed` hoặc `blocked(lý do)`. Chặn khi: `ads_enabled` tắt; bản web; Gói của Hộ đang mở không phải Miễn phí (`HouseholdPlanReader` của AD-29); Thành viên trẻ em (`is_child`, AD-23); chưa có đồng ý xử lý cốt lõi (AD-24); màn khoá app (S6) hay màn bắt buộc cập nhật (S7) đang hiện.
+    - `adsEligibility(AdsContext)` → `allowed` hoặc `blocked(lý do)`. Chặn khi: `ads_enabled` tắt; bản web mà `ads_web_enabled` tắt, Hộ bật Ăn uống (hay chưa biết), hoặc điều khoản đã đồng ý dưới `webAdsPolicyVersion` (2); Gói của Hộ đang mở không phải Miễn phí (`HouseholdPlanReader` của AD-29); Thành viên trẻ em (`is_child`, AD-23); chưa có đồng ý xử lý cốt lõi (AD-24); màn khoá app (S6) hay màn bắt buộc cập nhật (S7) đang hiện.
     - `bookAdSlots(số khối ngày có Giao dịch, cấu hình)` → các vị trí chèn: sau khối thứ `every_days`, `2 × every_days`, … tối đa `max_per_period`; không bao giờ trong một khối.
     - `nativeAdVisible(dismissedAt, now, cấu hình)`: ✕ ẩn thẻ `ads_native_dismiss_hours` giờ.
     - `interstitialDecision(InterstitialState, SaveEvent, cấu hình, now)` → `show` hoặc `skip(lý do)` cùng trạng thái mới. `SaveEvent`: `is_new`, `source` (`in_app_form` · `outside_entry` (widget, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt, AD-28) · `import` · `proposal` · `batch`), `save_and_continue`, `online`, `household_created_at`. Chỉ `is_new` + `in_app_form` + không `save_and_continue` + `online` mới tính là một lần lưu hợp lệ. Hiện khi: lần lưu hợp lệ thứ `min_saves` trở lên kể từ lần hiện trước, ≥ `min_interval_minutes` từ lần hiện trước, < `max_per_day` lần trong ngày, Hộ đã tạo ≥ `grace_days` ngày, và đã có quảng cáo tải sẵn (không bao giờ chờ tải). Ngày tính theo giờ Việt Nam (UTC+7) như FR-40.
@@ -540,6 +540,7 @@ Thêm 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md; vị trí và tần 
     | Khoá | Mặc định | Khoảng |
     | --- | --- | --- |
     | `ads_enabled` | `false` (P3 bật trên `prod` cùng Gói trả phí) | bool |
+    | `ads_web_enabled` (thêm 29/12/2026) | `false` | bool |
     | `ads_home_native_enabled`, `ads_book_native_enabled`, `ads_banner_enabled`, `ads_interstitial_enabled` | `true` | bool |
     | `ads_book_native_every_days` | 8 | 1–60 |
     | `ads_book_native_max_per_period` | 3 | 0–10 |
@@ -554,8 +555,14 @@ Thêm 11/12/2026 (sprint-change-proposal-2026-12-11-ads.md; vị trí và tần 
     | `ads_rewarded_ai_uses` | 5 | 1–50 |
     | `ads_rewarded_max_per_day` | 3 | 0–10 |
 
-    Remote Config chỉ chỉnh được con số và bật/tắt; nó không mở được các chỗ "không bao giờ" của FR-35 (màn nhập liệu, trẻ em, web, Gói trả phí, sửa/xoá, offline, ghi từ ngoài app).
+    Remote Config chỉ chỉnh được con số và bật/tắt; nó không mở được các chỗ "không bao giờ" của FR-35 (màn nhập liệu, trẻ em, Gói trả phí, sửa/xoá, offline, ghi từ ngoài app).
   - **Mã quảng cáo:** App ID AdMob và mã từng vị trí theo flavor, là hằng lúc build (không bí mật, không ở Remote Config): `dev` luôn dùng mã thử của Google; `prod` dùng mã thật. App ID vào `AndroidManifest.xml` qua `manifestPlaceholders` theo flavor (iOS: `Info.plist`, P3). Máy thử của nhóm khai là test device.
+  - **Bản web: AdSense** (thêm 29/12/2026, Vuong chốt; sprint-change-proposal-2026-12-29-web-ads.md):
+    - `lib/services/impl/ads/adsense_ads_service.dart` là file duy nhất chạm mã AdSense. Chỉ `loadBanner`; native và video trả `failed(blocked)`. Kích thước chuẩn cố định 320×50 hoặc 468×60 (khung tối đa 64).
+    - Script của Google chỉ được thêm vào trang ở lần `loadBanner` đầu tiên, tức sau khi `adsEligibility` cho phép và màn đang mở được có banner; không bao giờ nằm trong `web/index.html`. Trước đó `WebAdsCheck` đọc Gói và `settings/nutrition` thẳng từ máy chủ, không từ cache; chưa có câu trả lời thì chặn. Trang giữ script tới khi tải lại.
+    - **Rủi ro đã chấp nhận:** script cùng origin nên đọc được DOM (gồm cây semantics của AD-18), IndexedDB và phiên đăng nhập. AdSense cấm đặt quảng cáo trong iframe nên không cách ly được.
+    - `AdHandle.unfilled` báo mạng không có quảng cáo sau khi khung đã hiện; khung biến mất.
+    - `ADSENSE_CLIENT`, `ADSENSE_SLOT_BANNER` là dart-define (không bí mật). Thiếu: `dev` vẽ banner mẫu của app (`SampleAdsService`), `prod` không có quảng cáo. Auto ads phải tắt trong AdSense: nó tự chèn quảng cáo vào màn nhập liệu.
   - **Yêu cầu quảng cáo:** SDK khởi tạo lười, chỉ khi `adsEligibility` lần đầu cho phép. Mọi yêu cầu không cá nhân hoá (`npa=1`) tới khi có mục đích `ads_personalization` (Q-ADS-1). `maxAdContentRating` = `PG` `[ASSUMPTION]`; nhóm danh mục nhạy cảm (cờ bạc, vay tiêu dùng, tiền mã hoá) chặn trên AdMob Console `[ASSUMPTION]`. Không gửi keyword, content URL hay custom targeting. Form đồng ý UMP chỉ khi phát hành ở vùng cần nó (EEA, UK) `[ASSUMPTION]`, qua API consent của `google_mobile_ads` trong adapter.
   - **Dữ liệu đi ra:** không gì của sổ (AD-15). `customData` của video có thưởng chỉ là mã vé ngẫu nhiên; `userId` là `uid`. Analytics (sau đồng ý, AD-17): `ad_shown`, `ad_closed`, `ad_failed`, `ad_remove_ads_tapped`, `ad_reward_granted`, chỉ tham số `placement` và `reason`.
   - **Video có thưởng (SSV):**

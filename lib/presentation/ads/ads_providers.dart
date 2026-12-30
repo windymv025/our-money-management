@@ -9,6 +9,7 @@ import 'package:our_money/domain/ads/ads_eligibility.dart' as gate;
 import 'package:our_money/domain/ads/ads_eligibility.dart'
     show AdsContext, AdsDecision;
 import 'package:our_money/domain/ads/ads_state_store.dart';
+import 'package:our_money/domain/ads/web_ads_check.dart';
 import 'package:our_money/domain/announcements/announcement.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
 import 'package:our_money/presentation/applock/app_lock_controller.dart';
@@ -22,9 +23,9 @@ part 'ads_providers.g.dart';
 /// Fixed `reason` of the report about ads settings that cannot be read.
 const String invalidAdsConfigReason = 'invalid ads config';
 
-/// The app's single [AdsService]: [NoAdsService] by default (web, P1 and P2);
-/// `bootstrap` overrides it with AdMob on mobile. Tests override it with a
-/// `FakeAdsService`.
+/// The app's single [AdsService]: [NoAdsService] by default; `bootstrap`
+/// overrides it with AdMob on Android and AdSense on web. Tests override
+/// it with a `FakeAdsService`.
 @Riverpod(keepAlive: true)
 AdsService adsService(Ref ref) => const NoAdsService();
 
@@ -68,21 +69,75 @@ AdsConfig adsConfig(Ref ref) {
   return config;
 }
 
+/// Asks the server about the household before the web app loads ads: never
+/// clear by default; `bootstrap` overrides it on web with Firestore.
+@Riverpod(keepAlive: true)
+WebAdsCheck webAdsCheck(Ref ref) => const NoWebAdsCheck();
+
+/// Whether the server confirmed that the open household may see the ads of
+/// the web app. Asked once per visit and household, and again when the
+/// network is back; not asked while web ads are off.
+@Riverpod(keepAlive: true)
+Future<bool> webAdsConfirmed(Ref ref) async {
+  final wanted =
+      ref.watch(isWebProvider) &&
+      ref.watch(adsConfigProvider.select((c) => c.enabled && c.webEnabled));
+  final householdId = ref.watch(
+    currentHouseholdIdProvider.select((id) => id.value),
+  );
+  final online = ref.watch(isOnlineProvider.select((o) => o.value ?? false));
+  if (!wanted || !online || householdId == null) return false;
+  return await ref.watch(webAdsCheckProvider).isClear(householdId);
+}
+
 /// Whether ads may show now ([gate.adsEligibility]): re-evaluated at once
 /// when the setting, the household, its plan, the consent, the app lock or
 /// the update screen changes. `is_child` does not exist yet (FR-47), so
 /// the child condition is always false.
+///
+/// On web it also needs `ads_web_enabled`, a consent to terms that name the
+/// web ads, a household known to have Ăn uống off, and the server's word on
+/// both the plan and Ăn uống ([webAdsConfirmed]).
 @Riverpod(keepAlive: true)
 AdsDecision adsEligibility(Ref ref) {
   // Loading or failed counts as not Free: a paid household must never see
   // ads while its plan is unknown.
-  final plan = ref.watch(householdPlanProvider).value;
+  // While it reloads, the provider still holds the plan of before.
+  final isFreePlan = ref.watch(
+    householdPlanProvider.select(
+      (plan) =>
+          !plan.isLoading &&
+          !plan.hasError &&
+          plan.value == HouseholdPlanTier.free,
+    ),
+  );
+  final isWeb = ref.watch(isWebProvider);
   return gate.adsEligibility(
     AdsContext(
       adsEnabled: ref.watch(adsConfigProvider.select((c) => c.enabled)),
-      isWeb: ref.watch(isWebProvider),
-      isFreePlan: plan == HouseholdPlanTier.free,
+      isWeb: isWeb,
+      isFreePlan: isFreePlan,
       isChild: false,
+      webAdsEnabled: ref.watch(adsConfigProvider.select((c) => c.webEnabled)),
+      webAdsTermsAccepted:
+          ref.watch(
+            consentStateProvider.select((s) => s.value?.policy.namesWebAds),
+          ) ??
+          false,
+      mayHoldHealthData:
+          isWeb &&
+          ref.watch(
+            nutritionSettingsProvider.select(
+              (s) => s.isLoading || s.hasError || (s.value?.enabled ?? true),
+            ),
+          ),
+      serverConfirmed:
+          isWeb &&
+          ref.watch(
+            webAdsConfirmedProvider.select(
+              (s) => !s.isLoading && (s.value ?? false),
+            ),
+          ),
       consentAccepted:
           ref.watch(
             consentStateProvider.select((s) => s.value?.coreAccepted),

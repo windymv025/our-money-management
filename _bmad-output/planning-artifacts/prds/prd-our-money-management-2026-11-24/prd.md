@@ -446,7 +446,7 @@ Thành viên có thể dùng toàn bộ tính năng của sổ trên trình duy�
 - **Từ P1**, trên trình duyệt điện thoại (kể cả Safari trên iPhone), bố cục một cột vừa màn hình và ghi nhanh từ Mẫu đạt cùng mục tiêu số thao tác như app Android (FR-16). Đây là cách người dùng iPhone ghi sổ ở P1–P2, với mọi tính năng ngang bằng Money Manager của §9.1 trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-56). Realizes UJ-1, UJ-2.
 - Bản web ghi được khi mất mạng (FR-20) sau khi đã mở ít nhất một lần lúc có mạng. `[ASSUMPTION]`
 - Trên bản web, khoá app (FR-2) dùng PIN; sinh trắc học chỉ có khi trình duyệt hỗ trợ. Tính năng phụ thuộc nền tảng bị giới hạn trên bản web cho tới khi có app iOS: không có widget (FR-22); thông báo đẩy và nhắc ghi sổ (FR-56) chỉ ở mức cố gắng; giới hạn cụ thể ở [addendum.md](addendum.md) §10. `[ASSUMPTION]`
-- Bản web không có quảng cáo (FR-35).
+- Bản web chỉ có banner mỏng ở Gói Miễn phí (FR-35, sửa 29/12/2026).
 
 #### FR-22: Widget (F26) — P1 (Android), P3 (iOS)
 Người dùng có thể đặt widget trên màn hình chính Android để ghi nhanh và xem tổng thu chi Kỳ hiện tại. (Theo Money Manager.)
@@ -615,7 +615,7 @@ Người dùng mới được dẫn qua: tạo Hộ hoặc nhập Lời mời �
 
 ### 4.11 Gói trả phí và quảng cáo — P3
 
-**Mô tả:** Hai nguồn thu, cùng ra ở P3: quảng cáo ở Gói Miễn phí trên app mobile, và Gói trả phí (Premium, AI Ultra Plus) do một Thành viên mua rồi áp cho một Hộ. P1–P2 không có quảng cáo và chưa bán Gói trả phí. Chi tiết khác biệt Gói ở §5. Realizes UJ-4, UJ-6.
+**Mô tả:** Hai nguồn thu, cùng ra ở P3: quảng cáo ở Gói Miễn phí (app mobile; bản web chỉ banner, thêm 29/12/2026), và Gói trả phí (Premium, AI Ultra Plus) do một Thành viên mua rồi áp cho một Hộ. P1–P2 không có quảng cáo và chưa bán Gói trả phí. Chi tiết khác biệt Gói ở §5. Realizes UJ-4, UJ-6.
 
 #### FR-33: Mua Gói trả phí (F12) — P3
 Chủ hộ và Người ghi (kể cả Người ghi tạm khoá, FR-5) có thể mua Premium hoặc AI Ultra Plus qua Google Play hoặc App Store, theo tháng hoặc theo năm, áp cho một Hộ mình chọn, và nâng/hạ giữa hai Gói này.
@@ -654,8 +654,10 @@ Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân ho�
 - Quảng cáo chỉ tải sau khi Người dùng đã đồng ý xử lý dữ liệu (CR-1); khi chưa có đồng ý cho quảng cáo cá nhân hoá, quảng cáo là không cá nhân hoá. Ở P3 mọi yêu cầu quảng cáo đều không cá nhân hoá (CR-4). `[ASSUMPTION: chưa có mục đích đồng ý "quảng cáo cá nhân hoá"; mở thì phải sửa CR-4 — Q-ADS-1]`
 - Định dạng: thẻ native, banner, video toàn màn sau khi lưu (như trên) và video có thưởng do Người dùng tự chọn (FR-40). Không có quảng cáo bật ra khi mở app, khi chuyển tab hay khi rời app.
 - Vị trí và tần suất quảng cáo chỉnh từ xa, không cần phát hành app (FR-36); các con số trên là mặc định. `[ASSUMPTION: chỉnh từ xa từng con số]`
-- Không có quảng cáo trên bản web `[ASSUMPTION: tài liệu kỹ thuật chỉ nói bản web giai đoạn đầu]`; không có quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em (FR-47) không bao giờ thấy quảng cáo.
-- Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7): không bao giờ gửi số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ hay Thành viên.
+- **Bản web có quảng cáo Google AdSense** (quyết định của chủ sản phẩm, 29/12/2026, thay cho "không có quảng cáo trên bản web"; [sprint-change-proposal-2026-12-29-web-ads.md](../../sprint-change-proposal-2026-12-29-web-ads.md)). Chỉ banner mỏng ở ba màn của banner; không có thẻ native, video toàn màn hay video có thưởng. Công tắc riêng, mặc định tắt. Chỉ tải mã quảng cáo khi Người dùng đã đồng ý với điều khoản có nêu quảng cáo web (phiên bản 2 trở lên), và không tải cho Hộ đã bật Ăn uống (CR-12) hay chưa biết có bật hay không.
+- **Miễn quảng cáo cho một số tài khoản:** tặng Gói trả phí (FR-69, FR-71); áp cho cả Hộ. Hộ được miễn không tải mã quảng cáo trên bản web.
+- Không có quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em (FR-47) không bao giờ thấy quảng cáo.
+- OurMoney không tự gửi dữ liệu chi tiêu cho mạng quảng cáo (§7). **Ngoại lệ đã chấp nhận trên bản web (29/12/2026):** mã AdSense chạy trong trang và có khả năng đọc nội dung trang và dữ liệu app lưu trong trình duyệt; OurMoney không ngăn được, nên không cam kết điều này trên bản web và phải nói rõ ở màn đồng ý và chính sách bảo mật (CR-2). OurMoney không bao giờ gửi số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ hay Thành viên.
 - Điều kiện trước khi bật: `app-ads.txt` trên website (FR-48).
 
 #### FR-69: Nguồn quyền lợi Gói: mua, tặng, mã ưu đãi — P3
@@ -1057,7 +1059,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 
 - **NFR-1 Offline:** mọi thao tác xem, tạo, sửa Giao dịch dùng được khi mất mạng; không mất dữ liệu đã ghi khi app bị tắt trước lúc đồng bộ.
 - **NFR-2 Đồng bộ:** khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Dữ liệu đặt ở `asia-southeast1` (Q13). `[ASSUMPTION: tài liệu gốc ghi "vài giây"]`
-- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget, thông báo ghi nhanh và ô Cài đặt nhanh (chỉ app Android ở P1; iOS từ P3), lối tắt trên biểu tượng app (app Android; bản web đã cài chỉ trên Android Chrome, không có trên Safari iPhone), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
+- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget, thông báo ghi nhanh và ô Cài đặt nhanh (chỉ app Android ở P1; iOS từ P3), lối tắt trên biểu tượng app (app Android; bản web đã cài chỉ trên Android Chrome, không có trên Safari iPhone), quảng cáo (bản web chỉ có banner, FR-35), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
 - **NFR-4 Chi phí:** chi phí hạ tầng 0 USD ở giai đoạn gia đình; gần 0 USD tới khoảng 1.000 người dùng hoạt động/ngày; có cảnh báo khi chi phí vượt ngân sách đặt trước. Chi phí AI được đo riêng theo Hộ và theo Gói; có cảnh báo và có thể tạm tắt Trợ lý AI từ xa khi chi phí vượt ngân sách.
 - **NFR-5 Mở rộng:** phục vụ tới 10.000 Hộ hoạt động, mỗi Hộ tới 10 Thành viên và 5.000 Giao dịch/năm, mà không phải thay kiến trúc. `[ASSUMPTION: con số]`
 - **NFR-6 Bảo mật:** dữ liệu mã hoá khi truyền và khi lưu; mỗi Hộ chỉ đọc được dữ liệu của mình (FR-5); không bao giờ lưu mật khẩu ngân hàng.
@@ -1077,7 +1079,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | CR-1 | Màn hình đồng ý xử lý dữ liệu khi đăng ký, nêu rõ dữ liệu nhạy cảm và mục đích; rút lại được (rút lại được xử lý như yêu cầu xoá tài khoản, FR-31); lưu bằng chứng đồng ý (ai, lúc nào, phiên bản điều khoản). | P1 |
 | CR-2 | Chính sách bảo mật công khai trên website (FR-48; cũng bắt buộc với Google Play, App Store, AdMob). Màn hình đồng ý và chính sách có bản tiếng Việt và tiếng Anh; khi hai bản khác nhau, bản tiếng Việt có giá trị. `[ASSUMPTION]` | Bản tối thiểu tiếng Việt: P1, trước lần đầu lên Google Play. Bản đầy đủ song ngữ trên website: P2 |
 | CR-3 | Xuất dữ liệu mà Người dùng được xem, gồm toàn bộ dữ liệu của chính họ kể cả Quỹ riêng (FR-31); xoá toàn bộ dữ liệu của Người dùng hoặc cả Hộ (FR-31). | P1 |
-| CR-4 | Quảng cáo không cá nhân hoá; không chia sẻ dữ liệu chi tiêu cho mạng quảng cáo (FR-35). | P3 |
+| CR-4 | Quảng cáo không cá nhân hoá; OurMoney không tự gửi dữ liệu chi tiêu cho mạng quảng cáo (FR-35). Bản web (sửa 29/12/2026): mã AdSense có khả năng đọc dữ liệu trong trang; màn đồng ý và chính sách bảo mật nói rõ, và Người dùng đồng ý lại (điều khoản phiên bản 2) trước khi mã được tải `[ASSUMPTION: gộp vào đồng ý cốt lõi có hợp lệ hay không, cần xác nhận pháp lý trước khi bật trên prod]`. | P3 |
 | CR-5 | Nhật ký thao tác quản trị (thao tác của Chủ sản phẩm và đội vận hành trên dữ liệu người dùng) `[ASSUMPTION: phạm vi]`; quy trình xử lý và thông báo khi lộ lọt dữ liệu. | P2 |
 | CR-6 | Hồ sơ đánh giá tác động xử lý dữ liệu (DPIA) và hồ sơ đánh giá chuyển dữ liệu ra nước ngoài, gửi cơ quan có thẩm quyền; hồ sơ nêu vùng đặt dữ liệu (Q13). | Trước beta công khai (P2) `[ASSUMPTION]` |
 | CR-7 | Chỉ định người phụ trách bảo vệ dữ liệu cá nhân. | Trước beta công khai (P2) `[ASSUMPTION]` |
@@ -1305,7 +1307,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 **Gói trả phí và quảng cáo**
 - FR-33 — Gói ở trạng thái chưa áp khi người mua chưa chọn Hộ; Hộ được áp hai Gói hưởng Gói cao hơn; nâng Gói có hiệu lực ngay, hạ Gói từ chu kỳ thanh toán sau; người mua bị đổi thành Người xem vẫn giữ Gói cho Hộ.
 - FR-34 — Chủ hộ chọn từ 7 ngày trước hết hạn và đổi được; mặc định Người ghi vào Hộ sớm nhất giữ quyền ghi; ảnh mới bị chặn khi vượt dung lượng; Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp.
-- FR-35 — Không quảng cáo trên bản web; chưa có quảng cáo cá nhân hoá kể cả khi có đồng ý (Q-ADS-1); từng con số tần suất chỉnh từ xa. Vị trí, tần suất và các lần không hiện đã chốt (11/12/2026).
+- FR-35 — Bản web chỉ có banner AdSense (29/12/2026); chưa có quảng cáo cá nhân hoá kể cả khi có đồng ý (Q-ADS-1); từng con số tần suất chỉnh từ xa. Vị trí, tần suất và các lần không hiện đã chốt (11/12/2026).
 - FR-40 — Video có thưởng tối đa 3 lần mỗi ngày.
 - FR-69 — Quà tặng và mã ưu đãi đi theo người nhận (Q-ADM-2).
 - FR-70 — Cách tạo lô mã, giới hạn nhập sai.

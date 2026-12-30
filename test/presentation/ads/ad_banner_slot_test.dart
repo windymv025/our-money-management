@@ -197,6 +197,23 @@ void main() {
       }
     });
 
+    testWidgets('an ad that turns out unfilled takes the strip away', (
+      tester,
+    ) async {
+      final setup = _Setup();
+      final handle = FakeAdsService.handle(AdPlacement.bannerReports);
+      setup.service.bannerResult = (_) => AdLoaded(handle);
+      await _pump(tester, setup);
+      expect(_banner, findsOneWidget);
+
+      handle.unfilled.value = true;
+      await tester.pumpAndSettle();
+
+      expect(_banner, findsNothing);
+      expect(handle.disposeCalls, 1);
+      expect(setup.service.bannerLoads, hasLength(1));
+    });
+
     testWidgets('Home has no strip and no load', (tester) async {
       final setup = _Setup();
       await _pump(tester, setup, location: '/home');
