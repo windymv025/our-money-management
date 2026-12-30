@@ -30,6 +30,7 @@ export { leaveHousehold } from './commands/leave_household.ts';
 export { approveMcpAuthorization, cleanupMcpOAuth, describeMcpAuthorization } from './commands/mcp_authorization.ts';
 export { createMcpToken, listMcpTokens, revokeMcpToken } from './commands/mcp_tokens.ts';
 export { mcp } from './commands/mcp.ts';
+export { moveAccountToPrivate } from './commands/move_account_to_private.ts';
 export { purgeAccount } from './commands/purge_account.ts';
 export { purgeNutritionProfile } from './commands/purge_nutrition_profile.ts';
 export { recordConsent } from './commands/record_consent.ts';

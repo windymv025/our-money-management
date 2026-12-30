@@ -3765,6 +3765,56 @@
       }
     }
   },
+  "accountToPrivate": "Chuyển thành Quỹ riêng",
+  "@accountToPrivate": {
+    "description": "Owner's button at the end of the money account form: turns the shared account into a private fund of theirs."
+  },
+  "accountToPrivateHelper": "Chỉ mình bạn thấy tên, Số dư và Thu/Chi của tài khoản này.",
+  "@accountToPrivateHelper": {
+    "description": "Line under that button."
+  },
+  "accountToPrivateBlocked": "Không chuyển được khi tài khoản đang gắn với thẻ ghi nợ, thẻ tín dụng, hoặc đang bật “Chuyển khoản tính như Chi”.",
+  "@accountToPrivateBlocked": {
+    "description": "Line under that button when it is off."
+  },
+  "accountToPrivateDirty": "Lưu hoặc bỏ thay đổi trên màn này trước.",
+  "@accountToPrivateDirty": {
+    "description": "Line under that button while the form has unsaved changes."
+  },
+  "accountToPrivateTitle": "Chuyển {account} thành Quỹ riêng?",
+  "@accountToPrivateTitle": {
+    "description": "Title of the dialog that confirms it; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountToPrivateBody": "Người khác trong Hộ sẽ không thấy tài khoản này và Thu/Chi của nó nữa, kể cả các khoản cũ. Báo cáo của họ cũng không còn tính các khoản đó.\n\nChuyển khoản giữa tài khoản này và Tài khoản tiền chung vẫn hiện với mọi người, ghi là “Quỹ riêng”.\n\nHiện chưa chuyển ngược lại thành tài khoản chung được.",
+  "@accountToPrivateBody": {
+    "description": "Body of that dialog."
+  },
+  "accountToPrivatePending": "Máy này còn thay đổi chưa đồng bộ. Đợi đồng bộ xong rồi thử lại.",
+  "@accountToPrivatePending": {
+    "description": "Error under the form: the move needs every change of this device on the server first."
+  },
+  "accountToPrivateRunning": "Đang chuyển thành Quỹ riêng… Tài khoản có nhiều Giao dịch có thể mất vài phút.",
+  "@accountToPrivateRunning": {
+    "description": "Status in the form while the account is being moved."
+  },
+  "accountToPrivateDone": "Đã chuyển {account} thành Quỹ riêng.",
+  "@accountToPrivateDone": {
+    "description": "Snackbar after the move; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountToPrivateInterrupted": "Chưa rõ việc chuyển đã xong chưa. Thử lại; nếu tài khoản không còn ở đây thì app sẽ tự chuyển nốt trong vòng một giờ.",
+  "@accountToPrivateInterrupted": {
+    "description": "Error under the form when the move was cut short: the server continues it by itself."
+  },
   "accountDelete": "Xoá Tài khoản tiền",
   "@accountDelete": {
     "description": "Owner's button at the end of the money account form (S25) that deletes the account."

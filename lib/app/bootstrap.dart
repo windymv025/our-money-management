@@ -369,6 +369,15 @@ void bootstrap(
                     epoch: cacheEpoch,
                   ),
             ),
+            accountPrivatizerProvider.overrideWith((ref) {
+              final scope = ref.watch(ledgerScopeProvider);
+              return scope == null
+                  ? null
+                  : FunctionsAccountPrivatizer(
+                      householdId: scope.householdId,
+                      connectivity: connectivityService,
+                    );
+            }),
             accountPurgerProvider.overrideWith((ref) {
               final scope = ref.watch(ledgerScopeProvider);
               return scope == null

@@ -7,8 +7,12 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_privatizer.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -17,6 +21,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 
@@ -69,6 +74,8 @@ Future<GoRouter> _pumpAccounts(
   String mainCurrency = 'VND',
   FakePrivateReceivingPublisher? receiving,
   FakeCurrencyRatesRepository? rates,
+  AccountPrivatizer? privatizer,
+  MemoryPendingChangesRepository? pending,
 }) => pumpShell(
   tester,
   location: location,
@@ -79,12 +86,29 @@ Future<GoRouter> _pumpAccounts(
     testHousehold(role: role, mainCurrency: mainCurrency),
   ),
   ledger: MemoryLedgerBackend(server),
+  pendingChanges: pending,
   overrides: [
+    if (privatizer != null)
+      accountPrivatizerProvider.overrideWithValue(privatizer),
     if (rates != null) currencyRatesRepositoryProvider.overrideWithValue(rates),
     if (receiving != null)
       privateReceivingPublisherProvider.overrideWithValue(receiving),
   ],
 );
+
+/// Records the accounts it is asked to move, and answers [result].
+final class _FakePrivatizer implements AccountPrivatizer {
+  new([this.result = const Ok(null)]);
+
+  final Result<void, Failure> result;
+  final List<String> moved = [];
+
+  @override
+  Future<Result<void, Failure>> moveToPrivate(Account account) async {
+    moved.add(account.id);
+    return result;
+  }
+}
 
 Future<void> _chooseType(
   WidgetTester tester,
@@ -664,6 +688,113 @@ void main() {
     expect(group['default_for_type'], 'fund');
     expect(find.byType(FundsBody), findsOneWidget);
     expect(find.text('Quỹ du lịch'), findsOneWidget);
+  });
+
+  group('"Chuyển thành Quỹ riêng"', () {
+    const button = ValueKey('account-form-to-private');
+    const confirm = ValueKey('account-to-private-confirm');
+
+    Future<void> tapButton(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(button));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+    }
+
+    MemoryLedgerServer serverWith(List<Account> accounts) {
+      final server = MemoryLedgerServer();
+      for (final item in accounts) {
+        seedAccount(server, item);
+      }
+      return server;
+    }
+
+    testWidgets('says what the others lose, then moves it and goes to the '
+        'funds', (tester) async {
+      final privatizer = _FakePrivatizer();
+      await _pumpAccounts(
+        tester,
+        serverWith([account('A', name: 'Lương')]),
+        location: '/money-account/edit/A',
+        privatizer: privatizer,
+      );
+      await tapButton(tester);
+      expect(find.text(vi.accountToPrivateBody), findsOneWidget);
+      expect(privatizer.moved, isEmpty);
+
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      expect(privatizer.moved, ['A']);
+      expect(find.byType(FundsBody), findsOneWidget);
+      expect(find.text(vi.accountToPrivateDone('Lương')), findsOneWidget);
+    });
+
+    testWidgets('a move cut short stays on the form and says it goes on', (
+      tester,
+    ) async {
+      await _pumpAccounts(
+        tester,
+        serverWith([account('A')]),
+        location: '/money-account/edit/A',
+        privatizer: _FakePrivatizer(const Err(SyncRejectedFailure())),
+      );
+      await tapButton(tester);
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountToPrivateInterrupted), findsOneWidget);
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+    });
+
+    testWidgets('changes still on this device come first', (tester) async {
+      final privatizer = _FakePrivatizer();
+      await _pumpAccounts(
+        tester,
+        serverWith([account('A')]),
+        location: '/money-account/edit/A',
+        privatizer: privatizer,
+        pending: MemoryPendingChangesRepository(count: 1),
+      );
+      await tapButton(tester);
+      expect(find.byKey(confirm), findsNothing);
+      expect(find.text(vi.accountToPrivatePending), findsOneWidget);
+      expect(privatizer.moved, isEmpty);
+    });
+
+    testWidgets('off for a bank with a debit card, and for unsaved changes', (
+      tester,
+    ) async {
+      final server = serverWith([
+        account('N'),
+        account('D', type: AccountType.debitCard, linkedAccountId: 'N'),
+        account('A'),
+      ]);
+      final router = await _pumpAccounts(
+        tester,
+        server,
+        location: '/money-account/edit/N',
+      );
+      TonalButton shown() => tester.widget(find.byKey(button));
+      expect(shown().onPressed, isNull);
+      expect(find.text(vi.accountToPrivateBlocked), findsOneWidget);
+
+      router.go('/accounts');
+      await tester.pumpAndSettle();
+      router.go('/money-account/edit/A');
+      await tester.pumpAndSettle();
+      expect(shown().onPressed, isNotNull);
+      await tester.enterText(find.byKey(_name), 'Tên khác');
+      await tester.pumpAndSettle();
+      expect(shown().onPressed, isNull);
+      expect(find.text(vi.accountToPrivateDirty), findsOneWidget);
+    });
+
+    testWidgets('a private fund has no such button', (tester) async {
+      final server = MemoryLedgerServer();
+      seedPrivateAccount(server, account('P', type: AccountType.fund));
+      await _pumpAccounts(tester, server, location: '/money-account/edit/P');
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+      expect(find.byKey(button), findsNothing);
+    });
   });
 
   testWidgets('an insurance account: "Chuyển khoản tính như Chi" asks first, '

@@ -39,6 +39,7 @@ import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_balances.dart';
@@ -1618,6 +1619,33 @@ void main() {
             findsOneWidget,
           );
           await tester.tap(find.byKey(const ValueKey('account-delete-cancel')));
+          await tester.pumpAndSettle();
+
+          // "Chuyển thành Quỹ riêng" of an account without a card.
+          routerOf(tester).go('/accounts');
+          await tester.pumpAndSettle();
+          routerOf(tester).go('/money-account/edit/V');
+          await tester.pumpAndSettle();
+          final toPrivate = find.byKey(
+            const ValueKey('account-form-to-private'),
+          );
+          await tester.ensureVisible(toPrivate);
+          await tester.pumpAndSettle();
+          await tester.tap(toPrivate);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('account-to-private-confirm')),
+            findsOneWidget,
+          );
+          await tester.tap(
+            find
+                .descendant(
+                  of: find.byType(ConfirmDialog),
+                  matching: find.byType(TextButton),
+                )
+                .first,
+          );
           await tester.pumpAndSettle();
 
           routerOf(tester).go('/money-account/deleted');

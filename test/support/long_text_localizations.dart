@@ -949,6 +949,14 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.accountRestored(account));
 
   @override
+  String accountToPrivateTitle(String account) =>
+      lengthened(_base.accountToPrivateTitle(account));
+
+  @override
+  String accountToPrivateDone(String account) =>
+      lengthened(_base.accountToPrivateDone(account));
+
+  @override
   String deletedAccountsEntry(int count) =>
       lengthened(_base.deletedAccountsEntry(count));
 
