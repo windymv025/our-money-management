@@ -686,11 +686,10 @@ void main() {
     expect(stored['initial_balance'], 500000);
     final group = _doc(server, 'account_groups/${stored['group_id']}')!;
     expect(group['default_for_type'], 'fund');
-    expect(find.byType(FundsBody), findsOneWidget);
     expect(find.text('Quỹ du lịch'), findsOneWidget);
   });
 
-  group('"Chuyển thành Quỹ riêng"', () {
+  group('"Chuyển thành Tài khoản riêng"', () {
     const button = ValueKey('account-form-to-private');
     const confirm = ValueKey('account-to-private-confirm');
 
@@ -982,24 +981,20 @@ void main() {
   });
 
   group('a shared fund', () {
-    testWidgets('opened for a fund: "Tạo Quỹ", the type "Quỹ", "Phạm vi" '
-        'Chung after it, "Nhóm mới: Quỹ" and the "Lưu trữ" switch', (
-      tester,
-    ) async {
-      await _pumpAccounts(tester, MemoryLedgerServer(), location: '/fund/new');
-      expect(find.byType(AccountFormScreen), findsOneWidget);
-      expect(find.text(vi.fundCreate), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(_type),
-          matching: find.text(vi.accountTypeChoiceFund),
-        ),
-        findsOneWidget,
+    testWidgets('chosen on S24\'s form: "Ai xem được" first, "Nhóm mới: '
+        'Quỹ" and the "Lưu trữ" switch', (tester) async {
+      await _pumpAccounts(
+        tester,
+        MemoryLedgerServer(),
+        location: '/money-account/new',
       );
+      expect(find.text(vi.homeCreateMoneyAccount), findsOneWidget);
+      expect(find.text(vi.accountFormHidden), findsOneWidget);
+      await _chooseType(tester, vi, vi.accountTypeChoiceFund);
       double top(Finder finder) => tester.getTopLeft(finder).dy;
       final order = [
-        find.byKey(_type),
         find.byKey(_scope),
+        find.byKey(_type),
         find.byKey(_name),
         find.byKey(_currency),
         find.byKey(_balance),
@@ -1029,16 +1024,20 @@ void main() {
     });
 
     testWidgets('saving the first fund writes the "Quỹ" group, then the '
-        'fund, and goes to S29 when there is nothing to pop', (tester) async {
+        'fund, and goes to S24', (tester) async {
       final server = MemoryLedgerServer();
-      final router = await _pumpAccounts(tester, server, location: '/fund/new');
+      final router = await _pumpAccounts(
+        tester,
+        server,
+        location: '/money-account/new',
+      );
+      await _chooseType(tester, vi, vi.accountTypeChoiceFund);
       await tester.enterText(find.byKey(_name), 'Quỹ chi tiêu nhà');
       await tester.enterText(find.byKey(_balance), '500.000');
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/accounts/funds');
-      expect(find.byType(FundsBody), findsOneWidget);
+      expect(currentPath(router), '/accounts');
       final group = _docs(server, 'account_groups').single;
       expect(group['name'], vi.accountGroupDefaultFund);
       expect(group['default_for_type'], 'fund');
@@ -1051,7 +1050,9 @@ void main() {
       expect(find.text('Quỹ chi tiêu nhà'), findsOneWidget);
     });
 
-    testWidgets('opened for a fund by its link, ✕ goes to S29', (tester) async {
+    testWidgets('a new private account opened by its link: ✕ goes to S29', (
+      tester,
+    ) async {
       final router = await _pumpAccounts(
         tester,
         MemoryLedgerServer(),
@@ -1062,30 +1063,7 @@ void main() {
       expect(currentPath(router), '/accounts/funds');
     });
 
-    testWidgets('choosing "Quỹ" from S24 shows "Phạm vi" and "Lưu trữ"; '
-        'saving goes back to S24', (tester) async {
-      final server = MemoryLedgerServer();
-      final router = await _pumpAccounts(tester, server);
-      await tester.tap(find.byKey(const ValueKey('money-accounts-create')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(_scope), findsNothing);
-      expect(find.text(vi.accountFormHidden), findsOneWidget);
-      await _chooseType(tester, vi, vi.accountTypeChoiceFund);
-      expect(find.byKey(_scope), findsOneWidget);
-      expect(find.text(vi.fundCreate), findsOneWidget);
-      expect(find.text(vi.fundFormArchive), findsOneWidget);
-      expect(
-        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultFund)),
-        findsOneWidget,
-      );
-      await tester.enterText(find.byKey(_name), 'Quỹ du lịch');
-      await tester.tap(find.byKey(_save));
-      await tester.pumpAndSettle();
-      expect(currentPath(router), '/accounts');
-      expect(_docs(server, 'accounts').single['type'], 'fund');
-    });
-
-    testWidgets('an edit of a fund: "Sửa Quỹ"; turning "Lưu trữ" on hides '
+    testWidgets('an edit of a fund: turning "Lưu trữ" on hides '
         'it', (tester) async {
       final server = MemoryLedgerServer();
       seedGroup(
@@ -1107,32 +1085,17 @@ void main() {
         server,
         location: '/money-account/edit/F',
       );
-      expect(find.text(vi.fundFormEditTitle), findsOneWidget);
+      expect(find.text(vi.accountFormEditTitle), findsOneWidget);
       expect(find.byKey(_scope), findsOneWidget);
       await tester.tap(find.byKey(_hidden));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/accounts/funds');
+      expect(currentPath(router), '/accounts');
       final stored = _doc(server, 'accounts/F')!;
       expect(stored['hidden'], isTrue);
       expect(stored['initial_balance'], 200000);
       expect(stored['write_op'], 'update');
-    });
-
-    testWidgets('opened for a fund by its link, switching to cash drops the '
-        'fund fields and saving goes to S24', (tester) async {
-      final server = MemoryLedgerServer();
-      final router = await _pumpAccounts(tester, server, location: '/fund/new');
-      await _chooseType(tester, vi, vi.accountTypeCash);
-      expect(find.byKey(_scope), findsNothing);
-      expect(find.text(vi.accountFormHidden), findsOneWidget);
-      expect(find.text(vi.fundFormArchive), findsNothing);
-      await tester.enterText(find.byKey(_name), 'Ví');
-      await tester.tap(find.byKey(_save));
-      await tester.pumpAndSettle();
-      expect(currentPath(router), '/accounts');
-      expect(_docs(server, 'accounts').single['type'], 'cash');
     });
 
     testWidgets('200% text at 360, in both languages: no overflow', (
@@ -1394,7 +1357,7 @@ void main() {
       expect(_docs(server, 'transactions'), transactions);
     });
 
-    testWidgets('deleting a fund goes to S29', (tester) async {
+    testWidgets('deleting a shared fund goes to S24', (tester) async {
       final router = await _pumpAccounts(
         tester,
         seeded(),
@@ -1403,8 +1366,7 @@ void main() {
       await openDialog(tester);
       await tester.tap(find.byKey(confirm));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/accounts/funds');
-      expect(find.byType(FundsBody), findsOneWidget);
+      expect(currentPath(router), '/accounts');
       expect(find.text(vi.accountDeleted('Quỹ nhà')), findsOneWidget);
     });
 
@@ -1524,16 +1486,15 @@ void main() {
       return server;
     }
 
-    testWidgets('the owner chooses "Riêng": the privacy helper, "Nhóm mới: '
-        'Quỹ", and the default receiving switch on and locked for the first '
-        'private fund', (tester) async {
+    testWidgets('"Tạo Tài khoản riêng": private from the start, the ordinary '
+        'types only, and the default receiving switch on and locked for the '
+        'first one', (tester) async {
       await _pumpAccounts(tester, MemoryLedgerServer(), location: '/fund/new');
-      expect(find.byKey(receivingKey), findsNothing);
-      await choosePrivate(tester);
+      expect(find.text(vi.fundCreate), findsOneWidget);
       expect(find.text(vi.fundFormScopePrivateHelper), findsOneWidget);
       expect(find.text(vi.fundFormScopeHelper), findsNothing);
       expect(
-        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultFund)),
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultCash)),
         findsOneWidget,
       );
       expect(receivingSwitch(tester).value, isTrue);
@@ -1543,6 +1504,45 @@ void main() {
         tester.getTopLeft(find.byKey(receivingKey)).dy,
         greaterThan(tester.getTopLeft(find.byKey(_hidden)).dy),
       );
+      await tester.tap(find.byKey(_type));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountTypeBank), findsWidgets);
+      expect(find.text(vi.accountTypeSavings), findsWidgets);
+      expect(find.text(vi.accountTypeCreditCard), findsNothing);
+      expect(find.text(vi.accountTypeDebitCard), findsNothing);
+    });
+
+    testWidgets('a private bank account is saved in the private zone with '
+        'its type and group', (tester) async {
+      final server = MemoryLedgerServer();
+      final router = await _pumpAccounts(tester, server, location: '/fund/new');
+      await _chooseType(tester, vi, vi.accountTypeBank);
+      await tester.enterText(find.byKey(_name), 'Lương');
+      await tapSave(tester);
+      expect(currentPath(router), '/accounts/funds');
+      expect(_docs(server, 'accounts'), isEmpty);
+      final stored = _docs(server, '$zonePath/accounts').single;
+      expect(stored['type'], 'bank');
+      expect(stored['group_id'], _docs(server, 'account_groups').single['id']);
+    });
+
+    testWidgets('choosing "Chỉ mình tôi" for a card turns it into a cash '
+        'account: a card is shared only', (tester) async {
+      await _pumpAccounts(
+        tester,
+        MemoryLedgerServer(),
+        location: '/money-account/new',
+      );
+      await _chooseType(tester, vi, vi.accountTypeCreditCard);
+      await choosePrivate(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(_type),
+          matching: find.text(vi.accountTypeCash),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(receivingKey), findsOneWidget);
     });
 
     testWidgets('a second private fund: the switch is free and off; on, it '
@@ -1555,7 +1555,7 @@ void main() {
         location: '/fund/new',
         receiving: receiving,
       );
-      await choosePrivate(tester);
+      await _chooseType(tester, vi, vi.accountTypeChoiceFund);
       // The "Quỹ" group exists: it is the default group.
       expect(find.text('Quỹ'), findsWidgets);
       expect(receivingSwitch(tester).value, isFalse);

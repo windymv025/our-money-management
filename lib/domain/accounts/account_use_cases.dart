@@ -40,7 +40,8 @@ const Set<AccountType> changeableAccountTypes = {
 };
 
 /// The types [account] can have after an edit: only its own for a
-/// card or an account counting gold, and for a bank account a debit card is linked to.
+/// card or an account counting gold, and for a bank account a debit card is
+/// linked to.
 /// The account a credit card is paid from keeps a type that can pay it
 /// (deleted cards count too, since they may be restored). While transfers
 /// into the account count as expenses, only the types that can do so: losing
@@ -456,7 +457,8 @@ Result<AccountGroup, Failure> _liveGroup(LedgerSnapshot snapshot, String id) {
 ///   or one moved to another group, goes last in it.
 /// - A private account ([AccountDraft.private]) has a type of
 ///   [privateAccountTypes] and the visibility of the writer's membership; an
-///   edit never changes the visibility. Its group is a group of the shared book.
+///   edit never changes the visibility. Its group is a group of the shared
+///   book.
 ///   The default receiving fund follows the rules of `_planDefault`: the
 ///   zone document change goes in the same operation, and once written the
 ///   member's receiving fields are published when they change.

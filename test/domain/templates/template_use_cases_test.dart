@@ -44,7 +44,7 @@ final class _Env {
       AccountDto.fromAccount(
         account(
           'mine',
-          name: 'Quỹ riêng',
+          name: 'Tài khoản riêng',
           type: AccountType.fund,
           visibility: const AccountVisibility.private('m1'),
         ),
@@ -215,7 +215,7 @@ void main() {
         await env.save(
           const TemplateDraft(
             kind: TransactionKind.expense,
-            name: 'Quỹ riêng',
+            name: 'Tài khoản riêng',
             accountId: 'mine',
             categoryId: 'food',
           ),

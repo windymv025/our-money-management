@@ -101,14 +101,14 @@ void main() {
   });
 
   /// Expects [text] to hold nothing of Lan's private fund but the label
-  /// "Quỹ riêng": no name, note or amount of it, no "Quỹ riêng của", and
-  /// no membership ID.
+  /// "Tài khoản riêng": no name, note or amount of it, no "Tài khoản riêng
+  /// của", and no membership ID.
   void expectSealed(String text, {required String reason}) {
     for (final word in [
       ...privateTexts,
       for (final amount in privateAmounts) '$amount',
       vi.bookPrivateFundOf('Lan'),
-      'Quỹ riêng của',
+      'Tài khoản riêng của',
       lanMembershipId,
       secretFundId,
     ]) {
@@ -117,40 +117,49 @@ void main() {
   }
 
   group("Minh's export", () {
-    test('Excel and CSV tables: both transfers have "Quỹ riêng" on the side '
-        'of the fund; the totals of Techcombank are all there', () {
-      final tables = ledgerExportTables(household.minhSnapshot, labels: labels);
+    test(
+      'Excel and CSV tables: both transfers have "Tài khoản riêng" on the side '
+      'of the fund; the totals of Techcombank are all there',
+      () {
+        final tables = ledgerExportTables(
+          household.minhSnapshot,
+          labels: labels,
+        );
 
-      final into = _row(tables, household.transferInId);
-      expect(_cell(into, ExportColumn.account), 'Techcombank');
-      expect(_cell(into, ExportColumn.toAccount), vi.exportPrivateFund);
-      expect(vi.exportPrivateFund, 'Quỹ riêng');
-      expect(_cell(into, ExportColumn.amount), '$transferIn');
-      final out = _row(tables, household.transferOutId);
-      expect(_cell(out, ExportColumn.account), vi.exportPrivateFund);
-      expect(_cell(out, ExportColumn.toAccount), 'Techcombank');
-      // The shared rows and the transfers, nothing else.
-      expect(
-        {for (final row in _text(tables.first)) _cell(row, ExportColumn.id)},
-        {
-          sharedIncomeId,
-          sharedExpenseId,
-          household.transferInId,
-          household.transferOutId,
-        },
-      );
-      // Only Techcombank in the accounts table.
-      expect(_text(tables[1]).map((row) => row.first), ['Techcombank']);
-    });
+        final into = _row(tables, household.transferInId);
+        expect(_cell(into, ExportColumn.account), 'Techcombank');
+        expect(_cell(into, ExportColumn.toAccount), vi.exportPrivateFund);
+        expect(vi.exportPrivateFund, 'Tài khoản riêng');
+        expect(_cell(into, ExportColumn.amount), '$transferIn');
+        final out = _row(tables, household.transferOutId);
+        expect(_cell(out, ExportColumn.account), vi.exportPrivateFund);
+        expect(_cell(out, ExportColumn.toAccount), 'Techcombank');
+        // The shared rows and the transfers, nothing else.
+        expect(
+          {for (final row in _text(tables.first)) _cell(row, ExportColumn.id)},
+          {
+            sharedIncomeId,
+            sharedExpenseId,
+            household.transferInId,
+            household.transferOutId,
+          },
+        );
+        // Only Techcombank in the accounts table.
+        expect(_text(tables[1]).map((row) => row.first), ['Techcombank']);
+      },
+    );
 
     for (final format in [ExportFormat.csv, ExportFormat.xlsx]) {
-      test('${format.name}: "Quỹ riêng" and nothing else of the fund', () {
-        final text = _filesText(household.minhSnapshot, format, labels);
+      test(
+        '${format.name}: "Tài khoản riêng" and nothing else of the fund',
+        () {
+          final text = _filesText(household.minhSnapshot, format, labels);
 
-        expect(text, contains(vi.exportPrivateFund));
-        expect(text, contains(sharedIncomeNote));
-        expectSealed(text, reason: format.name);
-      });
+          expect(text, contains(vi.exportPrivateFund));
+          expect(text, contains(sharedIncomeNote));
+          expectSealed(text, reason: format.name);
+        },
+      );
     }
 
     test('JSON: the side of the fund is pf:1, no private account, no '
@@ -227,7 +236,7 @@ void main() {
         ]) {
           expect(text, contains(word), reason: word);
         }
-        expect(text, isNot(contains('Quỹ riêng của')));
+        expect(text, isNot(contains('Tài khoản riêng của')));
         expect(text, isNot(contains(lanMembershipId)));
       });
     }

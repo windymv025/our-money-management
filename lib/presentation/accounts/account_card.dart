@@ -40,8 +40,8 @@ Widget boundedAmount(double rowWidth, Widget amount) => ConstrainedBox(
 /// Trừ vào `linked account`" and it shows no amount.
 ///
 /// A private fund (Story 6.1) has the [PrivateFundBadge] in place of its
-/// type line, and screen readers hear "`tên Quỹ`, Quỹ riêng, chỉ bạn thấy"
-/// for its name and badge.
+/// type line, and screen readers hear "`tên Quỹ`, Tài khoản riêng, chỉ bạn
+/// thấy" for its name and badge.
 ///
 /// An account that counts gold (Story 16.2) is shown as a [GoldAccountRow]:
 /// the gold type, the quantity with its unit and the value in money.
@@ -121,7 +121,9 @@ class AccountCard extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (private) const PrivateFundBadge(),
-            if (!private || typeLine != null)
+            if (!private ||
+                typeLine != null ||
+                account.type != AccountType.fund)
               Text(
                 typeText,
                 style: AppTypography.bodySm.copyWith(

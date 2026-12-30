@@ -12,8 +12,7 @@ import 'package:our_money/domain/money/currency_code.dart';
 /// holder sees it. The code keeps the name "private fund" from when it could
 /// only be of type [AccountType.fund]; since 31/12/2026 it may have any type
 /// of [privateAccountTypes].
-bool isPrivateFund(Account account) =>
-    account.visibility is PrivateVisibility;
+bool isPrivateFund(Account account) => account.visibility is PrivateVisibility;
 
 /// The types a private account may have. Cards need a shared account next to
 /// them; gold is kept in a private account of type [AccountType.fund].

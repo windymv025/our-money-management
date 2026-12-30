@@ -964,9 +964,9 @@ Future<String?> showAccountPicker(
 /// only account listed, a sentence under the list says a transfer needs
 /// another one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
 ///
-/// When [memberFunds] is not empty, a last group "Quỹ riêng của Thành viên
-/// khác" (Story 6.3) has one row per member: a decorative lock, "Quỹ riêng
-/// của `tên`" over "Ẩn tên Quỹ và Số dư", never a balance; it returns
+/// When [memberFunds] is not empty, a last group "Tài khoản riêng của Thành
+/// viên khác" (Story 6.3) has one row per member: a decorative lock, "Tài khoản
+/// riêng của `tên`" over "Ẩn tên Quỹ và Số dư", never a balance; it returns
 /// [memberFundChoice] of the member's membership.
 class AccountPickerSheet extends ConsumerWidget {
   /// Creates the picker.

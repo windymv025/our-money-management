@@ -847,8 +847,8 @@ Stream<Map<String, String?>> memberNames(Ref ref) {
 
 /// The name of the member of every membership of the current household by
 /// `membership_id` (`null` for a member without a name), whatever the
-/// member's status, so the private fund of another member reads "Quỹ riêng
-/// của `tên`" (Story 6.3): loading until the members are read, then every
+/// member's status, so the private fund of another member reads "Tài khoản
+/// riêng của `tên`" (Story 6.3): loading until the members are read, then every
 /// change. Past memberships of a member who joined again count too
 /// ([fundOwnerNamesOf], Story 6.6), so old transfers keep the name. A
 /// member document without any membership is left out.

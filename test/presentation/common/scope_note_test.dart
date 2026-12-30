@@ -42,7 +42,7 @@ void main() {
     final line = tester.widget<Text>(
       find.byKey(const ValueKey('scope-note-line')),
     );
-    expect(line.data, 'Không gồm Chuyển khoản, Quỹ riêng người khác');
+    expect(line.data, 'Không gồm Chuyển khoản, Tài khoản riêng người khác');
     expect(line.style!.fontSize, AppTypography.bodySm.fontSize);
     expect(line.style!.color, AppColors.defaultLight.onSurfaceVariant);
     expect(find.byIcon(Symbols.info_rounded), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
   ) async {
     setUpTestView(tester);
     await tester.pumpWidget(themedApp(home: _note(privateFundsOnly: true)));
-    expect(find.text('Không gồm Quỹ riêng người khác'), findsOneWidget);
+    expect(find.text('Không gồm Tài khoản riêng người khác'), findsOneWidget);
 
     await tester.pumpWidget(
       themedApp(home: _note(), locale: const Locale('en')),
@@ -83,7 +83,7 @@ void main() {
     expect(
       find.bySemanticsLabel(
         'Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi. '
-        'Không gồm Quỹ riêng của người khác.',
+        'Không gồm Tài khoản riêng của người khác.',
       ),
       findsOneWidget,
     );
@@ -111,7 +111,7 @@ void main() {
     expect(
       find.text(
         'Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi. '
-        'Không gồm Quỹ riêng của người khác.',
+        'Không gồm Tài khoản riêng của người khác.',
       ),
       findsOneWidget,
     );
@@ -144,7 +144,10 @@ void main() {
 
     await tester.tap(_info);
     await tester.pumpAndSettle();
-    expect(find.text('Không gồm Quỹ riêng của người khác.'), findsOneWidget);
+    expect(
+      find.text('Không gồm Tài khoản riêng của người khác.'),
+      findsOneWidget,
+    );
     expect(find.text(vi.scopeNoteFees), findsNothing);
   });
 

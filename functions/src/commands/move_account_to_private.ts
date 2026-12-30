@@ -57,9 +57,9 @@ export const MOVE_ACCOUNT_JOB_KIND = 'move_to_private';
 export const MOVE_ACCOUNT_TIMEOUT_SECONDS = 540;
 
 /** What the shared book keeps instead of the account's name. */
-const TOMBSTONE_NAME = 'Quỹ riêng';
+const TOMBSTONE_NAME = 'Tài khoản riêng';
 
-/** The types the app lets become a fund (`changeableAccountTypes`). */
+/** The types a private account may have (`privateAccountTypes`). */
 const MOVABLE_TYPES = [
   'cash',
   'bank',
@@ -74,6 +74,20 @@ const MOVABLE_TYPES = [
   'lent',
   'borrowed',
 ];
+
+/** Private accounts of these types take transfers by default (`receivingAccountTypes`). */
+const RECEIVING_TYPES = ['cash', 'bank', 'e_wallet', 'fund', 'savings'];
+
+/** Whether a private account can be the default receiving one (`canReceivePrivateTransfers`). */
+function canReceive(account: Record<string, unknown>): boolean {
+  return (
+    account.hidden !== true &&
+    !isSet(account.deleted_at) &&
+    !isGold(account.currency) &&
+    !isSet(account.initial_fx_to_main) &&
+    RECEIVING_TYPES.includes(account.type as string)
+  );
+}
 
 /** Transactions moved together; also the most values an `in` filter takes. */
 const PAGE = 30;
@@ -526,10 +540,9 @@ export const moveAccountToPrivate = defineCommand<MoveAccountRequest, { fund_id:
     const account = await writes.get(accounts.doc(accountId));
     const stored = account.data();
     if (stored === undefined) throw new HttpsError('not-found', 'Account not found.');
-    const [cards, payers, groups, funds, zoneDoc] = await Promise.all([
+    const [cards, payers, funds, zoneDoc] = await Promise.all([
       writes.query(accounts.where('linked_account_id', '==', accountId)),
       writes.query(accounts.where('paying_account_id', '==', accountId)),
-      writes.query(household.collection('account_groups').where('default_for_type', '==', 'fund')),
       writes.query(zone.collection('accounts')),
       writes.get(zone),
     ]);
@@ -545,12 +558,9 @@ export const moveAccountToPrivate = defineCommand<MoveAccountRequest, { fund_id:
 
     const fundId = uuidv7();
     const now = Timestamp.now();
-    const group = groups.docs.find((doc) => !isSet(doc.get('deleted_at')));
     writes.create(zone.collection('accounts').doc(fundId), {
       ...stored,
       id: fundId,
-      type: 'fund',
-      group_id: stored.type === 'fund' ? ((stored.group_id as unknown) ?? null) : (group?.id ?? null),
       linked_account_id: null,
       paying_account_id: null,
       statement_day: null,
@@ -582,11 +592,9 @@ export const moveAccountToPrivate = defineCommand<MoveAccountRequest, { fund_id:
     const receiving = funds.docs.some(
       (fund) =>
         fund.id === zoneDoc.get('default_receiving_fund_id') &&
-        !isSet(fund.get('deleted_at')) &&
-        fund.get('hidden') !== true &&
-        !isGold(fund.get('currency')),
+        canReceive(fund.data()),
     );
-    if (!receiving && stored.hidden !== true) {
+    if (!receiving && canReceive(stored)) {
       if (zoneDoc.exists) {
         writes.update(zone, { default_receiving_fund_id: fundId, ...stamp('update', uid, stored.schema_version) });
       } else {

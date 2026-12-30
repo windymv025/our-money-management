@@ -32,9 +32,9 @@ List<String> scopeNoteSentences(
 ];
 
 /// DESIGN `scope-note`: the one-line caption that every total with a scope
-/// carries ("Không gồm Chuyển khoản, Quỹ riêng người khác") and the `info`
-/// button next to it. It always shows, also for a household without private
-/// funds (FR-13). The caption wraps with larger text, never cut; screen
+/// carries ("Không gồm Chuyển khoản, Tài khoản riêng người khác") and the
+/// `info` button next to it. It always shows, also for a household without
+/// private funds (FR-13). The caption wraps with larger text, never cut; screen
 /// readers read the full sentence ([scopeNoteSentences]) instead of it.
 ///
 /// The button ("Giải thích con số", 48 touch target) opens the sheet "Con số

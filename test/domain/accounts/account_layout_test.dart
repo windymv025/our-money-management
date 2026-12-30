@@ -389,211 +389,75 @@ void main() {
     });
   });
 
-  test('isSectionCollapsed: groups open by default, "Đã ẩn" and "Đã lưu '
-      'trữ" collapsed', () {
+  test('isSectionCollapsed: groups open by default, "Đã ẩn" collapsed', () {
     expect(isSectionCollapsed('G', {}), isFalse);
     expect(isSectionCollapsed('G', {'G'}), isTrue);
     expect(isSectionCollapsed(hiddenSectionKey, {}), isTrue);
     expect(isSectionCollapsed(hiddenSectionKey, {hiddenSectionKey}), isFalse);
     expect(isSectionCollapsed(ungroupedSectionKey, {}), isFalse);
-    expect(isSectionCollapsed(archivedFundsSectionKey, {}), isTrue);
-    expect(
-      isSectionCollapsed(archivedFundsSectionKey, {archivedFundsSectionKey}),
-      isFalse,
-    );
   });
 
-  group('fundLayout', () {
-    List<String> activeIds(FundLayout layout) => [
-      for (final entry in layout.active) entry.account.id,
-    ];
-
-    test('the first fund: one card and the total', () {
-      final layout = fundLayout(
-        LedgerSnapshot(
-          accountGroups: [
-            accountGroup('funds', defaultForType: AccountType.fund),
-          ],
-          accounts: [
-            account(
-              'F1',
-              name: 'Quỹ chi tiêu nhà',
-              type: AccountType.fund,
-              groupId: 'funds',
-              initialBalance: vnd(500000),
-            ),
-          ],
+  group('scopes (FR-13)', () {
+    const mine = AccountVisibility.private('m1');
+    final snapshot = LedgerSnapshot(
+      accountGroups: [accountGroup('G'), accountGroup('E', sortOrder: 1)],
+      accounts: [
+        account('S', groupId: 'G', initialBalance: vnd(1000)),
+        account('SN', type: AccountType.fund, initialBalance: vnd(200)),
+        account('P', groupId: 'G', visibility: mine, initialBalance: vnd(30)),
+        account(
+          'PS',
+          type: AccountType.savings,
+          visibility: mine,
+          initialBalance: vnd(4),
         ),
-        'VND',
-      );
-      expect(activeIds(layout), ['F1']);
-      expect(layout.active.single.balance, vnd(500000));
-      expect(layout.archived, isNull);
-      expect(layout.total, vnd(500000));
-      expect(layout.isEmpty, isFalse);
-    });
+        account('PC', type: AccountType.cash, visibility: mine),
+        account('PH', visibility: mine, hidden: true),
+        account('PD', visibility: mine, deletedAt: _deleted),
+      ],
+    );
 
-    test("live shared funds and the user's own private funds, in the order "
-        'of liveAccountsInOrder; other types and deleted funds are left out '
-        '(Story 6.1)', () {
-      final snapshot = LedgerSnapshot(
-        accountGroups: [
-          accountGroup('cash'),
-          accountGroup('funds', sortOrder: 1, defaultForType: AccountType.fund),
-        ],
-        accounts: [
-          account('F2', type: AccountType.fund, groupId: 'funds', sortOrder: 1),
-          account('F1', type: AccountType.fund, groupId: 'funds'),
-          account('F0', type: AccountType.fund, groupId: 'cash'),
-          account('FN', type: AccountType.fund),
-          account(
-            'C',
-            type: AccountType.cash,
-            groupId: 'cash',
-            initialBalance: vnd(9000),
-          ),
-          account(
-            'FD',
-            type: AccountType.fund,
-            groupId: 'funds',
-            deletedAt: _deleted,
-          ),
-          account(
-            'FP',
-            type: AccountType.fund,
-            visibility: const AccountVisibility.private('m1'),
-            initialBalance: vnd(700),
-          ),
-        ],
-      );
-      final layout = fundLayout(snapshot, 'VND');
-      expect(activeIds(layout), ['F0', 'F1', 'F2', 'FN', 'FP']);
+    test('shared: only what every member sees, and its total', () {
+      final layout = accountLayout(snapshot, 'VND', scope: AccountScope.shared);
       expect(
-        activeIds(layout),
-        liveAccountsInOrder(snapshot)
-            .where((a) => a.type == AccountType.fund)
-            .map((a) => a.id),
+        {for (final section in layout.sections) section.key: _ids(section)},
+        {
+          'G': ['S'],
+          'E': <String>[],
+          ungroupedSectionKey: ['SN'],
+        },
       );
-      // The private fund's balance is in the total of its owner.
-      expect(layout.total, vnd(700));
+      expect(layout.hidden, isNull);
+      expect(layout.total, vnd(1200));
     });
 
-    test('archived (hidden) funds are in "Đã lưu trữ" and still in the '
-        'total', () {
-      final layout = fundLayout(
-        LedgerSnapshot(
-          accountGroups: [accountGroup('funds')],
-          accounts: [
-            account(
-              'F1',
-              type: AccountType.fund,
-              groupId: 'funds',
-              initialBalance: vnd(300000),
-            ),
-            account(
-              'F2',
-              type: AccountType.fund,
-              groupId: 'funds',
-              sortOrder: 1,
-              hidden: true,
-              initialBalance: vnd(200000),
-            ),
-          ],
-          transactions: [
-            income('t1', amount: vnd(50000), account: owned('F2')),
-          ],
-        ),
+    test("private: the user's own accounts, by group, then by type when "
+        'they have none', () {
+      final layout = accountLayout(
+        snapshot,
         'VND',
-      );
-      expect(activeIds(layout), ['F1']);
-      final archived = layout.archived!;
-      expect(archived.kind, AccountSectionKind.hidden);
-      expect(archived.key, archivedFundsSectionKey);
-      expect(_ids(archived), ['F2']);
-      expect(archived.entries.single.balance, vnd(250000));
-      expect(archived.total, vnd(250000));
-      expect(layout.total, vnd(550000));
-    });
-
-    test('every fund archived: not empty, nothing active', () {
-      final layout = fundLayout(
-        LedgerSnapshot(
-          accounts: [
-            account(
-              'F1',
-              type: AccountType.fund,
-              hidden: true,
-              initialBalance: vnd(100),
-            ),
-          ],
-        ),
-        'VND',
-      );
-      expect(layout.active, isEmpty);
-      expect(layout.archived, isNotNull);
-      expect(layout.isEmpty, isFalse);
-      expect(layout.total, vnd(100));
-    });
-
-    test('no live fund: empty', () {
-      final layout = fundLayout(
-        LedgerSnapshot(
-          accounts: [
-            account('C', type: AccountType.cash),
-            account('FD', type: AccountType.fund, deletedAt: _deleted),
-            account(
-              'FPD',
-              type: AccountType.fund,
-              visibility: const AccountVisibility.private('m1'),
-              deletedAt: _deleted,
-            ),
-          ],
-        ),
-        'VND',
-      );
-      expect(layout.isEmpty, isTrue);
-      expect(layout.total, vnd(0));
-    });
-
-    test('a fund in another currency or out of the total has a card but '
-        'adds nothing to the total', () {
-      final layout = fundLayout(
-        LedgerSnapshot(
-          accounts: [
-            account('FU', type: AccountType.fund, initialBalance: usd(10000)),
-            account(
-              'FX',
-              type: AccountType.fund,
-              includeInTotal: false,
-              initialBalance: vnd(700000),
-            ),
-            account('FV', type: AccountType.fund, initialBalance: vnd(1000)),
-          ],
-        ),
-        'VND',
-      );
-      expect(activeIds(layout), containsAll(<String>['FU', 'FX', 'FV']));
-      final fu = layout.active.firstWhere((e) => e.account.id == 'FU');
-      expect(fu.balance, usd(10000));
-      expect(layout.total, vnd(1000));
-    });
-
-    test('the fund total follows the accountLayout total rule', () {
-      final snapshot = LedgerSnapshot(
-        accounts: [
-          account('F1', type: AccountType.fund, initialBalance: vnd(-300)),
-          account(
-            'F2',
-            type: AccountType.fund,
-            hidden: true,
-            initialBalance: vnd(1000),
-          ),
-        ],
+        scope: AccountScope.private,
       );
       expect(
-        fundLayout(snapshot, 'VND').total,
-        accountLayout(snapshot, 'VND').total,
+        {
+          for (final section in layout.sections)
+            if (!section.isEmpty) section.key: _ids(section),
+        },
+        {
+          'G': ['P'],
+          typeSectionKey(AccountType.cash): ['PC'],
+          typeSectionKey(AccountType.savings): ['PS'],
+        },
       );
+      expect(layout.sections.last.type, AccountType.savings);
+      expect(_ids(layout.hidden!), ['PH']);
+      expect(layout.total, vnd(34));
+    });
+
+    test('by default: both, with one "Chưa xếp nhóm" section', () {
+      final layout = accountLayout(snapshot, 'VND');
+      expect(layout.total, vnd(1234));
+      expect(_ids(layout.sections.last), unorderedEquals(['SN', 'PC', 'PS']));
     });
   });
 

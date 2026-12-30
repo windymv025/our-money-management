@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/domain/accounts/account.dart' show AccountType;
 import 'package:our_money/domain/admin/admin_gate.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
@@ -848,7 +847,7 @@ List<RouteBase> appRoutes() => [
   ),
   GoRoute(
     path: AppRoutes.newFund,
-    builder: (_, _) => const AccountFormScreen(initialType: AccountType.fund),
+    builder: (_, _) => const AccountFormScreen(initialPrivate: true),
   ),
   GoRoute(
     path: AppRoutes.deletedMoneyAccounts,

@@ -65,15 +65,18 @@ Future<void> _retypeNote(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// The private fund "Quỹ riêng A" of the user (Story 6.1).
+/// The private fund "Tài khoản riêng A" of the user (Story 6.1).
 const String _fundA = 'acc-fund-a';
 
-/// The private fund "Quỹ riêng B" of the user.
+/// The private fund "Tài khoản riêng B" of the user.
 const String _fundB = 'acc-fund-b';
 
 /// Seeds the user's private funds [_fundA] and [_fundB].
 void _seedFunds(MemoryLedgerServer server) {
-  for (final (id, name) in [(_fundA, 'Quỹ riêng A'), (_fundB, 'Quỹ riêng B')]) {
+  for (final (id, name) in [
+    (_fundA, 'Tài khoản riêng A'),
+    (_fundB, 'Tài khoản riêng B'),
+  ]) {
     seedPrivateAccount(
       server,
       account(
@@ -456,7 +459,7 @@ void main() {
         location: '/transaction/edit/tx-to-fund',
       );
       expect(find.text('Techcombank'), findsOneWidget);
-      expect(find.text('Quỹ riêng A'), findsOneWidget);
+      expect(find.text('Tài khoản riêng A'), findsOneWidget);
 
       final swap = _swapButton(tester);
       expect(swap.onPressed, isNull);
@@ -587,7 +590,8 @@ void main() {
     });
 
     testWidgets("a transfer to another member's private funds, by the user: "
-        'Đích stays locked on "Quỹ riêng của Lan", ⇄ is off; the amount and '
+        'Đích stays locked on "Tài khoản riêng của Lan", ⇄ is off; the amount '
+        'and '
         'Nguồn change (Story 6.3)', (tester) async {
       final handle = tester.ensureSemantics();
       final server = bookServer();

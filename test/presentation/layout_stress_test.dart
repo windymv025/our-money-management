@@ -416,24 +416,26 @@ void main() {
           );
         });
 
-        testWidgets('S29 with funds, the archived section open, and S25 '
-            'for a fund (Story 3.5)', (tester) async {
+        testWidgets('S29 with private accounts, the hidden section open, '
+            'and S25 for a private account (Story 3.5)', (tester) async {
           final server = MemoryLedgerServer();
-          seedAccount(
+          seedPrivateAccount(
             server,
             account(
               'F',
               name: 'Quỹ chi tiêu nhà cho cả gia đình',
               type: AccountType.fund,
+              visibility: const AccountVisibility.private(testMembershipId),
               initialBalance: vnd(-1234567890),
             ),
           );
-          seedAccount(
+          seedPrivateAccount(
             server,
             account(
               'A',
               name: 'Quỹ du lịch đã lưu trữ',
               type: AccountType.fund,
+              visibility: const AccountVisibility.private(testMembershipId),
               hidden: true,
               sortOrder: 1,
             ),
@@ -443,7 +445,7 @@ void main() {
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
           final archived = find.text(
-            lengthened(strings.fundsArchivedSection(1)),
+            lengthened(strings.accountSectionHidden(1)),
           );
           await tester.scrollUntilVisible(
             archived,
@@ -1621,7 +1623,7 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('account-delete-cancel')));
           await tester.pumpAndSettle();
 
-          // "Chuyển thành Quỹ riêng" of an account without a card.
+          // "Chuyển thành Tài khoản riêng" of an account without a card.
           routerOf(tester).go('/accounts');
           await tester.pumpAndSettle();
           routerOf(tester).go('/money-account/edit/V');

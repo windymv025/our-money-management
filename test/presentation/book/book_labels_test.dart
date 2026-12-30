@@ -73,31 +73,37 @@ void main() {
       to: const AccountRef.privateFundOf('m-lan'),
     );
 
-    test('with the name of the member: "Quỹ riêng của Lan", read with the '
-        'fund name and balance hidden', () {
-      final book = BookLabels(
-        l10n: vi,
-        language: AppLanguage.vi,
-        snapshot: LedgerSnapshot(accounts: [account('A', name: 'Ví')]),
-        memberNames: const {'u1': 'Lan'},
-        fundOwnerNames: const {'m-lan': 'Lan', 'm-x': null},
-      );
-      expect(
-        book.accountName(const AccountRef.privateFundOf('m-lan')),
-        vi.bookPrivateFundOf('Lan'),
-      );
-      expect(book.titleOf(toLan), 'Ví → ${vi.bookPrivateFundOf('Lan')}');
-      expect(spoken(book, toLan), contains(vi.bookPrivateFundOfSpoken('Lan')));
-      // A member without a name, or one not known.
-      for (final membershipId in ['m-x', 'm-gone']) {
-        expect(
-          book.accountName(AccountRef.privateFundOf(membershipId)),
-          vi.bookOthersPrivateFund,
+    test(
+      'with the name of the member: "Tài khoản riêng của Lan", read with the '
+      'fund name and balance hidden',
+      () {
+        final book = BookLabels(
+          l10n: vi,
+          language: AppLanguage.vi,
+          snapshot: LedgerSnapshot(accounts: [account('A', name: 'Ví')]),
+          memberNames: const {'u1': 'Lan'},
+          fundOwnerNames: const {'m-lan': 'Lan', 'm-x': null},
         );
-      }
-    });
+        expect(
+          book.accountName(const AccountRef.privateFundOf('m-lan')),
+          vi.bookPrivateFundOf('Lan'),
+        );
+        expect(book.titleOf(toLan), 'Ví → ${vi.bookPrivateFundOf('Lan')}');
+        expect(
+          spoken(book, toLan),
+          contains(vi.bookPrivateFundOfSpoken('Lan')),
+        );
+        // A member without a name, or one not known.
+        for (final membershipId in ['m-x', 'm-gone']) {
+          expect(
+            book.accountName(AccountRef.privateFundOf(membershipId)),
+            vi.bookOthersPrivateFund,
+          );
+        }
+      },
+    );
 
-    test('without the names: "Quỹ riêng của Thành viên khác"', () {
+    test('without the names: "Tài khoản riêng của Thành viên khác"', () {
       final book = labels();
       expect(
         book.accountName(const AccountRef.privateFundOf('m-lan')),

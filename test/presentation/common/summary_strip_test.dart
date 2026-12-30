@@ -139,7 +139,7 @@ void main() {
     expect(
       find.bySemanticsLabel(
         'Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi. '
-        'Không gồm Quỹ riêng của người khác.',
+        'Không gồm Tài khoản riêng của người khác.',
       ),
       findsOneWidget,
     );

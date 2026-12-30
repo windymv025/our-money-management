@@ -133,7 +133,7 @@ void main() {
       vi.deleteHouseholdKeepBody,
     ].join('\n\n');
     expect(_inStep(_step1(), find.text(body)), findsOneWidget);
-    expect(body, contains('Quỹ riêng của bạn ở mọi Hộ'));
+    expect(body, contains('Tài khoản riêng của bạn ở mọi Hộ'));
     expect(body, contains('Thành viên cũ'));
     expect(body, contains('bằng chứng đồng ý'));
     expect(body, contains('14 ngày'));

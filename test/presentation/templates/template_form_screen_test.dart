@@ -65,14 +65,14 @@ List<Map<String, Object?>> _privateTemplates(MemoryLedgerServer server) => [
       server.document(path)!,
 ];
 
-/// "Quỹ riêng", a private fund of the test user.
+/// "Tài khoản riêng", a private fund of the test user.
 const String _fundId = 'acc-mine';
 
 void _seedFund(MemoryLedgerServer server) => seedPrivateAccount(
   server,
   account(
     _fundId,
-    name: 'Quỹ riêng',
+    name: 'Tài khoản riêng',
     type: AccountType.fund,
     sortOrder: 3,
     visibility: const AccountVisibility.private(testMembershipId),

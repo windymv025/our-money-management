@@ -20,7 +20,7 @@ import '../../support/record_harness.dart';
 // Story 6.6: Lan's membership ended (she left, was removed, or deleted her
 // account) or she joined again with a new membership. On Minh's device the
 // transfers between "Techcombank" and her old private fund stay in the
-// book with "Quỹ riêng của <tên>" and the badge, the balance of
+// book with "Tài khoản riêng của <tên>" and the badge, the balance of
 // "Techcombank" still holds them, nothing of the fund shows, and her old
 // membership is never a transfer destination.
 
@@ -180,7 +180,7 @@ void _expectSealed(WidgetTester tester, String where) {
 Finder _inside(Finder parent, Finder matching) =>
     find.descendant(of: parent, matching: matching);
 
-/// Every row of the "Quỹ riêng của Thành viên khác" group of the open
+/// Every row of the "Tài khoản riêng của Thành viên khác" group of the open
 /// picker, by its key.
 List<String> _memberRows(WidgetTester tester) => [
   for (final element
@@ -230,7 +230,7 @@ void main() {
       String fromLan() =>
           '${vi.bookPrivateFundOf(state.shownName)} → Techcombank';
 
-      testWidgets('the book keeps both transfers with "Quỹ riêng của '
+      testWidgets('the book keeps both transfers with "Tài khoản riêng của '
           '${state.shownName}" and the badge, nothing of the fund', (
         tester,
       ) async {
@@ -284,7 +284,7 @@ void main() {
         semantics.dispose();
       });
 
-      testWidgets('S12 of both transfers reads "Quỹ riêng của '
+      testWidgets('S12 of both transfers reads "Tài khoản riêng của '
           '${state.shownName}"', (tester) async {
         final semantics = tester.ensureSemantics();
         for (final id in [household.transferInId, household.transferOutId]) {
@@ -339,7 +339,7 @@ void main() {
   }
 
   testWidgets('a join back without past_membership_ids (before Story 6.6) '
-      'loses the name: the old transfers read "Quỹ riêng của Thành viên '
+      'loses the name: the old transfers read "Tài khoản riêng của Thành viên '
       'khác"', (tester) async {
     await pumpMinh(tester, _lan(membershipId: _lanNewMembershipId));
 

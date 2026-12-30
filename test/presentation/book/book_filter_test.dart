@@ -188,63 +188,66 @@ void main() {
     },
   );
 
-  testWidgets('a chip for each condition that is on, in order, each with its '
-      '✕; the badge counts them, not the search words; no Quỹ riêng chip', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    await pumpBook(tester);
-    _filter(tester)
-      ..setQuery('cho')
-      ..setAccounts({bookBankId}, const {})
-      ..setCategories({bookFoodId})
-      ..setCreators({'uid-lan'})
-      ..setKinds({TransactionKind.expense})
-      ..setDays(DayRange(CalendarDay(2026, 11, 10), CalendarDay(2026, 11, 28)));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a chip for each condition that is on, in order, each with its '
+    '✕; the badge counts them, not the search words; no Tài khoản riêng chip',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(tester);
+      _filter(tester)
+        ..setQuery('cho')
+        ..setAccounts({bookBankId}, const {})
+        ..setCategories({bookFoodId})
+        ..setCreators({'uid-lan'})
+        ..setKinds({TransactionKind.expense})
+        ..setDays(
+          DayRange(CalendarDay(2026, 11, 10), CalendarDay(2026, 11, 28)),
+        );
+      await tester.pumpAndSettle();
 
-    var left = double.negativeInfinity;
-    for (final field in [
-      BookFilterField.accounts,
-      BookFilterField.categories,
-      BookFilterField.creators,
-      BookFilterField.kinds,
-      BookFilterField.days,
-    ]) {
-      expect(_clear(field), findsOneWidget, reason: field.name);
-      final x = tester.getTopLeft(_chip(field)).dx;
-      expect(x, greaterThan(left), reason: field.name);
-      left = x;
-    }
-    // No chip for the tags, which keep everything.
-    expect(_chip(BookFilterField.tags), findsNothing);
-    expect(find.byType(BookFilterChips), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(BookFilterChips),
-        matching: find.textContaining('Quỹ'),
-      ),
-      findsNothing,
-    );
-    // At least 48 tall to touch.
-    expect(
-      tester.getSize(_chip(BookFilterField.categories)).height,
-      greaterThanOrEqualTo(48),
-    );
-    // Five conditions, the words of the search not counted.
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('book-filter-badge')),
-        matching: find.text('5'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.bySemanticsLabel('Bộ lọc, đang lọc 5 điều kiện'),
-      findsOneWidget,
-    );
-    semantics.dispose();
-  });
+      var left = double.negativeInfinity;
+      for (final field in [
+        BookFilterField.accounts,
+        BookFilterField.categories,
+        BookFilterField.creators,
+        BookFilterField.kinds,
+        BookFilterField.days,
+      ]) {
+        expect(_clear(field), findsOneWidget, reason: field.name);
+        final x = tester.getTopLeft(_chip(field)).dx;
+        expect(x, greaterThan(left), reason: field.name);
+        left = x;
+      }
+      // No chip for the tags, which keep everything.
+      expect(_chip(BookFilterField.tags), findsNothing);
+      expect(find.byType(BookFilterChips), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BookFilterChips),
+          matching: find.textContaining('Quỹ'),
+        ),
+        findsNothing,
+      );
+      // At least 48 tall to touch.
+      expect(
+        tester.getSize(_chip(BookFilterField.categories)).height,
+        greaterThanOrEqualTo(48),
+      );
+      // Five conditions, the words of the search not counted.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('book-filter-badge')),
+          matching: find.text('5'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Bộ lọc, đang lọc 5 điều kiện'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    },
+  );
 
   testWidgets('typing " cho " keeps the note "Chợ": "1 Giao dịch khớp" with '
       'the totals of the result, and only its row', (tester) async {

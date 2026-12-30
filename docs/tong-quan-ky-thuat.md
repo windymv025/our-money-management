@@ -53,7 +53,7 @@ Mức ưu tiên: P1 = bản MVP cho gia đình, P2 = bản beta công khai, P3 =
 | F01 | Đăng nhập | Google, email; trên iOS thêm Sign in with Apple | P1 | Miễn phí |
 | F02 | Hộ gia đình | Tạo hộ, mời thành viên bằng link/mã, vai trò owner/editor/viewer | P1 | Miễn phí |
 | F03 | Tài khoản | Tiền mặt, ngân hàng, ví điện tử, thẻ tín dụng; số dư đầu kỳ | P1 | Miễn phí |
-| F04 | Quỹ | Quỹ chung và quỹ riêng, giới hạn số quỹ ở bản miễn phí | P1 | Miễn phí / Premium |
+| F04 | Quỹ | Quỹ chung và tài khoản riêng, giới hạn số quỹ ở bản miễn phí | P1 | Miễn phí / Premium |
 | F05 | Giao dịch | Thu, chi, chuyển khoản nội bộ (1 bản ghi), danh mục, ghi chú, người ghi | P1 | Miễn phí |
 | F06 | Đồng bộ | Ghi offline, tự đồng bộ khi có mạng, thành viên khác thấy ngay | P1 | Miễn phí |
 | F07 | Báo cáo cơ bản | Thu chi theo tháng, theo danh mục, theo quỹ | P1 | Miễn phí |
@@ -180,7 +180,7 @@ Dữ liệu được gom theo hộ và thiết kế như bảng SQL, để chuy�
 | `households/{hid}` | name, owner\_uid, plan (free/premium), premium\_until |
 | `households/{hid}/members/{uid}` | role (owner/editor/viewer), joined\_at |
 | `households/{hid}/accounts/{id}` | name, type (cash/bank/ewallet/credit), currency, opening\_balance |
-| ~~`households/{hid}/funds/{id}`~~ | Đã bỏ: Quỹ là Tài khoản tiền loại Quỹ; Quỹ riêng nằm ở `households/{hid}/private/{membership_id}/…` (PRD FR-13, spine AD-3) |
+| ~~`households/{hid}/funds/{id}`~~ | Đã bỏ: Quỹ là Tài khoản tiền loại Quỹ; Tài khoản riêng nằm ở `households/{hid}/private/{membership_id}/…` (PRD FR-13, spine AD-3) |
 | `households/{hid}/categories/{id}` | name, kind (income/expense), parent\_id |
 | `households/{hid}/transactions/{id}` | kind (income/expense/transfer), amount, account\_id, to\_account\_id, category\_id, occurred\_on, occurred\_at, note, source (manual/notification/bank), created\_by |
 | `households/{hid}/inbox/{id}` | Giao dịch nháp từ thông báo hoặc ngân hàng, chờ xác nhận |

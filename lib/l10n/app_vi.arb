@@ -117,7 +117,11 @@
   "@navMoneyAccounts": {
     "description": "Navigation label and screen title of the money accounts list."
   },
-  "navFunds": "Quỹ",
+  "accountsSegmentShared": "Tài khoản chung",
+  "@accountsSegmentShared": {
+    "description": "Accounts tab: segment of the accounts every member sees."
+  },
+  "navFunds": "Tài khoản riêng",
   "@navFunds": {
     "description": "Navigation label and screen title of the funds list."
   },
@@ -178,11 +182,11 @@
   "@emptyHouseholdTitle": {
     "description": "Empty state title of the Household hub before the user has a household."
   },
-  "emptyHouseholdBody": "Khi bạn tạo hoặc tham gia một Hộ, Thành viên, Tài khoản tiền, Quỹ và Danh mục của Hộ sẽ ở đây.",
+  "emptyHouseholdBody": "Khi bạn tạo hoặc tham gia một Hộ, Thành viên, Tài khoản tiền và Danh mục của Hộ sẽ ở đây.",
   "@emptyHouseholdBody": {
     "description": "Empty state text of the Household hub before the user has a household."
   },
-  "emptyMoneyAccountsTitle": "Chưa có Tài khoản tiền",
+  "emptyMoneyAccountsTitle": "Chưa có Tài khoản chung",
   "@emptyMoneyAccountsTitle": {
     "description": "Empty state title of the money accounts list."
   },
@@ -190,11 +194,11 @@
   "@emptyMoneyAccountsBody": {
     "description": "Empty state text of the money accounts list."
   },
-  "emptyFundsTitle": "Chưa có Quỹ",
+  "emptyFundsTitle": "Chưa có Tài khoản riêng",
   "@emptyFundsTitle": {
     "description": "Empty state title of the funds list."
   },
-  "emptyFundsBody": "Quỹ chung của Hộ và Quỹ riêng của bạn sẽ hiện ở đây.",
+  "emptyFundsBody": "Tiền của riêng bạn: tiền mặt, ngân hàng, ví điện tử, tiết kiệm… Chỉ bạn thấy tên, Số dư và Giao dịch, kể cả Chủ hộ cũng không.",
   "@emptyFundsBody": {
     "description": "Empty state text of the funds list."
   },
@@ -865,15 +869,15 @@
   "@homePeriodScopeTransfers": {
     "description": "Home Period card: note that internal transfers are not counted, except transfers counted as expense."
   },
-  "homePeriodScopePrivateFunds": "Không gồm Quỹ riêng của người khác",
+  "homePeriodScopePrivateFunds": "Không gồm Tài khoản riêng của người khác",
   "@homePeriodScopePrivateFunds": {
     "description": "Home Period card: note that other members' private funds are not counted. Always shown."
   },
-  "scopeNoteLine": "Không gồm Chuyển khoản, Quỹ riêng người khác",
+  "scopeNoteLine": "Không gồm Chuyển khoản, Tài khoản riêng người khác",
   "@scopeNoteLine": {
     "description": "Scope note under a total: one short line (Story 4.13)."
   },
-  "scopeNoteLinePrivateFunds": "Không gồm Quỹ riêng người khác",
+  "scopeNoteLinePrivateFunds": "Không gồm Tài khoản riêng người khác",
   "@scopeNoteLinePrivateFunds": {
     "description": "Scope note of the budgets: one short line."
   },
@@ -903,7 +907,7 @@
       },
       "privateFunds": {
         "type": "String",
-        "example": "Không gồm Quỹ riêng của người khác"
+        "example": "Không gồm Tài khoản riêng của người khác"
       }
     }
   },
@@ -992,7 +996,7 @@
   "@homeNoMoneyAccountsOwnerBody": {
     "description": "Home, new household, owner: text under No money accounts yet, above the create button."
   },
-  "homeNoMoneyAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền.",
+  "homeNoMoneyAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản chung.",
   "@homeNoMoneyAccountsOthersBody": {
     "description": "Home, new household, members other than the owner: text under No money accounts yet."
   },
@@ -1313,7 +1317,7 @@
       }
     }
   },
-  "memberRemoveBody": "{name} sẽ không còn xem hay ghi được sổ của Hộ. Các Giao dịch người này đã ghi vẫn ở lại, kèm tên người ghi. Quỹ riêng của người này trong Hộ này bị xoá hẳn, không ai khôi phục được.",
+  "memberRemoveBody": "{name} sẽ không còn xem hay ghi được sổ của Hộ. Các Giao dịch người này đã ghi vẫn ở lại, kèm tên người ghi. Tài khoản riêng của người này trong Hộ này bị xoá hẳn, không ai khôi phục được.",
   "@memberRemoveBody": {
     "description": "Body of the dialog that confirms removing a member: they can no longer read or write the book; their transactions stay with their name; their private funds in this household are deleted for good and nobody can restore them. name is the member's name, said once; the rest refers to them as \"người này\".",
     "placeholders": {
@@ -1351,7 +1355,7 @@
       }
     }
   },
-  "leaveHouseholdBody": "Bạn sẽ không còn xem hay ghi được sổ của Hộ này. Các Giao dịch bạn đã ghi vẫn ở lại. Quỹ riêng của bạn trong Hộ này sẽ bị xoá hẳn, không ai xem hay khôi phục được, kể cả bạn. Muốn giữ thì hãy xuất ra file trước khi rời Hộ.",
+  "leaveHouseholdBody": "Bạn sẽ không còn xem hay ghi được sổ của Hộ này. Các Giao dịch bạn đã ghi vẫn ở lại. Tài khoản riêng của bạn trong Hộ này sẽ bị xoá hẳn, không ai xem hay khôi phục được, kể cả bạn. Muốn giữ thì hãy xuất ra file trước khi rời Hộ.",
   "@leaveHouseholdBody": {
     "description": "Body of the dialog that confirms leaving: no more access to the book; the user's transactions stay; their private funds in this household are deleted for good, nobody (not even the user) can see or restore them; export to a file first to keep them."
   },
@@ -1491,7 +1495,7 @@
   "@accountTypeEWallet": {
     "description": "Money account type: e-wallet."
   },
-  "accountTypeFund": "Quỹ chung",
+  "accountTypeFund": "Quỹ",
   "@accountTypeFund": {
     "description": "Money account type: shared fund."
   },
@@ -1839,23 +1843,23 @@
   "@accountTypeChoiceFund": {
     "description": "Account form type choice for a shared fund (the account card's type line says 'Quỹ chung')."
   },
-  "fundCreate": "Tạo Quỹ",
+  "fundCreate": "Tạo Tài khoản riêng",
   "@fundCreate": {
     "description": "Button on the funds screen, and title of the account form when creating a fund."
   },
-  "fundFormEditTitle": "Sửa Quỹ",
+  "fundFormEditTitle": "Sửa Tài khoản riêng",
   "@fundFormEditTitle": {
     "description": "Title of the account form when editing a fund."
   },
-  "fundFormScopeLabel": "Phạm vi",
+  "fundFormScopeLabel": "Ai xem được",
   "@fundFormScopeLabel": {
     "description": "Label of the read-only scope field of the fund form."
   },
-  "fundFormScopeShared": "Chung",
+  "fundFormScopeShared": "Cả Hộ (Tài khoản chung)",
   "@fundFormScopeShared": {
     "description": "Value of the scope field of the fund form: a shared fund."
   },
-  "fundFormScopeHelper": "Mọi Thành viên thấy Quỹ chung, Số dư và Giao dịch của nó.",
+  "fundFormScopeHelper": "Mọi Thành viên thấy tài khoản này, Số dư và Giao dịch của nó.",
   "@fundFormScopeHelper": {
     "description": "Helper under the scope field of the fund form."
   },
@@ -1867,37 +1871,7 @@
   "@fundFormArchiveHelper": {
     "description": "Helper under the archive switch of the fund form."
   },
-  "fundsArchivedSection": "Đã lưu trữ ({count})",
-  "@fundsArchivedSection": {
-    "description": "Header of the section of archived funds on the funds screen.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "fundUnarchive": "Bỏ lưu trữ",
-  "@fundUnarchive": {
-    "description": "Button on an archived fund: bring it back to the list and the pickers."
-  },
-  "fundUnarchiveLabel": "Bỏ lưu trữ {fund}",
-  "@fundUnarchiveLabel": {
-    "description": "Screen reader label of the Unarchive button of an archived fund.",
-    "placeholders": {
-      "fund": {
-        "type": "String"
-      }
-    }
-  },
-  "fundsAllArchived": "Mọi Quỹ đều đã lưu trữ.",
-  "@fundsAllArchived": {
-    "description": "Line on the funds screen when every shared fund is archived."
-  },
-  "emptyFundsOwnerBody": "Tạo Quỹ chung như \"Quỹ chi tiêu nhà\" để cả nhà thấy Số dư của từng quỹ và ghi chi thẳng từ quỹ.",
-  "@emptyFundsOwnerBody": {
-    "description": "Funds screen empty state body for the owner."
-  },
-  "emptyFundsOthersBody": "Chủ hộ chưa tạo Quỹ chung.",
+  "emptyFundsOthersBody": "Người xem không tạo được Tài khoản riêng.",
   "@emptyFundsOthersBody": {
     "description": "Funds screen empty state body for members who are not the owner."
   },
@@ -2601,27 +2575,27 @@
   "@recordSwap": {
     "description": "Tooltip and screen reader label of the button that swaps the source and the destination of a transfer."
   },
-  "recordSwapKeepsZone": "Khi sửa, phía Quỹ riêng giữ nguyên nên không đổi chiều được",
+  "recordSwapKeepsZone": "Khi sửa, phía Tài khoản riêng giữ nguyên nên không đổi chiều được",
   "@recordSwapKeepsZone": {
     "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would change the side that holds a private fund of the user; while editing, that fund stays on the same side, so the transfer stays where it is stored."
   },
-  "recordSwapMemberFund": "Đích là Quỹ riêng của Thành viên khác nên không đổi chiều được",
+  "recordSwapMemberFund": "Đích là Tài khoản riêng của Thành viên khác nên không đổi chiều được",
   "@recordSwapMemberFund": {
     "description": "Tooltip and screen reader label of the swap button of a transfer whose destination is another member's private fund: only that member moves money out of it."
   },
-  "recordToMemberFundLocked": "Đích là Quỹ riêng của Thành viên khác, không đổi được khi sửa",
+  "recordToMemberFundLocked": "Đích là Tài khoản riêng của Thành viên khác, không đổi được khi sửa",
   "@recordToMemberFundLocked": {
     "description": "Screen reader hint of the destination field of a transfer being edited whose destination is another member's private fund: it stays as it is."
   },
-  "recordMemberFundsSection": "Quỹ riêng của Thành viên khác",
+  "recordMemberFundsSection": "Tài khoản riêng của Thành viên khác",
   "@recordMemberFundsSection": {
     "description": "Heading of the last group of the transfer destination picker: the private funds of the other members who take transfers."
   },
-  "recordMemberFundSubtitle": "Ẩn tên Quỹ và Số dư",
+  "recordMemberFundSubtitle": "Ẩn tên tài khoản và Số dư",
   "@recordMemberFundSubtitle": {
     "description": "Line under each member in the group of other members' private funds in the destination picker: their fund names and balances stay hidden."
   },
-  "recordMemberFundSpoken": "Quỹ riêng của {name}, tiền vào Quỹ nhận mặc định của {name}",
+  "recordMemberFundSpoken": "Tài khoản riêng của {name}, tiền vào Tài khoản nhận tiền mặc định của {name}",
   "@recordMemberFundSpoken": {
     "description": "Screen reader label of a member's row in the destination picker.",
     "placeholders": {
@@ -2704,7 +2678,7 @@
   "@recordTransferSameCurrency": {
     "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
   },
-  "recordTransferZonePair": "Để chuyển vào Quỹ riêng, chọn Quỹ riêng của bạn cho cả Nguồn và Đích",
+  "recordTransferZonePair": "Để chuyển vào Tài khoản riêng, chọn Tài khoản riêng của bạn cho cả Nguồn và Đích",
   "@recordTransferZonePair": {
     "description": "Reason Save is off when editing a transfer between two shared accounts after only one side was changed to the user's own private fund: the shared book takes no new private fund side, so both sides must be the user's private funds to move it into their private zone (Story 6.5)."
   },
@@ -2902,11 +2876,11 @@
   "@bookFormerMember": {
     "description": "Name shown for the creator of a transaction who is no longer known in the household."
   },
-  "bookOthersPrivateFund": "Quỹ riêng của Thành viên khác",
+  "bookOthersPrivateFund": "Tài khoản riêng của Thành viên khác",
   "@bookOthersPrivateFund": {
     "description": "Name shown for the private fund of another member on a transfer; never the fund's name."
   },
-  "bookPrivateFundOf": "Quỹ riêng của {name}",
+  "bookPrivateFundOf": "Tài khoản riêng của {name}",
   "@bookPrivateFundOf": {
     "description": "Name shown for the private funds of another member on a transfer, with that member's name; never the fund's name or balance (Story 6.3).",
     "placeholders": {
@@ -2915,7 +2889,7 @@
       }
     }
   },
-  "bookPrivateFundOfSpoken": "Quỹ riêng của {name}, ẩn tên Quỹ và số dư",
+  "bookPrivateFundOfSpoken": "Tài khoản riêng của {name}, ẩn tên tài khoản và số dư",
   "@bookPrivateFundOfSpoken": {
     "description": "Screen reader phrase for the private fund side of another member on a transfer: the fund's name and balance stay hidden.",
     "placeholders": {
@@ -3049,7 +3023,7 @@
   "@transactionDetailDelete": {
     "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that deletes the transaction."
   },
-  "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
+  "transactionDetailPrivateFundReason": "Giao dịch có Tài khoản riêng của {name} — chỉ {name} hoặc người tạo sửa được",
   "@transactionDetailPrivateFundReason": {
     "description": "Line in the transaction details of a transfer with another member's private fund, telling why there is no edit or delete.",
     "placeholders": {
@@ -3058,11 +3032,11 @@
       }
     }
   },
-  "transactionDetailPinPending": "Giao dịch vào Quỹ riêng của bạn, đang chờ xếp vào Quỹ nhận mặc định — sửa được khi đã xếp xong",
+  "transactionDetailPinPending": "Giao dịch vào Tài khoản riêng của bạn, đang chờ xếp vào Tài khoản nhận tiền mặc định — sửa được khi đã xếp xong",
   "@transactionDetailPinPending": {
     "description": "Line in the transaction details of a transfer another member made into the user's private funds that the device has not yet put in a fund."
   },
-  "transactionDetailRepin": "Đổi Quỹ riêng",
+  "transactionDetailRepin": "Đổi Tài khoản riêng",
   "@transactionDetailRepin": {
     "description": "Button in the transaction details of a transfer with the user's own private fund that moves its private fund side to another of their private funds."
   },
@@ -3765,7 +3739,7 @@
       }
     }
   },
-  "accountToPrivate": "Chuyển thành Quỹ riêng",
+  "accountToPrivate": "Chuyển thành Tài khoản riêng",
   "@accountToPrivate": {
     "description": "Owner's button at the end of the money account form: turns the shared account into a private fund of theirs."
   },
@@ -3781,7 +3755,7 @@
   "@accountToPrivateDirty": {
     "description": "Line under that button while the form has unsaved changes."
   },
-  "accountToPrivateTitle": "Chuyển {account} thành Quỹ riêng?",
+  "accountToPrivateTitle": "Chuyển {account} thành Tài khoản riêng?",
   "@accountToPrivateTitle": {
     "description": "Title of the dialog that confirms it; account is its name.",
     "placeholders": {
@@ -3790,7 +3764,7 @@
       }
     }
   },
-  "accountToPrivateBody": "Người khác trong Hộ sẽ không thấy tài khoản này và Thu/Chi của nó nữa, kể cả các khoản cũ. Báo cáo của họ cũng không còn tính các khoản đó.\n\nChuyển khoản giữa tài khoản này và Tài khoản tiền chung vẫn hiện với mọi người, ghi là “Quỹ riêng”.\n\nHiện chưa chuyển ngược lại thành tài khoản chung được.",
+  "accountToPrivateBody": "Người khác trong Hộ sẽ không thấy tài khoản này và Thu/Chi của nó nữa, kể cả các khoản cũ. Báo cáo của họ cũng không còn tính các khoản đó.\n\nChuyển khoản giữa tài khoản này và Tài khoản chung vẫn hiện với mọi người, ghi là “Tài khoản riêng”.\n\nHiện chưa chuyển ngược lại thành Tài khoản chung được.",
   "@accountToPrivateBody": {
     "description": "Body of that dialog."
   },
@@ -3798,11 +3772,11 @@
   "@accountToPrivatePending": {
     "description": "Error under the form: the move needs every change of this device on the server first."
   },
-  "accountToPrivateRunning": "Đang chuyển thành Quỹ riêng… Tài khoản có nhiều Giao dịch có thể mất vài phút.",
+  "accountToPrivateRunning": "Đang chuyển thành Tài khoản riêng… Tài khoản có nhiều Giao dịch có thể mất vài phút.",
   "@accountToPrivateRunning": {
     "description": "Status in the form while the account is being moved."
   },
-  "accountToPrivateDone": "Đã chuyển {account} thành Quỹ riêng.",
+  "accountToPrivateDone": "Đã chuyển {account} thành Tài khoản riêng.",
   "@accountToPrivateDone": {
     "description": "Snackbar after the move; account is its name.",
     "placeholders": {
@@ -4907,7 +4881,7 @@
   "@exportToFile": {
     "description": "Button next to Drop on a refused change and on the leave screen: exports the unsynced changes to an Excel file."
   },
-  "exportPrivateFund": "Quỹ riêng",
+  "exportPrivateFund": "Tài khoản riêng",
   "@exportPrivateFund": {
     "description": "Exported file: the private fund of another member, written without any name."
   },
@@ -5096,7 +5070,7 @@
       }
     }
   },
-  "deleteHouseholdDataBody": "Sẽ bị xoá hẳn: {transactions}, {accounts}, cùng mọi Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "deleteHouseholdDataBody": "Sẽ bị xoá hẳn: {transactions}, {accounts}, cùng mọi Danh mục, Mẫu, lịch sử sửa và Tài khoản riêng của mọi Thành viên.",
   "@deleteHouseholdDataBody": {
     "description": "Step 1 of deleting a household: what is deleted; transactions and accounts are deleteHouseholdTransactionCount and deleteHouseholdAccountCount.",
     "placeholders": {
@@ -5110,7 +5084,7 @@
       }
     }
   },
-  "deleteHouseholdDataBodyUnknown": "Sẽ bị xoá hẳn: mọi Giao dịch, Tài khoản tiền, Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "deleteHouseholdDataBodyUnknown": "Sẽ bị xoá hẳn: mọi Giao dịch, Tài khoản tiền, Danh mục, Mẫu, lịch sử sửa và Tài khoản riêng của mọi Thành viên.",
   "@deleteHouseholdDataBodyUnknown": {
     "description": "Step 1 of deleting a household, while the book is not loaded yet: what is deleted, without numbers."
   },
@@ -5227,7 +5201,7 @@
   "@deleteUserAccountFromWithdrawBody": {
     "description": "First sentence of step 1 of deleting the account when opened from withdrawing consent to data processing."
   },
-  "deleteUserAccountDeletedBody": "Sẽ bị xoá hẳn: tài khoản đăng nhập, cài đặt, gợi ý ghi chú và Quỹ riêng của bạn ở mọi Hộ.",
+  "deleteUserAccountDeletedBody": "Sẽ bị xoá hẳn: tài khoản đăng nhập, cài đặt, gợi ý ghi chú và Tài khoản riêng của bạn ở mọi Hộ.",
   "@deleteUserAccountDeletedBody": {
     "description": "Step 1 of deleting the account: what is deleted for good."
   },
@@ -5353,55 +5327,55 @@
   "@deleteAccountPageDeleteAnother": {
     "description": "Text button of S8 under \"This account has been deleted\", while nobody is signed in: opens the sign-in again to delete another account."
   },
-  "fundFormScopePrivate": "Riêng",
+  "fundFormScopePrivate": "Chỉ mình tôi (Tài khoản riêng)",
   "@fundFormScopePrivate": {
-    "description": "Value of the scope field of the fund form: a private fund (Quỹ riêng) of the user."
+    "description": "Value of the scope field of the fund form: a private fund (Tài khoản riêng) of the user."
   },
-  "fundFormScopePrivateHelper": "Chỉ bạn thấy Quỹ riêng, Số dư và Giao dịch của nó, kể cả Chủ hộ cũng không. Thành viên khác chỉ chuyển tiền vào được.",
+  "fundFormScopePrivateHelper": "Chỉ bạn thấy tài khoản này, Số dư và Giao dịch của nó, kể cả Chủ hộ cũng không. Thành viên khác chỉ chuyển tiền vào được.",
   "@fundFormScopePrivateHelper": {
     "description": "Helper under the scope field of the fund form when the scope is private: who sees the fund."
   },
-  "fundFormReceivingDefault": "Quỹ nhận mặc định",
+  "fundFormReceivingDefault": "Tài khoản nhận tiền mặc định",
   "@fundFormReceivingDefault": {
     "description": "Switch of the private fund form: this fund receives the money other members transfer to the user."
   },
-  "fundFormReceivingDefaultHelper": "Tiền Thành viên khác chuyển cho bạn sẽ vào Quỹ này.",
+  "fundFormReceivingDefaultHelper": "Tiền Thành viên khác chuyển cho bạn sẽ vào tài khoản này.",
   "@fundFormReceivingDefaultHelper": {
     "description": "Helper under the default receiving fund switch, when the user may turn it on or off."
   },
-  "fundFormReceivingDefaultFirstHelper": "Bạn chưa có Quỹ nhận mặc định, nên Quỹ này là Quỹ nhận mặc định: tiền Thành viên khác chuyển cho bạn sẽ vào đây.",
+  "fundFormReceivingDefaultFirstHelper": "Bạn chưa có tài khoản nhận tiền mặc định, nên tài khoản này sẽ nhận tiền Thành viên khác chuyển cho bạn.",
   "@fundFormReceivingDefaultFirstHelper": {
     "description": "Helper under the default receiving fund switch, on and locked, when the user has no valid default receiving fund (their first private fund)."
   },
-  "fundFormReceivingDefaultCurrentHelper": "Đây là Quỹ nhận mặc định. Để đổi, bật ở một Quỹ riêng khác.",
+  "fundFormReceivingDefaultCurrentHelper": "Đây là tài khoản nhận tiền mặc định. Để đổi, bật ở một Tài khoản riêng khác.",
   "@fundFormReceivingDefaultCurrentHelper": {
     "description": "Helper under the default receiving fund switch, on and locked, on the fund that is the default receiving fund."
   },
-  "fundFormReceivingDefaultArchivedHelper": "Quỹ đã lưu trữ không nhận tiền chuyển đến.",
+  "fundFormReceivingDefaultArchivedHelper": "Tài khoản đã ẩn không nhận tiền chuyển đến.",
   "@fundFormReceivingDefaultArchivedHelper": {
     "description": "Helper under the default receiving fund switch, off and locked, while the archive switch is on."
   },
-  "fundFormNewReceivingLabel": "Quỹ nhận mặc định mới",
+  "fundFormNewReceivingLabel": "Tài khoản nhận tiền mặc định mới",
   "@fundFormNewReceivingLabel": {
     "description": "Label of the required choice of another private fund that becomes the default receiving fund, when the default one is archived or deleted."
   },
-  "fundFormNewReceivingHelper": "Quỹ này đang là Quỹ nhận mặc định. Chọn Quỹ riêng sẽ nhận tiền thay nó.",
+  "fundFormNewReceivingHelper": "Tài khoản này đang nhận tiền mặc định. Chọn Tài khoản riêng sẽ nhận tiền thay nó.",
   "@fundFormNewReceivingHelper": {
     "description": "Helper of the choice of a new default receiving fund."
   },
-  "fundFormNewReceivingEmpty": "Chọn Quỹ nhận mặc định mới",
+  "fundFormNewReceivingEmpty": "Chọn Tài khoản nhận tiền mặc định mới",
   "@fundFormNewReceivingEmpty": {
     "description": "Error when the user archives the default receiving fund without choosing a new one."
   },
-  "fundNoReceivingWarning": "Bạn sẽ không còn Quỹ riêng nào nhận tiền: Thành viên khác sẽ không chuyển tiền cho bạn được.",
+  "fundNoReceivingWarning": "Bạn sẽ không còn Tài khoản riêng nào nhận tiền: Thành viên khác sẽ không chuyển tiền cho bạn được.",
   "@fundNoReceivingWarning": {
     "description": "Warning when the user archives or deletes their last usable private fund, which is the default receiving fund."
   },
-  "privateFundBadge": "Quỹ riêng",
+  "privateFundBadge": "Tài khoản riêng",
   "@privateFundBadge": {
     "description": "Badge with a lock on a private fund, shown to its owner in place of the type line."
   },
-  "privateFundOwnerLabel": "{fund}, Quỹ riêng, chỉ bạn thấy",
+  "privateFundOwnerLabel": "{fund}, Tài khoản riêng, chỉ bạn thấy",
   "@privateFundOwnerLabel": {
     "description": "Screen reader label of a private fund for its owner.",
     "placeholders": {
@@ -5410,13 +5384,9 @@
       }
     }
   },
-  "privateFundHeaderLabel": "Quỹ riêng, chỉ bạn thấy",
+  "privateFundHeaderLabel": "Tài khoản riêng, chỉ bạn thấy",
   "@privateFundHeaderLabel": {
     "description": "Screen reader label of the private fund badge on the account detail header, where the page title already gives the fund name."
-  },
-  "emptyFundsEditorBody": "Chủ hộ chưa tạo Quỹ chung. Bạn có thể tạo Quỹ riêng: chỉ bạn thấy tên, Số dư và Giao dịch của nó.",
-  "@emptyFundsEditorBody": {
-    "description": "Funds screen empty state body for an editor, who may create private funds."
   },
   "categoryFormIconLabel": "Icon",
   "@categoryFormIconLabel": {
@@ -5870,7 +5840,7 @@
   "@netWorthLegendDebt": {
     "description": "Legend of the debt line of the net worth chart."
   },
-  "netWorthScopeNote": "Chỉ gồm tài khoản tính vào tổng và quỹ riêng của bạn, không gồm quỹ riêng của người khác.",
+  "netWorthScopeNote": "Chỉ gồm tài khoản tính vào tổng và tài khoản riêng của bạn, không gồm tài khoản riêng của người khác.",
   "@netWorthScopeNote": {
     "description": "Note under the net worth chart on what it includes."
   },
@@ -6299,7 +6269,7 @@
   "@categoryDeleteNoChoices": {
     "description": "Delete category screen: no category can take over the transactions."
   },
-  "categoryDeleteSummary": "Mẫu giao dịch, Giao dịch định kỳ và Giao dịch trong Quỹ riêng của mọi người cũng chuyển theo.",
+  "categoryDeleteSummary": "Mẫu giao dịch, Giao dịch định kỳ và Giao dịch trong Tài khoản riêng của mọi người cũng chuyển theo.",
   "@categoryDeleteSummary": {
     "description": "Delete category screen: what else follows the transactions."
   },
@@ -7133,7 +7103,7 @@
       }
     }
   },
-  "budgetPrivateNote": "Không gồm Quỹ riêng của người khác",
+  "budgetPrivateNote": "Không gồm Tài khoản riêng của người khác",
   "@budgetPrivateNote": {
     "description": "Note under the budget bars."
   },
@@ -7354,7 +7324,7 @@
   "@bookRowCheckbox": {
     "description": "Label of the checkbox of a transaction row."
   },
-  "bookSelectionBlocked": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của {name}",
+  "bookSelectionBlocked": "Không sửa hàng loạt được Giao dịch có Tài khoản riêng của {name}",
   "@bookSelectionBlocked": {
     "description": "Why the checkbox of a row is off; name is the member.",
     "placeholders": {
@@ -7363,7 +7333,7 @@
       }
     }
   },
-  "bookSelectionBlockedOther": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Thành viên khác",
+  "bookSelectionBlockedOther": "Không sửa hàng loạt được Giao dịch có Tài khoản riêng của Thành viên khác",
   "@bookSelectionBlockedOther": {
     "description": "Why the checkbox of a row is off, member not known."
   },
@@ -7505,7 +7475,7 @@
   "@bookBulkReasonUnavailable": {
     "description": "Reason a transaction is skipped."
   },
-  "bookBulkReasonPrivateFund": "có Quỹ riêng của thành viên khác",
+  "bookBulkReasonPrivateFund": "có Tài khoản riêng của thành viên khác",
   "@bookBulkReasonPrivateFund": {
     "description": "Reason a transaction is skipped."
   },
@@ -8740,7 +8710,7 @@
   "@dangerZoneTitle": {
     "description": "Title of the last group of a screen that holds destructive actions."
   },
-  "dangerZoneLeaveHouseholdConsequence": "Bạn mất quyền xem sổ của Hộ này. Quỹ riêng của bạn ở đây bị xoá.",
+  "dangerZoneLeaveHouseholdConsequence": "Bạn mất quyền xem sổ của Hộ này. Tài khoản riêng của bạn ở đây bị xoá.",
   "@dangerZoneLeaveHouseholdConsequence": {
     "description": "One-line consequence under Leave household in the danger zone."
   },
@@ -9122,7 +9092,7 @@
   "@eventsSummaryGuests": {"description":"Label of the guest count on the Overview."},
   "eventsSummaryAttendees": "Người dự",
   "@eventsSummaryAttendees": {"description":"Label of the number of people who come, on the Overview."},
-  "eventsSummaryPrivateNote": "Không gồm Quỹ riêng của người khác",
+  "eventsSummaryPrivateNote": "Không gồm Tài khoản riêng của người khác",
   "@eventsSummaryPrivateNote": {"description":"Note under the summary: other members' private funds are not counted."},
   "eventsSummaryNetSpoken": "{summary}, Tổng {amount}",
   "@eventsSummaryNetSpoken": {"description":"Screen reader text of an event card with its total.","placeholders":{"summary":{"type":"String"},"amount":{"type":"String"}}},
@@ -9466,7 +9436,7 @@
   "@goldQuantityValue": {"description": "Approximate money value of the quantity typed.", "placeholders": {"value": {"type": "String"}}},
   "goldAccountFormCurrencyNote": "Tài khoản vàng đếm bằng đơn vị của Loại vàng, không có tiền tệ.",
   "@goldAccountFormCurrencyNote": {"description": "Helper under the gold type of a gold account."},
-  "goldFundNoReceiving": "Quỹ bằng vàng không làm Quỹ nhận mặc định.",
+  "goldFundNoReceiving": "Tài khoản vàng không nhận tiền chuyển đến.",
   "@goldFundNoReceiving": {"description": "Helper in the private fund form when the currency is a gold type."},
   "goldDetailValue": "≈ {value}",
   "@goldDetailValue": {"description": "S52 approximate value under the gold quantity.", "placeholders": {"value": {"type": "String"}}},

@@ -313,7 +313,7 @@ void main() {
 
     test("takes the user's own private fund transactions", () {
       final writes = harvest(
-        [_noted('t1', 'Quỹ riêng của tôi', account: 'my-fund')],
+        [_noted('t1', 'Tài khoản riêng của tôi', account: 'my-fund')],
         accounts: [
           account(
             'my-fund',
@@ -322,7 +322,7 @@ void main() {
           ),
         ],
       );
-      expect(writes.single.text, 'Quỹ riêng của tôi');
+      expect(writes.single.text, 'Tài khoản riêng của tôi');
     });
 
     test('updates a stored suggestion used since, keeping its ID', () {

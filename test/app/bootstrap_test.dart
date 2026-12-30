@@ -596,7 +596,8 @@ void main() {
   for (final isWeb in [true, false]) {
     testWidgets(
       isWeb
-          ? 'on web on a computer, bootstrap turns the semantics tree on at start'
+          ? 'on web on a computer, bootstrap turns the semantics tree on at '
+                'start'
           : 'outside the web, bootstrap leaves semantics to the platform',
       (tester) async {
         final flutterOnError = FlutterError.onError;

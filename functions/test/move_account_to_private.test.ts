@@ -122,7 +122,7 @@ describe('moveAccountToPrivate', () => {
       [fundId, 'Lương của Minh', 'fund', 500, group.id, null],
     );
     const tombstone = await dataOf(old);
-    assert.equal(tombstone.name, 'Quỹ riêng');
+    assert.equal(tombstone.name, 'Tài khoản riêng');
     assert.equal(tombstone.initial_balance, 0);
     assert.ok(tombstone.purged_at instanceof Timestamp);
     assert.ok(tombstone.deleted_at instanceof Timestamp);

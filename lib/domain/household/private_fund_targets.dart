@@ -48,9 +48,9 @@ final class PrivateFundTarget {
 /// `membership_id` (`null` for a member without a name), whatever the
 /// member's status: their current [HouseholdMember.membershipId] and every
 /// [HouseholdMember.pastMembershipIds] (Story 6.6), so a transfer to or
-/// from the private fund of a membership that ended still reads "Quỹ riêng
-/// của `tên`" after the member joined again. When two members share an ID,
-/// a current membership wins over a past one.
+/// from the private fund of a membership that ended still reads "Tài khoản
+/// riêng của `tên`" after the member joined again. When two members share an
+/// ID, a current membership wins over a past one.
 Map<String, String?> fundOwnerNamesOf(Iterable<HouseholdMember> members) => {
   for (final member in members)
     for (final id in member.pastMembershipIds) id: member.displayName,

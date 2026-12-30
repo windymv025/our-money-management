@@ -189,7 +189,7 @@ void main() {
       'Tài khoản',
       'Hộ và Cài đặt',
     ]);
-    expect(AppDestination.funds.label(l10n), 'Quỹ');
+    expect(AppDestination.funds.label(l10n), 'Tài khoản riêng');
     expect(l10n.navTabPosition('Tài khoản', 5, 5), 'Tài khoản, tab 5 trên 5');
     expect(l10n.recordTransaction, 'Ghi Giao dịch');
     expect(l10n.pendingSyncCount(3), '3 thay đổi chờ đồng bộ');

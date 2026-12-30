@@ -77,27 +77,24 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// and no "Tính vào tổng"; with no bank account, a sentence replaces the
 /// choice and "Lưu" is off.
 ///
-/// A shared fund (Story 3.5) is an account of type [AccountType.fund]: while
-/// that type is chosen the title is "Tạo Quỹ" / "Sửa Quỹ", a "Phạm vi"
-/// field comes after the type, and the hidden switch reads "Lưu trữ"
-/// (archiving a fund is hiding it, FR-13).
+/// "Ai xem được" (`account-form-scope`) comes first: "Cả Hộ" for a shared
+/// account or "Chỉ mình tôi" for a private one (FR-13). The owner chooses it
+/// when creating; an editor only creates private accounts; editing, it is
+/// read only. A private account may have any type of [privateAccountTypes].
+/// For the type [AccountType.fund] the hidden switch reads "Lưu trữ".
 ///
-/// Private funds (Story 6.1): creating a fund, the owner chooses the scope
-/// "Chung" or "Riêng" (`account-form-scope`); an editor only has the fund
-/// type and the scope "Riêng", read only; editing, the scope is read only.
-/// While the scope is "Riêng" the gate needs manage_own_private_funds
-/// instead, a helper says who sees the fund, the default group is the fund
-/// type's (else "Nhóm mới: Quỹ" for the owner, "Chưa xếp nhóm" for an
-/// editor), and a "Quỹ nhận mặc định" switch (`account-form-receiving-
-/// default`) follows: on and locked while there is no valid default
-/// receiving fund or the fund is it, off and locked while "Lưu trữ" is on,
-/// otherwise free (off when creating). Archiving the default fund needs a
-/// new one (`account-form-new-receiving`) when another usable private fund
-/// is left; with none left, a sentence warns that other members will not
-/// be able to transfer money to the user.
+/// While the account is private the gate needs manage_own_private_funds
+/// instead, an editor's default group is "Chưa xếp nhóm" when the type has
+/// none (S29 then groups it by type), and an account that can receive money
+/// has the "Tài khoản nhận tiền mặc định" switch (`account-form-receiving-
+/// default`): on and locked while there is no valid default or the account
+/// is it, off and locked while hidden, otherwise free (off when creating).
+/// Hiding the default needs a new one (`account-form-new-receiving`) when
+/// another usable private account is left; with none left, a sentence warns
+/// that other members will not be able to transfer money to the user.
 ///
 /// Saving writes on the device and goes back where the form was opened
-/// from, online or not (S29 for a fund, otherwise S24, when there is
+/// from, online or not (S29 for a private account, otherwise S24, when there is
 /// nothing to pop); a failure shows its message. Closing with unsaved
 /// changes asks "Bỏ thay đổi?" first.
 ///
@@ -110,19 +107,19 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// expenses stop drawing on its bank ([accountDeletionImpact]); deleting
 /// the default receiving fund asks for a new one, "Xoá" off until chosen,
 /// or warns when none is left. Deleting
-/// goes to S24 (S29 for a fund), never back to S26, which shows nothing
-/// any more, and says "Đã xoá {tên}."; a failure shows in a snackbar and
-/// the form stays.
+/// goes to S24 (S29 for a private account), never back to S26, which
+/// shows nothing any more, and says "Đã xoá {tên}."; a failure shows in a
+/// snackbar and the form stays.
 class AccountFormScreen extends ConsumerStatefulWidget {
-  /// Creates S25 for a new account of [initialType], or for account
+  /// Creates S25 for a new account, or for account
   /// [accountId].
-  const new({super.key, this.accountId, this.initialType = AccountType.cash});
+  const new({super.key, this.accountId, this.initialPrivate = false});
 
   /// The account edited, or `null` to create one.
   final String? accountId;
 
-  /// The type chosen first when creating an account.
-  final AccountType initialType;
+  /// Whether a new account starts as a private one.
+  final bool initialPrivate;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -152,7 +149,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _name = TextEditingController();
   final TextEditingController _balance = TextEditingController();
-  late AccountType _type = widget.initialType;
+  AccountType _type = AccountType.cash;
   String? _group;
   bool _groupPicked = false;
   String? _linked;
@@ -162,7 +159,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   bool _includeInTotal = true;
   bool _transferAsExpense = false;
   bool _hidden = false;
-  bool _private = false;
+  late bool _private = widget.initialPrivate;
   bool _makeDefault = false;
   String? _newDefault;
   // The secondary currency chosen for a new account; `null` is the main one.
@@ -221,8 +218,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     goldCode: _goldCode,
   );
 
-  /// Whether the form is for a private fund now.
-  bool get _isPrivate => _type == AccountType.fund && _private;
+  /// Whether the form is for a private account now.
+  bool get _isPrivate => _private;
 
   bool get _dirty => _initial != null && _values != _initial;
 
@@ -315,9 +312,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(
-        _type == AccountType.fund ? AppRoutes.funds : AppRoutes.accounts,
-      );
+      context.go(_isPrivate ? AppRoutes.funds : AppRoutes.accounts);
     }
   }
 
@@ -362,7 +357,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       statementDay: isCredit ? _statementDay : null,
       dueDay: isCredit ? _dueDay : null,
       includeInTotal: isCard || _includeInTotal,
-      transferAsExpense: _transferAsExpense,
+      transferAsExpense: !_isPrivate && _transferAsExpense,
       hidden: _hidden,
       private: _isPrivate,
       makeDefault:
@@ -672,7 +667,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ),
           );
         context.go(
-          account.type == AccountType.fund
+          account.visibility is PrivateVisibility
               ? AppRoutes.funds
               : AppRoutes.accounts,
         );
@@ -705,7 +700,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (linked != null) return linked.currency;
     }
     final gold = _goldCode;
-    if (gold != null && (_type == AccountType.gold || _isPrivate)) return gold;
+    if (gold != null &&
+        (_type == AccountType.gold ||
+            (_isPrivate && _type == AccountType.fund))) {
+      return gold;
+    }
     final chosen = _currency;
     if (chosen != null && _type != AccountType.fund && rates[chosen] != null) {
       return chosen;
@@ -723,11 +722,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     ref.watch(fundOwnerNamesProvider);
     final id = widget.accountId;
     final account = id == null ? null : ledger?.snapshot.account(id);
-    // Before the form is filled, an edited account's type is its stored one.
-    final isFund =
-        (_initial == null && account != null ? account.type : _type) ==
-        AccountType.fund;
-    final title = switch ((_editing, isFund)) {
+    // Before the form is filled, an edited account's scope is its stored one.
+    final private = _initial == null && account != null
+        ? account.visibility is PrivateVisibility
+        : _private;
+    final title = switch ((_editing, private)) {
       (true, true) => l10n.fundFormEditTitle,
       (true, false) => l10n.accountFormEditTitle,
       (false, true) => l10n.fundCreate,
@@ -759,8 +758,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         if (account != null) {
           _load(account, ledger.snapshot, language);
         } else if (!_canManageShared) {
-          // An editor creates private funds only (Story 6.1).
-          _type = AccountType.fund;
+          // An editor creates private accounts only (Story 6.1).
           _private = true;
         }
         _initial = _values;
@@ -1184,9 +1182,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             for (final type in creatableAccountTypes)
               if (typesAfterEdit(snapshot, stored).contains(type)) type,
           ]
-        : _canManageShared
-        ? creatableAccountTypes
-        : const [AccountType.fund];
+        : [
+            for (final type in creatableAccountTypes)
+              if (!isPrivate || privateAccountTypes.contains(type)) type,
+          ];
     final banks = isCard
         ? linkableBankAccounts(snapshot, keepId: stored?.linkedAccountId)
         : const <Account>[];
@@ -1209,115 +1208,122 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final margin = windowClassOf(context).margin;
 
     final fields = <Widget>[
-      DropdownButtonFormField<AccountType>(
-        icon: const Icon(Symbols.chevron_right_rounded),
-        key: const ValueKey('account-form-type'),
-        initialValue: _type,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: l10n.accountFormTypeLabel,
-          helperText: stored == null
-              ? null
-              : types.length == 1
-              ? l10n.accountFormTypeFixed
-              : stored.transferAsExpense
-              ? l10n.accountFormTypeCountsTransfers
-              : null,
-          helperMaxLines: 3,
-        ),
-        items: [
-          for (final type in types)
+      // The owner chooses who sees a new account; anyone else, and any
+      // edit, reads it (Story 6.1).
+      if (!_editing && _canManageShared)
+        DropdownButtonFormField<bool>(
+          icon: const Icon(Symbols.chevron_right_rounded),
+          key: const ValueKey('account-form-scope'),
+          initialValue: _private,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.fundFormScopeLabel,
+            helperText: _private
+                ? l10n.fundFormScopePrivateHelper
+                : l10n.fundFormScopeHelper,
+            helperMaxLines: 4,
+          ),
+          items: [
             DropdownMenuItem(
-              value: type,
-              child: Text(
-                accountTypeChoiceLabel(l10n, type),
-                style: choiceStyle,
-              ),
+              value: false,
+              child: Text(l10n.fundFormScopeShared, style: choiceStyle),
             ),
-        ],
-        onChanged: types.length == 1 || _busy
-            ? null
-            : (type) {
-                if (type == null || type == _type) return;
-                setState(() {
-                  // An account in the default group of its type follows it to
-                  // the group of the new type.
-                  if (_group != null && _group == defaultGroup?.id) {
-                    _groupPicked = false;
-                  }
-                  _type = type;
-                  if (type == stored?.type && !_groupPicked) {
-                    // Back to the stored type: nothing has changed.
-                    _group = stored?.groupId;
-                    _groupPicked = _group != null;
-                  }
-                  _goldCode = null;
-                  if (!_groupPicked) {
-                    _group = _defaultGroupValue(snapshot);
-                  } else if (_group == newDefaultGroupValue ||
-                      _group == noGroupValue) {
-                    // The "new group" choice belongs to the old type.
-                    _groupPicked = false;
-                    _group = _defaultGroupValue(snapshot);
-                  }
-                });
-              },
+            DropdownMenuItem(
+              value: true,
+              child: Text(l10n.fundFormScopePrivate, style: choiceStyle),
+            ),
+          ],
+          onChanged: _busy
+              ? null
+              : (private) {
+                  if (private == null) return;
+                  setState(() {
+                    _private = private;
+                    _goldCode = null;
+                    // Cards and gold accounts are shared only.
+                    if (private && !privateAccountTypes.contains(_type)) {
+                      _type = AccountType.cash;
+                      _groupPicked = false;
+                    }
+                  });
+                },
+        )
+      else
+        InputDecorator(
+          key: const ValueKey('account-form-scope'),
+          decoration: InputDecoration(
+            labelText: l10n.fundFormScopeLabel,
+            helperText: _private
+                ? l10n.fundFormScopePrivateHelper
+                : l10n.fundFormScopeHelper,
+            helperMaxLines: 4,
+            enabled: false,
+          ),
+          child: Text(
+            _private ? l10n.fundFormScopePrivate : l10n.fundFormScopeShared,
+            style: choiceStyle,
+          ),
+        ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      // Built again when the scope changes: the types it offers change too.
+      KeyedSubtree(
+        key: ValueKey('account-form-types-$isPrivate'),
+        child: DropdownButtonFormField<AccountType>(
+          icon: const Icon(Symbols.chevron_right_rounded),
+          key: const ValueKey('account-form-type'),
+          initialValue: _type,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.accountFormTypeLabel,
+            helperText: stored == null
+                ? null
+                : types.length == 1
+                ? l10n.accountFormTypeFixed
+                : stored.transferAsExpense
+                ? l10n.accountFormTypeCountsTransfers
+                : null,
+            helperMaxLines: 3,
+          ),
+          items: [
+            for (final type in types)
+              DropdownMenuItem(
+                value: type,
+                child: Text(
+                  accountTypeChoiceLabel(l10n, type),
+                  style: choiceStyle,
+                ),
+              ),
+          ],
+          onChanged: types.length == 1 || _busy
+              ? null
+              : (type) {
+                  if (type == null || type == _type) return;
+                  setState(() {
+                    // An account in the default group of its type follows it to
+                    // the group of the new type.
+                    if (_group != null && _group == defaultGroup?.id) {
+                      _groupPicked = false;
+                    }
+                    _type = type;
+                    if (type == stored?.type && !_groupPicked) {
+                      // Back to the stored type: nothing has changed.
+                      _group = stored?.groupId;
+                      _groupPicked = _group != null;
+                    }
+                    _goldCode = null;
+                    if (!_groupPicked) {
+                      _group = _defaultGroupValue(snapshot);
+                    } else if (_group == newDefaultGroupValue ||
+                        _group == noGroupValue) {
+                      // The "new group" choice belongs to the old type.
+                      _groupPicked = false;
+                      _group = _defaultGroupValue(snapshot);
+                    }
+                  });
+                },
+        ),
       ),
       const SizedBox(height: AppSpacing.spaceMd),
-      if (isFund) ...[
-        // The owner chooses the scope of a new fund; anyone else, and any
-        // edit, reads it (Story 6.1).
-        if (!_editing && _canManageShared)
-          DropdownButtonFormField<bool>(
-            icon: const Icon(Symbols.chevron_right_rounded),
-            key: const ValueKey('account-form-scope'),
-            initialValue: _private,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: l10n.fundFormScopeLabel,
-              helperText: _private
-                  ? l10n.fundFormScopePrivateHelper
-                  : l10n.fundFormScopeHelper,
-              helperMaxLines: 4,
-            ),
-            items: [
-              DropdownMenuItem(
-                value: false,
-                child: Text(l10n.fundFormScopeShared, style: choiceStyle),
-              ),
-              DropdownMenuItem(
-                value: true,
-                child: Text(l10n.fundFormScopePrivate, style: choiceStyle),
-              ),
-            ],
-            onChanged: _busy
-                ? null
-                : (private) {
-                    if (private == null) return;
-                    setState(() {
-                      _private = private;
-                      _goldCode = null;
-                    });
-                  },
-          )
-        else
-          InputDecorator(
-            key: const ValueKey('account-form-scope'),
-            decoration: InputDecoration(
-              labelText: l10n.fundFormScopeLabel,
-              helperText: _private
-                  ? l10n.fundFormScopePrivateHelper
-                  : l10n.fundFormScopeHelper,
-              helperMaxLines: 4,
-              enabled: false,
-            ),
-            child: Text(
-              _private ? l10n.fundFormScopePrivate : l10n.fundFormScopeShared,
-              style: choiceStyle,
-            ),
-          ),
-        const SizedBox(height: AppSpacing.spaceMd),
-      ],
       TextFormField(
         key: const ValueKey('account-form-name'),
         controller: _name,
@@ -1340,7 +1346,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           choiceStyle: choiceStyle,
           forPrivate: false,
         )
-      else if (!_editing && isPrivate)
+      else if (!_editing && isPrivate && isFund)
         _goldTypeField(
           context,
           goldTypes: goldTypes,
@@ -1552,7 +1558,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               ? null
               : (value) => setState(() => _includeInTotal = value),
         ),
-      if (accountTypesCountingTransfers.contains(_type))
+      if (!isPrivate && accountTypesCountingTransfers.contains(_type))
         SwitchListTile(
           key: const ValueKey('account-form-transfer-as-expense'),
           contentPadding: EdgeInsets.zero,
@@ -1573,9 +1579,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
-      if (isPrivate && !isGoldCode(currency))
+      if (isPrivate &&
+          receivingAccountTypes.contains(_type) &&
+          currency == mainCurrency)
         ..._receivingFields(context, snapshot, choiceStyle)
-      else if (isPrivate)
+      else if (isPrivate && isGoldCode(currency))
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
           child: Text(

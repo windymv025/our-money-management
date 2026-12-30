@@ -136,7 +136,7 @@ void main() {
       server,
       account(
         'mine',
-        name: 'Quỹ riêng',
+        name: 'Tài khoản riêng',
         type: AccountType.fund,
         visibility: const AccountVisibility.private(testMembershipId),
       ),

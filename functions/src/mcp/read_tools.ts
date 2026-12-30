@@ -305,7 +305,7 @@ class AliasLabels {
       }
       this.#names.set(membershipId, name);
     }
-    return name === '' ? 'Quỹ riêng của một Thành viên' : `Quỹ riêng của ${name}`;
+    return name === '' ? 'Tài khoản riêng của một Thành viên' : `Tài khoản riêng của ${name}`;
   }
 }
 

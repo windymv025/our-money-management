@@ -24,8 +24,8 @@ import '../../support/private_fund_household.dart';
 // Story 6.4 (FR-10, CR-3): two members of one household, each on their own
 // device. Minh, the owner, never sees anything of Lan's private fund on any
 // surface (no row, name, note or amount), only the transfers into and out
-// of it as "Quỹ riêng của Lan" with the badge; Lan sees all of it. The
-// note "Không gồm Quỹ riêng của người khác" is always there.
+// of it as "Tài khoản riêng của Lan" with the badge; Lan sees all of it. The
+// note "Không gồm Tài khoản riêng của người khác" is always there.
 
 /// A compact window tall enough to build every section of Home and S24.
 const Size _tallerCompactSize = Size(360, 2400);
@@ -199,7 +199,8 @@ void main() {
   group("Minh's device", () {
     testWidgets('Home: the Period card counts only the shared income and '
         'expense and has the note; Số dư, recent transactions and templates '
-        'show nothing of the fund; the transfers read "Quỹ riêng của Lan" '
+        'show nothing of the fund; the transfers read "Tài khoản riêng của '
+        'Lan" '
         'with the badge', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpMinh(tester);
@@ -282,7 +283,7 @@ void main() {
       expect(options, contains(bookBankId));
       expect(options, isNot(contains(secretFundId)));
       expect(options, isNot(contains('type-fund')));
-      // No option is a private fund, by name or by "Quỹ riêng".
+      // No option is a private fund, by name or by "Tài khoản riêng".
       for (final option in options) {
         final labels = tester.widgetList<Text>(
           _inside(
@@ -337,29 +338,30 @@ void main() {
       ('into', () => household.transferInId),
       ('out of', () => household.transferOutId),
     ]) {
-      testWidgets('S12 of the transfer $name the fund: "Quỹ riêng của Lan" '
-          'with the badge, its edit history shows nothing of the fund', (
-        tester,
-      ) async {
-        final semantics = tester.ensureSemantics();
-        await pumpMinh(
-          tester,
-          location: AppRoutes.transactionDetail(AppDestination.book, id()),
-          size: tallCompactSize,
-        );
+      testWidgets(
+        'S12 of the transfer $name the fund: "Tài khoản riêng của Lan" '
+        'with the badge, its edit history shows nothing of the fund',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await pumpMinh(
+            tester,
+            location: AppRoutes.transactionDetail(AppDestination.book, id()),
+            size: tallCompactSize,
+          );
 
-        final detail = find.byKey(const ValueKey('transaction-detail'));
-        expect(detail, findsOneWidget);
-        expect(
-          _inside(detail, find.text(vi.bookPrivateFundOf('Lan'))),
-          findsWidgets,
-        );
-        expect(_inside(detail, find.byType(PrivateFundBadge)), findsWidgets);
-        expect(find.byKey(const ValueKey('edit-history')), findsOneWidget);
-        expect(find.byKey(const ValueKey('edit-history-create')), findsOne);
-        _expectSealed(tester, 'S12 $name');
-        semantics.dispose();
-      });
+          final detail = find.byKey(const ValueKey('transaction-detail'));
+          expect(detail, findsOneWidget);
+          expect(
+            _inside(detail, find.text(vi.bookPrivateFundOf('Lan'))),
+            findsWidgets,
+          );
+          expect(_inside(detail, find.byType(PrivateFundBadge)), findsWidgets);
+          expect(find.byKey(const ValueKey('edit-history')), findsOneWidget);
+          expect(find.byKey(const ValueKey('edit-history-create')), findsOne);
+          _expectSealed(tester, 'S12 $name');
+          semantics.dispose();
+        },
+      );
     }
 
     testWidgets("Minh's edit of the transfer into the fund is in its history, "
@@ -426,7 +428,9 @@ void main() {
     });
 
     testWidgets('S26 of Techcombank: the balance holds both transfers, rows '
-        'read "Quỹ riêng của Lan", nothing else of the fund', (tester) async {
+        'read "Tài khoản riêng của Lan", nothing else of the fund', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await pumpMinh(
         tester,

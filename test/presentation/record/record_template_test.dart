@@ -144,7 +144,7 @@ void main() {
       server,
       account(
         'fund-own',
-        name: 'Quỹ riêng',
+        name: 'Tài khoản riêng',
         type: AccountType.fund,
         visibility: const AccountVisibility.private(testMembershipId),
       ),
@@ -177,7 +177,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(recordAccount),
-        matching: find.text('Quỹ riêng'),
+        matching: find.text('Tài khoản riêng'),
       ),
       findsOneWidget,
     );

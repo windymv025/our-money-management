@@ -15,18 +15,18 @@ bool showsPrivateFundBadge(Account account) =>
     account.visibility is PrivateVisibility;
 
 /// The screen reader label of a private fund's row for its owner: "`tên
-/// Quỹ`, Quỹ riêng, chỉ bạn thấy".
+/// Quỹ`, Tài khoản riêng, chỉ bạn thấy".
 String privateFundOwnerLabel(AppLocalizations l10n, Account account) =>
     l10n.privateFundOwnerLabel(account.name);
 
 /// DESIGN `private-fund-badge`, the variant of the fund's owner: a lock
-/// and "Quỹ riêng" (`label-sm`, `on-surface-variant`) in a neutral
+/// and "Tài khoản riêng" (`label-sm`, `on-surface-variant`) in a neutral
 /// `surface-container-high` pill, as wide as its content. Not tappable; it
 /// replaces the type line of a private fund (S24, Home › Số dư, S29, S11,
 /// S26, S28).
 ///
-/// The lock is decoration. The badge reads "Quỹ riêng"; a row that shows it
-/// gives screen readers [privateFundOwnerLabel] instead.
+/// The lock is decoration. The badge reads "Tài khoản riêng"; a row that shows
+/// it gives screen readers [privateFundOwnerLabel] instead.
 class PrivateFundBadge extends StatelessWidget {
   /// Creates the badge.
   const new({super.key});
