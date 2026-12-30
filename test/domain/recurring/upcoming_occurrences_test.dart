@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/recurring/upcoming_occurrences.dart';
 
@@ -50,6 +51,19 @@ void main() {
         'r1@2026-05-05',
         'r1@2026-06-05',
       ]);
+    });
+
+    test('an occurrence that moved to a private fund is already made', () {
+      final id = recurringOccurrenceId('r1', _day(4, 5).iso);
+      final snapshot = LedgerSnapshot(
+        recurringRules: [recurringRule('r1', startOn: _day(1, 5))],
+        movedTransactionIds: {id},
+      );
+      expect(occurrenceExists(snapshot, id), isTrue);
+      expect(
+        _shown(upcomingOccurrences(snapshot, march10)),
+        isNot(contains('r1@2026-04-05')),
+      );
     });
 
     test('an occurrence made ahead (from the period start) is not listed', () {

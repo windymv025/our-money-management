@@ -116,7 +116,7 @@ final class GenerateRecurringTransactions {
     for (final day in occurrenceDays(rule, horizon)) {
       if (written >= maxOccurrencesPerRun) break;
       final id = recurringOccurrenceId(rule.id, day.iso);
-      if (snapshot.transaction(id) != null || _written.contains(id)) continue;
+      if (occurrenceExists(snapshot, id) || _written.contains(id)) continue;
       final transaction = recurringOccurrenceTransaction(
         rule,
         base,
@@ -139,6 +139,13 @@ final class GenerateRecurringTransactions {
     return (written: written, failure: null);
   }
 }
+
+/// Whether the occurrence [id] was already made: its transaction is in the
+/// ledger, or it moved to a private fund, whose holder may be someone else.
+/// Making it again would count it twice.
+bool occurrenceExists(LedgerSnapshot snapshot, String id) =>
+    snapshot.transaction(id) != null ||
+    snapshot.movedTransactionIds.contains(id);
 
 /// The currencies of the sides of [rule], or `null` when it cannot generate:
 /// an account missing, deleted or in another currency than the amount, a

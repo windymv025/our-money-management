@@ -279,6 +279,47 @@ describe('moveAccountToPrivate', () => {
     assert.equal((await dataOf(live)).name, 'Lương của Minh');
   });
 
+  it('finishes the history of a page cut short, and takes an entry without `after`', async () => {
+    const old = await seedDoc(shared, 'accounts', account());
+    const expense = await seedDoc(shared, 'transactions', { kind: 'expense', account_id: old.id });
+    const fundId = await move(seeded, 'owner', old.id);
+    // The run stopped after the transaction moved, before its history did.
+    const entry = await seedDoc(shared, 'history', { transaction_id: expense.id, before: { account_id: old.id } });
+    const job = getFirestore().collection('jobs').doc(`move_to_private:${seeded.hid}:${old.id}`);
+    await job.collection('pages').doc('p').set({ moved: { [expense.id]: { leaves: true, own: fundId } } });
+    await job.update({ status: 'running' });
+    await runAccountMove(getFirestore(), job);
+    assert.equal((await entry.get()).exists, false);
+    const kept = await dataOf(zone.collection('history').doc(entry.id));
+    assert.deepEqual([kept.before, kept.after], [{ account_id: fundId }, null]);
+    assert.equal((await job.collection('pages').get()).size, 0);
+  });
+
+  it('a transfer without a side goes to a fund of its currency, never another one', async () => {
+    const old = await seedDoc(shared, 'accounts', account());
+    const usd = await seedDoc(zone, 'accounts', account({ currency: 'USD' }));
+    const vnd = await seedDoc(zone, 'accounts', account());
+    await zone.set({ id: zone.id, default_receiving_fund_id: usd.id });
+    const transfer = await seedDoc(shared, 'transactions', {
+      kind: 'transfer', account_id: old.id, to_account_id: alias, amount: 7, currency: 'VND',
+    });
+    await move(seeded, 'owner', old.id);
+    assert.equal((await dataOf(zone.collection('transactions').doc(transfer.id))).to_account_id, vnd.id);
+  });
+
+  it('one move that fails does not stop the others', async () => {
+    const jobs = getFirestore().collection('jobs');
+    const old = await seedDoc(shared, 'accounts', account());
+    const base = { kind: 'move_to_private', status: 'running', household_id: seeded.hid, created_at: Timestamp.fromMillis(0) };
+    const broken = jobs.doc(`a-${uuidv7()}`);
+    await broken.set(base);
+    const good = jobs.doc(`b-${uuidv7()}`);
+    await good.set({ ...base, membership_id: seeded.membershipIds.owner, account_id: old.id, fund_id: uuidv7(), uid: 'x' });
+    await resumeAccountMoves(getFirestore());
+    assert.equal((await good.get()).get('status'), 'done');
+    await broken.delete();
+  });
+
   it('writes nothing to the zone of a member who left', async () => {
     const old = await seedDoc(shared, 'accounts', account());
     await seedDoc(shared, 'transactions', { kind: 'expense', account_id: old.id });

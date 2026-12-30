@@ -35,16 +35,16 @@ import {
   Timestamp,
   type DocumentData,
   type DocumentReference,
-  type DocumentSnapshot,
   type Firestore,
   type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError } from 'firebase-functions/https';
-import { v7 as uuidv7 } from 'uuid';
+import { v5 as uuidv5, v7 as uuidv7 } from 'uuid';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
+import { commandLog } from '../command/logger.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { JOBS_COLLECTION } from './delete_household.ts';
 import { MEMBERSHIPS_COLLECTION, PRIVATE_COLLECTION } from './end_membership.ts';
@@ -188,48 +188,63 @@ function leavesSharedBook(move: AccountMove, data: DocumentData): boolean {
   return other === undefined || other === `pf:${move.zone.id}`;
 }
 
-/** The real fund behind the caller's alias, by the side of the transfer. */
-function ownFund(move: AccountMove, side: DocumentSnapshot | undefined, zone: DocumentSnapshot): string {
-  return ((side?.get('fund_id') as unknown) ??
-    (zone.get('default_receiving_fund_id') as unknown) ??
-    move.fundId) as string;
+/** The fund a transfer without a transfer side counts in, by currency. */
+type FundOf = (currency: unknown) => string;
+
+/**
+ * The default receiving fund when it is live and has that currency,
+ * otherwise a live fund that has it, otherwise the new fund: an amount must
+ * never land in a fund of another currency, where it would count as nothing.
+ */
+async function receivingFunds(move: AccountMove): Promise<FundOf> {
+  const [zone, funds] = await Promise.all([move.zone.get(), move.zone.collection('accounts').get()]);
+  const live = funds.docs.filter((fund) => fund.id !== move.fundId && !isSet(fund.get('deleted_at')));
+  const preferred = zone.get('default_receiving_fund_id') as unknown;
+  live.sort((a, b) => Number(b.id === preferred) - Number(a.id === preferred));
+  return (currency) => live.find((fund) => fund.get('currency') === currency)?.id ?? move.fundId;
 }
 
-/** Moves the edit history and photos of [docs], before the transactions. */
-async function movePageCompanions(
-  move: AccountMove,
-  docs: readonly QueryDocumentSnapshot[],
-  zone: DocumentSnapshot,
-): Promise<void> {
-  const { db, household, accountId, fundId, uid, files } = move;
+/**
+ * Where the accounts named by a moved transaction went, by its ID. A page
+ * keeps it in the job (IDs only) until the history and photos followed, so a
+ * run cut short in between still finds them.
+ */
+type MovedPage = Record<string, { readonly leaves: boolean; readonly own: string }>;
+
+/** Subcollection of a job with the pages whose history has not moved yet. */
+const PAGES_COLLECTION = 'pages';
+
+/**
+ * Moves the edit history and photos of the transactions of [page]. They have
+ * moved, and an edit writes its history entry in its own batch, so no entry
+ * can still come under their old place.
+ */
+async function moveCompanions(move: AccountMove, page: DocumentReference, moved: MovedPage): Promise<void> {
+  const { db, household, accountId, fundId } = move;
   const alias = `pf:${move.zone.id}`;
-  const byId = new Map(docs.map((doc) => [doc.id, doc.data()]));
-  const ids = [...byId.keys()];
-  const [history, photos] = await Promise.all([
-    household.collection('history').where('transaction_id', 'in', ids).get(),
-    household.collection('attachments').where('transaction_id', 'in', ids).get(),
-  ]);
-  const leaving = ids.filter((id) => leavesSharedBook(move, byId.get(id)!));
-  const own = leaving.filter((id) => byId.get(id)!.kind === 'transfer');
-  const sides = new Map(
-    own.length === 0
-      ? []
-      : (await db.getAll(...own.map((id) => move.zone.collection('transfer_sides').doc(id)))).map((doc) => [doc.id, doc]),
-  );
+  const ids = Object.keys(moved);
+  const [history, photos] =
+    ids.length === 0
+      ? [[], []]
+      : await Promise.all(
+          ['history', 'attachments'].map(
+            async (name) => (await household.collection(name).where('transaction_id', 'in', ids).get()).docs,
+          ),
+        );
   // An entry moves with two writes, so half a batch at a time.
   await Promise.all(
-    chunks(history.docs, BATCH_LIMIT / 2).map(async (entries) => {
+    chunks(history!, BATCH_LIMIT / 2).map(async (entries) => {
       const batch = db.batch();
       for (const entry of entries) {
         const data = entry.data();
-        const id = data.transaction_id as string;
-        const leaves = leaving.includes(id);
+        const { leaves, own } = moved[data.transaction_id as string]!;
         const names = new Map([[accountId, leaves ? fundId : alias]]);
-        if (leaves) names.set(alias, ownFund(move, sides.get(id), zone));
+        if (leaves) names.set(alias, own);
+        const side = (value: unknown): unknown => (isPlainObject(value) ? renamed(value, names) : (value ?? null));
         const next = {
           ...data,
-          before: isPlainObject(data.before) ? renamed(data.before, names) : ((data.before as unknown) ?? null),
-          after: isPlainObject(data.after) ? renamed(data.after, names) : (data.after as unknown),
+          before: side(data.before),
+          after: side(data.after),
           server_updated_at: FieldValue.serverTimestamp(),
         };
         if (leaves) {
@@ -243,47 +258,77 @@ async function movePageCompanions(
     }),
   );
   await Promise.all(
-    photos.docs.map(async (photo) => {
-      const data = photo.data();
-      if (!leaving.includes(data.transaction_id as string) || isSet(data.deleted_at)) return;
-      const from = data.path as unknown;
-      const id = uuidv7();
-      const to = `${move.zone.path}/attachments/${id}.jpg`;
-      // Members write the path: only a photo of this household moves.
-      const ours = typeof from === 'string' && from.startsWith(`${household.path}/attachments/`);
-      const copied = ours && data.status === 'uploaded' && (await files.copy(from, to));
-      const batch = db.batch();
-      if (copied) {
-        batch.set(move.zone.collection('attachments').doc(id), {
-          ...data,
-          id,
-          path: to,
-          source_path: null,
-          server_updated_at: FieldValue.serverTimestamp(),
-        });
-      }
-      // A tombstone, so the caller's other devices drop their copy too.
-      batch.update(photo.ref, { ...stamp('delete', uid, data.schema_version), deleted_at: Timestamp.now() });
-      await batch.commit();
-      if (ours) await files.remove(from);
-    }),
+    photos!
+      .filter((photo) => moved[photo.get('transaction_id') as string]!.leaves)
+      .map((photo) => movePhoto(move, photo)),
   );
+  await page.delete();
 }
 
+/** Moves one photo with its file. */
+async function movePhoto(move: AccountMove, photo: QueryDocumentSnapshot): Promise<void> {
+  const { db, household, uid, files } = move;
+  const data = photo.data();
+  // Members write the paths: only a file of the shared book, or of the
+  // caller's own zone, may be copied to that zone.
+  const readable = (path: unknown): path is string =>
+    typeof path === 'string' &&
+    (path.startsWith(`${household.path}/attachments/`) || path.startsWith(`${move.zone.path}/attachments/`));
+  const shared = typeof data.path === 'string' && data.path.startsWith(`${household.path}/attachments/`);
+  if (!isSet(data.deleted_at)) {
+    // The app keeps the photos of both zones by ID, so the copy needs its
+    // own; the same one at each run.
+    const id = uuidv5(photo.id, move.fundId);
+    const to = `${move.zone.path}/attachments/${id}.jpg`;
+    const from: unknown = data.status === 'pending_move' ? data.source_path : data.path;
+    const copied = data.status !== 'pending_upload' && readable(from) && (await files.copy(from, to));
+    const batch = db.batch();
+    if (copied) {
+      batch.set(move.zone.collection('attachments').doc(id), {
+        ...data,
+        id,
+        path: to,
+        status: 'uploaded',
+        source_path: null,
+        server_updated_at: FieldValue.serverTimestamp(),
+      });
+    }
+    // A tombstone, so the caller's other devices drop their copy too.
+    batch.update(photo.ref, { ...stamp('delete', uid, data.schema_version), deleted_at: Timestamp.now() });
+    await batch.commit();
+  }
+  if (shared) await files.remove(data.path as string);
+}
+
+/** Thrown when the member left while their account was moving. */
+class MemberLeft extends Error {}
+
 /** Moves one page of transactions, reading them again in a transaction. */
-async function movePage(move: AccountMove, docs: readonly QueryDocumentSnapshot[], zone: DocumentSnapshot): Promise<void> {
-  const { db, accountId, fundId, uid } = move;
+async function movePage(
+  move: AccountMove,
+  job: DocumentReference,
+  docs: readonly QueryDocumentSnapshot[],
+  fundOf: FundOf,
+): Promise<void> {
+  const { db, household, accountId, fundId, uid } = move;
   const alias = `pf:${move.zone.id}`;
-  await movePageCompanions(move, docs, zone);
-  await db.runTransaction(async (transaction) => {
+  const page = job.collection(PAGES_COLLECTION).doc(uuidv7());
+  const moved = await db.runTransaction(async (transaction) => {
+    const done: MovedPage = {};
     const sideRefs = docs.map((doc) => move.zone.collection('transfer_sides').doc(doc.id));
-    const read = await transaction.getAll(...docs.map((doc) => doc.ref), ...sideRefs);
+    const [membership, ...read] = await transaction.getAll(
+      household.collection(MEMBERSHIPS_COLLECTION).doc(move.zone.id),
+      ...docs.map((doc) => doc.ref),
+      ...sideRefs,
+    );
+    if (membership!.get('status') !== 'active') throw new MemberLeft();
     for (const [i, doc] of read.slice(0, docs.length).entries()) {
       const data = doc.data();
       const side = read[docs.length + i]!;
       // Edited to another account since the query.
       if (data === undefined || (data.account_id !== accountId && data.to_account_id !== accountId)) continue;
       if (!leavesSharedBook(move, data)) {
+        done[doc.id] = { leaves: false, own: fundId };
         transaction.update(doc.ref, {
           [data.account_id === accountId ? 'account_id' : 'to_account_id']: alias,
           server_updated_at: FieldValue.serverTimestamp(),
@@ -298,23 +343,29 @@ async function movePage(move: AccountMove, docs: readonly QueryDocumentSnapshot[
         });
         continue;
       }
-      const names = new Map([[accountId, fundId]]);
+      const own = ((side.get('fund_id') as unknown) ?? fundOf(data.currency)) as string;
+      done[doc.id] = { leaves: true, own };
       let received: DocumentData = {};
-      if (data.kind === 'transfer') {
-        names.set(alias, ownFund(move, side, zone));
+      if (data.kind === 'transfer' && side.exists) {
         // What the other fund receives in its own currency is on its side.
-        if (side.exists && side.get('side') === 'dest' && isSet(side.get('to_amount'))) {
+        if (side.get('side') === 'dest' && isSet(side.get('to_amount'))) {
           received = {
             to_amount: side.get('to_amount') as unknown,
             to_currency: side.get('to_currency') as unknown,
             to_fx_to_main: side.get('to_fx_to_main') as unknown,
           };
         }
-        if (side.exists) transaction.delete(side.ref);
+        transaction.delete(side.ref);
       }
       // The content does not change, so its last edit stays as it is.
       transaction.set(move.zone.collection('transactions').doc(doc.id), {
-        ...renamed(data, names),
+        ...renamed(
+          data,
+          new Map([
+            [accountId, fundId],
+            [alias, own],
+          ]),
+        ),
         ...received,
         server_updated_at: FieldValue.serverTimestamp(),
       });
@@ -329,7 +380,10 @@ async function movePage(move: AccountMove, docs: readonly QueryDocumentSnapshot[
         ...out,
       });
     }
+    transaction.set(page, { moved: done });
+    return done;
   });
+  await moveCompanions(move, page, moved);
 }
 
 /** Moves the templates and recurring rules that name the account. */
@@ -380,12 +434,6 @@ export async function runAccountMove(
   if (state.get('status') !== 'running') return;
   const household = db.collection(HOUSEHOLDS_COLLECTION).doc(state.get('household_id') as string);
   const membershipId = state.get('membership_id') as string;
-  const membership = await household.collection(MEMBERSHIPS_COLLECTION).doc(membershipId).get();
-  if (membership.get('status') !== 'active') {
-    // The member left, and their zone with them (AD-3): never write there.
-    await job.update({ status: 'abandoned', updated_at: FieldValue.serverTimestamp() });
-    return;
-  }
   const move: AccountMove = {
     db,
     household,
@@ -395,20 +443,37 @@ export async function runAccountMove(
     uid: state.get('uid') as string,
     files,
   };
-  const zone = await move.zone.get();
-  for (const field of ['account_id', 'to_account_id']) {
-    for (;;) {
-      const found = await household
-        .collection('transactions')
-        .where(field, '==', move.accountId)
-        .limit(PAGE * PARALLEL_PAGES)
-        .get();
-      if (found.empty) break;
-      await Promise.all(chunks(found.docs, PAGE).map((docs) => movePage(move, docs, zone)));
+  try {
+    await requireActive(move);
+    // Pages an earlier run moved without their history and photos.
+    const left = await job.collection(PAGES_COLLECTION).get();
+    for (const page of left.docs) await moveCompanions(move, page.ref, page.get('moved') as MovedPage);
+    const fundOf = await receivingFunds(move);
+    for (const field of ['account_id', 'to_account_id']) {
+      for (;;) {
+        const found = await household
+          .collection('transactions')
+          .where(field, '==', move.accountId)
+          .limit(PAGE * PARALLEL_PAGES)
+          .get();
+        if (found.empty) break;
+        await Promise.all(chunks(found.docs, PAGE).map((docs) => movePage(move, job, docs, fundOf)));
+      }
     }
+    await requireActive(move);
+    await movePlans(move);
+  } catch (error) {
+    if (!(error instanceof MemberLeft)) throw error;
+    // Their zone went with them (AD-3): never write there again.
+    await job.update({ status: 'abandoned', updated_at: FieldValue.serverTimestamp() });
+    return;
   }
-  await movePlans(move);
   await job.update({ status: 'done', updated_at: FieldValue.serverTimestamp() });
+}
+
+async function requireActive(move: AccountMove): Promise<void> {
+  const membership = await move.household.collection(MEMBERSHIPS_COLLECTION).doc(move.zone.id).get();
+  if (membership.get('status') !== 'active') throw new MemberLeft();
 }
 
 /** Continues the moves that were cut short; returns how many. */
@@ -421,7 +486,19 @@ export async function resumeAccountMoves(db: Firestore, now: Date = new Date()):
   const stale = running.docs.filter(
     (job) => (job.get('created_at') as Timestamp).toMillis() < now.getTime() - RESUME_AFTER_MS,
   );
-  for (const job of stale) await runAccountMove(db, job.ref);
+  for (const job of stale) {
+    try {
+      await runAccountMove(db, job.ref);
+    } catch (error) {
+      // One move that keeps failing must not stop the others.
+      commandLog.write({
+        severity: 'ERROR',
+        message: 'command_failed',
+        command: 'moveAccountToPrivate',
+        error_type: error instanceof Error ? error.name : typeof error,
+      });
+    }
+  }
   return stale.length;
 }
 
