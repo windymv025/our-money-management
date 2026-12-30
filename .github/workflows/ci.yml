@@ -93,6 +93,9 @@ jobs:
       - name: Flavor from the FLAVOR dart-define (web path)
         run: flutter test --dart-define=FLAVOR=prod test/app/current_flavor_test.dart
 
+      - name: Worker tests (sign-in proxy)
+        run: node --test test/worker/firebase_auth_proxy.test.mjs
+
       # Browser-only tests (@TestOn('browser')), skipped by the VM run above.
       - name: Browser tests (Web Locks device lock, AdSense)
         run: flutter test --platform chrome test/services/impl/device_lock_web_test.dart test/services/impl/adsense_ads_service_web_test.dart

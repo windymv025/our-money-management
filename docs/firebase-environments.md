@@ -1317,6 +1317,25 @@ Browsers keep the sign-in and offline data per address: on the new `dev`
 address everyone signs in and installs the web app again. Sync edits made
 offline on the old address first.
 
+### Google sign-in address
+
+Google sign-in on web opens a helper page of Firebase. Its usual address,
+`<project>.firebaseapp.com`, is blocked by the DNS of some networks (seen on
+30/12/2026), so the web `authDomain` is the app's own address, and
+`worker/firebase_auth_proxy.js` fetches `/__/auth/*` and `/__/firebase/*` from
+Firebase. PR previews and `localhost` use the `dev` address too.
+
+Google accepts only addresses it knows. In Google Cloud > APIs & Services >
+Credentials > "Web client (auto created by Google Service)", "Authorized
+redirect URIs" must hold the address below **before** the web app with it is
+deployed; otherwise every Google sign-in fails with `redirect_uri_mismatch`.
+Keep the `firebaseapp.com` one: Android and older web builds use it.
+
+| Project | Authorized redirect URI |
+| --- | --- |
+| `ourmoney-dev` | `https://ourmoney-dev.wmv.io.vn/__/auth/handler` |
+| `ourmoney-prod` | `https://ourmoney.wmv.io.vn/__/auth/handler` |
+
 ### Workers
 
 `wrangler.jsonc` defines the Cloudflare Worker `ourmoney-dev`, serving
@@ -1350,6 +1369,7 @@ First release, in this order:
    - Firebase > App Check: register the web app with that key.
    - Firebase > Authentication > Settings > Authorized domains: add
      `ourmoney.wmv.io.vn`.
+   - The redirect URI of Google sign-in ("Google sign-in address" above).
    - Google Cloud > APIs & Services > Credentials > Browser key: when it has
      website restrictions, add `https://ourmoney.wmv.io.vn/*`; without it
      every sign-in fails.

@@ -28,7 +28,10 @@ abstract final class DevFirebaseOptions {
     appId: '1:1082539481188:web:8d2ff6aee0e36c3d47a771',
     messagingSenderId: '1082539481188',
     projectId: 'ourmoney-dev',
-    authDomain: 'ourmoney-dev.firebaseapp.com',
+    // The app's own address, not firebaseapp.com, which some networks block:
+    // worker/firebase_auth_proxy.js serves the sign-in pages there. Keep it
+    // when regenerating this file.
+    authDomain: 'ourmoney-dev.wmv.io.vn',
     storageBucket: 'ourmoney-dev.firebasestorage.app',
   );
 
