@@ -914,12 +914,14 @@ void main() {
   });
 
   testWidgets('expanded: the side panel; the scrim closes it and the '
-      'focus goes back to the row', (tester) async {
+      'focus goes back to the table', (tester) async {
     await pumpBook(tester, size: expandedSize);
-    final row = find.byKey(const ValueKey('book-row-tx-thu'));
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-table')),
+        matching: find.text('Đi chợ · Ăn uống'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final panel = find.byKey(const ValueKey('transaction-detail-panel'));
@@ -932,7 +934,7 @@ void main() {
     await tester.tapAt(const Offset(100, 400));
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'TransactionRow');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'BookTable');
   });
 
   testWidgets('S12 compact light golden: an expense', (tester) async {

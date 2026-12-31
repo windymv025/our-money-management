@@ -318,38 +318,41 @@ void main() {
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 
-  testWidgets('a draft on the device is not opened; the form saves its own, '
-      'and a save clears it', (tester) async {
-    final drafts = MemoryRecordDraftRepository();
-    final server = _seeded();
-    await pumpRecord(tester, server, drafts: drafts);
-    // Kept after the start, so the form is not opened again by itself.
-    await drafts.save(
-      testUser.uid,
-      testHouseholdId,
-      RecordDraft(
-        kind: TransactionKind.income,
-        expression: '777',
-        occurredOn: CalendarDay(2026, 11, 20),
-        minuteOfDay: 600,
-        note: 'nháp cũ',
-      ),
-    );
-    await _tapChip(tester, 'coffee');
+  testWidgets(
+    'a template over a restored draft keeps the note typed before, and '
+    'a save clears the draft',
+    (tester) async {
+      final drafts = MemoryRecordDraftRepository();
+      final server = _seeded();
+      await pumpRecord(tester, server, drafts: drafts);
+      // Kept after the start, so the form is not opened again by itself.
+      await drafts.save(
+        testUser.uid,
+        testHouseholdId,
+        RecordDraft(
+          kind: TransactionKind.income,
+          expression: '777',
+          occurredOn: CalendarDay(2026, 11, 20),
+          minuteOfDay: 600,
+          note: 'nháp cũ',
+        ),
+      );
+      await _tapChip(tester, 'coffee');
 
-    expect(find.byKey(recordRestored), findsNothing);
-    expect(find.text('nháp cũ'), findsNothing);
-    await tester.enterText(find.byKey(recordNote), 'mới');
-    await tester.pumpAndSettle();
-    expect(drafts.stored.values.single.note, 'mới');
+      expect(find.byKey(recordRestored), findsNothing);
+      expect(find.text('nháp cũ'), findsOneWidget);
+      await tester.enterText(find.byKey(recordNote), 'mới');
+      await tester.pumpAndSettle();
+      expect(drafts.stored.values.single.note, 'mới');
 
-    await tapShown(tester, find.byKey(recordSave));
-    expect(drafts.stored, isEmpty);
-    final saved = storedTransactions(server).single;
-    expect(saved['amount'], 45000);
-    expect(saved['note'], 'mới');
-    expect(saved['origin'], 'normal');
-  });
+      await tapShown(tester, find.byKey(recordSave));
+      expect(drafts.stored, isEmpty);
+      final saved = storedTransactions(server).single;
+      expect(saved['amount'], 45000);
+      expect(saved['note'], 'mới');
+      expect(saved['origin'], 'normal');
+    },
+  );
 
   testWidgets('a template that is gone opens the usual new form of its kind', (
     tester,

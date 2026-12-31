@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
@@ -88,12 +87,15 @@ void main() {
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
-      // The title of the empty book.
+      // The range of the book's header.
       final title = tester.renderObject<RenderParagraph>(
-        find.text(lookupAppLocalizations(const Locale('vi')).emptyMoneyAccountsTitle),
+        find.byKey(const ValueKey('book-period-range')),
       );
       expect(title.text.style!.fontFamily, appFontFamily);
-      expect(title.text.style!.fontSize, typographyTokens['body-sm']!.fontSize);
+      expect(
+        title.text.style!.fontSize,
+        typographyTokens['label-lg']!.fontSize,
+      );
     });
   });
 

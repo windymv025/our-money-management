@@ -19,21 +19,20 @@ import '../test/support/fake_feature_flags.dart';
 import '../test/support/ledger_fixtures.dart';
 import 'support/screenshots.dart';
 
-/// Story 17.2: native ad cards on Home and in the Book, with the
+/// Story 17.2: native ad cards in the Book, with the
 /// `FakeAdsService` and `ads_enabled` on through fake feature flags. Runs on
 /// the Emulator or mocks only; no real AdMob. Checked with `flutter analyze`
 /// in the batch; the epic QA step runs it.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Home and Book show a card, ✕ hides both, no fill leaves no '
+  testWidgets('the Book shows a card, ✕ hides it, no fill leaves no '
       'gap', (tester) async {
     final ads = FakeAdsService()
       ..nativeResult = (placement) =>
           AdLoaded(FakeAdsService.handle(placement));
     final router = await pumpBook(
       tester,
-      location: '/home',
       size: const Size(360, 2400),
       ledger: TestLedger(
         bookLedger([
@@ -74,14 +73,7 @@ void main() {
       await tester.pump();
     }
 
-    // The ads loaded after Home was built: they show the next time.
-    router.go('/book');
-    await tester.pumpAndSettle();
-    router.go('/home');
-    await tester.pumpAndSettle();
-    expect(find.byType(AdNativeCard), findsOneWidget);
-    await takeScreenshot(binding, tester, 'ads_native_home');
-
+    // The ads loaded after the Book was built: they show the next time.
     router.go('/reports');
     await tester.pumpAndSettle();
     router.go('/book');
@@ -90,9 +82,6 @@ void main() {
     await takeScreenshot(binding, tester, 'ads_native_book');
 
     await tester.tap(find.byKey(const ValueKey('ad-native-dismiss')));
-    await tester.pumpAndSettle();
-    expect(find.byType(AdNativeCard), findsNothing);
-    router.go('/home');
     await tester.pumpAndSettle();
     expect(find.byType(AdNativeCard), findsNothing);
     await takeScreenshot(binding, tester, 'ads_native_dismissed');

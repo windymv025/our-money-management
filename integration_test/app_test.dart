@@ -4273,8 +4273,7 @@ Future<void> _liveSyncAndOffline(
 /// 3. A debit card "Thẻ TCB" linked to Techcombank, in its own group, its
 ///    line naming the bank, with no amount. Hidden through S26 › "Sửa", it
 ///    waits in the collapsed "Đã ẩn (1)"; "Hiện lại" puts it back.
-/// 4. Home's "Số dư": the total and the groups.
-/// 5. The server (REST, past the rules) has the groups and the accounts
+/// 4. The server (REST, past the rules) has the groups and the accounts
 ///    with the right `group_id`, `sort_order` and `default_for_type`.
 ///
 /// Ends on S21, as it started.
@@ -6129,11 +6128,9 @@ Future<void> _recordTransfer(
 /// 2. The expense row opens S12 at `/book/transaction/<id>`: its fields,
 ///    who created it, and "Sửa" / "Xoá" for the owner; back to the book.
 ///    The transfer's S12 has "Nguồn", "Đích" and its fee.
-/// 3. Home: "Giao dịch gần đây" with at most 5 rows; "Xem tất cả trong Sổ"
-///    opens the book.
-/// 4. An expense written on the server as another device would: its row
+/// 3. An expense written on the server as another device would: its row
 ///    shows within 5 seconds, without the pending pill.
-/// 5. An expanded window: the book table; Tab into it, Enter opens S12 in
+/// 4. An expanded window: the book table; Tab into it, Enter opens S12 in
 ///    the side panel, Escape closes it.
 ///
 /// Ends on the hub.
@@ -10638,10 +10635,11 @@ Future<void> _templates(
   expect(chip.hitTestable(), findsOneWidget);
 
   // 4. The chip, the amount, "Lưu": every action counted.
-  var actions = 0;
+  // [+] was the first.
+  var actions = 1;
   actions++;
   await tester.tap(chip);
-  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await tester.pumpAndSettle();
   expect(find.text(l10n.recordFromTemplateTitle(name)), findsOneWidget);
   // No amount in the template: the amount field has the focus, with the
   // keypad open.
@@ -10663,7 +10661,7 @@ Future<void> _templates(
     tester,
     find.text(l10n.recordSaved(l10n.categoryKindExpense, money(127000))),
   );
-  expect(actions, lessThanOrEqualTo(3));
+  expect(actions, lessThanOrEqualTo(4));
   expect(find.byType(RecordFormScreen), findsNothing);
   await takeScreenshot(binding, tester, '26d-recorded-from-template');
   // The lock off again for the rest of the run.
@@ -11177,7 +11175,7 @@ Future<void> _carryOver(
 /// shows the difference (`25c`); "Lưu" goes back to S26 with the row tagged
 /// "Điều chỉnh" and the balance entered (`25d`); the server has the
 /// transaction with `origin: adjustment` and the hidden adjustment
-/// category. Then Home's "Số dư" opens S26 below Home. Ends on the hub.
+/// category. Ends on the hub.
 Future<void> _accountDetailAndAdjust(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
