@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -92,7 +93,10 @@ void main() {
       expect(tester.getSize(segment).height, greaterThanOrEqualTo(48));
       expect(tester.getSize(segment).width, greaterThanOrEqualTo(48));
     }
-    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
+    expect(
+      _inSummaryStrip(find.text(vi.accountDetailClosingBalance)),
+      findsOneWidget,
+    );
     expect(bookRow('tx-chi'), findsOneWidget);
   });
 
@@ -147,15 +151,52 @@ void main() {
     await _tap(tester, _previous);
 
     expect(_range(tester), '05/10/2026 – 04/11/2026');
-    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
+    expect(
+      _inSummaryStrip(find.text(vi.accountDetailClosingBalance)),
+      findsOneWidget,
+    );
     expect(bookRow('tx-chi'), findsNothing);
     expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
 
     await _tap(tester, _next);
 
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
+    expect(
+      _inSummaryStrip(find.text(vi.accountDetailClosingBalance)),
+      findsOneWidget,
+    );
     expect(bookRow('tx-chi'), findsOneWidget);
+  });
+
+  testWidgets('a new range gives the pinned header new semantics nodes and '
+      'keeps its focus: the web engine leaves nodes behind when they move', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+    final before = tester.getSemantics(_label).id;
+    final header = tester.element(_previous);
+    bool focused() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      return context != null &&
+          context.findAncestorWidgetOfExactType<IconButton>()?.key ==
+              const ValueKey('book-period-previous');
+    }
+
+    for (var i = 0; i < 20 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(_range(tester), '05/10/2026 – 04/11/2026');
+    expect(tester.getSemantics(_label).id, isNot(before));
+    expect(tester.element(_previous), same(header));
+    expect(focused(), isTrue);
+    semantics.dispose();
   });
 
   testWidgets('no "Kỳ bắt đầu ngày N" under the range: it is the second '
@@ -249,7 +290,10 @@ void main() {
 
     expect(_range(tester), '23/11/2026 – 29/11/2026');
     expect(_noCaption, findsNothing);
-    expect(_inSummaryStrip(find.text(vi.bookRemaining)), findsOneWidget);
+    expect(
+      _inSummaryStrip(find.text(vi.accountDetailClosingBalance)),
+      findsOneWidget,
+    );
     expect(bookRow('tx-chi'), findsOneWidget);
     expect(
       tester.widget<IconButton>(_previous).tooltip,
@@ -367,15 +411,41 @@ void main() {
     expect(_range(tester), '22/11/2026 – 28/11/2026');
   });
 
-  testWidgets('a swipe sideways never changes the range', (tester) async {
+  testWidgets('a swipe to the left shows the next range, one to the right '
+      'the range before (Story 24.14)', (tester) async {
     await _pump(tester);
 
     await tester.fling(find.byType(BookBody), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(_range(tester), '05/11/2026 – 04/12/2026');
-    await tester.fling(find.byType(BookBody), const Offset(300, 0), 1000);
+    expect(_range(tester), '05/12/2026 – 04/01/2027');
+    for (var i = 0; i < 2; i++) {
+      await tester.fling(find.byType(BookBody), const Offset(300, 0), 1000);
+      await tester.pumpAndSettle();
+    }
+    expect(_range(tester), '05/10/2026 – 04/11/2026');
+  });
+
+  testWidgets('a short slow drag, one from the edge of the window (the way '
+      'back of the phone) and a scroll keep the range', (tester) async {
+    await _pump(tester);
+    const range = '05/11/2026 – 04/12/2026';
+
+    await tester.timedDragFrom(
+      const Offset(200, 500),
+      const Offset(-50, 0),
+      const Duration(seconds: 1),
+    );
     await tester.pumpAndSettle();
-    expect(_range(tester), '05/11/2026 – 04/12/2026');
+    expect(_range(tester), range);
+    await tester.flingFrom(const Offset(10, 500), const Offset(250, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(_range(tester), range);
+    await tester.flingFrom(const Offset(350, 500), const Offset(-250, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(_range(tester), range);
+    await tester.flingFrom(const Offset(180, 600), const Offset(20, -200), 800);
+    await tester.pumpAndSettle();
+    expect(_range(tester), range);
   });
 
   testWidgets('Home has no selector and no switcher', (tester) async {

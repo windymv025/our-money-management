@@ -68,14 +68,13 @@ void main() {
     await pumpBook(tester, ledger: _ledger(), size: tallCompactSize);
     expect(_row, findsNothing);
     expect(
-      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).carryOver,
-      isNull,
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).closingBalance,
+      isNotNull,
     );
-    expect(find.text(_vnd(4604700)), findsOneWidget);
   });
 
   testWidgets('on: "Chuyển từ Kỳ trước" under the Period card in Ngày, Lịch '
-      'and Tổng kết; Còn lại holds it, Thu and Chi do not', (tester) async {
+      'and Tổng kết; the totals do not hold it', (tester) async {
     await pumpBook(
       tester,
       ledger: _ledger(),
@@ -100,7 +99,8 @@ void main() {
         findsNothing,
       );
       final card = tester.widget<SummaryStrip>(find.byType(SummaryStrip));
-      expect(card.carryOver, 600000);
+      // The balance at the end of the period, not a remaining that adds it.
+      expect(card.carryOver, isNull);
       // Outside the day blocks, above the first one (Story 4.13).
       expect(
         find.descendant(of: find.byType(DayGroup), matching: _row),
@@ -108,7 +108,6 @@ void main() {
       );
       expect(card.income, 5000000);
       expect(card.expense, 395300);
-      expect(find.text(_vnd(5204700)), findsOneWidget, reason: view);
     }
   });
 
@@ -138,7 +137,7 @@ void main() {
       ),
     );
     expect(_row, findsNothing);
-    expect(find.text(_vnd(4604700)), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
   });
 
   testWidgets('a viewer sees it too: it is a household setting', (

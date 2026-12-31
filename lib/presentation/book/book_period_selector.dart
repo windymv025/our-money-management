@@ -11,6 +11,7 @@ import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/ledger_scope.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -35,6 +36,27 @@ String bookRangeText(
   _day(range.first, language),
   _day(range.last, language),
 );
+
+/// [range] as the header of the book and of an account names it: "Tháng
+/// 11/2026" for a calendar month, "Năm 2026" for a calendar year, otherwise
+/// its days ([bookRangeText]).
+String ledgerRangeName(
+  AppLocalizations l10n,
+  AppLanguage language,
+  DayRange range,
+) {
+  final first = range.first;
+  final last = range.last;
+  if (first.day == 1 && last.addDays(1).day == 1 && first.year == last.year) {
+    if (first.month == last.month) {
+      return l10n.accountDetailMonthLabel('${first.month}', '${first.year}');
+    }
+    if (first.month == 1 && last.month == 12) {
+      return l10n.accountDetailYearLabel('${first.year}');
+    }
+  }
+  return bookRangeText(l10n, language, range);
+}
 
 /// The name of [kind] in the sheet "Khoảng báo cáo": "Tuần", "Tháng (Kỳ)",
 /// "Năm", "Tuỳ chọn".
@@ -80,12 +102,13 @@ class BookPeriodSelector extends ConsumerWidget {
     // is not a button. An expanded window has no switcher: there the range
     // stays a button, the way out of the year.
     byYear:
-        view.mode == BookViewMode.month &&
-        windowClassOf(context) != WindowClass.expanded,
-    keyPrefix: 'book',
+        view.accountId != null ||
+        (view.mode == BookViewMode.month &&
+            windowClassOf(context) != WindowClass.expanded),
+    keyPrefix: view.accountId == null ? 'book' : 'account-detail',
     dense: dense,
-    onStep: (step) =>
-        ref.read(bookSelectionProvider.notifier).step(step, shown: view),
+    named: true,
+    onStep: (step) => stepLedger(ref, view, step),
     onKind: (kind) =>
         ref.read(bookSelectionProvider.notifier).selectKind(kind, shown: view),
     onCustom: (range) =>
@@ -125,7 +148,12 @@ class ReportRangeSelector extends ConsumerWidget {
     required this.onCustom,
     this.byYear = false,
     this.dense = false,
+    this.named = false,
   });
+
+  /// Whether a calendar month reads "Tháng 11/2026" and a calendar year "Năm
+  /// 2026" instead of their first and last days.
+  final bool named;
 
   /// Whether the selector has no outer padding and no calendar icon.
   final bool dense;
@@ -164,7 +192,9 @@ class ReportRangeSelector extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final language = ref.watch(appLanguageProvider);
     final colors = context.appColors;
-    final rangeText = bookRangeText(l10n, language, range);
+    final rangeText = named
+        ? ledgerRangeName(l10n, language, range)
+        : bookRangeText(l10n, language, range);
     const labelRadius = BorderRadius.all(Radius.circular(AppRadius.base));
     final label = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
@@ -203,7 +233,7 @@ class ReportRangeSelector extends ConsumerWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: dense ? null : colors.surfaceContainerLow,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
       child: Padding(

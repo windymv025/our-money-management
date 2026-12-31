@@ -24,9 +24,6 @@ import '../../support/record_harness.dart';
 // "Techcombank" still holds them, nothing of the fund shows, and her old
 // membership is never a transfer destination.
 
-/// An expanded window tall enough to build every row of S26.
-const Size _tallerExpandedSize = Size(1280, 1600);
-
 /// Lan's membership after she joined again.
 const String _lanNewMembershipId = 'm-lan-2';
 
@@ -265,12 +262,11 @@ void main() {
             AppDestination.accounts,
             bookBankId,
           ),
-          size: _tallerExpandedSize,
         );
 
         expect(
           _inside(
-            find.byKey(const ValueKey('account-detail-balance')),
+            find.byKey(const ValueKey('summary-strip-closing')),
             find.text(_money(bankBalance)),
           ),
           findsOneWidget,

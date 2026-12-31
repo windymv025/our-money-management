@@ -11,7 +11,6 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
-import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -28,6 +27,8 @@ Widget _header(
   CalendarDay day, {
   bool record = false,
   bool account = false,
+  bool showMonth = false,
+  bool wide = false,
   int? closing,
   int income = 5000000,
   int expense = 392000,
@@ -43,34 +44,16 @@ Widget _header(
       currency: 'VND',
       language: AppLanguage.vi,
       account: account,
+      showMonth: showMonth,
+      wide: wide,
       closingBalance: closing,
       onRecord: record ? (onRecord ?? (_) {}) : null,
     ),
   ),
 );
 
-Color _chipColor(WidgetTester tester, CalendarDay day) =>
-    ((tester
-                .widget<DecoratedBox>(
-                  find.byKey(ValueKey('day-heading-chip-${day.iso}')),
-                )
-                .decoration)
-            as BoxDecoration)
-        .color!;
-
-Color _chipTextColor(WidgetTester tester, CalendarDay day, String label) =>
-    tester
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('day-heading-chip-${day.iso}')),
-            matching: find.text(label),
-          ),
-        )
-        .style!
-        .color!;
-
 /// Compares the constants of `day-group-header` with the DESIGN.md
-/// frontmatter, and checks the heading: the chip by weekday, today, who may
+/// frontmatter, and checks the band: the weekday, today, the balance, who may
 /// record, the colours in every theme.
 void main() {
   final frontmatter = readDesignFrontmatter();
@@ -80,105 +63,57 @@ void main() {
   test('day-group-header constants match the frontmatter', () {
     expect(parsePx(header['minHeight']), DayGroupHeaderTokens.minHeight);
     expect(header['padding'], '{spacing.space-sm} {spacing.space-md}');
-    expect(header['gap'], '{spacing.space-sm}');
-    expect(header['dayNumberTypography'], '{typography.headline-lg}');
-    expect(header['dayNumberColor'], '{colors.on-surface}');
-    expect(header['todayDayNumberColor'], '{colors.primary}');
-    expect(header['weekdayChipTypography'], '{typography.label-sm}');
-    expect(header['weekdayChipRadius'], '{rounded.sm}');
+    expect(header['gap'], '{spacing.space-sm-md}');
+    expect(header['background'], '{colors.primary-fixed}');
+    expect(header['backgroundOpacity'], DayGroupHeaderTokens.backgroundOpacity);
+    expect(header['backgroundDark'], '{colors.primary}');
     expect(
-      header['weekdayChipPadding'],
-      '{spacing.space-2xs} {spacing.space-xs}',
+      header['backgroundOpacityDark'],
+      DayGroupHeaderTokens.backgroundOpacityDark,
     );
+    expect(header['hairline'], '{colors.primary}');
+    expect(header['hairlineOpacity'], DayGroupHeaderTokens.hairlineOpacity);
     expect(
-      header['weekdayChipBackground'],
-      '{colors.surface-container-highest}',
+      header['hairlineOpacityDark'],
+      DayGroupHeaderTokens.hairlineOpacityDark,
     );
-    expect(header['weekdayChipForeground'], '{colors.on-surface-variant}');
-    expect(header['sundayChipBackground'], '{colors.error-container}');
-    expect(header['sundayChipForeground'], '{colors.on-error-container}');
-    expect(header['saturdayChipBackground'], '{colors.primary-fixed}');
-    expect(
-      header['saturdayChipForeground'],
-      '{colors.on-primary-fixed-variant}',
-    );
-    expect(header['monthYearTypography'], '{typography.body-sm}');
-    expect(header['monthYearColor'], '{colors.on-surface-variant}');
-    expect(header['todayLabelTypography'], '{typography.label-md}');
-    expect(header['todayLabelColor'], '{colors.primary}');
-    expect(header['subtotalTypography'], '{typography.label-md}');
+    expect(parsePx(header['tileSize']), DayGroupHeaderTokens.tileSize);
+    expect(parsePx(header['tileRadius']), DayGroupHeaderTokens.tileRadius);
+    expect(header['tileBackground'], '{colors.primary}');
+    expect(header['tileForeground'], '{colors.on-primary}');
+    expect(header['closingBalancePositive'], '{colors.income-text}');
+    expect(header['closingBalanceNegative'], '{colors.expense-text}');
     expect(header['subtotalIncome'], '{colors.income-text}');
     expect(header['subtotalExpense'], '{colors.expense-text}');
-    expect(header['closingBalanceTypography'], '{typography.body-sm}');
-    expect(header['closingBalanceColor'], '{colors.on-surface-variant}');
-    expect(header['addIcon'], 'add_circle');
-    expect(parsePx(header['addIconSize']), DayGroupHeaderTokens.addIconSize);
-    expect(header['addIconColor'], '{colors.primary}');
-    expect(header['hoverBackground'], '{colors.surface-container-low}');
-    expect(header['pressedBackground'], '{colors.surface-container-low}');
-    expect(header['radius'], '{rounded.md}');
+    expect(header['stateLayer'], '{colors.primary}');
+    expect(header['stateLayerOpacity'], DayGroupHeaderTokens.stateLayerOpacity);
     expect(header['focus'], '{components.focus-ring}');
     expect(header['numerals'], 'tabular-nums');
   });
 
-  test('the typography the heading uses has the sizes of the frontmatter', () {
-    final typography = frontmatter['typography'] as YamlMap;
-    for (final (token, style) in [
-      ('headline-lg', AppTypography.headlineLg),
-      ('label-sm', AppTypography.labelSm),
-      ('body-sm', AppTypography.bodySm),
-      ('label-md', AppTypography.labelMd),
-    ]) {
-      expect(
-        parsePx((typography[token] as YamlMap)['fontSize']),
-        style.fontSize,
-        reason: token,
-      );
-    }
-  });
-
-  testWidgets('the chip: Sunday error-container, Saturday primary-fixed, '
-      'the other days neutral; the number of today is primary', (tester) async {
+  testWidgets('the weekday with its number, today, the month when asked', (
+    tester,
+  ) async {
     setUpTestView(tester);
-    final colors = AppColors.light.withColorScheme(
-      colorSchemeFor(defaultColorScheme, Brightness.light),
-    );
-    for (final (day, label, background, foreground) in [
-      (_sunday, 'CN', colors.errorContainer, colors.onErrorContainer),
-      (_today, 'T7', colors.primaryFixed, colors.onPrimaryFixedVariant),
-      (_monday, 'T2', colors.surfaceContainerHighest, colors.onSurfaceVariant),
-    ]) {
-      await tester.pumpWidget(themedApp(home: _header(day)));
-      expect(_chipColor(tester, day), background, reason: label);
-      expect(_chipTextColor(tester, day, label), foreground, reason: label);
-    }
-
-    Color numberColor() => tester
-        .widget<Text>(find.byKey(const ValueKey('day-heading-number')))
-        .style!
-        .color!;
-    await tester.pumpWidget(themedApp(home: _header(_today)));
-    expect(numberColor(), colors.primary);
-    expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('11.2026'), findsOneWidget);
+    String weekday() => tester
+        .widget<Text>(find.byKey(const ValueKey('day-heading-weekday')))
+        .data!;
     await tester.pumpWidget(themedApp(home: _header(_monday)));
-    expect(numberColor(), colors.onSurface);
-    expect(find.text('Hôm nay'), findsNothing);
-  });
-
-  testWidgets('English: the chip reads Sun … Sat', (tester) async {
-    setUpTestView(tester);
-    await tester.pumpWidget(
-      themedApp(home: _header(_sunday), locale: const Locale('en')),
-    );
-    expect(find.text('Sun'), findsOneWidget);
+    expect(weekday(), 'Thứ 2');
+    expect(find.text('23'), findsOneWidget);
+    await tester.pumpWidget(themedApp(home: _header(_sunday)));
+    expect(weekday(), 'Chủ nhật');
+    await tester.pumpWidget(themedApp(home: _header(_today)));
+    expect(weekday(), 'Thứ 7 · Hôm nay');
+    await tester.pumpWidget(themedApp(home: _header(_monday, showMonth: true)));
+    expect(weekday(), 'Thứ 2 · 11/2026');
     await tester.pumpWidget(
       themedApp(home: _header(_monday), locale: const Locale('en')),
     );
-    expect(find.text('Mon'), findsOneWidget);
+    expect(weekday(), 'Monday');
   });
 
-  testWidgets('who may record: the icon, the button and the hint; otherwise '
+  testWidgets('who may record: the button and the hint; otherwise '
       'a heading only', (tester) async {
     setUpTestView(tester);
     final semantics = tester.ensureSemantics();
@@ -186,7 +121,6 @@ void main() {
     await tester.pumpWidget(
       themedApp(home: _header(_today, record: true, onRecord: opened.add)),
     );
-    expect(find.byKey(const ValueKey('day-heading-add')), findsOneWidget);
     expect(
       tester.getSize(find.byType(DayGroupHeader)).height,
       greaterThanOrEqualTo(DayGroupHeaderTokens.minHeight),
@@ -204,7 +138,6 @@ void main() {
     expect(opened, hasLength(1));
 
     await tester.pumpWidget(themedApp(home: _header(_today)));
-    expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
     expect(find.byType(InkWell), findsNothing);
     expect(
       tester.getSemantics(
@@ -244,7 +177,16 @@ void main() {
       find.byKey(ValueKey('account-detail-day-closing-${_monday.iso}')),
       findsOneWidget,
     );
-    expect(find.textContaining('Số dư cuối ngày'), findsOneWidget);
+    // Only the number, red below 0; the words are for screen readers.
+    expect(find.textContaining('Số dư'), findsNothing);
+    final balance = tester.widget<Text>(
+      find.byKey(ValueKey('account-detail-day-closing-${_monday.iso}')),
+    );
+    expect(balance.data, '−1.500\u00a0₫');
+    final colors = AppColors.light.withColorScheme(
+      colorSchemeFor(defaultColorScheme, Brightness.light),
+    );
+    expect(balance.style!.color, colors.expenseText);
     expect(
       find.bySemanticsLabel(
         'Thứ Hai, 23/11/2026. Tiền vào 5.000.000 đồng, '
@@ -255,13 +197,47 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the totals keep their place at 0, signed', (tester) async {
+  testWidgets('the book: the balance in income-text, read after the totals; '
+      'beside the weekday when wide, under it otherwise', (tester) async {
+    setUpTestView(tester, size: const Size(900, 600));
+    final semantics = tester.ensureSemantics();
+    final balance = find.byKey(
+      ValueKey('account-detail-day-closing-${_monday.iso}'),
+    );
+    final weekday = find.byKey(const ValueKey('day-heading-weekday'));
+    await tester.pumpWidget(themedApp(home: _header(_monday, closing: 1500)));
+    final colors = AppColors.light.withColorScheme(
+      colorSchemeFor(defaultColorScheme, Brightness.light),
+    );
+    expect(tester.widget<Text>(balance).style!.color, colors.incomeText);
+    expect(
+      tester.getTopLeft(balance).dy,
+      greaterThan(tester.getTopLeft(weekday).dy + 10),
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Thứ Hai, 23/11/2026. Thu 5.000.000 đồng, Chi 392.000 đồng. '
+        'Số dư cuối ngày: 1.500 đồng',
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(
+      themedApp(home: _header(_monday, closing: 1500, wide: true)),
+    );
+    expect(
+      tester.getCenter(balance).dy,
+      moreOrLessEquals(tester.getCenter(weekday).dy, epsilon: 3),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a total at 0 is left out', (tester) async {
     setUpTestView(tester);
     await tester.pumpWidget(
       themedApp(home: _header(_monday, income: 0, expense: 0)),
     );
-    expect(find.textContaining('+0'), findsOneWidget);
-    expect(find.textContaining('−0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-heading-income')), findsNothing);
+    expect(find.byKey(const ValueKey('day-heading-expense')), findsNothing);
   });
 
   testWidgets('the totals end at the right edge of the content, on one line '
@@ -321,7 +297,6 @@ void main() {
           expect(tester.takeException(), isNull);
           for (final key in const [
             'day-heading-number',
-            'day-heading-add',
             'day-heading-income',
             'day-heading-expense',
           ]) {
@@ -334,8 +309,8 @@ void main() {
     }
   }
 
-  // Chip text on chip, month.year on the screen and the icon on the screen,
-  // in every theme the user can choose, light and dark.
+  // The figures and the weekday on the band, the number on the tile, in every
+  // theme and pair of income and expense colours, light and dark.
   for (final theme in colorThemes) {
     for (final brightness in Brightness.values) {
       test('${theme.name} ${brightness.name}: the heading contrast', () {
@@ -345,27 +320,36 @@ void main() {
         final colors = base.withColorScheme(
           colorSchemeFor(theme.scheme, brightness),
         );
-        for (final (name, foreground, background, minimum) in [
-          ('Sunday chip', colors.onErrorContainer, colors.errorContainer, 4.5),
-          (
-            'Saturday chip',
-            colors.onPrimaryFixedVariant,
-            colors.primaryFixed,
-            4.5,
-          ),
-          (
-            'weekday chip',
-            colors.onSurfaceVariant,
-            colors.surfaceContainerHighest,
-            4.5,
-          ),
-          ('month.year', colors.onSurfaceVariant, colors.surface, 4.5),
-          ('Hôm nay', colors.primary, colors.surface, 4.5),
-          ('add icon', colors.primary, colors.surface, 3.0),
+        final dark = brightness == Brightness.dark;
+        final band = Color.alphaBlend(
+          dark
+              ? colors.primary.withValues(
+                  alpha: DayGroupHeaderTokens.backgroundOpacityDark,
+                )
+              : colors.primaryFixed.withValues(
+                  alpha: DayGroupHeaderTokens.backgroundOpacity,
+                ),
+          colors.surfaceContainerLowest,
+        );
+        for (final (name, foreground, background) in [
+          ('weekday', colors.onSurface, band),
+          ('tile', colors.onPrimary, colors.primary),
+          for (final pair in incomeExpensePairs) ...[
+            (
+              'income ${pair.id}',
+              (dark ? pair.dark : pair.light).incomeText,
+              band,
+            ),
+            (
+              'expense ${pair.id}',
+              (dark ? pair.dark : pair.light).expenseText,
+              band,
+            ),
+          ],
         ]) {
           expect(
             contrastRatio(foreground, background),
-            greaterThanOrEqualTo(minimum),
+            greaterThanOrEqualTo(4.5),
             reason: '$name in ${theme.name} ${brightness.name}',
           );
         }

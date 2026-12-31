@@ -1,15 +1,21 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_page_providers.dart';
 import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/book/ledger_scope.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
@@ -24,23 +30,32 @@ import 'package:our_money/presentation/theme/motion.dart';
 /// the range on one line, the search and filter buttons on the next.
 const double bookToolbarBreakScale = 1.3;
 
-/// DESIGN `book-toolbar`: the header of the book (Story 4.14), built for
-/// [view] with the [summary] (the strip of totals, or the account card of
-/// S14) as its last row.
+/// The narrowest window whose title row has room for the search and filters of
+/// the table beside its buttons.
+const double ledgerTitleActionsMinWidth = 1280;
+
+/// Whether the search and filters of an expanded window are in the title row
+/// ([LedgerTitleActions]) and not in a row under it.
+bool searchInTitleOf(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= ledgerTitleActionsMinWidth &&
+    MediaQuery.textScalerOf(context).scale(10) / 10 < bookToolbarBreakScale;
+
+/// DESIGN `book-toolbar`: the header of the book and of the details of an
+/// account, for [view].
 ///
-/// Compact and medium windows: row 1 the [BookViewSwitcher]; row 2 the
-/// [BookPeriodSelector] and, when the view is [filterable] (the day list),
-/// the search button (🔍, "Tìm Giao dịch") and the filter button ("Bộ lọc",
-/// with a badge counting the conditions on) that opens the filter sheet
+/// Compact and medium windows (the part [LedgerPinnedLayout] keeps on top):
+/// the [BookPeriodSelector] and, when the view is [filterable] (the day
+/// list), the search button (🔍, "Tìm Giao dịch") and the filter button ("Bộ
+/// lọc", with a badge counting the conditions on) that opens the filter sheet
 /// ([BookFilterListSheet]); the search field in one row of its own once 🔍
 /// is tapped (focused, with "Đóng tìm", which, like Back, closes it and drops
 /// the words; it stays open while it has words, also across views); a row of
 /// [BookFilterChips] for the conditions that are on; then the [summary].
 ///
-/// Expanded windows (S14): one row with the selector, the search field
-/// ([BookToolbarTokens.searchFieldWidthExpanded] wide, always there) and the
-/// button "Bộ lọc (n)" that opens a popover of the same rows; the chips, then
-/// the [summary] under it.
+/// Expanded windows: the search field and the button "Bộ lọc (n)" that opens
+/// a popover of the same rows, unless the title row has them
+/// ([searchInTitleOf]); the chips, then the [summary]. The range and the
+/// totals are in the card of the table ([LedgerSummaryBar]).
 ///
 /// Screen readers hear "N Giao dịch khớp" once the results stay the same.
 class BookToolbar extends ConsumerStatefulWidget {
@@ -50,7 +65,11 @@ class BookToolbar extends ConsumerStatefulWidget {
     required this.view,
     required this.filterable,
     this.summary,
+    this.showSelector = true,
   });
+
+  /// Whether the range shows (not when every year is listed).
+  final bool showSelector;
 
   /// The book shown.
   final BookView view;
@@ -106,7 +125,7 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
   });
 
   void _closeSearch() {
-    ref.read(bookFilterProvider.notifier).setQuery('');
+    ledgerFilterActions(ref, widget.view.accountId).setQuery('');
     setState(() {
       _searchOpen = false;
       _autofocus = false;
@@ -132,48 +151,27 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.spaceSm,
-            runSpacing: AppSpacing.spaceSm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (view.mode != BookViewMode.notes)
-                SizedBox(
-                  width: _expandedSelectorWidth,
-                  child: BookPeriodSelector(view: view),
-                ),
-              if (filterable) ...[
-                const SizedBox(
-                  width: BookToolbarTokens.searchFieldWidthExpanded,
-                  child: BookSearchField(),
-                ),
-                BookFilterButton(
-                  key: const ValueKey('book-filter-button'),
-                  view: view,
-                  expanded: true,
-                  focusNode: _filterButton,
-                ),
-              ],
-              TextButton(
-                key: const ValueKey('book-notes-toggle'),
-                onPressed: () => ref
-                    .read(bookSelectionProvider.notifier)
-                    .selectMode(
-                      view.mode == BookViewMode.notes
-                          ? BookViewMode.day
-                          : BookViewMode.notes,
-                    ),
-                child: Text(
-                  bookViewModeLabel(
-                    AppLocalizations.of(context),
-                    view.mode == BookViewMode.notes
-                        ? BookViewMode.day
-                        : BookViewMode.notes,
+          if (!searchInTitleOf(context))
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceSm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (filterable) ...[
+                  SizedBox(
+                    width: BookToolbarTokens.searchFieldWidthExpanded,
+                    child: BookSearchField(accountId: view.accountId),
                   ),
-                ),
-              ),
-            ],
-          ),
+                  BookFilterButton(
+                    key: const ValueKey('book-filter-button'),
+                    view: view,
+                    expanded: true,
+                    focusNode: _filterButton,
+                  ),
+                ],
+                if (view.accountId == null) const BookNotesToggle(),
+              ],
+            ),
           ?_gapped(chips),
           ?_gapped(summary),
         ],
@@ -181,7 +179,7 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
     } else {
       final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
       // The notes are not limited to a range: no selector in their view.
-      final selector = view.mode == BookViewMode.notes
+      final selector = view.mode == BookViewMode.notes || !widget.showSelector
           ? const SizedBox.shrink()
           : BookPeriodSelector(view: view, dense: true);
       final buttons = filterable
@@ -207,11 +205,6 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BookViewSwitcher(
-            selected: view.mode,
-            onSelected: ref.read(bookSelectionProvider.notifier).selectMode,
-          ),
-          gap,
           if (buttons == null)
             selector
           else if (scale >= bookToolbarBreakScale)
@@ -234,7 +227,11 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
             ),
           if (searching) ...[
             gap,
-            BookSearchField(autofocus: _autofocus, onClose: _closeSearch),
+            BookSearchField(
+              accountId: view.accountId,
+              autofocus: _autofocus,
+              onClose: _closeSearch,
+            ),
           ],
           ?_gapped(chips),
           ?_gapped(summary),
@@ -255,14 +252,96 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
     );
   }
 
-  static const double _expandedSelectorWidth = 400;
-
   static Widget? _gapped(Widget? child) => child == null
       ? null
       : Padding(
           padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
           child: child,
         );
+}
+
+/// The button of an expanded book that goes to the day notes and back to the
+/// transactions (a compact one has them in its view switcher).
+class BookNotesToggle extends ConsumerWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notes = ref.watch(
+      bookSelectionProvider.select((c) => c.mode == BookViewMode.notes),
+    );
+    final other = notes ? BookViewMode.day : BookViewMode.notes;
+    return TextButton(
+      key: const ValueKey('book-notes-toggle'),
+      onPressed: () =>
+          ref.read(bookSelectionProvider.notifier).selectMode(other),
+      child: Text(bookViewModeLabel(AppLocalizations.of(context), other)),
+    );
+  }
+}
+
+/// The search field and the filters of the table in the title row of a wide
+/// window ([searchInTitleOf]): of the details of account [accountId], or of
+/// the book.
+class LedgerTitleActions extends ConsumerStatefulWidget {
+  /// Creates the search and filters.
+  const new({super.key, this.accountId});
+
+  /// The account shown; `null` for the book.
+  final String? accountId;
+
+  @override
+  ConsumerState<LedgerTitleActions> createState() => _LedgerTitleActionsState();
+}
+
+class _LedgerTitleActionsState extends ConsumerState<LedgerTitleActions> {
+  final FocusNode _filterButton = FocusNode(debugLabel: 'book-filter-button');
+
+  @override
+  void dispose() {
+    _filterButton.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accountId = widget.accountId;
+    if (windowClassOf(context) != WindowClass.expanded ||
+        !searchInTitleOf(context)) {
+      return const SizedBox.shrink();
+    }
+    final view = ref.watch(ledgerViewProvider(accountId));
+    if (view == null || !view.loaded) return const SizedBox.shrink();
+    // Only the days of an account are searched, not its months and years.
+    if (accountId != null &&
+        ref.watch(
+          accountPageSelectionProvider(accountId)
+              .select((choice) => choice.mode != AccountDetailMode.day),
+        )) {
+      return const SizedBox.shrink();
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (accountId == null) ...[
+          const BookNotesToggle(),
+          const SizedBox(width: AppSpacing.spaceSm),
+        ],
+        SizedBox(
+          width: BookToolbarTokens.searchFieldWidthTitle,
+          child: BookSearchField(accountId: accountId),
+        ),
+        const SizedBox(width: AppSpacing.spaceSm),
+        BookFilterButton(
+          key: const ValueKey('book-filter-button'),
+          view: view,
+          expanded: true,
+          focusNode: _filterButton,
+        ),
+      ],
+    );
+  }
 }
 
 /// The filter button of the book header: on compact and medium windows the
@@ -335,14 +414,14 @@ class _BookFilterButtonState extends ConsumerState<BookFilterButton> {
       );
     }
     final labels = bookLabelsOf(ref, context);
-    final notifier = ref.read(bookFilterProvider.notifier);
+    final notifier = ledgerFilterActions(ref, view.accountId);
     return MenuAnchor(
       childFocusNode: focusNode,
       menuChildren: [
-        for (final row in BookFilterRow.values)
+        for (final row in bookFilterRowsOf(view))
           MenuItemButton(
             key: ValueKey('book-filter-row-${row.name}'),
-            focusNode: row == BookFilterRow.values.first ? _firstRow : null,
+            focusNode: row == bookFilterRowsOf(view).first ? _firstRow : null,
             onPressed: () => unawaited(
               BookFilterPicker(
                 context: context,
@@ -398,7 +477,7 @@ class _BookFilterButtonState extends ConsumerState<BookFilterButton> {
       isScrollControlled: true,
       useSafeArea: true,
       constraints: pickerSheetConstraintsOf(context),
-      builder: (_) => const BookFilterListSheet(),
+      builder: (_) => BookFilterListSheet(accountId: view.accountId),
     );
     if (context.mounted) focusNode.requestFocus();
   }
@@ -525,15 +604,18 @@ class _RowText extends StatelessWidget {
 /// (every condition, not the search words) and "Xong".
 class BookFilterListSheet extends ConsumerWidget {
   /// Creates the sheet.
-  const new({super.key});
+  const new({super.key, this.accountId});
+
+  /// The account whose details are filtered; `null` for the book.
+  final String? accountId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final view = ref.watch(bookViewProvider);
+    final view = ref.watch(ledgerViewProvider(accountId));
     if (view == null) return const SizedBox.shrink();
     final labels = bookLabelsOf(ref, context);
-    final notifier = ref.read(bookFilterProvider.notifier);
+    final notifier = ledgerFilterActions(ref, accountId);
     final picker = BookFilterPicker(
       context: context,
       notifier: notifier,
@@ -548,7 +630,7 @@ class BookFilterListSheet extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final row in BookFilterRow.values)
+          for (final row in bookFilterRowsOf(view))
             _SheetRow(
               key: ValueKey('book-filter-row-${row.name}'),
               name: bookFilterRowName(l10n, row),
@@ -639,54 +721,190 @@ class _SheetRow extends StatelessWidget {
   }
 }
 
-/// Lays out [toolbar] and the list under it: the toolbar stays pinned on
-/// top while the list scrolls (a hairline `outline-variant` under it once
-/// the list is scrolled), unless it is taller than
-/// [BookToolbarTokens.maxPinnedShare] of the window (large text, a window
-/// on its side): then it is the first thing of the list and scrolls with it.
+/// The totals of [view], as the header of the book and of an account show
+/// them: in, out and "Số dư cuối kỳ"; those of its results ("N Giao dịch
+/// khớp", with "Chọn tất cả kết quả") while it is searched or filtered.
+class LedgerTotals extends ConsumerWidget {
+  /// Creates the totals of [view], [results] when it is searched.
+  const new({super.key, required this.view, this.results = true});
+
+  /// The page shown.
+  final BookView view;
+
+  /// Whether the totals are those of the results when there are any (not in
+  /// the views that are not searched).
+  final bool results;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(appLanguageProvider);
+    final account = view.accountId != null;
+    if (!results || view.results == null) {
+      return SummaryStrip(
+        income: view.income,
+        expense: view.expense,
+        currency: view.currency,
+        language: language,
+        closingBalance: view.closingBalance,
+        account: account,
+        showRemaining: !account,
+        showScope: false,
+        flat: true,
+      );
+    }
+    return SummaryStrip(
+      key: const ValueKey('book-results'),
+      income: view.resultIncome,
+      expense: view.resultExpense,
+      currency: view.currency,
+      language: language,
+      account: account,
+      matchCount: view.resultCount,
+      matchAction: ref.watch(canSelectRowsProvider)
+          ? TextButton(
+              key: const ValueKey('book-select-all-results'),
+              onPressed: () => selectAllResults(ref, view),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(
+                AppLocalizations.of(context).bookSelectAllResults,
+                maxLines: 1,
+              ),
+            )
+          : null,
+      showScope: false,
+      flat: true,
+    );
+  }
+}
+
+/// The first row of the card of an expanded window: ‹ range › (unless every
+/// year is listed) with the [totals] beside it, or under it when there is no
+/// room or the text is large.
+class LedgerSummaryBar extends StatelessWidget {
+  /// Creates the row of [view].
+  const new({
+    super.key,
+    required this.view,
+    required this.totals,
+    this.showSelector = true,
+  });
+
+  /// The page shown.
+  final BookView view;
+
+  /// The totals of the range.
+  final Widget totals;
+
+  /// Whether the range shows.
+  final bool showSelector;
+
+  static const double _selectorWidth = 272;
+  static const double _sideBySideWidth = 800;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.spaceSm,
+      vertical: AppSpacing.spaceSm,
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final selector = showSelector
+            ? BookPeriodSelector(view: view, dense: true)
+            : null;
+        final large =
+            MediaQuery.textScalerOf(context).scale(10) / 10 >=
+            bookToolbarBreakScale;
+        if (large || constraints.maxWidth < _sideBySideWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [?selector, totals],
+          );
+        }
+        return Row(
+          children: [
+            if (selector != null) ...[
+              SizedBox(width: _selectorWidth, child: selector),
+              const SizedBox(width: AppSpacing.spaceLg),
+            ],
+            Expanded(child: totals),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// How near the edges of the window a sideways swipe may not start: that
+/// movement is the browser's or the phone's way back.
+const double ledgerSwipeEdge = 32;
+
+/// How far a sideways swipe goes to change the range.
+const double ledgerSwipeMinDistance = 64;
+
+/// How fast (logical pixels per second) a shorter swipe changes it too.
+const double ledgerSwipeMinVelocity = 700;
+
+/// Lays out the book and the details of an account on compact and medium
+/// windows, as the slivers [builder] puts at the top of its list: [lead] (the
+/// view switcher), which scrolls away, then [toolbar] (the range and its
+/// totals), which stays on top while the list scrolls, then [listHeader].
 ///
-/// [builder] builds the list. It gets the `header` to put at the top of the
-/// list (what is above the first row: with a pinned toolbar only
-/// `listHeader`, otherwise the toolbar and `listHeader`) and the padding of
-/// the list. [padding] is what the shell keeps clear of the bars; the top is
-/// where the toolbar starts.
-class BookPinnedLayout extends StatefulWidget {
+/// A [toolbar] taller than [BookToolbarTokens.maxPinnedShare] of the window
+/// (large text, a window on its side) scrolls away with the rest.
+///
+/// With [onStep], a swipe to the left goes to the next range (1) and one to
+/// the right to the range before (−1), unless it starts within
+/// [ledgerSwipeEdge] of the edge of the window.
+///
+/// [padding] is what the shell keeps clear of the bars; the list starts under
+/// the top one.
+class LedgerPinnedLayout extends StatefulWidget {
   /// Creates the layout.
   const new({
     super.key,
     required this.toolbar,
     required this.padding,
     required this.builder,
+    this.lead,
     this.listHeader,
+    this.onStep,
   });
+
+  /// What is above the toolbar and scrolls away.
+  final Widget? lead;
 
   /// The header that may stay pinned.
   final Widget toolbar;
 
-  /// What stays at the top of the list when the toolbar is pinned.
+  /// What is between the toolbar and the first row.
   final Widget? listHeader;
 
   /// Space the shell keeps clear of the bars and the window edges.
   final EdgeInsets padding;
 
-  /// Builds the list under [toolbar].
-  final Widget Function(Widget header, EdgeInsets padding) builder;
+  /// Goes to the range after (1) or before (−1); `null` for no swipe.
+  final ValueChanged<int>? onStep;
+
+  /// Builds the list that starts with the given slivers and keeps the given
+  /// padding.
+  final Widget Function(List<Widget> headerSlivers, EdgeInsets padding) builder;
 
   @override
-  State<BookPinnedLayout> createState() => _BookPinnedLayoutState();
+  State<LedgerPinnedLayout> createState() => _LedgerPinnedLayoutState();
 }
 
-class _BookPinnedLayoutState extends State<BookPinnedLayout> {
+class _LedgerPinnedLayoutState extends State<LedgerPinnedLayout> {
   final GlobalKey _toolbarKey = GlobalKey(debugLabel: 'book-toolbar');
-  final ValueNotifier<bool> _scrolled = ValueNotifier(false);
   bool _pinned = true;
   bool _measuring = false;
-
-  @override
-  void dispose() {
-    _scrolled.dispose();
-    super.dispose();
-  }
+  double? _swiped;
+  double? _limit;
 
   /// Pins the toolbar unless it is taller than its share of the window.
   void _measure() {
@@ -697,7 +915,24 @@ class _BookPinnedLayoutState extends State<BookPinnedLayout> {
     final limit =
         MediaQuery.sizeOf(context).height * BookToolbarTokens.maxPinnedShare;
     final pinned = box.size.height <= limit;
-    if (pinned != _pinned) setState(() => _pinned = pinned);
+    // Taller by its own doing (the search field, the chips), not because the
+    // window turned.
+    final grew = limit == _limit;
+    _limit = limit;
+    if (pinned == _pinned) return;
+    setState(() => _pinned = pinned);
+    if (!pinned && grew) {
+      // It is now at the top of the list, maybe scrolled past: the user was
+      // just using it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final toolbar = _toolbarKey.currentContext;
+        if (toolbar == null || !toolbar.mounted) return;
+        Scrollable.ensureVisible(
+          toolbar,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      });
+    }
   }
 
   void _scheduleMeasure() {
@@ -706,11 +941,29 @@ class _BookPinnedLayoutState extends State<BookPinnedLayout> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
-      _scrolled.value = notification.metrics.extentBefore > 0;
-    }
-    return false;
+  void _swipeStart(DragStartDetails details) {
+    final x = details.globalPosition.dx;
+    final inside =
+        x >= ledgerSwipeEdge &&
+        x <= MediaQuery.sizeOf(context).width - ledgerSwipeEdge;
+    _swiped = inside ? 0 : null;
+  }
+
+  void _swipeUpdate(DragUpdateDetails details) {
+    final swiped = _swiped;
+    if (swiped != null) _swiped = swiped + details.delta.dx;
+  }
+
+  void _swipeEnd(DragEndDetails details) {
+    final swiped = _swiped;
+    _swiped = null;
+    if (swiped == null || swiped == 0) return;
+    final velocity = details.velocity.pixelsPerSecond.dx;
+    final fast =
+        velocity.abs() >= ledgerSwipeMinVelocity &&
+        velocity.sign == swiped.sign;
+    if (swiped.abs() < ledgerSwipeMinDistance && !fast) return;
+    widget.onStep?.call(swiped < 0 ? 1 : -1);
   }
 
   @override
@@ -718,59 +971,73 @@ class _BookPinnedLayoutState extends State<BookPinnedLayout> {
     _scheduleMeasure();
     final colors = context.appColors;
     final padding = widget.padding;
-    final listHeader = widget.listHeader ?? const SizedBox.shrink();
-    final toolbar = NotificationListener<SizeChangedLayoutNotification>(
-      onNotification: (_) {
-        _scheduleMeasure();
-        return false;
-      },
-      child: SizeChangedLayoutNotifier(
-        child: KeyedSubtree(key: _toolbarKey, child: widget.toolbar),
+    final sides = EdgeInsets.only(left: padding.left, right: padding.right);
+    final lead = widget.lead;
+    final listHeader = widget.listHeader;
+    final toolbar = _FreshSemantics(
+      key: _toolbarKey,
+      child: NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _scheduleMeasure();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLowest,
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: Padding(
+              padding: sides.copyWith(bottom: AppSpacing.spaceXs),
+              child: widget.toolbar,
+            ),
+          ),
+        ),
       ),
     );
-    if (!_pinned) {
-      return widget.builder(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [toolbar, listHeader],
-        ),
-        padding.copyWith(
-          top: padding.top + AppSpacing.spaceSmMd,
-          bottom: padding.bottom + AppSpacing.spaceXl,
-        ),
-      );
-    }
+    final onStep = widget.onStep;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ValueListenableBuilder(
-          valueListenable: _scrolled,
-          builder: (context, scrolled, child) => DecoratedBox(
-            key: const ValueKey('book-toolbar'),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border(
-                bottom: BorderSide(
-                  color: scrolled ? colors.outlineVariant : Colors.transparent,
-                ),
-              ),
-            ),
-            child: child,
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: padding.left,
-              right: padding.right,
-              top: padding.top,
-            ),
-            child: toolbar,
-          ),
+        ColoredBox(
+          color: colors.surfaceContainerLowest,
+          child: SizedBox(height: padding.top),
         ),
         Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onHorizontalDragStart: onStep == null ? null : _swipeStart,
+            onHorizontalDragUpdate: onStep == null ? null : _swipeUpdate,
+            onHorizontalDragEnd: onStep == null ? null : _swipeEnd,
             child: widget.builder(
-              listHeader,
+              [
+                if (lead != null)
+                  SliverToBoxAdapter(
+                    child: ColoredBox(
+                      color: colors.surfaceContainerLowest,
+                      child: Padding(
+                        padding: sides.copyWith(
+                          top: AppSpacing.spaceXs,
+                          bottom: AppSpacing.spaceXs,
+                        ),
+                        child: lead,
+                      ),
+                    ),
+                  ),
+                if (_pinned)
+                  PinnedHeaderSliver(
+                    child: KeyedSubtree(
+                      key: const ValueKey('book-toolbar'),
+                      child: toolbar,
+                    ),
+                  )
+                else
+                  SliverToBoxAdapter(child: toolbar),
+                if (listHeader != null)
+                  SliverToBoxAdapter(
+                    child: Padding(padding: sides, child: listHeader),
+                  ),
+              ],
               padding.copyWith(
                 top: 0,
                 bottom: padding.bottom + AppSpacing.spaceXl,
@@ -780,5 +1047,25 @@ class _BookPinnedLayoutState extends State<BookPinnedLayout> {
         ),
       ],
     );
+  }
+}
+
+/// Gives [child] new semantics nodes each time it moves to another place in
+/// the tree: the toolbar keeps its state (its focus, the text being searched)
+/// while the list under it is replaced, and the web engine leaves nodes behind
+/// when nodes move to another parent and change in the same frame.
+class _FreshSemantics extends SingleChildRenderObjectWidget {
+  const new({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFreshSemantics();
+}
+
+class _RenderFreshSemantics extends RenderProxyBox {
+  @override
+  void detach() {
+    clearSemantics();
+    super.detach();
   }
 }

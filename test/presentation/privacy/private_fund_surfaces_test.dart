@@ -435,12 +435,12 @@ void main() {
       await pumpMinh(
         tester,
         location: AppRoutes.accountDetail(AppDestination.accounts, bookBankId),
-        size: _tallerExpandedSize,
+        size: tallCompactSize,
       );
 
       expect(
         _inside(
-          find.byKey(const ValueKey('account-detail-balance')),
+          find.byKey(const ValueKey('summary-strip-closing')),
           find.text(_money(bankBalance)),
         ),
         findsOneWidget,

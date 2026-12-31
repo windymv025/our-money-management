@@ -47,13 +47,13 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('an expense: the category, the note, "Ví • Lan • 20:05", the '
+  testWidgets('an expense: the category, the note, "Ăn uống · Ví · Lan", the '
       'amount in expense-text, at least 56 tall', (tester) async {
     await pumpBook(tester);
 
-    expect(_inRow('tx-chi', find.text('Ăn uống › Đi chợ')), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Đi chợ')), findsOneWidget);
     expect(_inRow('tx-chi', find.text('Chợ')), findsOneWidget);
-    expect(_inRow('tx-chi', find.text('Ví • Lan • 20:05')), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Ăn uống · Ví · Lan')), findsOneWidget);
     final amount = _inRow('tx-chi', find.byType(MoneyText));
     expect(
       find.descendant(
@@ -228,38 +228,41 @@ void main() {
     );
   });
 
-  testWidgets('a transfer: "Techcombank → MoMo", the transfer tag, no sign, '
-      'the fee line, no account in the meta, no separate fee row', (
-    tester,
-  ) async {
-    await pumpBook(tester, size: tallCompactSize);
+  testWidgets(
+    'a transfer: "Techcombank → MoMo", "Chuyển khoản" under it, no sign, '
+    'the fee line, no account in the meta, no separate fee row',
+    (tester) async {
+      await pumpBook(tester, size: tallCompactSize);
 
-    expect(_inRow('tx-ck', find.text('Techcombank → MoMo')), findsOneWidget);
-    expect(_inRow('tx-ck', find.text(vi.bookTransferTag)), findsOneWidget);
-    expect(
-      _inRow('tx-ck', find.text(_money(2000000, AmountTone.transfer))),
-      findsOneWidget,
-    );
-    expect(_money(2000000, AmountTone.transfer), isNot(startsWith('+')));
-    expect(
-      _inRow(
-        'tx-ck',
-        find.text(vi.bookRowFee(_money(3300, AmountTone.expense))),
-      ),
-      findsOneWidget,
-    );
-    expect(vi.bookRowFee(_money(3300, AmountTone.expense)), 'Phí −3.300 ₫');
-    expect(_inRow('tx-ck', find.text('Minh • 18:30')), findsOneWidget);
-    expect(
-      _inRow('tx-ck', find.byIcon(Symbols.swap_horiz_rounded)),
-      findsOneWidget,
-    );
-    expect(bookRow('tx-ck-fee'), findsNothing);
-    expect(find.byType(TransactionRow), findsNWidgets(3));
-  });
+      expect(_inRow('tx-ck', find.text('Techcombank → MoMo')), findsOneWidget);
+      expect(_inRow('tx-ck', find.text(vi.bookTransferTag)), findsNothing);
+      expect(
+        _inRow('tx-ck', find.text(_money(2000000, AmountTone.transfer))),
+        findsOneWidget,
+      );
+      expect(_money(2000000, AmountTone.transfer), isNot(startsWith('+')));
+      expect(
+        _inRow(
+          'tx-ck',
+          find.text(vi.bookRowFee(_money(3300, AmountTone.expense))),
+        ),
+        findsOneWidget,
+      );
+      expect(vi.bookRowFee(_money(3300, AmountTone.expense)), 'Phí −3.300 ₫');
+      expect(_inRow('tx-ck', find.text('Chuyển khoản')), findsOneWidget);
+      expect(
+        _inRow('tx-ck', find.byIcon(Symbols.swap_horiz_rounded)),
+        findsOneWidget,
+      );
+      expect(bookRow('tx-ck-fee'), findsNothing);
+      expect(find.byType(TransactionRow), findsNWidgets(3));
+    },
+  );
 
   testWidgets('the rows read one sentence each (UX-DR306), as a button, '
-      'with the day although the row shows only the time', (tester) async {
+      'with the day and the time, which the row leaves to the details', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final pending = MemoryPendingChangesRepository()
       ..setPendingIds(testHouseholdId, {'tx-chi'});
@@ -419,13 +422,13 @@ void main() {
 
     testWidgets('a member who left keeps their name', (tester) async {
       await pumpBy(tester, 'uid-left');
-      expect(_inRow('by', find.text('Ví • Hùng • 08:00')), findsOneWidget);
+      expect(_inRow('by', find.text('Ví · Hùng')), findsOneWidget);
     });
 
     testWidgets('a member without a name', (tester) async {
       await pumpBy(tester, 'uid-viewer');
       expect(
-        _inRow('by', find.text('Ví • ${vi.membersUnnamed} • 08:00')),
+        _inRow('by', find.text('Ví · ${vi.membersUnnamed}')),
         findsOneWidget,
       );
     });
@@ -435,7 +438,7 @@ void main() {
     ) async {
       await pumpBy(tester, 'uid-unknown');
       expect(
-        _inRow('by', find.text('Ví • ${vi.bookFormerMember} • 08:00')),
+        _inRow('by', find.text('Ví · ${vi.bookFormerMember}')),
         findsOneWidget,
       );
       expect(vi.bookFormerMember, 'Thành viên cũ');
@@ -443,7 +446,7 @@ void main() {
 
     testWidgets('members not loaded yet: no name', (tester) async {
       await pumpBy(tester, 'uid-lan', silent: true);
-      expect(_inRow('by', find.text('Ví • 08:00')), findsOneWidget);
+      expect(_inRow('by', find.text('Ví')), findsOneWidget);
     });
   });
 
@@ -532,12 +535,10 @@ void main() {
   ) async {
     await pumpBook(tester);
 
-    final title = tester.getRect(
-      _inRow('tx-chi', find.text('Ăn uống › Đi chợ')),
-    );
+    final title = tester.getRect(_inRow('tx-chi', find.text('Đi chợ')));
     final note = tester.getRect(_inRow('tx-chi', find.text('Chợ')));
     final meta = tester.getRect(
-      _inRow('tx-chi', find.text('Ví • Lan • 20:05')),
+      _inRow('tx-chi', find.text('Ăn uống · Ví · Lan')),
     );
     final amount = tester.getRect(
       _inRow('tx-chi', find.byType(MoneyText)).first,
@@ -568,7 +569,7 @@ void main() {
         expect(decoration.color, isNull);
       }
     }
-    // The block: a surface-container-lowest, rounded.lg box with the shadow.
+    // The block: flat, edge to edge, a hairline between the rows.
     final block = tester.widget<DecoratedBox>(
       find
           .descendant(
@@ -578,9 +579,9 @@ void main() {
           .first,
     );
     final decoration = block.decoration as BoxDecoration;
-    expect(decoration.color, AppColors.defaultLight.surfaceContainerLowest);
-    expect(decoration.borderRadius, BorderRadius.circular(AppRadius.lg));
-    expect(decoration.boxShadow, isNotEmpty);
+    expect(decoration.borderRadius, isNull);
+    expect(decoration.boxShadow, isNull);
+    expect(tester.getSize(find.byType(DayGroup)).width, 360);
   });
 
   testWidgets('from 130% the note has a line of its own, two lines at '

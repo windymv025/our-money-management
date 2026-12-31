@@ -27,7 +27,8 @@ ValueKey<String> bookSummaryAccountKey(AccountRef account) =>
         'book-summary-account-pf-$membershipId',
     });
 
-/// The book's "Tổng kết" view (FR-25, UX-DR189, UX-DR359): under [header]
+/// The book's "Tổng kết" view (FR-25, UX-DR189, UX-DR359): under
+/// [headerSlivers]
 /// (the switcher, the period selector and the Period card with Thu, Chi,
 /// Còn lại of the range and its two scope lines), the block "Chi theo Tài
 /// khoản tiền" of the range of [view] ([bookAccountExpensesProvider]):
@@ -45,12 +46,13 @@ ValueKey<String> bookSummaryAccountKey(AccountRef account) =>
 /// đồng"), not a button. Above [periodRowStackedTextScale] the name and
 /// the amount stack; long names wrap, nothing shrinks.
 class BookSummary extends ConsumerWidget {
-  /// Creates the summary of [view] under [header], keeping [padding] clear
+  /// Creates the summary of [view] under [headerSlivers], keeping [padding]
+  /// clear
   /// of the bars.
   const new({
     super.key,
     required this.view,
-    required this.header,
+    required this.headerSlivers,
     this.padding = EdgeInsets.zero,
   });
 
@@ -58,7 +60,7 @@ class BookSummary extends ConsumerWidget {
   final BookView view;
 
   /// What the block scrolls under.
-  final Widget header;
+  final List<Widget> headerSlivers;
 
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
@@ -100,137 +102,148 @@ class BookSummary extends ConsumerWidget {
     // A new range: a new scroll view, at its top.
     return KeyedSubtree(
       key: ValueKey(view.range),
-      child: SingleChildScrollView(
+      child: CustomScrollView(
         key: const ValueKey('book-summary'),
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            const SizedBox(height: AppSpacing.spaceMd),
-            DecoratedBox(
-              key: const ValueKey('book-summary-accounts'),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLowest,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(AppRadius.md),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.spaceMd,
-                  vertical: AppSpacing.spaceSmMd,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      container: true,
-                      header: true,
-                      child: Text(
-                        l10n.bookSummaryAccountsHeading,
-                        style: AppTypography.headlineSm.copyWith(
-                          color: colors.onSurface,
+        slivers: [
+          ...headerSlivers,
+          SliverPadding(
+            padding: padding,
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: AppSpacing.spaceMd),
+                  DecoratedBox(
+                    key: const ValueKey('book-summary-accounts'),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(AppRadius.md),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.spaceMd,
+                        vertical: AppSpacing.spaceSmMd,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            container: true,
+                            header: true,
+                            child: Text(
+                              l10n.bookSummaryAccountsHeading,
+                              style: AppTypography.headlineSm.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.spaceSm),
+                          if (rows.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.spaceSm,
+                              ),
+                              child: Text(
+                                l10n.bookSummaryNoExpense,
+                                key: const ValueKey('book-summary-no-expense'),
+                                style: AppTypography.bodyMd.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          else ...[
+                            for (final (row, name) in [
+                              for (final row in rows)
+                                (row, labels.accountName(row.account)),
+                            ])
+                              line(
+                                bookSummaryAccountKey(row.account),
+                                name: name,
+                                expense: row.expense,
+                                spoken: l10n.bookSummaryAccountSpoken(
+                                  name,
+                                  spokenAmount(row.expense),
+                                ),
+                              ),
+                            const Divider(height: AppSpacing.spaceSm),
+                            line(
+                              const ValueKey('book-summary-expense-total'),
+                              name: l10n.bookSummaryExpenseTotal,
+                              expense: view.expense,
+                              spoken: l10n.bookSummaryTotalSpoken(
+                                spokenAmount(view.expense),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (budgets != null) ...[
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    DecoratedBox(
+                      key: const ValueKey('book-summary-budget'),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLowest,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(AppRadius.md),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceMd,
+                          vertical: AppSpacing.spaceSmMd,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              container: true,
+                              header: true,
+                              child: Text(
+                                l10n.budgetSummaryHeading,
+                                style: AppTypography.headlineSm.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.spaceSm),
+                            BudgetTotalBar(
+                              key: const ValueKey(
+                                'book-summary-budget-total-bar',
+                              ),
+                              keyPrefix: 'book-summary-budget-total',
+                              progress: budgets,
+                              currency: view.currency,
+                              language: language,
+                            ),
+                            for (final line in budgets.lines)
+                              BudgetBar(
+                                key: ValueKey(
+                                  'book-summary-budget-row-${line.categoryId}',
+                                ),
+                                keyPrefix:
+                                    'book-summary-budget-${line.categoryId}',
+                                name:
+                                    snapshot.category(line.categoryId)?.name ??
+                                    '',
+                                limit: line.limit,
+                                spent: line.spent,
+                                currency: view.currency,
+                                language: language,
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.spaceSm),
-                    if (rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.spaceSm,
-                        ),
-                        child: Text(
-                          l10n.bookSummaryNoExpense,
-                          key: const ValueKey('book-summary-no-expense'),
-                          style: AppTypography.bodyMd.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      for (final (row, name) in [
-                        for (final row in rows)
-                          (row, labels.accountName(row.account)),
-                      ])
-                        line(
-                          bookSummaryAccountKey(row.account),
-                          name: name,
-                          expense: row.expense,
-                          spoken: l10n.bookSummaryAccountSpoken(
-                            name,
-                            spokenAmount(row.expense),
-                          ),
-                        ),
-                      const Divider(height: AppSpacing.spaceSm),
-                      line(
-                        const ValueKey('book-summary-expense-total'),
-                        name: l10n.bookSummaryExpenseTotal,
-                        expense: view.expense,
-                        spoken: l10n.bookSummaryTotalSpoken(
-                          spokenAmount(view.expense),
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
-            if (budgets != null) ...[
-              const SizedBox(height: AppSpacing.spaceMd),
-              DecoratedBox(
-                key: const ValueKey('book-summary-budget'),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLowest,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.md),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceMd,
-                    vertical: AppSpacing.spaceSmMd,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        container: true,
-                        header: true,
-                        child: Text(
-                          l10n.budgetSummaryHeading,
-                          style: AppTypography.headlineSm.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.spaceSm),
-                      BudgetTotalBar(
-                        key: const ValueKey('book-summary-budget-total-bar'),
-                        keyPrefix: 'book-summary-budget-total',
-                        progress: budgets,
-                        currency: view.currency,
-                        language: language,
-                      ),
-                      for (final line in budgets.lines)
-                        BudgetBar(
-                          key: ValueKey(
-                            'book-summary-budget-row-${line.categoryId}',
-                          ),
-                          keyPrefix: 'book-summary-budget-${line.categoryId}',
-                          name: snapshot.category(line.categoryId)?.name ?? '',
-                          limit: line.limit,
-                          spent: line.spent,
-                          currency: view.currency,
-                          language: language,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

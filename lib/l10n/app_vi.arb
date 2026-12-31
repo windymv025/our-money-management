@@ -2739,6 +2739,15 @@
       }
     }
   },
+  "bookWeekdayNumber": "{weekday, select, 1{Thứ 2} 2{Thứ 3} 3{Thứ 4} 4{Thứ 5} 5{Thứ 6} 6{Thứ 7} 7{Chủ nhật} other{}}",
+  "@bookWeekdayNumber": {
+    "description": "Name of a day of the week on the band of a day, with its number where the language has one; weekday is 1 (Monday) to 7 (Sunday).",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
   "bookDayHeading": "{weekday}, {day}",
   "@bookDayHeading": {
     "description": "Heading of a day of the book: the day of the week and the date, such as \"Thứ Tư, 25/11/2026\".",

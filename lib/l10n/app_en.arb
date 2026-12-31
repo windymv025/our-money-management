@@ -548,6 +548,7 @@
     "description": "Screen reader name of the thin ad banner above the bottom bar."
   },
   "bookWeekday": "{weekday, select, 1{Monday} 2{Tuesday} 3{Wednesday} 4{Thursday} 5{Friday} 6{Saturday} 7{Sunday} other{}}",
+  "bookWeekdayNumber": "{weekday, select, 1{Monday} 2{Tuesday} 3{Wednesday} 4{Thursday} 5{Friday} 6{Saturday} 7{Sunday} other{}}",
   "bookDayHeading": "{weekday}, {day}",
   "bookDayToday": "{day} · Today",
   "bookDayTotalsSpoken": "Income {income}, expense {expense}",

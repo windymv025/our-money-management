@@ -494,12 +494,13 @@ Thành viên có thể xem Thu, Chi, chênh lệch theo Kỳ, theo Danh mục, t
 #### FR-25: Xem sổ, tìm kiếm và hiển thị (F19)
 Thành viên có thể xem sổ theo nhiều cách, tìm theo ghi chú, lọc theo Tài khoản tiền (một hay nhiều Tài khoản tiền, hoặc theo loại — ví dụ mọi Quỹ), Danh mục, Người tạo, Tag, khoảng thời gian; chọn giao diện sáng/tối. (Cách xem sổ theo Money Manager.)
 - **Các cách xem sổ:**
-  - **Ngày** — Giao dịch nhóm theo ngày, có Thu, Chi mỗi ngày.
+  - **Ngày** — Giao dịch nhóm theo ngày, có Thu, Chi và số dư cuối ngày của mỗi ngày. Số dư cuối ngày ở Sổ là tài sản ròng (FR-10) mà người xem thấy ở cuối ngày đó; ẩn khi đang tìm hoặc lọc. (Vuong, 31/12/2026.)
   - **Lịch** — lịch tháng có Thu, Chi, Còn lại từng ngày.
   - **Tuần** — tổng Thu, Chi, Còn lại của từng tuần trong Kỳ (tuần bắt đầu theo FR-23); tuần đầu và tuần cuối của Kỳ có thể ít hơn 7 ngày vì bị cắt ở ranh giới Kỳ. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
   - **Tháng** — tổng Thu, Chi, Còn lại của từng Kỳ trong năm (mỗi "tháng" là một Kỳ, FR-23), để so các tháng với nhau.
   - **Tổng kết** — Thu, Chi, Còn lại của Kỳ, chi theo Tài khoản tiền và tình hình Ngân sách (FR-26).
-- Mỗi cách xem hiện tổng Thu, Chi, Còn lại của khoảng đang xem; Chuyển khoản nội bộ không tính vào các tổng này, trừ ngoại lệ FR-50. Tổng bằng Tiền chính theo FR-11 và theo quyền xem của người xem (FR-13).
+- Sổ và chi tiết Tài khoản tiền (FR-7) có cùng một cách bày và cùng tìm, lọc, chọn nhiều; trên điện thoại khoảng đang xem và các tổng luôn ở trên khi cuộn, lướt trái/phải để sang khoảng sau/trước. (Vuong, 31/12/2026.)
+- Mỗi cách xem hiện tổng Thu, Chi của khoảng đang xem và số dư cuối khoảng (tài sản ròng, thay Còn lại từ 31/12/2026; kết quả tìm/lọc vẫn hiện Còn lại của kết quả); Chuyển khoản nội bộ không tính vào các tổng này, trừ ngoại lệ FR-50. Tổng bằng Tiền chính theo FR-11 và theo quyền xem của người xem (FR-13).
 - Ghi chú theo ngày (FR-55) hiện ở cách xem Ngày và Lịch; dòng chuyển số dư từ Kỳ trước (FR-54) hiện khi Hộ bật.
 - Mỗi Người dùng chọn màn mở đầu của sổ: Ngày hoặc Lịch. `[ASSUMPTION: theo từng Người dùng]`
 - Mỗi Người dùng đổi được màu hiển thị Thu và Chi (mặc định theo thiết kế). (Theo Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
@@ -510,7 +511,7 @@ Thành viên có thể xem sổ theo nhiều cách, tìm theo ghi chú, lọc th
 - Tìm kiếm và lọc không trả về Thu/Chi trong Tài khoản riêng của người khác, và không lọc được theo Tài khoản riêng của người khác (FR-13).
 
 #### FR-54: Chuyển số dư sang Kỳ sau (Carry-over)
-Chủ hộ có thể bật cài đặt Hộ "Chuyển số dư sang Kỳ sau" (mặc định tắt). Khi bật, số Còn lại (Thu − Chi) cuối mỗi Kỳ được chuyển sang đầu Kỳ kế tiếp trên các cách xem sổ (FR-25), và Còn lại của Kỳ mới tính cả phần chuyển sang. (Theo Money Manager.)
+Chủ hộ có thể bật cài đặt Hộ "Chuyển số dư sang Kỳ sau" (mặc định tắt). Khi bật, số Còn lại (Thu − Chi) cuối mỗi Kỳ được chuyển sang đầu Kỳ kế tiếp trên các cách xem sổ (FR-25). Từ 31/12/2026 Sổ hiện số dư cuối kỳ thay cho Còn lại, nên phần chuyển sang chỉ hiện ở dòng riêng. (Theo Money Manager.)
 - Phần chuyển sang hiện thành một dòng riêng đầu Kỳ, không phải Giao dịch, và đã gồm phần chuyển từ các Kỳ trước nữa. Chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch trong Hộ, kể cả dữ liệu nhập từ Money Manager (FR-30), dù cài đặt được bật sau đó. `[ASSUMPTION: điểm bắt đầu — kiểm tra trên máy đang dùng MM]`
 - Dòng chuyển sang hiện ở cách xem Ngày, Lịch và Tổng kết; cách xem Tuần và Tháng không có dòng này. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
 - Còn lại tính theo cùng quy tắc tổng của FR-25 (gồm ngoại lệ FR-50) và theo quyền xem của người xem (FR-13).

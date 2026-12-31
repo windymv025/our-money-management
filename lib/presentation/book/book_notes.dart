@@ -18,7 +18,8 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// The book's "Notes" view (Story 11.3, UX `view-switcher`): under [header]
+/// The book's "Notes" view (Story 11.3, UX `view-switcher`): under
+/// [headerSlivers]
 /// (the switcher and the search), every live day note of the household
 /// ([BookView.notes], whatever the range), newest first (by day, then by the
 /// last write), the notes of one day in a block under the day's heading.
@@ -28,12 +29,13 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// While the book is searched, only the notes the words match are listed
 /// ([BookView.notes]); without notes, or without a match, an empty state.
 class BookNotes extends ConsumerWidget {
-  /// Creates the view of [view] under [header], keeping [padding] clear of
+  /// Creates the view of [view] under [headerSlivers], keeping [padding] clear
+  /// of
   /// the bars.
   const new({
     super.key,
     required this.view,
-    required this.header,
+    required this.headerSlivers,
     this.padding = EdgeInsets.zero,
   });
 
@@ -41,7 +43,7 @@ class BookNotes extends ConsumerWidget {
   final BookView view;
 
   /// What the list scrolls under.
-  final Widget header;
+  final List<Widget> headerSlivers;
 
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
@@ -55,10 +57,7 @@ class BookNotes extends ConsumerWidget {
     return CustomScrollView(
       key: const ValueKey('book-notes'),
       slivers: [
-        SliverPadding(
-          padding: padding.copyWith(bottom: 0),
-          sliver: SliverToBoxAdapter(child: header),
-        ),
+        ...headerSlivers,
         if (canWrite)
           SliverPadding(
             padding: padding.copyWith(

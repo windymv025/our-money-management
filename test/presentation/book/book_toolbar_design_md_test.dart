@@ -11,7 +11,7 @@ void main() {
   final toolbar = components['book-toolbar'] as YamlMap;
 
   test('book-toolbar constants match the frontmatter', () {
-    expect(toolbar['background'], '{colors.surface}');
+    expect(toolbar['background'], '{colors.surface-container-lowest}');
     expect(toolbar['pinned'], true);
     expect(toolbar['rowGap'], '{spacing.space-sm}');
     expect(toolbar['padding'], '{spacing.space-sm} {spacing.margin}');
@@ -31,6 +31,10 @@ void main() {
       BookToolbarTokens.searchFieldWidthExpanded,
     );
     expect(toolbar['searchFieldWidthExpanded'], '320px');
+    expect(
+      parsePx(toolbar['searchFieldWidthTitle']),
+      BookToolbarTokens.searchFieldWidthTitle,
+    );
     expect(toolbar['filterButtonExpanded'], '{components.button-tonal}');
     expect(toolbar['divider'], '{colors.outline-variant}');
   });

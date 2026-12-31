@@ -19,8 +19,8 @@ import 'package:our_money/presentation/record/record_fields.dart';
 const String bookSpokenSeparator = ', ';
 
 /// How the parts of the meta line of a row are joined (DESIGN
-/// `transaction-row`: "Tài khoản tiền • Người tạo • giờ").
-const String bookMetaSeparator = ' • ';
+/// `transaction-row`: "Danh mục cha · Tài khoản tiền").
+const String bookMetaSeparator = ' · ';
 
 /// What the cell of a missing value shows in the book table.
 const String bookTableNoValue = '—';
@@ -234,6 +234,31 @@ final class BookLabels {
   );
 
   /// The first line of a row: the category, or "Nguồn → Đích".
+  String rowTitleOf(Transaction transaction) => switch (transaction) {
+    final Transfer transfer => sidesOf(transfer),
+    Income(:final categoryId) || Expense(:final categoryId) =>
+      categoryOwnName(
+            snapshot,
+            categoryId,
+            deletedSuffix: l10n.categoryDeletedSuffix,
+          ) ??
+          categoryOf(transaction)!,
+  };
+
+  /// What the second line of a row starts with: the parent category, or
+  /// "Chuyển khoản" for a transfer; `null` for a category without a parent.
+  String? rowParentOf(Transaction transaction) {
+    switch (transaction) {
+      case Transfer():
+        return l10n.recordKindTransfer;
+      case Income(:final categoryId) || Expense(:final categoryId):
+        final category = snapshot.category(categoryId);
+        return category == null ? null : parentOf(snapshot, category)?.name;
+    }
+  }
+
+  /// The title of [transaction] with its category in full ("Cha › Con"), or
+  /// "Nguồn → Đích" of a transfer.
   String titleOf(Transaction transaction) => switch (transaction) {
     final Transfer transfer => sidesOf(transfer),
     _ => categoryOf(transaction)!,

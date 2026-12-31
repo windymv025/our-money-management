@@ -126,6 +126,7 @@ import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show
         BookViewMode,
@@ -465,6 +466,9 @@ final Stopwatch _flowClock = Stopwatch();
 /// Seconds each section took, reported to the driver.
 final Map<String, int> _sectionSeconds = {};
 
+/// The first error Flutter reported in this run.
+String? _firstFlutterError;
+
 /// Runs the section [name] of the flow when it belongs to this shard, and
 /// prints how long it took.
 Future<void> _section(String name, Future<void> Function() body) async {
@@ -475,8 +479,18 @@ Future<void> _section(String name, Future<void> Function() body) async {
   skipScreenshots = asPrerequisite;
   final watch = Stopwatch()..start();
   final binding = IntegrationTestWidgetsFlutterBinding.instance;
+  // The test framework only counts the errors Flutter reports, at the end of
+  // the whole flow; here the first one fails its section and says what it is.
+  final reported = FlutterError.onError;
+  void keepFirstError(FlutterErrorDetails details) {
+    _firstFlutterError ??= '$details';
+    reported?.call(details);
+  }
+
+  FlutterError.onError = keepFirstError;
   try {
     await body();
+    if (_firstFlutterError case final error?) fail('In section $name: $error');
   } catch (error, stack) {
     // On web the driver shows no test output: the report data carries the
     // section and the error (CI prints it, see ci.yml).
@@ -484,9 +498,14 @@ Future<void> _section(String name, Future<void> Function() body) async {
       'section_seconds': _sectionSeconds,
       'failed_section': name,
       'error': '$error',
+      'first_flutter_error': ?_firstFlutterError,
       'stack': '$stack'.split('\n').take(12).join('\n'),
     };
     rethrow;
+  } finally {
+    if (FlutterError.onError == keepFirstError) {
+      FlutterError.onError = reported;
+    }
   }
   skipScreenshots = false;
   _sectionSeconds[name] = watch.elapsed.inSeconds;
@@ -4824,7 +4843,7 @@ Future<void> _funds(
   // to 180.000: the adjustment lands in the owner's private zone, and its
   // row is tagged "Điều chỉnh". Deleted again on S12 afterwards.
   final privateDetailBalance = find.byKey(
-    const ValueKey('account-detail-balance'),
+    const ValueKey('summary-strip-closing'),
   );
   container
       .read(routerProvider)
@@ -6275,17 +6294,23 @@ Future<void> _book(
   await tester.pumpAndSettle();
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
-  // Story 4.12: the number of the day, the month.year and "Hôm nay".
+  // Story 24.14: the number of the day, "Hôm nay" and the balance.
   expect(
     find.descendant(of: header, matching: find.text('${today.day}')),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: header, matching: find.text(dayMonthYearText(today))),
+    find.descendant(
+      of: header,
+      matching: find.textContaining(l10n.bookDayTodayLabel),
+    ),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: header, matching: find.text(l10n.bookDayTodayLabel)),
+    find.descendant(
+      of: header,
+      matching: find.byKey(ValueKey('account-detail-day-closing-${today.iso}')),
+    ),
     findsOneWidget,
   );
   // Today's expense: 392.000 and the fee 3.300; the transfer is left out.
@@ -6334,7 +6359,7 @@ Future<void> _book(
   expect(
     find.descendant(
       of: row(transfer.id),
-      matching: find.text(l10n.bookTransferTag),
+      matching: find.text(l10n.recordKindTransfer),
     ),
     findsOneWidget,
   );
@@ -7713,7 +7738,6 @@ Future<void> _dayHeadingRecord(
   // 1. Sổ › Ngày.
   await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
-  expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
   await takeScreenshot(binding, tester, '31a-book-day-heading');
   await _tap(tester, find.byType(DayGroupHeader).first);
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
@@ -11348,7 +11372,7 @@ Future<void> _accountDetailAndAdjust(
   final wallet = store.current.snapshot.accounts.singleWhere(
     (account) => account.name == 'Ví E2E' && account.deletedAt == null,
   );
-  final balanceKey = find.byKey(const ValueKey('account-detail-balance'));
+  final balanceKey = find.byKey(const ValueKey('summary-strip-closing'));
   Finder mode(String name) => find.byKey(ValueKey('account-detail-mode-$name'));
   final startDay = container
       .read(currentHouseholdProvider)
@@ -11375,12 +11399,17 @@ Future<void> _accountDetailAndAdjust(
     find.descendant(of: balanceKey, matching: find.text(plain(before.minor))),
     findsOneWidget,
   );
-  expect(find.byKey(const ValueKey('account-detail-totals')), findsOneWidget);
+  expect(find.byType(SummaryStrip), findsOneWidget);
   await takeScreenshot(binding, tester, '25a-account-days');
 
   // 2. Tháng, then Năm.
   await _tap(tester, mode('month'));
-  expect(find.text(l10n.accountDetailYearLabel('$year')), findsWidgets);
+  expect(
+    tester
+        .widget<Text>(find.byKey(const ValueKey('account-detail-period-range')))
+        .data,
+    ledgerRangeName(l10n, language, yearRange(year, startDay: startDay)),
+  );
   await takeScreenshot(binding, tester, '25b-account-months');
   await _tap(tester, mode('year'));
   expect(

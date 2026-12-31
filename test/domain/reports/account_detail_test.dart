@@ -315,6 +315,43 @@ void main() {
     });
   });
 
+  group('matchingAccountDays (Story 24.14)', () {
+    final snapshot = _ledger(_matrix);
+    final view = accountDays(snapshot, _wallet, range: _november);
+
+    test('keeps the rows that match and their sums, the balance of the day '
+        'and no day without a row', () {
+      final days = matchingAccountDays(
+        view,
+        _wallet,
+        snapshot,
+        where: (transaction) => transaction.id == 'chi',
+      );
+      expect(days.single.day, _nov24);
+      expect(days.single.totals, _totals(0, 50000, 1150000));
+      expect(days.single.entries.single.transaction.id, 'chi');
+    });
+
+    test('a transfer comes with its fee; only the days of the range', () {
+      final days = matchingAccountDays(
+        view,
+        _wallet,
+        snapshot,
+        where: (_) => true,
+        range: DayRange(_nov25, _nov25),
+      );
+      expect(days, [view.days.first]);
+      expect(days.single.totals.outflow, 103300);
+    });
+
+    test('nothing matches: no day', () {
+      expect(
+        matchingAccountDays(view, _wallet, snapshot, where: (_) => false),
+        isEmpty,
+      );
+    });
+  });
+
   group('ranges', () {
     test(
       'periods and years with start day 1 are calendar months and years',

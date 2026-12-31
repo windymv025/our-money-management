@@ -1,7 +1,5 @@
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -46,28 +44,26 @@ String daySpokenHeading(
   return day == today ? l10n.bookDaySpokenToday(text) : text;
 }
 
-/// "11.2026": the month and year of [day], next to the day number.
-String dayMonthYearText(CalendarDay day) =>
-    '${day.month.toString().padLeft(2, '0')}.${day.year}';
-
-/// DESIGN `day-group-header`: one row, at least 48 tall. At the start the
-/// big day number, the weekday chip (Sunday `error-container`, Saturday
-/// `primary-fixed`, other days neutral) and "11.2026", then "Hôm nay" for
-/// today (the day number turns `primary`); with [onRecord] an `add_circle`
-/// icon ends that side. At the end the totals of the day in a fixed order,
-/// income then expense, each signed even at 0 (`+0 ₫`), so they keep their
-/// place and line up with the amounts of the rows below. On a narrow window
-/// or with large text the totals go under the start side, still against
-/// the end edge.
+/// DESIGN `day-group-header`: the band of one day, tinted with the colour
+/// theme between two hairlines, so it stands apart from the rows. At the
+/// start a solid `primary` tile with the day number, then the weekday ("Thứ
+/// 6", with "Hôm nay" for today and "11/2026" when [showMonth]) and, with a
+/// [closingBalance], the balance at the end of that day: only the number,
+/// `income-text` when it is 0 or more and `expense-text` below 0. At the end
+/// the totals of the day, income then expense; one that is 0 is left out.
 ///
-/// With [onRecord] (a member who may record) the whole heading is a button
-/// that records a transaction on [day]; otherwise it is only a heading.
-/// Screen readers get the day in full, then the totals; the chip, the
-/// month and the icon are not read apart.
+/// On compact and medium windows the balance is under the weekday and the
+/// expense under the income; [wide] (the table of an expanded window) puts
+/// them side by side. With large text the totals go under the start side,
+/// against the end edge.
 ///
-/// With [account] (money account details, S26 and S27) the totals are what
-/// came in and went out of that account, and a [closingBalance] adds "Số dư
-/// cuối ngày: X" under the heading.
+/// With [onRecord] (a member who may record) the whole band is a button that
+/// records a transaction on [day]; otherwise it is only a heading. Screen
+/// readers get the day in full, both totals (also at 0) and "Số dư cuối
+/// ngày".
+///
+/// With [account] (money account details, S26 and S27) the totals are read as
+/// what came in and went out of that account.
 class DayGroupHeader extends StatefulWidget {
   /// Creates the heading of [day].
   const new({
@@ -79,6 +75,10 @@ class DayGroupHeader extends StatefulWidget {
     required this.currency,
     required this.language,
     this.account = false,
+    this.wide = false,
+    this.showMonth = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: AppSpacing.spaceMd),
+    this.tileGap = AppSpacing.spaceSmMd,
     this.closingBalance,
     this.onRecord,
   });
@@ -105,8 +105,21 @@ class DayGroupHeader extends StatefulWidget {
   /// "Tiền vào" and "Tiền ra" of the account).
   final bool account;
 
-  /// The balance at the end of the day, in minor units of [currency], shown
-  /// under the heading; `null` for none.
+  /// Whether the parts are side by side on one line (the table).
+  final bool wide;
+
+  /// Whether the month shows after the weekday: a list with days of more
+  /// than one month.
+  final bool showMonth;
+
+  /// The space at the sides of the band.
+  final EdgeInsets padding;
+
+  /// The space between the tile and the weekday.
+  final double tileGap;
+
+  /// The balance at the end of the day, in minor units of [currency]; `null`
+  /// for none.
   final int? closingBalance;
 
   /// Records a transaction on [day]; called with the focus node of this
@@ -140,120 +153,113 @@ class _DayGroupHeaderState extends State<DayGroupHeader> {
     final closing = header.closingBalance;
     final onRecord = header.onRecord;
     final spoken = _spoken(l10n, incomeMoney, expenseMoney);
-    final totalStyle = AppTypography.labelMd.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
+    const tabular = [FontFeature.tabularFigures()];
+    final figureStyle = AppTypography.currencyBody.copyWith(
+      fontWeight: FontWeight.w700,
+      fontFeatures: tabular,
     );
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: DayGroupHeaderTokens.minHeight,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.spaceSm,
-          horizontal: AppSpacing.spaceMd,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StartEndLayout(
-              gap: AppSpacing.spaceSm,
-              runGap: AppSpacing.spaceXs,
-              start: Wrap(
-                spacing: AppSpacing.spaceSm,
-                runSpacing: AppSpacing.spaceXs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '${day.day}',
-                    key: const ValueKey('day-heading-number'),
-                    style: AppTypography.headlineLg.copyWith(
-                      color: isToday ? colors.primary : colors.onSurface,
-                    ),
-                  ),
-                  _WeekdayChip(
-                    day: day,
-                    label: l10n.bookWeekdayShort('${day.weekday}'),
-                  ),
-                  Text(
-                    dayMonthYearText(day),
-                    style: AppTypography.bodySm.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (isToday)
-                    Text(
-                      l10n.bookDayTodayLabel,
-                      style: AppTypography.labelMd.copyWith(
-                        color: colors.primary,
-                      ),
-                    ),
-                  if (onRecord != null)
-                    Icon(
-                      Symbols.add_circle_rounded,
-                      key: const ValueKey('day-heading-add'),
-                      size: DayGroupHeaderTokens.addIconSize,
-                      color: colors.primary,
-                    ),
-                ],
-              ),
-              end: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: AppSpacing.spaceSmMd,
-                runSpacing: AppSpacing.space2xs,
-                children: [
-                  Text(
-                    _signed(incomeMoney, AmountTone.income),
-                    key: const ValueKey('day-heading-income'),
-                    style: totalStyle.copyWith(
-                      color: _color(colors, incomeMoney, AmountTone.income),
-                    ),
-                  ),
-                  Text(
-                    _signed(expenseMoney, AmountTone.expense),
-                    key: const ValueKey('day-heading-expense'),
-                    style: totalStyle.copyWith(
-                      color: _color(colors, expenseMoney, AmountTone.expense),
-                    ),
-                  ),
-                ],
-              ),
+    final weekday = Text(
+      [
+        l10n.bookWeekdayNumber('${day.weekday}'),
+        if (header.showMonth) '${day.month}/${day.year}',
+        if (isToday) l10n.bookDayTodayLabel,
+      ].join(' · '),
+      key: const ValueKey('day-heading-weekday'),
+      style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+    );
+    final balance = closing == null
+        ? null
+        : Text(
+            formatSignedMoney(
+              Money(closing, header.currency),
+              AmountTone.neutral,
+              language,
             ),
-            if (closing != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.space2xs),
-                child: Text(
-                  l10n.accountDetailDayClosing(
-                    formatSignedMoney(
-                      Money(closing, header.currency),
-                      AmountTone.neutral,
-                      language,
-                    ),
-                  ),
-                  key: ValueKey('account-detail-day-closing-${day.iso}'),
-                  style: AppTypography.bodySm.copyWith(
-                    // A negative balance is always in `expense-text`.
-                    color: closing < 0
-                        ? colors.expenseText
-                        : colors.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+            key: ValueKey('account-detail-day-closing-${day.iso}'),
+            style: figureStyle.copyWith(
+              color: closing < 0 ? colors.expenseText : colors.incomeText,
+            ),
+          );
+    final totals = [
+      if (header.income != 0)
+        Text(
+          formatSignedMoney(incomeMoney, AmountTone.income, language),
+          key: const ValueKey('day-heading-income'),
+          style: figureStyle.copyWith(
+            color: _color(colors, incomeMoney, AmountTone.income),
+          ),
+        ),
+      if (header.expense != 0)
+        Text(
+          formatSignedMoney(expenseMoney, AmountTone.expense, language),
+          key: const ValueKey('day-heading-expense'),
+          style: figureStyle.copyWith(
+            color: _color(colors, expenseMoney, AmountTone.expense),
+          ),
+        ),
+    ];
+    final wide = header.wide;
+    final hairline = BorderSide(color: dayBandHairline(context));
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: hairline, bottom: hairline),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: DayGroupHeaderTokens.minHeight,
+        ),
+        child: Padding(
+          padding: header.padding.copyWith(
+            top: AppSpacing.spaceSm,
+            bottom: AppSpacing.spaceSm,
+          ),
+          child: Row(
+            children: [
+              _DayTile(day: day.day),
+              SizedBox(width: header.tileGap),
+              Expanded(
+                child: StartEndLayout(
+                  gap: AppSpacing.spaceSm,
+                  runGap: AppSpacing.space2xs,
+                  start: wide
+                      ? Wrap(
+                          spacing: AppSpacing.spaceMd,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [weekday, ?balance],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [weekday, ?balance],
+                        ),
+                  end: wide
+                      ? Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: AppSpacing.spaceMd,
+                          children: totals,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: totals,
+                        ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+    final background = dayBandBackground(context);
     if (onRecord == null) {
       return Semantics(
         container: true,
         header: true,
         label: spoken,
         excludeSemantics: true,
-        child: content,
+        child: ColoredBox(color: background, child: content),
       );
     }
-    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     void record() => onRecord(_focus);
     return Semantics(
       container: true,
@@ -266,13 +272,12 @@ class _DayGroupHeaderState extends State<DayGroupHeader> {
         formatDay(day.year, day.month, day.day, language),
       ),
       child: FocusRing(
-        borderRadius: radius,
+        borderRadius: BorderRadius.zero,
         child: Material(
-          type: MaterialType.transparency,
+          color: background,
           child: InkWell(
             focusNode: _focus,
             onTap: record,
-            borderRadius: radius,
             focusColor: Colors.transparent,
             hoverColor: dayGroupHeaderStateBackground(context),
             highlightColor: dayGroupHeaderStateBackground(context),
@@ -297,10 +302,14 @@ class _DayGroupHeaderState extends State<DayGroupHeader> {
     );
     final inflow = spokenMoney(l10n, language, income);
     final outflow = spokenMoney(l10n, language, expense);
-    if (!header.account) {
-      return '$heading. ${l10n.bookDayTotalsSpoken(inflow, outflow)}';
-    }
     final closing = header.closingBalance;
+    if (!header.account) {
+      final totals = '$heading. ${l10n.bookDayTotalsSpoken(inflow, outflow)}';
+      if (closing == null) return totals;
+      final balance = Money(closing, header.currency);
+      final spoken = spokenMoney(l10n, language, balance);
+      return '$totals. ${l10n.accountDetailDayClosing(spoken)}';
+    }
     return closing == null
         ? l10n.accountDetailRowSpokenNoBalance(heading, inflow, outflow)
         : l10n.accountDetailRowSpoken(
@@ -311,52 +320,41 @@ class _DayGroupHeaderState extends State<DayGroupHeader> {
           );
   }
 
-  /// The colour of [money]: by its sign ([moneyColor]), and at 0 the
-  /// colour of [tone].
   Color _color(AppColors colors, Money money, AmountTone tone) =>
-      money.minor == 0
-      ? (tone == AmountTone.income ? colors.incomeText : colors.expenseText)
-      : moneyColor(colors, money, tone, neutral: colors.onSurface);
-
-  /// [money] with its sign, `+` (income) or `−` (expense) even at 0.
-  String _signed(Money money, AmountTone tone) {
-    final language = widget.language;
-    if (money.minor != 0) return formatSignedMoney(money, tone, language);
-    final zero = formatSignedMoney(money, AmountTone.neutral, language);
-    return tone == AmountTone.income ? '+$zero' : '$minusSign$zero';
-  }
+      moneyColor(colors, money, tone, neutral: colors.onSurface);
 }
 
-/// The weekday chip of a day heading: Sunday in `error-container`, Saturday
-/// in `primary-fixed` (so it follows the colour theme), other days neutral.
-class _WeekdayChip extends StatelessWidget {
-  const new({required this.day, required this.label});
+/// The solid tile with the day number at the start of the band.
+class _DayTile extends StatelessWidget {
+  const new({required this.day});
 
-  final CalendarDay day;
-  final String label;
+  final int day;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final (background, foreground) = switch (day.weekday) {
-      DateTime.sunday => (colors.errorContainer, colors.onErrorContainer),
-      DateTime.saturday => (colors.primaryFixed, colors.onPrimaryFixedVariant),
-      _ => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
-    };
     return DecoratedBox(
-      key: ValueKey('day-heading-chip-${day.iso}'),
+      key: const ValueKey('day-heading-tile'),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.sm)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.space2xs,
-          horizontal: AppSpacing.spaceXs,
+        color: colors.primary,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(DayGroupHeaderTokens.tileRadius),
         ),
-        child: Text(
-          label,
-          style: AppTypography.labelSm.copyWith(color: foreground),
+      ),
+      child: SizedBox.square(
+        dimension: DayGroupHeaderTokens.tileSize,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$day',
+              key: const ValueKey('day-heading-number'),
+              style: AppTypography.currencyBody.copyWith(
+                color: colors.onPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ),
       ),
     );

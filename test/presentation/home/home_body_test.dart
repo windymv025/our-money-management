@@ -1058,7 +1058,7 @@ void main() {
         expect(find.byType(AccountDetailScreen), findsOneWidget);
         expect(
           find.byKey(const ValueKey('account-detail-menu')),
-          role == HouseholdRole.owner ? findsOneWidget : findsNothing,
+          role == HouseholdRole.viewer ? findsNothing : findsOneWidget,
         );
 
         await tester.tap(find.byType(BackButton));
@@ -1758,7 +1758,7 @@ void main() {
       expect(
         find.descendant(
           of: homeRecentRow('now'),
-          matching: find.text('Ví • Minh • 10:15'),
+          matching: find.text('Ví · 10:15'),
         ),
         findsOneWidget,
       );

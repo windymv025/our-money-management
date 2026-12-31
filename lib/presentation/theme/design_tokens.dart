@@ -656,11 +656,29 @@ abstract final class QuickEntryTileTokens {
 /// Sizes of the day heading of the book and of the money account details
 /// (DESIGN `day-group-header`).
 abstract final class DayGroupHeaderTokens {
-  /// Minimum height of the heading (a touch target).
-  static const double minHeight = 48;
+  /// Minimum height of the band (a touch target).
+  static const double minHeight = 52;
 
-  /// Size of the `add_circle` icon at the end of the left side.
-  static const double addIconSize = 20;
+  /// Side of the square tile with the day number.
+  static const double tileSize = 36;
+
+  /// Corner radius of the tile.
+  static const double tileRadius = 9;
+
+  /// Opacity of `primary-fixed` over the card: the band in light mode.
+  static const double backgroundOpacity = 0.50;
+
+  /// Opacity of `primary` over the card: the band in dark mode.
+  static const double backgroundOpacityDark = 0.12;
+
+  /// Opacity of `primary` over `primary-fixed`: the hairlines in light mode.
+  static const double hairlineOpacity = 0.12;
+
+  /// Opacity of `primary` over the card: the hairlines in dark mode.
+  static const double hairlineOpacityDark = 0.24;
+
+  /// Opacity of `primary` over the band on hover and press.
+  static const double stateLayerOpacity = 0.06;
 }
 
 /// Sizes of the rows of the transaction lists (DESIGN `transaction-row`).
@@ -711,6 +729,9 @@ abstract final class BookToolbarTokens {
   /// Width of the search field on an expanded window
   /// (`searchFieldWidthExpanded`).
   static const double searchFieldWidthExpanded = 320;
+
+  /// Width of the search field in the title row (`searchFieldWidthTitle`).
+  static const double searchFieldWidthTitle = 240;
 
   /// The share of the window height above which the header scrolls with the
   /// list instead of staying pinned.
