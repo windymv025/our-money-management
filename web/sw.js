@@ -405,6 +405,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  // The page asks the host which build is the newest (sw_client.js).
+  if (request.cache === 'no-store') return;
   const pathname = new URL(request.url).pathname;
   if (pathname.startsWith('/__/')) return;
   // The policy page goes to the network as it is, never to the app shell.

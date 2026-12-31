@@ -9,6 +9,20 @@ extension type _Location._(JSObject _) implements JSObject {
   external void reload();
 }
 
+@JS('addEventListener')
+external void _addEventListener(String type, JSFunction listener);
+
+/// Calls [onReady] once a newer build is installed and waits for the page to
+/// reload into it (`web/sw_client.js`); at once when that is so already.
+void onWebUpdateReady(void Function() onReady) {
+  final ready = globalContext['ourMoneyUpdateReady'];
+  if (ready != null && ready.isA<JSBoolean>() && (ready as JSBoolean).toDart) {
+    onReady();
+    return;
+  }
+  _addEventListener('ourmoney-update-ready', ((JSAny? _) => onReady()).toJS);
+}
+
 /// Reloads the web page (`window.location.reload()`).
 void reloadPage() => _location.reload();
 

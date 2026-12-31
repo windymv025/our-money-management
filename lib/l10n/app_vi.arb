@@ -587,6 +587,14 @@
   "@homeScreenHintWhyReminders": {
     "description": "S5 reason 2: reminders to record only work once the app is on the Home Screen."
   },
+  "webUpdateReady": "Đã có bản mới của OurMoney",
+  "@webUpdateReady": {
+    "description": "Band under the top bar on web: a newer build is installed and waits for a reload."
+  },
+  "webUpdateReload": "Cập nhật",
+  "@webUpdateReload": {
+    "description": "Button of the band webUpdateReady: reloads the page into the newer build."
+  },
   "updateRequiredTitle": "Cần cập nhật OurMoney",
   "@updateRequiredTitle": {
     "description": "S7 title: this app version is below the minimum and must be updated."

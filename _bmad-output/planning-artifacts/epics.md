@@ -7586,6 +7586,28 @@ So that danh sách không còn nhóm thừa.
 **When** mở menu ⋮
 **Then** không có "Xoá nhóm"
 
+### Story 24.10: Báo có bản mới trên web
+
+As a người dùng app web cài trên điện thoại,
+I want được báo khi có bản mới và cập nhật bằng một nút,
+So that không phải tắt hẳn rồi mở lại app hai lần.
+
+*Nguồn: 31/12/2026. Bổ sung Story 1.9 và 1.10.*
+
+**Acceptance Criteria:**
+
+**Given** app web đang mở bản cũ và đã phát hành bản mới
+**When** người dùng quay lại app (cách lần kiểm tra trước ít nhất 5 phút) hoặc app mở quá 30 phút
+**Then** bản mới được tải ngầm, xong thì hiện "Đã có bản mới của OurMoney" và nút "Cập nhật" dưới thanh trên; app không tự tải lại nên không mất phần đang nhập
+
+**Given** thông báo đang hiện
+**When** chạm "Cập nhật"
+**Then** trang tải lại vào bản mới; nếu trình duyệt chưa cho thay (còn tab khác đang mở app) thì bản cũ chạy tiếp và thông báo vẫn còn
+
+**Given** máy đang offline
+**When** app mở
+**Then** chỉ hiện dải "Offline", không hiện thông báo bản mới
+
 ### Story 24.11: Thêm chủ đề màu, mở miễn phí tất cả; icon rõ ở chế độ tối
 
 As a Người dùng,

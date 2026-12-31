@@ -224,8 +224,8 @@ function loadWorker({
     },
     install: () => dispatch('install').done(),
     activate: () => dispatch('activate').done(),
-    request: (url, { method = 'GET', mode = 'cors' } = {}) =>
-      dispatch('fetch', { request: { url, method, mode } }),
+    request: (url, { method = 'GET', mode = 'cors', cache = 'default' } = {}) =>
+      dispatch('fetch', { request: { url, method, mode, cache } }),
     message: (data) => dispatch('message', { data }).done(),
   };
 }
@@ -464,6 +464,15 @@ test('a 5xx page load without a cached shell gets the 5xx', async () => {
   const answer = await worker.request(`${ORIGIN}/`, { mode: 'navigate' }).done();
 
   assert.equal(answer.status, 502);
+});
+
+test('the question which build is the newest goes to the host', () => {
+  const worker = loadWorker();
+
+  const event = worker.request(at(''), { cache: 'no-store' });
+
+  assert.equal(event.responded(), null);
+  assert.deepEqual(worker.fetches, []);
 });
 
 test('a page load of /__/ is left to the browser', () => {
@@ -818,6 +827,8 @@ test('the page script and the worker agree: the registered URL names the '
     sessionStorage: { getItem: () => null, setItem() {} },
     performance: { getEntriesByType: () => [{ name: canvasKit }] },
     location: { reload() {} },
+    document: { visibilityState: 'visible', addEventListener() {} },
+    setInterval() {},
     addEventListener(type, listener) {
       windowListeners[type] = listener;
     },
