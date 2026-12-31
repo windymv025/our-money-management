@@ -114,9 +114,15 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
         : quote;
   }
 
+  /// Puts the market price in the field. Without one, a price filled in
+  /// before is cleared: it was for another product or unit.
   void _fillPrice() {
     final quote = _quote();
-    if (quote == null) return;
+    if (quote == null) {
+      if (_filledPrice != null && _price.text == _filledPrice) _price.clear();
+      _filledPrice = null;
+      return;
+    }
     _price.text = quote.rate;
     _filledPrice = quote.rate;
   }

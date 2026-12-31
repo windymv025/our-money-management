@@ -345,6 +345,53 @@ void main() {
       expect(doc['rate_source_at'], isNull);
     });
 
+    testWidgets('a filled price does not stay for another unit once the type '
+        'follows nothing', (tester) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await pick(tester, vi.goldTypePriceSourceManual);
+      expect(priceText(tester), '12500000');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('gold-type-unit-luong')),
+      );
+      await tester.tap(find.byKey(const ValueKey('gold-type-unit-luong')));
+      await tester.pumpAndSettle();
+      expect(priceText(tester), isEmpty);
+    });
+
+    testWidgets('a product with an old price clears the price of the one '
+        'before', (tester) async {
+      final fresh = market();
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: MarketSnapshot(
+          gold: {
+            ...fresh.gold,
+            'old': MarketGoldPrice(
+              priceKey: 'old',
+              labelVi: 'Vàng giá cũ',
+              labelEn: 'Old price gold',
+              buy: '8600000',
+              sell: '8700000',
+              source: 'pnj',
+              fetchedAt: testNow.subtract(const Duration(hours: 73)),
+            ),
+          },
+          updatedAt: fresh.updatedAt,
+        ),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await pick(tester, 'Vàng giá cũ');
+      expect(priceText(tester), isEmpty);
+    });
+
     testWidgets('a stored type gets a source, then goes back to manual', (
       tester,
     ) async {
