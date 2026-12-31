@@ -87,7 +87,7 @@ Widget _page() => const Scaffold(
   ),
 );
 
-/// The hero swatches of the 11 colour themes in one mode.
+/// The hero swatches of the colour themes in one mode.
 class _HeroPreviews extends StatelessWidget {
   const new(this.brightness);
 
@@ -145,7 +145,7 @@ void main() {
   }
 
   testWidgets('theme_picker_hero_preview golden', (tester) async {
-    setUpTestView(tester, size: const Size(360, 240));
+    setUpTestView(tester, size: const Size(360, 400));
     await tester.pumpWidget(
       themedApp(
         home: Column(

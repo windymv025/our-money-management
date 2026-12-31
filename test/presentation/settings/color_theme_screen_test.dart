@@ -11,6 +11,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/color_theme_provider.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/hero_gradient.dart';
@@ -29,6 +30,7 @@ Future<void> _pump(
   Brightness brightness = Brightness.light,
   double textScale = 1,
   Locale locale = const Locale('vi'),
+  bool allFree = true,
 }) => pumpAuthApp(
   tester,
   auth: FakeAuthService.signedIn(),
@@ -38,6 +40,9 @@ Future<void> _pump(
   brightness: brightness,
   textScale: textScale,
   locale: locale,
+  overrides: [
+    if (!allFree) allColorThemesFreeProvider.overrideWithValue(false),
+  ],
 );
 
 ThemeData _theme(WidgetTester tester) =>
@@ -126,10 +131,37 @@ void main() {
       expect(_theme(tester).colorScheme.primary, _primary(Brightness.light));
     });
 
-    testWidgets('paid themes are locked and labelled "Premium · sắp có"', (
-      tester,
-    ) async {
+    testWidgets('no theme is locked while all are free, and each has its own '
+        'name', (tester) async {
       await _pump(tester, settings: FakeUserSettingsRepository());
+      expect(find.text(vi.colorThemePremiumLabel), findsNothing);
+      expect(find.byIcon(Symbols.lock_rounded), findsNothing);
+      final names = {
+        for (final theme in colorThemes) colorThemeNameOf(vi, theme),
+      };
+      expect(names, hasLength(colorThemes.length));
+      expect(names, isNot(contains('shadViolet')));
+    });
+
+    testWidgets('a theme that was Premium is saved and used', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pump(tester, settings: settings);
+      await _tap(tester, 'tealM3');
+      expect(settings.settings?.themeScheme, 'tealM3');
+      expect(_checkIn('tealM3'), findsOneWidget);
+      expect(
+        _theme(tester).colorScheme.primary,
+        colorSchemeFor(FlexScheme.tealM3, Brightness.light).primary,
+      );
+    });
+
+    testWidgets('once themes are sold, paid ones are locked and labelled '
+        '"Premium · sắp có"', (tester) async {
+      await _pump(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        allFree: false,
+      );
 
       final paid = colorThemes.where((theme) => theme.paid).toList();
       expect(find.text(vi.colorThemePremiumLabel), findsNWidgets(paid.length));
@@ -196,6 +228,7 @@ void main() {
         tester,
         settings: FakeUserSettingsRepository(),
         locale: const Locale('en'),
+        allFree: false,
       );
 
       expect(find.text(en.colorThemeDefaultLabel), findsOneWidget);
@@ -302,7 +335,7 @@ void main() {
       final settings = FakeUserSettingsRepository(
         UserSettings(themeScheme: paid.name),
       );
-      await _pump(tester, settings: settings);
+      await _pump(tester, settings: settings, allFree: false);
 
       expect(_checkIn('deepBlue'), findsOneWidget);
       expect(_checkIn(paid.name), findsNothing);
@@ -332,7 +365,7 @@ void main() {
     testWidgets('opens the Premium sheet, with no buy button, and changes '
         'nothing', (tester) async {
       final settings = FakeUserSettingsRepository();
-      await _pump(tester, settings: settings);
+      await _pump(tester, settings: settings, allFree: false);
       final paid = colorThemes.firstWhere((theme) => theme.paid);
 
       await _tap(tester, paid.name);
@@ -366,6 +399,7 @@ void main() {
           tester,
           settings: FakeUserSettingsRepository(),
           textScale: scale,
+          allFree: false,
         );
         expect(tester.takeException(), isNull);
 
@@ -438,7 +472,11 @@ void main() {
     }
 
     testWidgets('Premium sheet', (tester) async {
-      await _pump(tester, settings: FakeUserSettingsRepository());
+      await _pump(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        allFree: false,
+      );
       final paid = colorThemes.firstWhere((theme) => theme.paid);
       await _tap(tester, paid.name);
 

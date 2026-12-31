@@ -127,8 +127,8 @@ void main() {
     });
 
     // Story 19.1 (UX-DR482): a theme changes the accent only. Every other
-    // token of AppColors, in all 11 themes, is the DESIGN frontmatter value.
-    test('every other colour is the fixed DESIGN token in all 11 themes', () {
+    // token of AppColors, in all 29 themes, is the DESIGN frontmatter value.
+    test('every other colour is the fixed DESIGN token in all 29 themes', () {
       const accent = {
         'primary',
         'on-primary',
@@ -137,7 +137,7 @@ void main() {
         'primary-fixed',
         'on-primary-fixed-variant',
       };
-      expect(colorThemes, hasLength(11));
+      expect(colorThemes, hasLength(29));
       for (final theme in colorThemes) {
         for (final brightness in Brightness.values) {
           final dark = brightness == Brightness.dark;

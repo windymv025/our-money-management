@@ -12,7 +12,8 @@ class ColorTheme {
   /// The `flex_color_scheme` scheme the colours come from.
   final FlexScheme scheme;
 
-  /// Whether the theme needs the paid plan (locked until P3).
+  /// Whether the theme needs the paid plan once themes are sold; for now
+  /// every theme is free (`allColorThemesFreeProvider`).
   final bool paid;
 
   /// The name stored in `users/{uid}.theme_scheme`.
@@ -40,6 +41,24 @@ const List<ColorTheme> colorThemes = [
   ColorTheme(FlexScheme.deepPurple, paid: true),
   ColorTheme(FlexScheme.outerSpace, paid: true),
   ColorTheme(FlexScheme.barossa, paid: true),
+  ColorTheme(FlexScheme.red, paid: true),
+  ColorTheme(FlexScheme.deepOrangeM3, paid: true),
+  ColorTheme(FlexScheme.orangeM3, paid: true),
+  ColorTheme(FlexScheme.mango, paid: true),
+  ColorTheme(FlexScheme.limeM3, paid: true),
+  ColorTheme(FlexScheme.green, paid: true),
+  ColorTheme(FlexScheme.tealM3, paid: true),
+  ColorTheme(FlexScheme.cyanM3, paid: true),
+  ColorTheme(FlexScheme.blueWhale, paid: true),
+  ColorTheme(FlexScheme.blue, paid: true),
+  ColorTheme(FlexScheme.shadViolet, paid: true),
+  ColorTheme(FlexScheme.purpleM3, paid: true),
+  ColorTheme(FlexScheme.shadRose, paid: true),
+  ColorTheme(FlexScheme.redWine, paid: true),
+  ColorTheme(FlexScheme.espresso, paid: true),
+  ColorTheme(FlexScheme.greyLaw, paid: true),
+  ColorTheme(FlexScheme.greys, paid: true),
+  ColorTheme(FlexScheme.sanJuanBlue, paid: true),
 ];
 
 /// The theme named [name] in [colorThemes], or `null` when there is none.
@@ -79,7 +98,9 @@ FlexScheme resolveColorTheme(String? stored, {required bool paidUnlocked}) {
 ///   [_minPrimaryOnCard] on a white card (DESIGN O-13: deepBlue keeps
 ///   its seed); otherwise the tone 40 of the key colours is used.
 const FlexSubThemesData _subThemes = FlexSubThemesData(blendOnLevel: 0);
-const double _minPrimaryOnCard = 4.5;
+
+/// High enough for `primary` on its own tonal fill (5.5:1) too.
+const double _minPrimaryOnCard = 6.42;
 
 final Map<(FlexScheme, Brightness), ColorScheme> _cache = {};
 

@@ -5472,6 +5472,78 @@
   "@colorThemePremiumSheetBody": {
     "description": "Body of the sheet that explains a locked color theme; no purchase button."
   },
+  "colorThemeNameRed": "Red",
+  "@colorThemeNameRed": {
+    "description": "Name of the red colour theme, the same in every language."
+  },
+  "colorThemeNameDeepOrangeM3": "Deep Orange",
+  "@colorThemeNameDeepOrangeM3": {
+    "description": "Name of the deepOrangeM3 colour theme, the same in every language."
+  },
+  "colorThemeNameOrangeM3": "Orange",
+  "@colorThemeNameOrangeM3": {
+    "description": "Name of the orangeM3 colour theme, the same in every language."
+  },
+  "colorThemeNameMango": "Mango",
+  "@colorThemeNameMango": {
+    "description": "Name of the mango colour theme, the same in every language."
+  },
+  "colorThemeNameLimeM3": "Lime",
+  "@colorThemeNameLimeM3": {
+    "description": "Name of the limeM3 colour theme, the same in every language."
+  },
+  "colorThemeNameGreen": "Green",
+  "@colorThemeNameGreen": {
+    "description": "Name of the green colour theme, the same in every language."
+  },
+  "colorThemeNameTealM3": "Teal",
+  "@colorThemeNameTealM3": {
+    "description": "Name of the tealM3 colour theme, the same in every language."
+  },
+  "colorThemeNameCyanM3": "Cyan",
+  "@colorThemeNameCyanM3": {
+    "description": "Name of the cyanM3 colour theme, the same in every language."
+  },
+  "colorThemeNameBlueWhale": "Blue Whale",
+  "@colorThemeNameBlueWhale": {
+    "description": "Name of the blueWhale colour theme, the same in every language."
+  },
+  "colorThemeNameBlue": "Blue",
+  "@colorThemeNameBlue": {
+    "description": "Name of the blue colour theme, the same in every language."
+  },
+  "colorThemeNameShadViolet": "Violet",
+  "@colorThemeNameShadViolet": {
+    "description": "Name of the shadViolet colour theme, the same in every language."
+  },
+  "colorThemeNamePurpleM3": "Purple",
+  "@colorThemeNamePurpleM3": {
+    "description": "Name of the purpleM3 colour theme, the same in every language."
+  },
+  "colorThemeNameShadRose": "Pink",
+  "@colorThemeNameShadRose": {
+    "description": "Name of the shadRose colour theme, the same in every language."
+  },
+  "colorThemeNameRedWine": "Red Wine",
+  "@colorThemeNameRedWine": {
+    "description": "Name of the redWine colour theme, the same in every language."
+  },
+  "colorThemeNameEspresso": "Espresso",
+  "@colorThemeNameEspresso": {
+    "description": "Name of the espresso colour theme, the same in every language."
+  },
+  "colorThemeNameGreyLaw": "Slate",
+  "@colorThemeNameGreyLaw": {
+    "description": "Name of the greyLaw colour theme, the same in every language."
+  },
+  "colorThemeNameGreys": "Graphite",
+  "@colorThemeNameGreys": {
+    "description": "Name of the greys colour theme, the same in every language."
+  },
+  "colorThemeNameSanJuanBlue": "San Juan",
+  "@colorThemeNameSanJuanBlue": {
+    "description": "Name of the sanJuanBlue colour theme, the same in every language."
+  },
   "colorThemeNameDeepBlue": "Deep Blue",
   "@colorThemeNameDeepBlue": {
     "description": "Name of the deepBlue color theme."
