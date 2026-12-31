@@ -1,6 +1,7 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -339,6 +340,41 @@ void main() {
         const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSmMd),
       );
     });
+  });
+
+  testWidgets('an icon and an icon button without a colour of their own are '
+      'seen on a dark screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.dark),
+        home: Scaffold(
+          body: Row(
+            children: [
+              const Icon(Symbols.close_rounded),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Symbols.chevron_left_rounded),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Color? colorOf(IconData icon) => tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.byIcon(icon),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style!
+        .color;
+    expect(colorOf(Symbols.close_rounded), kDefaultIconLightColor);
+    expect(
+      colorOf(Symbols.chevron_left_rounded),
+      AppColors.defaultDark.onSurfaceVariant,
+    );
   });
 
   group('Calm Layers theme parts (UX-DR485)', () {
