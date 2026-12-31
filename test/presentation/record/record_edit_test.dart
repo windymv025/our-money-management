@@ -415,7 +415,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('book-table')),
-        matching: find.text('Ăn uống › Đi chợ'),
+        matching: find.textContaining('Đi chợ'),
       ),
     );
     await tester.pumpAndSettle();
