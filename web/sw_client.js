@@ -31,12 +31,21 @@
 //   `sw.js?v=<new build id>`) is waited for, up to 15 seconds, then takes
 //   over the same way; if it fails or takes longer, the old build runs;
 // - otherwise the start goes on as above.
+//
+// While the app runs, `window.ourMoneyUpdateReady` turns true, and the
+// event `ourmoney-update-ready` fires, once a build other than the running
+// one is installed and waiting: the app then offers "Cập nhật". An
+// installed app that is only brought back to the front loads no page, so
+// each time it is shown, and every 30 minutes, at most once in 5 minutes,
+// the newest build id is read from index.html and that build is installed.
 (function () {
   'use strict';
 
   var REGISTER_TIMEOUT_MS = 3000;
   var ACTIVATE_TIMEOUT_MS = 3000;
   var INSTALL_TIMEOUT_MS = 15000;
+  var CHECK_INTERVAL_MS = 30 * 60 * 1000;
+  var CHECK_THROTTLE_MS = 5 * 60 * 1000;
   var RELOAD_KEY_PREFIX = 'ourmoney.shell_reload.';
   var UPDATE_KEY = 'ourmoney.update_requested';
 
@@ -145,8 +154,8 @@
   }
 
   // Resolves with true once [worker] is installed (waiting), false when it
-  // fails (redundant) or takes longer than INSTALL_TIMEOUT_MS.
-  function whenInstalled(worker) {
+  // fails (redundant) or takes longer than [timeoutMs] (0: no limit).
+  function whenInstalled(worker, timeoutMs) {
     return new Promise(function (resolve) {
       var done = false;
       var timer;
@@ -165,9 +174,11 @@
         if (worker.state === 'installed') finish(true);
         else if (worker.state === 'redundant') finish(false);
       }
-      timer = setTimeout(function () {
-        finish(false);
-      }, INSTALL_TIMEOUT_MS);
+      if (timeoutMs) {
+        timer = setTimeout(function () {
+          finish(false);
+        }, timeoutMs);
+      }
       try {
         worker.addEventListener('statechange', onStateChange);
       } catch (_) {
@@ -176,6 +187,54 @@
       }
       onStateChange();
     });
+  }
+
+  // Tells the app once a build other than the active one is waiting.
+  function announceWhenReady(registration) {
+    if (!registration || !registration.active) return;
+    if (registration.waiting) {
+      if (window.ourMoneyUpdateReady) return;
+      window.ourMoneyUpdateReady = true;
+      try {
+        window.dispatchEvent(new Event('ourmoney-update-ready'));
+      } catch (_) {
+        // The start must go on; the app still reads the flag.
+      }
+    } else if (registration.installing) {
+      whenInstalled(registration.installing, 0).then(function (installed) {
+        if (installed && registration.waiting) announceWhenReady(registration);
+      });
+    }
+  }
+
+  // Looks for a newer build each time the app is shown and every 30 minutes.
+  function watchForUpdates(container) {
+    var lastCheck = Date.now();
+    function check() {
+      if (window.ourMoneyUpdateReady) return;
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastCheck < CHECK_THROTTLE_MS) return;
+      lastCheck = Date.now();
+      Promise.all([fetch('./', { cache: 'no-store' }), container.ready])
+        .then(function (results) {
+          if (!results[0].ok) return null;
+          return results[0].text().then(function (html) {
+            var match = /ourMoneyBuild\s*=\s*"([^"]+)"/.exec(html);
+            var active = results[1].active;
+            if (!match || !active || buildOf(active) === match[1]) return null;
+            return container
+              .register('sw.js?v=' + encodeURIComponent(match[1]), {
+                updateViaCache: 'none',
+              })
+              .then(announceWhenReady);
+          });
+        })
+        .catch(function () {
+          // Offline or the host failed: the next check tries again.
+        });
+    }
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, CHECK_INTERVAL_MS);
   }
 
   function shellReady() {
@@ -188,6 +247,7 @@
     build = String(build);
     window.addEventListener('flutter-first-frame', function () {
       reportLoadedUrls(container);
+      watchForUpdates(container);
     });
     return new Promise(function (resolve) {
       var settled = false;
@@ -213,6 +273,7 @@
       }
       Promise.resolve(registering).then(
         function (registration) {
+          announceWhenReady(registration);
           // Too late: Flutter runs already, never switch builds under it.
           if (settled) return;
           clearTimeout(timer);
@@ -231,7 +292,7 @@
           ) {
             // The reload asked for by S7 registered the new build: wait for
             // it to install, then switch to it.
-            whenInstalled(registration.installing)
+            whenInstalled(registration.installing, INSTALL_TIMEOUT_MS)
               .then(function (installed) {
                 if (!installed) return false;
                 return activateWaiting(container, registration, build, true);

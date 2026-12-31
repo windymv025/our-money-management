@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +33,10 @@ const double offlineBannerMinHeight = 40;
 /// liệu nếu 7 ngày không mở." and, inside the Navigator, "Thêm vào màn
 /// hình chính", which opens S5. Not a live region either: it is never read
 /// out on its own.
+///
+/// Online and without a warning, it offers a newer web build that is ready
+/// ([webUpdateReadyProvider]): "Đã có bản mới" and "Cập nhật", which reloads
+/// the page into it.
 class OfflineBanner extends ConsumerWidget {
   /// Creates the banner.
   const new({super.key});
@@ -42,7 +48,11 @@ class OfflineBanner extends ConsumerWidget {
     final offline = ref.watch(
       isOnlineProvider.select((online) => online.value == false),
     );
-    if (!offline) return const SizedBox.shrink();
+    if (!offline) {
+      return ref.watch(webUpdateReadyProvider)
+          ? const _UpdateNotice()
+          : const SizedBox.shrink();
+    }
     final colors = context.appColors;
     final label = AppLocalizations.of(context).offlineBanner;
     return Semantics(
@@ -56,6 +66,36 @@ class OfflineBanner extends ConsumerWidget {
           label,
           style: AppTypography.labelLg.copyWith(color: colors.onSurface),
         ),
+      ),
+    );
+  }
+}
+
+/// The newer web build variant of the [OfflineBanner].
+class _UpdateNotice extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return _Band(
+      background: colors.surfaceContainerHighest,
+      icon: Icon(Symbols.refresh_rounded, color: colors.onSurface),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.webUpdateReady,
+              style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('web-update-reload'),
+            onPressed: () => unawaited(ref.read(appUpdateLauncherProvider)()),
+            child: Text(l10n.webUpdateReload),
+          ),
+        ],
       ),
     );
   }

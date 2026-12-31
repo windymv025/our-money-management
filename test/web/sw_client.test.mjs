@@ -58,6 +58,7 @@ function loadClient({
   register = {},
   session = {},
   sessionThrows = false,
+  latestBuild = null,
   resources = [],
 } = {}) {
   const timers = [];
@@ -86,9 +87,37 @@ function loadClient({
       containerListeners[type]?.delete(listener);
     },
   };
+  const events = [];
+  const fetches = [];
+  let now = 0;
+  let onVisibility = () => {};
   const context = {
     Promise,
     URL,
+    Event: class {
+      constructor(type) {
+        this.type = type;
+      }
+    },
+    Date: { now: () => now },
+    document: {
+      visibilityState: 'visible',
+      addEventListener(type, listener) {
+        if (type === 'visibilitychange') onVisibility = listener;
+      },
+    },
+    setInterval() {},
+    dispatchEvent(event) {
+      events.push(event.type);
+    },
+    async fetch(url, options) {
+      fetches.push({ url, cache: options.cache });
+      if (latestBuild === null) throw new Error('offline');
+      return {
+        ok: true,
+        text: async () => `window.ourMoneyBuild = "${latestBuild}" /* note */;`,
+      };
+    },
     navigator: serviceWorker ? { serviceWorker: container } : {},
     sessionStorage: {
       getItem(key) {
@@ -136,6 +165,14 @@ function loadClient({
     ready: context.ourMoneyShellReady,
     update: () => context.ourMoneyUpdate(),
     hasUpdate: () => typeof context.ourMoneyUpdate === 'function',
+    events,
+    fetches,
+    updateReady: () => context.ourMoneyUpdateReady === true,
+    /** Brings the app back to the front after [ms]. */
+    show(ms) {
+      now += ms;
+      onVisibility();
+    },
     registerCalls,
     reloads,
     store,
@@ -447,7 +484,8 @@ test('asked for an update, the new build installs past 15 s: the old build '
   assert.equal(await state(client.ready), 'resolved');
   assert.deepEqual(installing.messages, []);
   assert.deepEqual(client.reloads, []);
-  assert.equal(installing.stateListeners(), 0);
+  // Only the announcement of the new build still waits for it.
+  assert.equal(installing.stateListeners(), 1);
 });
 
 test('asked for an update, the new build fails to install: the old build runs', async () => {
@@ -471,7 +509,8 @@ test('without the update mark, a build installing in the background does not '
   const client = loadClient({ register: { installing, active: fakeWorker() } });
 
   assert.equal(await state(client.ready), 'resolved');
-  assert.equal(installing.stateListeners(), 0);
+  // Only the announcement of the new build waits for it.
+  assert.equal(installing.stateListeners(), 1);
   assert.deepEqual(client.reloads, []);
 });
 
@@ -497,4 +536,66 @@ test('asked for an update, register answers after 3 s but within 15 s: the '
   client.controllerChange();
   assert.deepEqual(client.reloads, [true]);
   assert.equal(await state(client.ready), PENDING);
+});
+
+test('a new build that finishes installing while the old one runs is '
+  + 'announced once', async () => {
+  const active = fakeWorker('https://app.test/sw.js?v=1');
+  const next = fakeWorker('https://app.test/sw.js?v=4242', 'installing');
+  const registration = { active, installing: next, waiting: null };
+  const client = loadClient({ register: registration });
+  assert.equal(await state(client.ready), 'resolved');
+  assert.equal(client.updateReady(), false);
+  registration.installing = null;
+  registration.waiting = next;
+  next.setState('installed');
+  await flush();
+  assert.equal(client.updateReady(), true);
+  assert.deepEqual(client.events, ['ourmoney-update-ready']);
+  assert.equal(client.reloads.length, 0);
+});
+
+test('the first install is not announced as an update', async () => {
+  const worker = fakeWorker('https://app.test/sw.js?v=4242', 'installing');
+  const client = loadClient({ register: { active: null, installing: worker } });
+  await client.ready;
+  worker.setState('installed');
+  await flush();
+  assert.equal(client.updateReady(), false);
+});
+
+test('shown again after 5 minutes, the app installs and announces a newer '
+  + 'build', async () => {
+  const active = fakeWorker('https://app.test/sw.js?v=4242');
+  const registration = { active, installing: null, waiting: null };
+  const client = loadClient({ register: registration, latestBuild: '5000' });
+  await client.ready;
+  client.firstFrame();
+  client.resolveReady(registration);
+  client.show(60 * 1000);
+  await flush();
+  assert.equal(client.fetches.length, 0);
+  registration.waiting = fakeWorker('https://app.test/sw.js?v=5000', 'installed');
+  client.show(5 * 60 * 1000);
+  await flush();
+  await flush();
+  assert.deepEqual(client.fetches, [{ url: './', cache: 'no-store' }]);
+  assert.equal(client.registerCalls.at(-1).url, 'sw.js?v=5000');
+  assert.equal(client.updateReady(), true);
+});
+
+test('shown again on the newest build or offline: nothing happens', async () => {
+  for (const latestBuild of ['4242', null]) {
+    const registration = { active: fakeWorker('https://app.test/sw.js?v=4242') };
+    const client = loadClient({ register: registration, latestBuild });
+    await client.ready;
+    client.firstFrame();
+    client.resolveReady(registration);
+    client.show(10 * 60 * 1000);
+    await flush();
+    await flush();
+    assert.equal(client.fetches.length, 1);
+    assert.equal(client.registerCalls.length, 1);
+    assert.equal(client.updateReady(), false);
+  }
 });
