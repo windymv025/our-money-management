@@ -262,10 +262,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// The group the type goes to when the user has not picked one: its
   /// default group, or a new one (no group for a user who may not create
-  /// groups).
+  /// groups). Groups are shared, so a private account never makes one: the
+  /// other members would learn its type.
   String _defaultGroupValue(LedgerSnapshot snapshot) =>
       defaultGroupFor(_type, snapshot)?.id ??
-      (_canManageShared ? newDefaultGroupValue : noGroupValue);
+      (_canManageShared && !_isPrivate ? newDefaultGroupValue : noGroupValue);
 
   /// The default receiving fund now, and whether the edited fund is it.
   (Account?, bool) _receiving(LedgerSnapshot snapshot) {
@@ -1244,6 +1245,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     if (private && !privateAccountTypes.contains(_type)) {
                       _type = AccountType.cash;
                       _groupPicked = false;
+                    }
+                    // The default group depends on who sees the account.
+                    if (!_groupPicked || _group == newDefaultGroupValue) {
+                      _groupPicked = false;
+                      _group = null;
                     }
                   });
                 },

@@ -631,6 +631,10 @@ final class SaveAccount {
         final existing = defaultGroupFor(draft.type, snapshot);
         if (existing != null) {
           groupId = existing.id;
+        } else if (draft.private) {
+          // Groups are shared: a new one would tell the other members the
+          // type of the private account.
+          groupId = null;
         } else {
           if (validateName(groupName, accountGroupNameMaxLength) != null) {
             return const Err(InvalidDataFailure());

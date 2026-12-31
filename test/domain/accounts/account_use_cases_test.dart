@@ -910,6 +910,20 @@ void main() {
     Map<String, Object?>? zone() => env.doc('private/m1');
     Map<String, Object?>? fund(String id) => env.doc('private/m1/accounts/$id');
 
+    test('never makes a shared group, which would name its type', () async {
+      final id = await createPrivate(
+        const AccountDraft(
+          type: AccountType.borrowed,
+          name: 'A',
+          group: NewDefaultGroup('Đi vay'),
+          private: true,
+        ),
+      );
+      expect(fund(id)!['group_id'], isNull);
+      expect(env.snapshot.accountGroups, isEmpty);
+      expect(env.lastChanges.whereType<AccountGroupChange>(), isEmpty);
+    });
+
     test('the first private fund: the fund and the zone document naming it, '
         'in one batch; published as taking VND', () async {
       final id = await createPrivate(private('Tiết kiệm', balance: 500000));

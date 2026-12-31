@@ -1495,7 +1495,7 @@ void main() {
       expect(find.text(vi.fundFormScopeHelper), findsNothing);
       expect(
         find.text(vi.accountFormNewGroup(vi.accountGroupDefaultCash)),
-        findsOneWidget,
+        findsNothing,
       );
       expect(receivingSwitch(tester).value, isTrue);
       expect(receivingSwitch(tester).onChanged, isNull);
@@ -1513,17 +1513,32 @@ void main() {
     });
 
     testWidgets('a private bank account is saved in the private zone with '
-        'its type and group', (tester) async {
+        'its type, and makes no shared group', (tester) async {
       final server = MemoryLedgerServer();
-      final router = await _pumpAccounts(tester, server, location: '/fund/new');
+      final router = await _pumpAccounts(
+        tester,
+        server,
+        location: '/money-account/new',
+      );
       await _chooseType(tester, vi, vi.accountTypeBank);
+      expect(
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultBank)),
+        findsOneWidget,
+      );
+      await choosePrivate(tester);
+      expect(
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultBank)),
+        findsNothing,
+      );
       await tester.enterText(find.byKey(_name), 'Lương');
       await tapSave(tester);
       expect(currentPath(router), '/accounts/funds');
       expect(_docs(server, 'accounts'), isEmpty);
       final stored = _docs(server, '$zonePath/accounts').single;
       expect(stored['type'], 'bank');
-      expect(stored['group_id'], _docs(server, 'account_groups').single['id']);
+      expect(stored['group_id'], isNull);
+      // The other members read the groups: a new one would name the type.
+      expect(_docs(server, 'account_groups'), isEmpty);
     });
 
     testWidgets('choosing "Chỉ mình tôi" for a card turns it into a cash '
