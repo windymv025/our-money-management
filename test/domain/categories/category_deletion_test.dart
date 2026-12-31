@@ -360,7 +360,7 @@ void main() {
           const Ok<void, Failure>(null),
         );
         expect(env.writer.calls, hasLength(1));
-        expect(env.writer.calls.single.single.companions, hasLength(2));
+        expect(env.writer.calls.single, hasLength(3));
         final deletedAt = env.doc('food')!['deleted_at'];
         expect(deletedAt, isNotNull);
         for (final id in ['food', 'coffee', 'lunch']) {
@@ -387,6 +387,41 @@ void main() {
       },
     );
 
+    test('a category with more subcategories than one batch holds is deleted '
+        'and restored whole', () async {
+      final kids = [for (var i = 0; i < 12; i++) 'k$i'];
+      final env = _env(
+        transactions: [expense('t1', amount: vnd(5), categoryId: 'k11')],
+        categories: [
+          category('p', name: 'Food'),
+          category('home', name: 'Nhà'),
+          for (final id in kids) category(id, name: id, parentId: 'p'),
+        ],
+      );
+      addTearDown(env.dispose);
+      await env.loaded();
+      expect(
+        await env.useCases.delete(env.snapshot, 'p', replacedBy: 'home'),
+        const Ok<void, Failure>(null),
+      );
+      final deletedAt = env.doc('p')!['deleted_at'];
+      expect(deletedAt, isNotNull);
+      for (final id in kids) {
+        expect(env.doc(id)!['deleted_at'], deletedAt, reason: id);
+        expect(env.doc(id)!['replaced_by'], 'home', reason: id);
+      }
+      expect((env.snapshot.transaction('t1')! as Expense).categoryId, 'home');
+
+      expect(
+        await env.useCases.restore(env.snapshot, 'p'),
+        const Ok<void, Failure>(null),
+      );
+      for (final id in ['p', ...kids]) {
+        expect(env.doc(id)!['deleted_at'], isNull, reason: id);
+      }
+      expect((env.snapshot.transaction('t1')! as Expense).categoryId, 'k11');
+    });
+
     test('restore brings back only the batch: a subcategory deleted earlier '
         'stays deleted', () async {
       final env = _env(
@@ -399,7 +434,7 @@ void main() {
       addTearDown(env.dispose);
       await env.loaded();
       await env.useCases.delete(env.snapshot, 'p');
-      expect(env.writer.calls.single.single.companions, hasLength(1));
+      expect(env.writer.calls.single, hasLength(2));
       await env.useCases.restore(env.snapshot, 'p');
       expect(env.snapshot.category('p')!.deletedAt, isNull);
       expect(env.snapshot.category('k2')!.deletedAt, isNull);

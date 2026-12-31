@@ -333,13 +333,16 @@ final class DeleteCategory {
         ).any((choice) => choice.id == replacedBy)) {
       return const Err(InvalidDataFailure());
     }
+    // One operation each: a category with many subcategories does not fit in
+    // one batch. The parent goes last, so if only a part is written the rest
+    // can be deleted again.
     return await _write(_writer, [
+      for (final child in impact.children)
+        LedgerOperation(
+          CategoryChange.delete(child.copyWith(replacedBy: replacedBy)),
+        ),
       LedgerOperation(
         CategoryChange.delete(category.copyWith(replacedBy: replacedBy)),
-        companions: [
-          for (final child in impact.children)
-            CategoryChange.delete(child.copyWith(replacedBy: replacedBy)),
-        ],
       ),
     ]);
   }
@@ -347,7 +350,7 @@ final class DeleteCategory {
 
 /// Undoes [DeleteCategory] (the owner only): restores the deleted category
 /// and the subcategories deleted with it (the ones with the same
-/// `deletedAt`) in one batch, and clears `replacedBy`. Deleted categories
+/// `deletedAt`), and clears `replacedBy`. Deleted categories
 /// are not in the trash, so only the undo of the snackbar uses this.
 /// [NotFoundFailure] when there is no such category; [InvalidDataFailure]
 /// when it is not deleted.
@@ -367,16 +370,12 @@ final class RestoreCategory {
     final deletedAt = category.deletedAt;
     if (deletedAt == null) return const Err(InvalidDataFailure());
     return await _write(_writer, [
-      LedgerOperation(
-        CategoryChange.restore(category),
-        companions: [
-          for (final other in snapshot.categories)
-            if (other.id != categoryId &&
-                other.parentId == categoryId &&
-                other.deletedAt == deletedAt)
-              CategoryChange.restore(other),
-        ],
-      ),
+      LedgerOperation(CategoryChange.restore(category)),
+      for (final other in snapshot.categories)
+        if (other.id != categoryId &&
+            other.parentId == categoryId &&
+            other.deletedAt == deletedAt)
+          LedgerOperation(CategoryChange.restore(other)),
     ]);
   }
 }
