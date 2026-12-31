@@ -1,5 +1,11 @@
 import 'dart:async'
-    show Completer, StreamController, StreamSubscription, Timer, unawaited;
+    show
+        Completer,
+        StreamController,
+        StreamSubscription,
+        Timer,
+        scheduleMicrotask,
+        unawaited;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart'
@@ -1286,6 +1292,20 @@ AppUpdateLauncher appUpdateLauncher(Ref ref) {
   final listing = playStoreListing(ref.watch(flavorProvider));
   final open = ref.watch(linkOpenerProvider);
   return () => open(listing);
+}
+
+/// Whether a newer web build is ready, so the app offers to reload into it
+/// through [appUpdateLauncherProvider]. Always `false` outside the web.
+@Riverpod(keepAlive: true)
+class WebUpdateReady extends _$WebUpdateReady {
+  @override
+  bool build() {
+    if (ref.watch(isWebProvider)) {
+      // After build: the build may be ready already.
+      onWebUpdateReady(() => scheduleMicrotask(() => state = true));
+    }
+    return false;
+  }
 }
 
 /// The ledger's data adapter (AD-14). `null` by default, so no ledger is

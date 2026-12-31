@@ -27,6 +27,12 @@ import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
+/// A newer web build is ready.
+class _UpdateReady extends WebUpdateReady {
+  @override
+  bool build() => true;
+}
+
 /// A [ConnectivityService] that never answers: the state stays loading.
 class _SilentConnectivity implements ConnectivityService {
   final StreamController<bool> _never = StreamController<bool>();
@@ -88,6 +94,37 @@ void main() {
   testWidgets('online there is no banner', (tester) async {
     await pumpShell(tester, connectivity: FakeConnectivityService());
     expect(find.text(vi.offlineBanner), findsNothing);
+  });
+
+  testWidgets('a newer web build that is ready is offered, and "Cập nhật" '
+      'reloads into it', (tester) async {
+    var reloads = 0;
+    await pumpShell(
+      tester,
+      connectivity: FakeConnectivityService(),
+      overrides: [
+        webUpdateReadyProvider.overrideWith(_UpdateReady.new),
+        appUpdateLauncherProvider.overrideWithValue(() async {
+          reloads++;
+          return true;
+        }),
+      ],
+    );
+    expect(find.text(vi.webUpdateReady), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('web-update-reload')));
+    await tester.pump();
+    expect(reloads, 1);
+  });
+
+  testWidgets('offline hides the offer of a newer web build', (tester) async {
+    await pumpShell(
+      tester,
+      connectivity: FakeConnectivityService.offline(),
+      overrides: [webUpdateReadyProvider.overrideWith(_UpdateReady.new)],
+    );
+    expect(find.text(vi.webUpdateReady), findsNothing);
+    expect(bannerText(vi), findsOneWidget);
   });
 
   testWidgets('while not known yet there is no banner', (tester) async {

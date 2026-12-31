@@ -138,6 +138,8 @@
   "homeScreenHintWhyHeading": "Why add it",
   "homeScreenHintWhyData": "If you do not open OurMoney in Safari for 7 days, Safari may delete changes on this phone that are not synced yet. Opened from the Home Screen, it does not have this limit.",
   "homeScreenHintWhyReminders": "Reminders to record only work once OurMoney is on your Home Screen.",
+  "webUpdateReady": "A new version of OurMoney is ready",
+  "webUpdateReload": "Update",
   "updateRequiredTitle": "Update OurMoney",
   "updateRequiredBody": "This version of OurMoney is out of date and can no longer be used. Update to the new version to continue.",
   "updateRequiredVersions": "This version: {current} · Required: {minimum}",
