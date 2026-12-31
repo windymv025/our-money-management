@@ -1080,7 +1080,10 @@ void main() {
           .first,
     );
     expect(pageMaterial.color, expectedColors.surface);
-    for (final finder in [find.text(_householdName), find.byType(BookBody)]) {
+    for (final finder in [
+      find.text(_householdName),
+      find.byKey(const ValueKey('book-period-range')),
+    ]) {
       final paragraph = tester.renderObject<RenderParagraph>(finder);
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }

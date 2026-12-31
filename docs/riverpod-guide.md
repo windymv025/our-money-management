@@ -24,7 +24,7 @@ The spine and AGENTS.md still come first: Ports & Adapters layout, one `LedgerSt
 Any work that goes over the ledger, such as balances, totals, grouping by day, account layout, trends or budgets, runs in a provider. It never runs in a widget's `build`.
 
 ```dart
-// Bad: runs over every transaction on every rebuild of Home.
+// Bad: runs over every transaction on every rebuild of the screen.
 Widget build(BuildContext context, WidgetRef ref) {
   final state = ref.watch(ledgerStateProvider).value;
   final layout = accountLayout(state!.snapshot, ...);

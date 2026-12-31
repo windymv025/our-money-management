@@ -20,7 +20,7 @@ const double transactionDetailPanelWidth = 440;
 
 /// Opens S12 for transaction [transactionId]: on an expanded window the
 /// side panel on the right ([TransactionDetailPanel]); otherwise the child
-/// route of the tab open (`/home/transaction/<id>` or
+/// route of the tab open (`/book/transaction/<id>` or
 /// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), or of S26
 /// when it is open (`<S26>/transaction/<id>`), so the bottom bar keeps
 /// that tab; from the review screen ([AppRoutes.syncReview]),

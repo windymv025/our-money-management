@@ -44,7 +44,7 @@ class RoleChangeSnackbar extends ConsumerWidget {
           SnackBar(content: Text(l10n.yourRoleChanged(roleLabel(l10n, role)))),
         );
     });
-    // The router sent a viewer from the record form to Home (Story 12.2).
+    // The router sent a viewer from the record form to the book (Story 12.2).
     // ignore: cascade_invocations
     ref.listen(recordBlockedNoticeProvider, (_, _) {
       final messenger = ScaffoldMessenger.maybeOf(context);

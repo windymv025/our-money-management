@@ -13,7 +13,7 @@ const double pendingPillIconSize = 12;
 /// content. Screen readers read it as one node labelled [label].
 ///
 /// The sync status of the sidebar foot ("N thay đổi chờ đồng bộ") and of
-/// the top of Home ("N Giao dịch chờ đồng bộ"); each place shows it only
+/// the top of the book ("N Giao dịch chờ đồng bộ"); each place shows it only
 /// while the count is above 0, and never says "all up to date"
 /// (UX-DR384).
 class PendingSyncPill extends StatelessWidget {

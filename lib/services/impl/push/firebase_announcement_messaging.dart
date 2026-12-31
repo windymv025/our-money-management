@@ -133,7 +133,7 @@ class FirebaseAnnouncementMessaging implements AnnouncementMessaging {
         ),
       );
     } on Object {
-      // The message is not shown; the banner on Home still tells it.
+      // The message is not shown; the banner of the book still tells it.
     }
   }
 

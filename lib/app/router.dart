@@ -488,7 +488,7 @@ abstract final class AppRoutes {
   static TransactionKind transactionKindOf(String? value) =>
       TransactionKind.fromWire(value) ?? TransactionKind.expense;
 
-  /// Path parameter of the transaction ID of S12 under Home and the book,
+  /// Path parameter of the transaction ID of S12 under the book,
   /// and of S11 editing a transaction ([editTransactionPath]).
   static const String transactionIdParameter = 'transactionId';
 
@@ -694,16 +694,16 @@ abstract final class AppRoutes {
   static const String mealsConsent = '/meals/consent';
 
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
-  /// and the edits it did not keep. A root route, outside the shell: Home
-  /// opens it on every window size.
+  /// and the edits it did not keep. A root route, outside the shell: the
+  /// book opens it on every window size.
   static const String syncReview = '/sync-review';
 
-  /// The route of S12 relative to its tab (Home or the book).
+  /// The route of S12 relative to its tab (the book).
   static const String transactionDetailSegment =
       'transaction/:$transactionIdParameter';
 
-  /// The location of S12 for transaction [id] below [tab] (Home or the
-  /// book): `/home/transaction/<id>` or `/book/transaction/<id>`.
+  /// The location of S12 for transaction [id] below [tab]:
+  /// `/book/transaction/<id>`.
   static String transactionDetail(AppDestination tab, String id) =>
       '${tab.path}/transaction/${Uri.encodeComponent(id)}';
 
@@ -739,7 +739,7 @@ abstract final class AppRoutes {
 /// its screens are full-screen routes outside the shell
 /// ([AppRoutes.household], no bottom bar), opened from the ⚙ button; the old
 /// paths `/household/accounts[/<id>]` and `/household/funds` redirect to
-/// the Accounts tab. Home, the book (S13, S14 on
+/// the Accounts tab. The book (S13, S14 on
 /// expanded windows), the reports (S16), the hub,
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
@@ -764,11 +764,10 @@ abstract final class AppRoutes {
 /// not sync, at [AppRoutes.syncReview], and S8 (the public account
 /// deletion page), at [AppRoutes.deleteAccount] and
 /// [AppRoutes.deleteAccountDone]. S12 (transaction details)
-/// is a child route of Home and of the book
+/// is a child route of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
 /// opened from. S26 (money account details) is a child route of the
-/// Accounts tab and of Home ([AppRoutes.accountDetail]), each with S12 below
-/// it.
+/// Accounts tab ([AppRoutes.accountDetail]), with S12 below it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
 /// that was stopped ([RecordDraftResumer]).
@@ -1348,20 +1347,20 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 /// - Signed in with consent and no household (the server's empty answer):
 ///   S3, whatever was asked for.
 /// - Signed in with consent and a household: away from the splash screen to
-///   its `from` location when it is a path of this app, otherwise Home; away
-///   from the sign-in and consent screens to Home. S3 stays where it is: it
-///   opens from S9 to create another household, and goes Home by itself
-///   once the household it created is shown.
+///   its `from` location when it is a path of this app, otherwise the book;
+///   away from the sign-in and consent screens to the book. S3 stays where
+///   it is: it opens from S9 to create another household, and goes to the
+///   book by itself once the household it created is shown.
 /// - Signed in with a household, at S11 for a new transaction
 ///   ([isNewTransactionPath]): a viewer or a Recorder whose writes are locked
-///   ([canRecord] `false`) goes Home; while the role is not known
+///   ([canRecord] `false`) goes to the book; while the role is not known
 ///   ([canRecord] `null`) the splash screen waits, keeping [location] in
 ///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
 /// - Signed in with a household, at `/admin` or below ([isAdminPath], Story
 ///   18.3): [adminGate] decides. Without [adminEnabled] (not the web) or
-///   without the claim ([isAdmin] `false`) it goes Home; while the claim is
-///   not known ([isAdmin] `null`) the splash screen waits. The defaults
-///   (`false`) keep the console closed.
+///   without the claim ([isAdmin] `false`) it goes to the book; while the
+///   claim is not known ([isAdmin] `null`) the splash screen waits. The
+///   defaults (`false`) keep the console closed.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -1537,7 +1536,7 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
     router.go(AppRoutes.home);
 
 /// Counts the times the router sent a viewer, or a Recorder whose writes are
-/// locked, from S11 to Home (Story 12.2): the app shows "Vai trò Người xem
+/// locked, from S11 to the book (Story 12.2): the app shows "Vai trò Người xem
 /// không ghi được Giao dịch" each time it changes.
 @Riverpod(keepAlive: true)
 class RecordBlockedNotice extends _$RecordBlockedNotice {

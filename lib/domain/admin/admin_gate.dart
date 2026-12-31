@@ -6,7 +6,7 @@ enum AdminGate {
   /// The claim is not known yet: wait on the splash screen.
   wait,
 
-  /// Go Home.
+  /// Go to the book.
   deny,
 }
 

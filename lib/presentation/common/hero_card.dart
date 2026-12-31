@@ -35,7 +35,7 @@ class HeroCard extends StatelessWidget {
   /// A hero card around [child].
   const new({super.key, required this.child, this.onTap, this.semanticLabel});
 
-  /// The Period card of Home: an [eyebrow] (the period name), the [figure],
+  /// A period card: an [eyebrow] (the period name), the [figure],
   /// optional Thu / Chi [chips] and an optional day [progress] bar.
   factory period({
     required String eyebrow,

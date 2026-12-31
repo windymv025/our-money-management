@@ -21,7 +21,7 @@ String typeSectionKey(AccountType type) => '_type_${type.wireName}';
 
 /// Which accounts an [AccountLayout] holds.
 enum AccountScope {
-  /// The shared accounts and the reader's own private ones (Home, pickers).
+  /// The shared accounts and the reader's own private ones (pickers).
   all,
 
   /// The accounts every member sees ("Tài khoản chung", S24).
@@ -80,7 +80,7 @@ final class AccountEntry {
   int get hashCode => Object.hash(account, balance, linked);
 }
 
-/// One section of the money accounts screen (S24) and of Home's "Số dư":
+/// One section of the money accounts screen (S24):
 /// a group, the accounts without a group, or the hidden accounts.
 @immutable
 final class AccountSection {
@@ -139,7 +139,7 @@ bool _sameList<T>(List<T> a, List<T> b) {
   return true;
 }
 
-/// The money accounts of a household as S24 and Home show them.
+/// The money accounts of a household as S24 shows them.
 @immutable
 final class AccountLayout {
   /// Creates a layout.
@@ -243,7 +243,7 @@ List<Account> liveAccountsInOrder(LedgerSnapshot snapshot) {
     });
 }
 
-/// The layout of the money accounts in [snapshot] (S24, Home), with totals
+/// The layout of the money accounts in [snapshot] (S24), with totals
 /// in [mainCurrency].
 ///
 /// - Deleted accounts are left out; hidden ones are only in

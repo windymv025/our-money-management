@@ -12,8 +12,8 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// not under the icon.
 ///
 /// The block and its hairlines are decoration: screen readers and the focus
-/// pass through them to the header and the rows. Without a [header] (Home ›
-/// "Giao dịch gần đây") the block is only its rows. Blocks of two days are
+/// pass through them to the header and the rows. Without a [header] (the
+/// changes to review) the block is only its rows. Blocks of two days are
 /// [dayGroupGap] apart; the list that builds them puts that gap.
 ///
 /// A [flat] block (the day lists of the book and of an account) has no

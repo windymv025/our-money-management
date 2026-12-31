@@ -135,7 +135,7 @@ class MoneyAccountsActions extends ConsumerWidget {
 /// owner may restore, so editors and viewers do not get it.
 ///
 /// A progress ring shows until the ledger has loaded; with no live
-/// account, the "Chưa có Tài khoản tiền" empty state, as on Home.
+/// account, the "Chưa có Tài khoản tiền" empty state, as in the book.
 class MoneyAccountsBody extends ConsumerStatefulWidget {
   /// Creates S24's content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});

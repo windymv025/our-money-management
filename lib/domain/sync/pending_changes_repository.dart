@@ -87,7 +87,7 @@ final class PendingChanges {
 /// The changes made on this device that are not on the server yet (FR-1),
 /// kept by the outbox (AD-20).
 ///
-/// Home shows the count of the household open ("N Giao dịch chờ đồng bộ"),
+/// The book shows the count of the household open ("N Giao dịch chờ đồng bộ"),
 /// the sidebar and sign-out (S36) the count of every household; sign-out
 /// waits for 0 before it signs out, so it never drops unsynced changes.
 abstract interface class PendingChangesRepository {

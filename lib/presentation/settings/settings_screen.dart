@@ -66,7 +66,7 @@ const ({int year, int month, int day}) settingsPreviewDay = (
 /// mật" (the browser) and "Rút lại đồng ý" (Story 5.4); and last, under
 /// "Tài khoản", the sign-in email, "Đăng xuất" (S36) and "Xoá tài khoản"
 /// (S37, Story 5.4): on a phone, Hộ › Cài đặt › Xoá tài khoản is three taps
-/// from Home.
+/// from the book.
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The

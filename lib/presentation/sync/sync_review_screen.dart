@@ -32,7 +32,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// "Thay đổi cần xem lại" (Story 3.12, UX-DR255, AD-20): a root route
 /// ([AppRoutes.syncReview]) with a back button, no bottom bar or sidebar,
-/// on every window size. Home opens it from "N thay đổi cần xem lại".
+/// on every window size. The book opens it from "N thay đổi cần xem lại".
 class SyncReviewScreen extends StatelessWidget {
   /// Creates the screen.
   const new({super.key});

@@ -79,7 +79,7 @@ enum AdminSection {
 /// compact ones) and the page of the open section as [child].
 ///
 /// It calls `adminGetSession` once when it opens; a server that refuses the
-/// caller sends them Home.
+/// caller sends them to the book.
 class AdminShell extends ConsumerWidget {
   /// Creates the frame around [child] for the open [location].
   const new({super.key, required this.location, required this.child});

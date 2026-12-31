@@ -5,7 +5,7 @@ import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_fee.dart';
 
-/// One row of the book (S13, S14, Home "Giao dịch gần đây"): a
+/// One row of the book (S13, S14): a
 /// [transaction], with the [fee] of a transfer shown on the same row
 /// (DESIGN `transaction-row`: no separate "Phí" row).
 @immutable

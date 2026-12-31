@@ -97,6 +97,6 @@ List<AiProposal> visibleProposals(Ref ref) {
   ];
 }
 
-/// How many proposals wait (the number on the Home banner).
+/// How many proposals wait (the number on the banner of the book).
 @riverpod
 int pendingProposalCount(Ref ref) => ref.watch(visibleProposalsProvider).length;

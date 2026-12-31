@@ -70,7 +70,7 @@ AccountBalanceTable accountBalances(Ref ref) => AccountBalanceTable(
   balances.accountBalances(ref.watch(bookSnapshotProvider)),
 );
 
-/// The money accounts of the open household as S24, Home and the Account
+/// The money accounts of the open household as S24 and the Account
 /// pickers show them ([layout.accountLayout], in the main currency, gold at
 /// the price of today); `null` while there is no household or ledger state.
 @riverpod

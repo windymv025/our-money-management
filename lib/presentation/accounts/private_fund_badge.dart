@@ -22,7 +22,7 @@ String privateFundOwnerLabel(AppLocalizations l10n, Account account) =>
 /// DESIGN `private-fund-badge`, the variant of the fund's owner: a lock
 /// and "Tài khoản riêng" (`label-sm`, `on-surface-variant`) in a neutral
 /// `surface-container-high` pill, as wide as its content. Not tappable; it
-/// replaces the type line of a private fund (S24, Home › Số dư, S29, S11,
+/// replaces the type line of a private fund (S24, S29, S11,
 /// S26, S28).
 ///
 /// The lock is decoration. The badge reads "Tài khoản riêng"; a row that shows

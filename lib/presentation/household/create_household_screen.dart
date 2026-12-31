@@ -57,8 +57,8 @@ String createHouseholdFailureMessage(AppLocalizations l10n, Failure failure) =>
 /// with an empty code field.
 ///
 /// Once created, the household becomes the household of the session, and
-/// Home opens once the app shows it (never the household from before while
-/// it arrives). No top bar; "Huỷ" (to Home) shows only for a user who has a
+/// The book opens once the app shows it (never the household from before while
+/// it arrives). No top bar; "Huỷ" (to the book) shows only for a user who has a
 /// household already (the current household is known and not `null`).
 class CreateHouseholdScreen extends ConsumerStatefulWidget {
   /// Creates S3.
@@ -98,8 +98,8 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
     if (created && mounted) _open(householdId);
   }
 
-  /// Goes Home once the app shows [householdId], the household just created
-  /// (the controller made it the household of the session).
+  /// Goes to the book once the app shows [householdId], the household just
+  /// created (the controller made it the household of the session).
   void _open(String householdId) {
     _opening?.close();
     _opening = ref.listenManual(currentHouseholdIdProvider, (_, next) {

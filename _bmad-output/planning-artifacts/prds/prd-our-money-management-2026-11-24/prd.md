@@ -406,7 +406,7 @@ Mọi Thành viên có thể xem Lịch sử sửa của một Giao dịch mình
 #### FR-16: Nhập nhanh (F17)
 Chủ hộ và Người ghi có thể tạo Mẫu giao dịch và ghi từ Mẫu bằng một chạm; ô số tiền tự tính phép tính (`+ − × ÷`), giữ phần thập phân theo tiền tệ của Tài khoản tiền (FR-11).
 - Mẫu Thu, Chi điền sẵn Danh mục, Tài khoản tiền (kể cả Quỹ), và tuỳ chọn số tiền, ghi chú, Tag; không có trường Quỹ (FR-13). Mẫu Chuyển khoản điền Tài khoản tiền nguồn và đích, không có Danh mục (FR-14). `[ASSUMPTION: các trường của Mẫu]`
-- Từ lúc mở app (đã mở khoá) đến lúc lưu một Giao dịch từ Mẫu không quá 3 thao tác. `[ASSUMPTION: mục tiêu UX]`
+- Từ lúc mở app (đã mở khoá) đến lúc lưu một Giao dịch từ Mẫu không quá 4 thao tác: [+], chọn Mẫu, gõ số tiền, Lưu; 3 thao tác khi Mẫu có sẵn số tiền. *(Chủ sản phẩm, 31/12/2026: bỏ Trang chủ, hàng Mẫu ở đầu form ghi; trước đó là 3 thao tác.)*
 - Mục tiêu trên áp dụng cho cả app Android lẫn bản web trên trình duyệt điện thoại (FR-21), ngay từ P1.
 - **Tự hoàn thành ghi chú:** khi gõ ghi chú, app gợi ý các ghi chú đã dùng; chọn một gợi ý thì điền ghi chú đó. Người dùng xoá (đặt lại) được lịch sử gợi ý trong cài đặt. (Theo Money Manager.) `[ASSUMPTION: gợi ý lấy từ ghi chú của các Giao dịch người dùng được xem trong Hộ; đặt lại chỉ áp cho người đó]`
 
@@ -467,7 +467,7 @@ Người dùng có thể đặt widget trên màn hình chính Android để ghi
   - **Thông báo ghi nhanh** (app Android): một thông báo nằm trên thanh thông báo với nút Chi, Thu, Chuyển khoản. Người dùng bật/tắt trong Cài đặt, theo thiết bị; mặc định tắt. Thông báo hiện lại sau khi khởi động lại máy hoặc cập nhật app; nếu người dùng vuốt bỏ (Android 14 trở lên cho vuốt bỏ), thông báo hiện lại lần mở app kế tiếp. Cần quyền thông báo (Android 13 trở lên), xin theo cùng cách với nhắc ghi sổ (FR-56). `[ASSUMPTION: mặc định tắt; theo thiết bị; vuốt bỏ thì hiện lại khi mở app]`
   - **Ô Cài đặt nhanh** (app Android): ô "Ghi Chi" trong bảng Cài đặt nhanh, mở form ghi Chi (mở khoá máy trước nếu máy đang khoá). `[ASSUMPTION: một ô Ghi Chi, không có bộ chọn loại]`
   - **Lối tắt trên biểu tượng app:** nhấn giữ biểu tượng app Android hiện "Ghi Chi", "Ghi Thu", "Chuyển khoản", ghim được ra màn hình chính; bản web đã cài như app trên Android Chrome hiện "Ghi Chi", "Ghi Thu". Safari iPhone không hỗ trợ lối tắt của bản web. `[ASSUMPTION: tên lối tắt của bản web bằng tiếng Việt]`
-  - Người xem và Người ghi tạm khoá: không có thông báo ghi nhanh và lối tắt Android; ô Cài đặt nhanh hiện "Chỉ xem"; lối tắt đã ghim hoặc lối tắt của bản web đưa về Home kèm lời báo không ghi được. `[ASSUMPTION]`
+  - Người xem và Người ghi tạm khoá: không có thông báo ghi nhanh và lối tắt Android; ô Cài đặt nhanh hiện "Chỉ xem"; lối tắt đã ghim hoặc lối tắt của bản web đưa về Sổ kèm lời báo không ghi được. `[ASSUMPTION]`
   - Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`. Ô Cài đặt nhanh và lối tắt là phần riêng của OurMoney theo yêu cầu của chủ sản phẩm.
 
 ### 4.7 Báo cáo, Ngân sách, tìm kiếm
@@ -654,7 +654,7 @@ Khi Gói trả phí đang áp cho Hộ hết hạn mà không gia hạn, hoặc 
 Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá. Thời điểm ra mắt: §9.3. Vị trí, tần suất và các lần không bao giờ hiện quảng cáo dưới đây là quyết định của chủ sản phẩm, 11/12/2026, chọn từ mockup [free-plan-ads](../../ux-designs/ux-our-money-management-2026-11-24/mockups/free-plan-ads.html) (sprint-change-proposal-2026-12-11-ads.md). Quảng cáo là phần riêng của OurMoney, không theo Money Manager.
 - Không có quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong). Màn nhập liệu (form ghi Giao dịch, bàn phím số và máy tính, bảng chọn Danh mục, các form khác) không bao giờ có quảng cáo.
 - **Bốn vị trí, không vị trí nào khác:**
-  1. **Trang chủ:** một thẻ quảng cáo native cao bằng một dòng Giao dịch, nằm **dưới** "Giao dịch gần đây"; không bao giờ đẩy nút Ghi nhanh hay Số dư xuống. Thẻ có nhãn "QC", viền đứt và nút ✕; ✕ ẩn thẻ 24 giờ trên máy đó.
+  1. **Trang chủ:** đã bỏ cùng Trang chủ (chủ sản phẩm, 31/12/2026); không còn thẻ quảng cáo ở đây. Thẻ native chỉ ở Sổ, có nhãn "QC", viền đứt và nút ✕; ✕ ẩn thẻ 24 giờ trên máy đó.
   2. **Sổ:** thẻ quảng cáo native giữa hai khối ngày, khoảng một thẻ sau mỗi 8 ngày có Giao dịch, tối đa 3 thẻ trong một Kỳ đang xem; không bao giờ nằm trong một khối ngày. Viền đứt và nhãn "QC" để không ai nhầm với một Giao dịch.
   3. **Banner:** một banner mỏng thích ứng (khoảng 50 dp) cố định ngay trên thanh điều hướng dưới, **chỉ** ở các màn xem: Báo cáo, Tài khoản tiền, danh sách Kỳ của Sổ (cách xem Tuần, Tháng). Banner ẩn khi bàn phím đang mở và khi màn khoá app đang hiện.
   4. **Video toàn màn sau khi lưu:** chỉ sau khi lưu một Giao dịch **mới** từ form ghi trong app. Trình tự: snackbar "Đã lưu" (khoảng 0,8 giây) → về màn trước → đôi khi mới có video toàn màn, bỏ qua được sau 5 giây, luôn đóng được. Tối đa 1 lần mỗi 4 lần lưu, cách nhau ít nhất 10 phút, tối đa 4 lần mỗi ngày. **Không bao giờ** hiện: trong 3 ngày đầu sau khi Hộ được tạo; khi bấm "Lưu & tiếp" (nếu form có nút này); khi ghi từ widget hay từ lối tắt ghi nhanh ngoài app (FR-22); khi đang nhập file (FR-30, FR-57); khi sửa hay xoá; khi đang offline.
@@ -706,8 +706,8 @@ Chủ sản phẩm có thể bật/tắt tính năng, chỉnh giới hạn từn
 Chủ sản phẩm (người vận hành OurMoney) gửi được thông báo tới mọi người dùng mà không cần phát hành app hay dựng máy chủ riêng, để báo tin mới và chạy ưu đãi có thời hạn (flash sale) cho Gói trả phí (FR-33, từ P3). (Quyết định của chủ sản phẩm, 08/12/2026.)
 - **Thông báo đẩy:** mọi thiết bị đã đăng nhập (app Android; bản web qua Web Push, ở mức cố gắng như FR-56) nhận thông báo chung theo Ngôn ngữ giao diện (FR-43). Chủ sản phẩm soạn và hẹn giờ trên công cụ gửi thông báo của Firebase; môi trường thử (`dev`) và thật (`prod`) tách riêng. Trên app Android, thông báo chung nằm ở kênh thông báo riêng "Thông báo chung", tách khỏi nhắc ghi sổ và thông báo ghi nhanh.
 - Người dùng tắt được thông báo đẩy chung trong Cài đặt ("Thông báo từ OurMoney"), theo từng thiết bị; mặc định bật. `[ASSUMPTION: mặc định bật]` App không tự xin quyền thông báo chỉ để nhận thông báo chung; quyền được xin theo cùng cách với nhắc ghi sổ (FR-56), khi Người dùng bật công tắc.
-- **Banner trong app:** banner đóng được ở Home, cấu hình từ xa (FR-36): tiêu đề, nội dung, nút hành động tuỳ chọn, thời điểm bắt đầu và kết thúc, nhóm nhận (mọi người, Hộ ở Gói Miễn phí, Hộ có Gói trả phí). `[ASSUMPTION: ba nhóm nhận]` Banner tới cả người đã tắt thông báo và người dùng bản web chưa nhận được thông báo đẩy (iPhone chưa thêm vào màn hình chính). Đóng một banner thì banner đó không hiện lại trên thiết bị đó. Banner không bao giờ chặn việc ghi Giao dịch; khi mất mạng, app dùng cấu hình đã nhận gần nhất.
-- Chạm thông báo đẩy hay nút của banner chỉ mở một màn trong app thuộc danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi đang chạy); màn khác hoặc màn chưa có thì về Home. Không mở trang web ngoài app.
+- **Banner trong app:** banner đóng được ở đầu Sổ, cấu hình từ xa (FR-36): tiêu đề, nội dung, nút hành động tuỳ chọn, thời điểm bắt đầu và kết thúc, nhóm nhận (mọi người, Hộ ở Gói Miễn phí, Hộ có Gói trả phí). `[ASSUMPTION: ba nhóm nhận]` Banner tới cả người đã tắt thông báo và người dùng bản web chưa nhận được thông báo đẩy (iPhone chưa thêm vào màn hình chính). Đóng một banner thì banner đó không hiện lại trên thiết bị đó. Banner không bao giờ chặn việc ghi Giao dịch; khi mất mạng, app dùng cấu hình đã nhận gần nhất.
+- Chạm thông báo đẩy hay nút của banner chỉ mở một màn trong app thuộc danh sách cho phép (Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi đang chạy); màn khác hoặc màn chưa có thì về Sổ. Không mở trang web ngoài app.
 - Nội dung là chữ thường, có giới hạn độ dài, giống nhau cho mọi người nhận, nên không bao giờ chứa dữ liệu sổ của ai (số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay Hộ). Giá và mức giảm của Gói trả phí thì được ghi.
 - Mọi Vai trò đều nhận, kể cả Người xem và Người ghi tạm khoá.
 - Thống kê sử dụng (chỉ khi Người dùng đã đồng ý, CR-1) chỉ mang mã của thông báo: banner hiện, banner bị đóng, nút được chạm, thông báo đẩy được mở.
@@ -834,7 +834,7 @@ Qua kết nối, AI đọc được: danh sách Tài khoản tiền (kể cả Q
 
 #### FR-60: AI đề xuất thay đổi, Thành viên xác nhận
 AI tạo được đề xuất: thêm Giao dịch (Thu, Chi, Chuyển khoản), sửa một Giao dịch, xoá một Giao dịch.
-- Đề xuất nằm trong hộp "Đề xuất từ AI" (S42) của **chính Thành viên sở hữu kết nối**, không ai khác thấy. Home hiện số đề xuất đang chờ.
+- Đề xuất nằm trong hộp "Đề xuất từ AI" (S42) của **chính Thành viên sở hữu kết nối**, không ai khác thấy. Đầu Sổ hiện số đề xuất đang chờ.
 - Mỗi đề xuất là một thẻ đủ trường, sửa được trên thẻ, với Xác nhận hoặc Bỏ (như FR-39). Xác nhận thì app ghi như Thành viên tự ghi: cùng quyền, cùng Lịch sử sửa, đồng bộ tới Hộ.
 - Giao dịch thêm qua đề xuất mang nguồn "AI" và ghi người xác nhận; sửa và xoá qua đề xuất ghi nguồn "AI" trong Lịch sử sửa.
 - AI chỉ dùng Tài khoản tiền và Danh mục có sẵn mà Thành viên được dùng; không tạo Tài khoản tiền, Danh mục, Quỹ mới. Đề xuất sửa/xoá chỉ cho Giao dịch Thành viên đó được sửa/xoá trong app.
@@ -953,7 +953,7 @@ Hệ thống lấy định kỳ giá vàng (theo loại: vàng miếng SJC, nh�
 Chủ hộ bật hoặc tắt module Ăn uống cho cả Hộ ở **Cài đặt Ăn uống**; mặc định tắt.
 - **Bật lần đầu:** màn đồng ý nói rõ: module lưu cân nặng, chiều cao, tuổi, giới tính, mức vận động và thực đơn của người trong nhà — dữ liệu sức khoẻ, thuộc dữ liệu cá nhân nhạy cảm; **mọi Thành viên của Hộ thấy** dữ liệu này; chỉ lập hồ sơ cho người đã đồng ý (trẻ em: cha mẹ hoặc người giám hộ đồng ý); tắt và xoá được bất cứ lúc nào. Chủ hộ chạm "Đồng ý và bật"; app lưu bằng chứng đồng ý (ai, lúc nào, phiên bản văn bản; CR-12). Bước này cần mạng. Câu chữ là `[ASSUMPTION]`, chờ xác nhận pháp lý.
 - **Tắt:** mọi lối vào biến mất với mọi Thành viên; dữ liệu giữ nguyên; bật lại thì thấy lại (không hỏi đồng ý lại nếu phiên bản văn bản không đổi).
-- **Lối vào:** mục "Ăn uống" trong hub Hộ và Cài đặt (nút ⚙), và thẻ "Hôm nay ăn gì" ở Trang chủ khi Hộ có ít nhất một hồ sơ; không thêm ô thứ sáu ở thanh dưới `[ASSUMPTION]`. Bên trong module có ba tab **Hôm nay · Đi chợ · Cá nhân**.
+- **Lối vào:** mục "Ăn uống" trong hub Hộ và Cài đặt (tab Cài đặt), và thẻ "Hôm nay ăn gì" ở đầu hub khi Hộ có ít nhất một hồ sơ; không thêm ô riêng ở thanh dưới `[ASSUMPTION]`. Bên trong module có ba tab **Hôm nay · Đi chợ · Cá nhân**.
 - **Quyền:** Chủ hộ và Người ghi tạo, sửa, xoá mọi dữ liệu Ăn uống của Hộ (hồ sơ, thực phẩm, thực đơn, cân nặng, dấu "Đã mua"); Người xem và Người ghi tạm khoá chỉ xem, trừ phần tự ghi dưới đây. Chỉ Chủ hộ bật, tắt module và cài đặt AI của module (FR-79).
 - **Tự ghi cho mình** (Vuong chốt 13/12/2026, Q-NUT-2): Người xem và Người ghi tạm khoá (`[ASSUMPTION]`: Người ghi tạm khoá như Người xem) ghi được **chỉ trên hồ sơ gắn với chính mình** (`membership_id` của hồ sơ là của họ): đổi trạng thái (Đã ăn / Không ăn / chưa đánh dấu) và lượng các món của mình, thêm món phát sinh cho mình (xoá, khôi phục món phát sinh của mình `[ASSUMPTION]`), thêm, sửa, xoá lần cân của mình. Họ không sửa thực đơn kế hoạch (Thực phẩm của món, ngày, bữa, cách nấu, ghi chú), không sửa hồ sơ và mục tiêu, kể cả của mình `[ASSUMPTION]`, không sửa Thực phẩm, không đánh dấu "Đã mua" `[ASSUMPTION]`, không nhập file, không áp dụng đề xuất AI. Người xem không gắn hồ sơ nào chỉ xem.
 - **Riêng tư:** mọi dữ liệu Ăn uống thuộc phần chung của Hộ; không có hồ sơ hay thực đơn riêng tư ở P1 (Vuong 13/12).
@@ -1046,7 +1046,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | Tổng số Thành viên | **Tối đa 3** | Không giới hạn | Không giới hạn |
 | Số Quỹ chung (Tài khoản tiền loại Quỹ chung, FR-13; các loại Tài khoản tiền khác không giới hạn) | **Giới hạn** (Q3) | Không giới hạn | Không giới hạn |
 | Tài khoản riêng | Không giới hạn `[ASSUMPTION]` | Không giới hạn | Không giới hạn |
-| Quảng cáo trên app mobile (FR-35) | Có, vừa phải: thẻ native ở Trang chủ và Sổ, banner ở màn xem, đôi khi video sau khi lưu | Không | Không |
+| Quảng cáo trên app mobile (FR-35) | Có, vừa phải: thẻ native ở Sổ, banner ở màn xem, đôi khi video sau khi lưu | Không | Không |
 | **Lượt AI mỗi ngày (FR-40)** | **5** | 50 | Không giới hạn (có ngưỡng sử dụng hợp lý) |
 | Ngân sách cơ bản (FR-26) | Có | Có | Có |
 | Dung lượng ảnh hoá đơn | **Giới hạn** (Q3) | Lớn hơn `[ASSUMPTION]` | Như Premium `[ASSUMPTION]` |
@@ -1289,7 +1289,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-51 — Bản sao mở ở form để sửa; không chép ảnh, Lịch sử sửa, liên kết định kỳ/Trả góp; để trống phía Tài khoản riêng của người khác.
 - FR-52 — Danh sách trường sửa hàng loạt ngoài ngày và ghi chú; nêu số Giao dịch bị bỏ qua.
 - FR-15 — Lịch sử sửa là tính năng mới; quy tắc xung đột (giờ thiết bị, xoá thắng sửa, theo cả Giao dịch; đồng hồ nhanh quá 5 phút thì không lưu được lên máy chủ).
-- FR-16 — Ghi từ Mẫu không quá 3 thao tác; các trường của Mẫu; gợi ý ghi chú lấy từ Giao dịch người dùng được xem, đặt lại theo từng người.
+- FR-16 — Ghi từ Mẫu không quá 4 thao tác (3 khi Mẫu có sẵn số tiền); các trường của Mẫu; gợi ý ghi chú lấy từ Giao dịch người dùng được xem, đặt lại theo từng người.
 - FR-17 — Chỉ thiết bị của Thành viên được ghi sinh lần lặp; "đầu tháng" là đầu Kỳ, lần lặp hiện trước tính vào Số dư theo ngày của nó (kiểm tra trên máy đang dùng MM); ngày 29–31 dùng ngày cuối tháng.
 - FR-53 — Chỉ thẻ tín dụng có Trả góp; mua trả góp ngoài thẻ ghi bằng khoản vay (chủ sản phẩm xác nhận 25/11/2026); x/n tính theo chu kỳ sao kê đã chốt; sửa/dừng tính lại phần chưa đến hạn.
 - FR-19 — Giới hạn dung lượng ảnh là khác biệt Gói; ảnh đính kèm lúc mất mạng tải lên sau.
@@ -1355,7 +1355,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - §9.1 — vàng thuộc P1, Epic 16 sau Epic 15. (§7 nguồn giá đã xác nhận, Q-GOLD-1, Vuong 08/12.)
 
 **Ăn uống**
-- FR-72 — Lối vào ở hub và thẻ Trang chủ, không thêm ô thanh dưới; Người ghi tạm khoá tự ghi như Người xem; Người xem không sửa mục tiêu của mình, không đánh dấu "Đã mua", xoá được món phát sinh của mình (Q-NUT-2 đã chốt phần còn lại); câu chữ màn đồng ý (Q-NUT-7).
+- FR-72 — Lối vào và thẻ ở hub, không thêm ô thanh dưới; Người ghi tạm khoá tự ghi như Người xem; Người xem không sửa mục tiêu của mình, không đánh dấu "Đã mua", xoá được món phát sinh của mình (Q-NUT-2 đã chốt phần còn lại); câu chữ màn đồng ý (Q-NUT-7).
 - FR-73 — Tối đa 10 hồ sơ mỗi Hộ, một hồ sơ mỗi Thành viên; ngưỡng BMI theo file Excel; hồ sơ không giảm cân dùng max(TDEE, mức tối thiểu); "Bắt đầu chặng mới"; thông báo một lần cho người được gắn hồ sơ.
 - FR-74 — Không có bộ Thực phẩm mặc định.
 - FR-75 — Chép thực đơn một ngày.

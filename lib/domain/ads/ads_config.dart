@@ -28,7 +28,7 @@ abstract final class AdsKeys {
   /// Whether the rewarded video is offered.
   static const String rewardedEnabled = 'ads_rewarded_enabled';
 
-  /// Whether the Home native card is on.
+  /// Whether the Home native card is on. Home is gone (Story 24.15): unused.
   static const String homeNativeEnabled = 'ads_home_native_enabled';
 
   /// Whether the Book native cards are on.
@@ -142,7 +142,7 @@ final class AdsConfig {
   /// Whether the rewarded video is offered (`ads_rewarded_enabled`).
   final bool rewardedEnabled;
 
-  /// Whether the Home native card is on.
+  /// Whether the Home native card is on. Home is gone (Story 24.15): unused.
   final bool homeNativeEnabled;
 
   /// Whether the Book native cards are on.
