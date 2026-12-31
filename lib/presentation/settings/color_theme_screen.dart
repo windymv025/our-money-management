@@ -35,6 +35,24 @@ String colorThemeNameOf(AppLocalizations l10n, ColorTheme theme) =>
       FlexScheme.deepPurple => l10n.colorThemeNameDeepPurple,
       FlexScheme.outerSpace => l10n.colorThemeNameOuterSpace,
       FlexScheme.barossa => l10n.colorThemeNameBarossa,
+      FlexScheme.red => l10n.colorThemeNameRed,
+      FlexScheme.deepOrangeM3 => l10n.colorThemeNameDeepOrangeM3,
+      FlexScheme.orangeM3 => l10n.colorThemeNameOrangeM3,
+      FlexScheme.mango => l10n.colorThemeNameMango,
+      FlexScheme.limeM3 => l10n.colorThemeNameLimeM3,
+      FlexScheme.green => l10n.colorThemeNameGreen,
+      FlexScheme.tealM3 => l10n.colorThemeNameTealM3,
+      FlexScheme.cyanM3 => l10n.colorThemeNameCyanM3,
+      FlexScheme.blueWhale => l10n.colorThemeNameBlueWhale,
+      FlexScheme.blue => l10n.colorThemeNameBlue,
+      FlexScheme.shadViolet => l10n.colorThemeNameShadViolet,
+      FlexScheme.purpleM3 => l10n.colorThemeNamePurpleM3,
+      FlexScheme.shadRose => l10n.colorThemeNameShadRose,
+      FlexScheme.redWine => l10n.colorThemeNameRedWine,
+      FlexScheme.espresso => l10n.colorThemeNameEspresso,
+      FlexScheme.greyLaw => l10n.colorThemeNameGreyLaw,
+      FlexScheme.greys => l10n.colorThemeNameGreys,
+      FlexScheme.sanJuanBlue => l10n.colorThemeNameSanJuanBlue,
       _ => theme.name,
     };
 
@@ -46,7 +64,8 @@ ValueKey<String> colorThemeTileKey(String name) =>
 /// the themes, free ones first. Each tile shows the name and three swatches
 /// (`primary`, `primary-container`, `surface`) in the mode in use; the theme
 /// in use has a check mark, and deepBlue is labelled "Mặc định". A free
-/// theme applies at once and is saved to the user's settings. A paid theme
+/// theme applies at once and is saved to the user's settings. While
+/// [colorThemesUnlockedProvider] is false, a paid theme
 /// is locked ("Premium · sắp có"): a tap opens a sheet that explains it,
 /// with no buy button, and changes nothing.
 class ColorThemeScreen extends StatelessWidget {
@@ -75,7 +94,7 @@ class _ColorThemeGrid extends ConsumerWidget {
     final stored = ref.watch(
       currentUserSettingsProvider.select((s) => s.themeScheme),
     );
-    final paidUnlocked = ref.watch(paidThemesUnlockedProvider).value ?? false;
+    final paidUnlocked = ref.watch(colorThemesUnlockedProvider);
     // Watched so the controller lives as long as the screen is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);

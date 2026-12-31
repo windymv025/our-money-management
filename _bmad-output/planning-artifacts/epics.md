@@ -7607,3 +7607,21 @@ So that không phải tắt hẳn rồi mở lại app hai lần.
 **Given** máy đang offline
 **When** app mở
 **Then** chỉ hiện dải "Offline", không hiện thông báo bản mới
+
+### Story 24.11: Thêm chủ đề màu, mở miễn phí tất cả; icon rõ ở chế độ tối
+
+As a Người dùng,
+I want chọn trong nhiều chủ đề màu mà không bị khoá, và thấy rõ mọi nút ở chế độ tối,
+So that app hợp ý mình.
+
+*Nguồn: Vuong, 31/12/2026. Bổ sung Story 1.11.*
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Chủ đề màu
+**When** mở
+**Then** có 29 chủ đề, không chủ đề nào khoá; chạm là áp dụng và lưu cho Người dùng; mọi chủ đề đạt các cặp tương phản ở DESIGN, sáng lẫn tối
+
+**Given** chế độ tối
+**When** mở màn có nút icon không đặt màu riêng (như kỳ trước, kỳ sau ở chi tiết tài khoản)
+**Then** icon hiện màu sáng, đọc được trên nền tối

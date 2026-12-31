@@ -26,6 +26,7 @@ ProviderContainer _container(String? stored, {bool unlocked = false}) {
       currentUserSettingsProvider.overrideWithValue(
         UserSettings(themeScheme: stored),
       ),
+      allColorThemesFreeProvider.overrideWithValue(false),
       themeEntitlementProvider.overrideWithValue(_Entitlement(unlocked)),
     ],
   );
@@ -67,6 +68,20 @@ void main() {
       _container('oldTheme', unlocked: true).read(appColorThemeProvider),
       FlexScheme.deepBlue,
     );
+  });
+
+  test('while all themes are free, any theme is used at once', () {
+    for (final theme in colorThemes) {
+      final container = ProviderContainer(
+        overrides: [
+          currentUserSettingsProvider.overrideWithValue(
+            UserSettings(themeScheme: theme.name),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(appColorThemeProvider), theme.scheme);
+    }
   });
 
   test('a paid theme without the right gives deepBlue', () async {

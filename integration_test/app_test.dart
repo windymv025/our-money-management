@@ -2037,10 +2037,15 @@ void main() {
       await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
       // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
-      // at once and reaches users/{uid}; a paid theme only opens the sheet.
+      // at once and reaches users/{uid}.
       await _tap(tester, find.byKey(const ValueKey('settings-color-theme')));
       await _pumpUntilFound(tester, find.byType(ColorThemeScreen));
       await takeScreenshot(binding, tester, '12b-color-theme');
+      // A theme that will need a plan one day is free for now (Story 24.11).
+      final open = colorThemes.firstWhere((theme) => theme.paid);
+      await _tap(tester, find.byKey(colorThemeTileKey(open.name)));
+      await _expectServerSetting(uid, themeSchemeField, open.name);
+      await takeScreenshot(binding, tester, '12c-open-theme');
       await _tap(tester, find.byKey(colorThemeTileKey('bigStone')));
       await _pumpUntil(
         tester,
@@ -2051,16 +2056,6 @@ void main() {
             colorSchemeFor(FlexScheme.bigStone, Brightness.dark).primary,
       );
       await _expectServerSetting(uid, themeSchemeField, 'bigStone');
-      await _tap(
-        tester,
-        find.byKey(
-          colorThemeTileKey(colorThemes.firstWhere((theme) => theme.paid).name),
-        ),
-      );
-      await _pumpUntilFound(tester, find.byType(PremiumThemeSheet));
-      await takeScreenshot(binding, tester, '12c-premium-theme');
-      await _tap(tester, find.text(l10nEn.commonClose));
-      await tester.pumpAndSettle();
       await _tap(tester, find.byType(BackButton));
       await _pumpUntilFound(tester, find.byType(SettingsScreen));
 

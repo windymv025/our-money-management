@@ -114,7 +114,13 @@ ThemeData buildAppTheme(
     ),
     // Material Symbols Rounded, weight 300, fill 0 (UX-DR28); a selected
     // nav item passes `fill: 1` itself.
-    iconTheme: const IconThemeData(weight: appIconWeight, fill: 0),
+    // Without a colour here icons are black, which a dark screen hides. This
+    // very constant also lets an icon button take `on-surface-variant`.
+    iconTheme: IconThemeData(
+      weight: appIconWeight,
+      fill: 0,
+      color: dark ? kDefaultIconLightColor : null,
+    ),
     // The framework's own back and close buttons draw from the same set.
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Symbols.arrow_back_rounded),
