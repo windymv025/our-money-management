@@ -3320,7 +3320,10 @@ Future<void> _openTab(
     _routerOf(tester).go(tab.path);
     await tester.pumpAndSettle();
   } else {
-    await _tap(tester, _inBottomNav(find.text(tab.tabLabel(l10n))));
+    final item = _inBottomNav(find.text(tab.tabLabel(l10n)));
+    await _tap(tester, item);
+    // A tab opens where it was left; a second tap goes to its root.
+    if (_routerOf(tester).state.uri.path != tab.path) await _tap(tester, item);
   }
 }
 
