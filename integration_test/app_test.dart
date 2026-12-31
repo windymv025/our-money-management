@@ -6883,8 +6883,11 @@ Future<void> _editHistoryAndConflict(
   tester
       .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
       .clearSnackBars();
-  // The book is scrolled down to the row: a tap on its tab goes back up.
-  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  // The book is scrolled down to the row; the notices are at its top.
+  router.go(AppRoutes.home);
+  await tester.pumpAndSettle();
+  tester.state<ScrollableState>(bookList.first).position.jumpTo(0);
+  await tester.pumpAndSettle();
   final reviewRow = find.byKey(const ValueKey('book-sync-review'));
   await _pumpUntilFound(tester, reviewRow);
   expect(
