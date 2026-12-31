@@ -837,19 +837,16 @@ components:
     transferGlyphWeight: 400
     minGlyphContrast: 3.0                      # glyph / fill over the card, every style, free theme and mode
   template-chip:
-    background: '{colors.surface-container-lowest}'
-    border: '{colors.outline-variant}'
-    radius: '{rounded.lg}'
-    padding: '{spacing.space-sm} {spacing.space-md}'
-    minHeight: 56px
-    iconSize: 40px
-    iconBackground: '{colors.primary-fixed}'
-    iconColor: '{colors.on-primary-fixed-variant}'
-    titleTypography: '{typography.label-lg}'
-    subtitleTypography: '{typography.label-md}'
-    subtitleColor: '{colors.on-surface-variant}'
-    subtitleContent: amount (if the Template has one) · Money account
-    shadow: '{elevation.level-1}'
+    # Row on top of a new transaction (S11) since Story 24.15; was a 56px card on Home.
+    background: '{colors.primary-container}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-xs} {spacing.space-sm-md}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    icon: bolt
+    iconSize: 18px
+    foreground: '{colors.on-primary-container}'
+    typography: '{typography.label-md}'
+    content: the name; screen readers also hear the amount and the account
   account-card:
     # Calm Layers: one row of a grouped-list (one white card per account group), no card of its own.
     background: transparent                     # the grouped-list card gives the surface
@@ -1932,7 +1929,7 @@ Cả dọc và ngang đều được hỗ trợ; lớp tính theo bề rộng hi
 | Tầng | Dùng cho | Token |
 |---|---|---|
 | 0 — Nền | `{colors.surface}` | `{elevation.level-0}` |
-| 1 — Thẻ | mọi thẻ: `grouped-list`, `day-group`, `summary-card`, `summary-strip`, `template-chip`, `chart-frame`, `book-table`, `announcement-banner` (hàng bên trong không có bóng riêng) | `{elevation.level-1}` |
+| 1 — Thẻ | mọi thẻ: `grouped-list`, `day-group`, `summary-card`, `summary-strip`, `chart-frame`, `book-table`, `announcement-banner` (hàng bên trong không có bóng riêng) | `{elevation.level-1}` |
 | 1 — Nổi trong thẻ | núm `segmented-control`, `keypad-key` | `{elevation.level-1-row}` |
 | Hero | `hero-card` | `{elevation.level-hero}` (tối: không) |
 | Thanh | `top-app-bar`, `sidebar-nav` / `bottom-nav`, `bottom-action-bar` | `{elevation.bar-top}` / `{elevation.bar-bottom}` (đường mảnh) |
@@ -1948,7 +1945,7 @@ Thang bo góc Calm Layers (11/12/2026; trước là "roundness 8"): `{rounded.sm
 - `{rounded.sm}` — khung checkbox.
 - `{rounded.DEFAULT}` — núm `segmented-control`, ô con trong thẻ, nút ‹ ›, snackbar, ảnh thu nhỏ, ô xem trước chủ đề.
 - `{rounded.md}` — **ô nhập và nút**: `text-field`, `date-time-field`, `amount-input`, `button-primary`, `button-tonal`, `button-danger-tonal`, `button-text`, nút ghi (`quick-record-button` của widget, `sidebar-record-button`, `book-header-actions`), phím số, rãnh `segmented-control`, chip trên hero, mục sidebar, dòng Carry-over, thẻ Ghi chú theo ngày.
-- `{rounded.lg}` — **thẻ**: `grouped-list`, `day-group`, `summary-card`, `summary-strip`, `template-chip`, `chart-frame`, `book-table`, `announcement-banner`.
+- `{rounded.lg}` — **thẻ**: `grouped-list`, `day-group`, `summary-card`, `summary-strip`, `chart-frame`, `book-table`, `announcement-banner`.
 - `{rounded.xl}` — `hero-card`, hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop.
 - `{rounded.full}` — chip, pill, badge, tag, nút [+], bộ chọn Hộ, chip Vai trò, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục.
 
@@ -2057,7 +2054,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Chi tiết thẻ tín dụng (S27)* — Dư nợ và Số phải trả là số tiền nợ, không phải Số dư: không dấu, `figureNeutralColor`; mỗi số có một dòng giải thích `captionTypography` (Số phải trả: Chu kỳ sao kê đã chốt + hạn trả). Ngay dưới là `button-primary` rộng hết "Trả 2.500.000 ₫ từ Techcombank" + dòng phụ "Mở Chuyển khoản Techcombank → VIB Card. Sửa được số tiền trước khi lưu."
   - Không có thanh tỉ lệ chia, "ai nợ ai", thanh % Ngân sách ở đầu Sổ, hay badge "sức khoẻ tài chính".
 - **quick-record-button** — *Trang chủ đã bỏ (Story 24.15); kiểu này chỉ còn là kiểu nút của widget S38.* Home › "Ghi nhanh" (từ 08/12/2026, Sprint Change Proposal 08/12/2026): **một nút chính** "+ Ghi khoản chi" (Chi là việc làm nhiều nhất; nền `{colors.primary}`, chữ `{colors.on-primary}`) và **hai nút phụ** "+ Thu", "⇄ Chuyển khoản" kiểu `button-secondary` (từ Calm Layers: `button-tonal`). Nhãn là động từ hoặc có dấu cộng để đọc ra là "thêm", không phải bộ lọc. Mỗi nút rộng theo nhãn, căn trái, không kéo giãn theo bề rộng màn (trên desktop không thành thanh tab); một hàng nếu vừa, không vừa thì nút chính ở dòng 1, hai nút phụ ở dòng 2 `[Vuong xác nhận 08/12]`; cỡ chữ lớn thì nhãn xuống dòng trong nút, không cắt. Không có khung chung, không gradient, không mũi tên ↑/↓ (dễ đọc thành sắp xếp). Màu theo chủ đề màu đang chọn (Story 1.11), sáng lẫn tối; không dùng `{colors.income}` / `{colors.expense}` cho nền, viền, chữ hay icon: icon theo màu chữ của nút. Tiêu điểm bàn phím chỉ là `focus-ring`, không đổi nền (nền xám + viền đậm trông như "đang chọn"). Chỉ hiện với Thành viên được ghi (FR-5). Mockup [key-home-mobile](mockups/key-home-mobile.html) đã vẽ theo kiểu này (cập nhật 08/12/2026).
-- **template-chip** — hàng Mẫu cuộn ngang; icon tròn `{colors.primary-fixed}`; tiêu đề = tên Mẫu; dòng phụ `subtitleTypography` = "số tiền · Tài khoản tiền" khi Mẫu có số tiền, chỉ "Tài khoản tiền" khi không ("Đi chợ / Quỹ chi tiêu nhà", "Ăn sáng & cà phê / 45.000 ₫ · Tiền mặt").
+- **template-chip** (Story 24.15) — hàng Mẫu cuộn ngang ở đầu S11 khi ghi mới; viên nhỏ nền `{colors.primary-container}`, icon `bolt` 18 và tên Mẫu `label-md` `{colors.on-primary-container}`, vùng chạm cao 48; số tiền và Tài khoản tiền chỉ đọc bằng trình đọc màn hình.
 - **account-card** — dòng tên `nameTypography` + dòng loại `typeTypography` (Tài khoản ngân hàng, Ví điện tử, Thẻ tín dụng, Thẻ ghi nợ, Tiết kiệm, Bảo hiểm, Quỹ chung…); Số dư căn phải. Số dư âm (thẻ tín dụng, khoản vay) có `−` và `balanceNegativeColor`. Tag (`{components.row-tag}`) cạnh dòng loại: "Không tính vào tổng" khi tắt Tính vào tổng; "Tính như Chi" khi bật Chuyển khoản tính như Chi (FR-50). Tài khoản riêng của chính mình: tên Quỹ + badge "Tài khoản riêng" thay dòng loại (`{components.private-fund-badge}` biến thể chủ Quỹ). Thẻ ghi nợ không có Số dư riêng: dòng loại "Thẻ ghi nợ · Trừ vào <tài khoản liên kết>", không có số `[ASSUMPTION]`.
 - **account-group-header** — tên nhóm + tổng nhóm + chevron; tổng âm có `−` và `totalNegativeColor` (mọi tổng âm, như Số dư âm); cả hàng là nút thu gọn/mở, cao tối thiểu 48. Nhóm "Đã ẩn (N)" dùng cùng thành phần, mặc định thu gọn, nằm cuối danh sách, trên lối vào "Tài khoản tiền đã xoá".
 - **primary-tabs** — ba tab trên cùng của Báo cáo: **Báo cáo · Xu hướng · Ngân sách** (UX-Q4), ngay dưới thanh trên. Tab đang chọn: vạch chỉ báo `indicator` 3px dưới nhãn + chữ đậm `activeForeground` (hình dạng + độ đậm, không chỉ màu); đường mảnh `divider` dưới cả hàng. Không có mock riêng; giá trị thị giác là `[ASSUMPTION]`.
