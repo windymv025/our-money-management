@@ -28,8 +28,8 @@ import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart'
     show EventCostPrefill;
 import 'package:our_money/presentation/reports/category_chart.dart'
-    show ChartSlotMarker, chartSlotColor, paintChartSlot;
-import 'package:our_money/presentation/theme/app_colors.dart';
+    show ChartSlotMarker, chartSlotColor;
+import 'package:our_money/presentation/reports/donut_chart.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -888,9 +888,17 @@ class _CategoryChart extends StatelessWidget {
                 dimension: _donutSize,
                 child: CustomPaint(
                   key: const ValueKey('event-chart-category-donut'),
-                  painter: _DonutPainter(
-                    shares: shares,
-                    colors: colors,
+                  painter: DonutPainter(
+                    slices: [
+                      for (final share in shares)
+                        (
+                          amount: share.amount,
+                          color: chartSlotColor(colors, share.slot),
+                          hatched: share.slot.hatched,
+                        ),
+                    ],
+                    ring: _donutRing,
+                    grow: 0,
                     hatchColor: colors.surfaceContainerLowest,
                   ),
                 ),
@@ -951,66 +959,6 @@ class _CategoryChart extends StatelessWidget {
 
 const double _donutSize = 160;
 const double _donutRing = 28;
-const double _donutGapDegrees = 2;
-
-/// Paints the ring: a slice per share, its width in proportion to its amount,
-/// in its chart colour (hatched when the colour is taken again).
-class _DonutPainter extends CustomPainter {
-  const new({
-    required this.shares,
-    required this.colors,
-    required this.hatchColor,
-  });
-
-  final List<EventCategoryShare> shares;
-  final AppColors colors;
-  final Color hatchColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final total = shares.fold(0, (sum, share) => sum + share.amount);
-    if (total <= 0) return;
-    final outer = Offset.zero & size;
-    final inner = outer.deflate(_donutRing);
-    final gap = shares.length > 1 ? _donutGapDegrees * math.pi / 180 : 0.0;
-    var start = -math.pi / 2;
-    for (final share in shares) {
-      final sweep = 2 * math.pi * share.amount / total;
-      final from = start + gap / 2;
-      final length = math.max(sweep - gap, 0.001);
-      final path = Path()
-        ..arcTo(outer, from, length, true)
-        ..arcTo(inner, from + length, -length, false)
-        ..close();
-      canvas
-        ..save()
-        ..clipPath(path);
-      paintChartSlot(
-        canvas,
-        outer,
-        color: chartSlotColor(colors, share.slot),
-        hatched: share.slot.hatched,
-        hatchColor: hatchColor,
-      );
-      canvas.restore();
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DonutPainter old) =>
-      old.colors != colors ||
-      old.hatchColor != hatchColor ||
-      old.shares.length != shares.length ||
-      !_same(old.shares, shares);
-
-  static bool _same(List<EventCategoryShare> a, List<EventCategoryShare> b) {
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-}
 
 /// "Ngân sách so với thực chi" per planned category: a `budget-bar` each,
 /// stacked.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -10,16 +12,25 @@ import 'package:our_money/presentation/book/book_period_rows.dart'
     show periodRowStackedTextScale;
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/reports/donut_chart.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// Height of the stacked bar of the category chart (DESIGN `chart-frame`).
-const double categoryBarHeight = 16;
+/// Width and height of the donut of the category chart (DESIGN
+/// `chart-frame`), larger with large text.
+const double categoryDonutSize = 220;
 
-/// Space between two parts of the stacked bar (`segmentGap`).
-const double categoryBarGap = 2;
+/// Width and height of the donut when text stacks ([reportsTextStacked]).
+const double categoryDonutLargeSize = 280;
+
+/// How thick the ring of the donut is.
+const double categoryDonutRing = 32;
+
+/// Rows below this share of the donut are put together in one grey slice,
+/// when there are at least two of them.
+const int smallSlicePercent = 3;
 
 /// Size of the colour marker of a category (`legendMarkerSize`).
 const double categoryMarkerSize = 12;
@@ -83,29 +94,6 @@ void paintChartSlot(
   canvas.restore();
 }
 
-/// The parts of the stacked bar: where each of [amounts] (all above 0) lies
-/// across [width], in order, [categoryBarGap] apart, its width in
-/// proportion to its amount.
-List<({double left, double right})> categoryBarParts(
-  double width,
-  List<int> amounts,
-) {
-  final total = amounts.fold(0, (sum, amount) => sum + amount);
-  if (total <= 0) return const [];
-  final room = (width - categoryBarGap * (amounts.length - 1)).clamp(
-    0.0,
-    double.infinity,
-  );
-  final parts = <({double left, double right})>[];
-  var left = 0.0;
-  for (final amount in amounts) {
-    final right = left + room * amount / total;
-    parts.add((left: left, right: right));
-    left = right + categoryBarGap;
-  }
-  return parts;
-}
-
 /// The colour marker of a category: a [categoryMarkerSize] square of its
 /// [slot], hatched as in the chart. Not read by screen readers.
 class ChartSlotMarker extends StatelessWidget {
@@ -163,62 +151,19 @@ class _MarkerPainter extends CustomPainter {
       old.hatchColor != hatchColor;
 }
 
-/// The stacked bar: its [parts], in order.
-class _BarPainter extends CustomPainter {
-  const new({required this.parts, required this.hatchColor});
-
-  final List<({Color color, bool hatched, double left, double right})> parts;
-  final Color hatchColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..clipRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          Radius.circular(size.height / 2),
-        ),
-      );
-    for (final part in parts) {
-      paintChartSlot(
-        canvas,
-        Rect.fromLTRB(part.left, 0, part.right, size.height),
-        color: part.color,
-        hatched: part.hatched,
-        hatchColor: hatchColor,
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_BarPainter old) =>
-      old.hatchColor != hatchColor || !_sameParts(old.parts, parts);
-
-  static bool _sameParts(
-    List<({Color color, bool hatched, double left, double right})> a,
-    List<({Color color, bool hatched, double left, double right})> b,
-  ) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-}
-
 /// DESIGN `chart-frame` of a breakdown by category, account or creator
 /// (UX-DR125, UX-DR155, UX-DR19 to UX-DR22) on `surface-container-lowest`:
 /// the title "Chi theo <[tabLabel]>" ("Chi theo Danh mục", "Thu theo Người
 /// tạo") with the total of [breakdown] on the right, a line of text that
 /// sums it up ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%", from its
-/// [ChartBreakdown.largest]), then one 100% horizontal stacked bar, a part
-/// per row above 0, in its colour ([ChartSlot]), [categoryBarGap] apart:
-/// tapping a part calls [onRowTap] with its row's ID. The bar is left out
-/// of the screen reader tree: "Xem dạng bảng" puts in its place a table of
-/// the rows (<[tabLabel]> · Số tiền · Tỷ lệ), each row one item for screen
-/// readers, and "Xem dạng biểu đồ" brings the bar back.
+/// [ChartBreakdown.largest]), then a donut: a slice per row above 0, in its
+/// colour ([ChartSlot]), the small ones together ([donutGroups]). Its
+/// middle says the total; tapping a slice puts that row's name, amount and
+/// share there, tapping it again goes back to the total, and tapping the
+/// middle then calls [onRowTap] with the row's ID. The donut is left out of
+/// the screen reader tree: "Xem dạng bảng" puts in its place a table of the
+/// rows (<[tabLabel]> · Số tiền · Tỷ lệ), each row one item for screen
+/// readers, and "Xem dạng biểu đồ" brings the donut back.
 ///
 /// Only for a breakdown with a row above 0. Names come from [nameOf].
 class CategoryChart extends StatefulWidget {
@@ -249,7 +194,8 @@ class CategoryChart extends StatefulWidget {
   /// The name of a row of the breakdown, by its ID.
   final String Function(String id) nameOf;
 
-  /// Called with the ID of the row of the part tapped.
+  /// Called with the ID of the chosen row when the middle is tapped; for the
+  /// small ones together, the largest of them.
   final ValueChanged<String>? onRowTap;
 
   @override
@@ -258,6 +204,9 @@ class CategoryChart extends StatefulWidget {
 
 class _CategoryChartState extends State<CategoryChart> {
   bool _table = false;
+
+  /// The ID of the first row of the chosen slice.
+  String? _selected;
 
   @override
   Widget build(BuildContext context) {
@@ -282,14 +231,22 @@ class _CategoryChartState extends State<CategoryChart> {
           l10n.reportsChartTitle(kind, widget.tabLabel),
           style: AppTypography.labelLg.copyWith(color: colors.onSurface),
         ),
-        amount: Text(
-          formatSignedMoney(total, tone, language),
-          textAlign: TextAlign.end,
-          style: AppTypography.labelLg.copyWith(
-            color: moneyColor(colors, total, tone, neutral: colors.onSurface),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
+        // The donut says the total in its middle.
+        amount: !_table
+            ? null
+            : Text(
+                formatSignedMoney(total, tone, language),
+                textAlign: TextAlign.end,
+                style: AppTypography.labelLg.copyWith(
+                  color: moneyColor(
+                    colors,
+                    total,
+                    tone,
+                    neutral: colors.onSurface,
+                  ),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
       ),
     );
     final largest = breakdown.largest;
@@ -348,7 +305,7 @@ class _CategoryChartState extends State<CategoryChart> {
                 stacked: stacked,
               )
             else
-              _bar(colors),
+              _donut(l10n, colors, stacked),
             const SizedBox(height: AppSpacing.spaceSm),
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -357,7 +314,7 @@ class _CategoryChartState extends State<CategoryChart> {
                 onPressed: () => setState(() => _table = !_table),
                 icon: Icon(
                   _table
-                      ? Symbols.bar_chart_rounded
+                      ? Symbols.donut_large_rounded
                       : Symbols.table_chart_rounded,
                 ),
                 label: Text(
@@ -371,55 +328,157 @@ class _CategoryChartState extends State<CategoryChart> {
     );
   }
 
-  /// The stacked bar, out of the screen reader tree; tapping a part shows
-  /// its row in the list.
-  Widget _bar(AppColors colors) {
-    final rows = [
-      for (final row in widget.breakdown.rows)
-        if (row.amount > 0) row,
+  /// The donut with its middle, out of the screen reader tree.
+  Widget _donut(AppLocalizations l10n, AppColors colors, bool stacked) {
+    final breakdown = widget.breakdown;
+    final groups = donutGroups(breakdown.rows);
+    final found = groups.indexWhere((rows) => rows.first.id == _selected);
+    final selected = found < 0 ? null : found;
+    final amounts = [
+      for (final rows in groups) rows.fold(0, (sum, row) => sum + row.amount),
     ];
+    final tone = categoryAmountTone(breakdown.kind);
+    final String name;
+    final int amount;
+    final int? percent;
+    if (selected == null) {
+      name = breakdown.kind == CategoryKind.income
+          ? l10n.categoryKindIncome
+          : l10n.categoryKindExpense;
+      amount = breakdown.total;
+      percent = null;
+    } else {
+      final rows = groups[selected];
+      name = rows.length == 1
+          ? widget.nameOf(rows.single.id)
+          : l10n.reportsSmallSlices(rows.length);
+      amount = amounts[selected];
+      percent = rows.fold(0, (sum, row) => sum! + (row.percent ?? 0));
+    }
+    final onRowTap = widget.onRowTap;
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final places = categoryBarParts(width, [
-            for (final row in rows) row.amount,
-          ]);
-          final parts = [
-            for (final (index, row) in rows.indexed)
-              (
-                color: chartSlotColor(colors, row.slot),
-                hatched: row.slot.hatched,
-                left: places[index].left,
-                right: places[index].right,
-              ),
-          ];
-          final onTap = widget.onRowTap;
-          return GestureDetector(
-            key: const ValueKey('reports-chart-bar'),
-            behavior: HitTestBehavior.opaque,
-            onTapUp: onTap == null
-                ? null
-                : (details) {
-                    final x = details.localPosition.dx;
-                    for (final (index, part) in parts.indexed) {
-                      if (x >= part.left - categoryBarGap / 2 &&
-                          x <= part.right + categoryBarGap / 2) {
-                        onTap(rows[index].id);
-                        return;
-                      }
-                    }
-                  },
-            // A taller target than the bar itself.
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  size: Size(width, categoryBarHeight),
-                  painter: _BarPainter(
-                    parts: parts,
-                    hatchColor: colors.surfaceContainerLowest,
-                  ),
+          final side = math.min(
+            constraints.maxWidth,
+            stacked ? categoryDonutLargeSize : categoryDonutSize,
+          );
+          final size = Size.square(side);
+          // The widest box with room for its corners in the hole.
+          final hole = side - 2 * (categoryDonutRing + donutSelectedGrow);
+          return Center(
+            child: GestureDetector(
+              key: const ValueKey('reports-chart-donut'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (details) {
+                final index = donutSliceAt(
+                  details.localPosition,
+                  size,
+                  categoryDonutRing,
+                  amounts,
+                );
+                if (index != null) {
+                  final id = groups[index].first.id;
+                  setState(() => _selected = _selected == id ? null : id);
+                  return;
+                }
+                final fromCentre =
+                    details.localPosition - size.center(Offset.zero);
+                if (selected != null && fromCentre.distance < hole / 2) {
+                  onRowTap?.call(groups[selected].first.id);
+                }
+              },
+              child: SizedBox.fromSize(
+                size: size,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: DonutPainter(
+                            slices: [
+                              for (final (index, rows) in groups.indexed)
+                                (
+                                  amount: amounts[index],
+                                  color: rows.length == 1
+                                      ? chartSlotColor(colors, rows.single.slot)
+                                      : colors.outline,
+                                  hatched:
+                                      rows.length == 1 &&
+                                      rows.single.slot.hatched,
+                                ),
+                            ],
+                            ring: categoryDonutRing,
+                            hatchColor: colors.surfaceContainerLowest,
+                            selected: selected,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      key: const ValueKey('reports-chart-middle'),
+                      width: hole * 0.86,
+                      height: hole * 0.7,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: hole * 1.1),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodyMd.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              Text(
+                                formatSignedMoney(
+                                  Money(amount, widget.currency),
+                                  tone,
+                                  widget.language,
+                                ),
+                                softWrap: false,
+                                style: AppTypography.labelLg.copyWith(
+                                  color: moneyColor(
+                                    colors,
+                                    Money(amount, widget.currency),
+                                    tone,
+                                    neutral: colors.onSurface,
+                                  ),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              if (percent != null)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      l10n.reportsPercent(percent),
+                                      style: AppTypography.bodyMd.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (onRowTap != null)
+                                      Icon(
+                                        Symbols.expand_more_rounded,
+                                        size: 20,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -428,6 +487,29 @@ class _CategoryChartState extends State<CategoryChart> {
       ),
     );
   }
+}
+
+/// The slices of the donut of [rows] (largest first): each row above 0 on
+/// its own, but the rows under [smallSlicePercent] of them together, last,
+/// when there are at least two.
+List<List<ChartShare>> donutGroups(List<ChartShare> rows) {
+  final shown = [
+    for (final row in rows)
+      if (row.amount > 0) row,
+  ];
+  final total = shown.fold(0, (sum, row) => sum + row.amount);
+  bool isSmall(ChartShare row) => row.amount * 100 < total * smallSlicePercent;
+  final small = shown.where(isSmall).toList();
+  if (small.length < 2) {
+    return [
+      for (final row in shown) [row],
+    ];
+  }
+  return [
+    for (final row in shown)
+      if (!isSmall(row)) [row],
+    small,
+  ];
 }
 
 /// The figures of the chart as a table: <[tabLabel]> · Số tiền · Tỷ lệ, a
@@ -569,20 +651,20 @@ class _NameAndAmount extends StatelessWidget {
 
   final bool stacked;
   final Widget name;
-  final Widget amount;
+  final Widget? amount;
 
   @override
   Widget build(BuildContext context) => stacked
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [name, amount],
+          children: [name, ?amount],
         )
       : Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: name),
             const SizedBox(width: AppSpacing.spaceMd),
-            amount,
+            ?amount,
           ],
         );
 }

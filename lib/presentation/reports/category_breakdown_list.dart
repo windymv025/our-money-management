@@ -58,7 +58,7 @@ ValueKey<String> reportsSubcategoryKey(
 ///
 /// Every row is collapsed at first, and again when [resetKey] changes (a
 /// new range, Chi · Thu). [CategoryBreakdownListState.reveal] opens a row
-/// and scrolls to it (a part of the chart tapped). Above
+/// and scrolls to it (the middle of the donut tapped). Above
 /// `periodRowStackedTextScale` the name and the amount stack; text wraps,
 /// nothing shrinks or is cut. A breakdown without rows says [emptyText].
 ///

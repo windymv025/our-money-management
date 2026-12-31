@@ -4649,6 +4649,16 @@
       }
     }
   },
+  "reportsSmallSlices": "Các mục nhỏ ({count})",
+  "@reportsSmallSlices": {
+    "description": "In the middle of the donut of Reports: the slice that puts the smallest rows together; count is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
   "reportsShowTable": "Xem dạng bảng",
   "@reportsShowTable": {
     "description": "Button of the chart of Reports that shows its figures as a table."

@@ -877,6 +877,7 @@
   "reportsChartTitle": "{kind, select, income{Income by {tab}} other{Expense by {tab}}}",
   "reportsChartLargest": "{kind, select, income{Largest income} other{Largest expense}}: {name} {amount}, {percent}%",
   "reportsPercent": "{percent}%",
+  "reportsSmallSlices": "Small items ({count})",
   "reportsShowTable": "View as table",
   "reportsShowChart": "View as chart",
   "reportsTableAmount": "Amount",

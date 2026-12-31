@@ -482,6 +482,7 @@ Chủ hộ có thể chọn ngày bắt đầu Kỳ (1–28) và ngày đầu tu
 
 #### FR-24: Báo cáo cơ bản (F07)
 Thành viên có thể xem Thu, Chi, chênh lệch theo Kỳ, theo Danh mục, theo Tài khoản tiền, theo Quỹ (các Tài khoản tiền loại Quỹ, FR-13), theo Người tạo.
+- **Dạng biểu đồ:** phân bổ theo Danh mục, Tài khoản tiền, Người tạo là biểu đồ tròn (vòng) kèm danh sách, theo Money Manager (Vuong, 31/12/2026).
 - **Loại khoảng thời gian:** tuần (theo ngày đầu tuần, FR-23), tháng (theo Kỳ), năm, hoặc khoảng tuỳ chọn. (Theo Money Manager.)
 - **Xu hướng nhiều khoảng** (Miễn phí, theo Money Manager; chuyển từ FR-27): biểu đồ Thu, Chi qua nhiều khoảng liên tiếp. Chạm một Danh mục trong báo cáo để xem biểu đồ xu hướng của riêng Danh mục đó qua nhiều khoảng. Bảng so sánh mọi Danh mục qua nhiều Kỳ đặt cạnh nhau thuộc Báo cáo nâng cao (FR-27).
 - Chuyển khoản nội bộ không xuất hiện trong tổng Thu hay Chi, trừ ngoại lệ Chuyển khoản tính như Chi (FR-50). Phí chuyển khoản tính là Chi (FR-14). Số tiền âm được trừ thẳng vào Danh mục của nó (FR-14).

@@ -159,7 +159,7 @@ String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
 ///   đồ" and the
 ///   [CategoryChart] (none without a row above 0), then "Chi tiết theo"
 ///   the tab and the rows: the [CategoryBreakdownList] (two levels) or the
-///   [ShareList]; tapping a part of the chart shows its row there. While
+///   [ShareList]; the chosen slice of the chart can show its row there. While
 ///   the members' names load, Người tạo shows a [BookSkeleton] instead;
 /// - Quỹ: no chart, "Chi tiết theo Quỹ" and the [FundFlowList].
 ///

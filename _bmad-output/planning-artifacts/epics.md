@@ -1265,7 +1265,7 @@ UX-DR82: **filter-chip** (chưa chọn). Nền `surface-container-low`, chữ `o
 
 UX-DR83: **filter-chip-active** (đang lọc). Nền `primary-container`, chữ `on-primary-container` `label-md`, icon đầu `check`, nút ✕ (`close`) riêng ở cuối có vùng chạm 48 riêng, không chồng vùng chạm của chip; radius `full`, padding `space-xs space-sm-md`, minHeight 32. (DESIGN frontmatter line 482–491; §Components line ~1142)
 
-UX-DR84: **chart-frame.** Khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): nền `surface-container-lowest`, radius `lg`, padding `space-md`, bóng `level-1`; tiêu đề `label-lg`; **một dòng tóm tắt bằng chữ** `body-md` `on-surface` ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"); biểu đồ; chú giải `body-sm` (dấu 12px + tên + giá trị + %, không bao giờ chỉ màu); nút "Xem dạng bảng". Track `surface-container`, khe phân đoạn 2px màu `surface-container-lowest`, lưới `outline-variant`, nhãn trục `label-md` `on-surface-variant` ghi đủ số tiền, không viết tắt "10M". Phân bổ Danh mục = **một thanh xếp chồng ngang 100%** + danh sách chú giải, không biểu đồ tròn/donut; palette `chart-1`…`chart-8`, "Khác" = `chart-8`, `repeatPattern` từ Danh mục thứ 9. Xu hướng: mỗi Kỳ một nhóm cột Thu (`income`) / Chi (`expense`) + đường Còn lại có điểm (`chart-line`). Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập. (DESIGN frontmatter line 778–802; §Components line ~1143)
+UX-DR84: **chart-frame.** Khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): nền `surface-container-lowest`, radius `lg`, padding `space-md`, bóng `level-1`; tiêu đề `label-lg`; **một dòng tóm tắt bằng chữ** `body-md` `on-surface` ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"); biểu đồ; chú giải `body-sm` (dấu 12px + tên + giá trị + %, không bao giờ chỉ màu); nút "Xem dạng bảng". Track `surface-container`, khe phân đoạn 2px màu `surface-container-lowest`, lưới `outline-variant`, nhãn trục `label-md` `on-surface-variant` ghi đủ số tiền, không viết tắt "10M". Phân bổ Danh mục = **biểu đồ vòng (donut)** + danh sách chú giải (Story 24.13); palette `chart-1`…`chart-8`, "Khác" = `chart-8`, `repeatPattern` từ Danh mục thứ 9. Xu hướng: mỗi Kỳ một nhóm cột Thu (`income`) / Chi (`expense`) + đường Còn lại có điểm (`chart-line`). Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập. (DESIGN frontmatter line 778–802; §Components line ~1143)
 
 UX-DR85: **net-worth-chart.** Đầu màn Tài khoản tiền (S24) trong chart-frame, cao 160: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ …"); đường tài sản ròng `primary` 2px, một điểm 6px mỗi Kỳ; đường tổng tài sản (liền) và tổng nợ (gạch) cùng `chart-line`, phân biệt bằng kiểu nét không bằng màu; **không có nhãn trục tung** — giá trị ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác." (DESIGN frontmatter line 803–812; §Components line ~1144)
 
@@ -7643,3 +7643,25 @@ So that dọn được danh mục nhập từ Money Manager.
 **Given** vừa xoá xong
 **When** chạm "Hoàn tác"
 **Then** danh mục và đúng các danh mục con vừa xoá được khôi phục, Giao dịch về chỗ cũ
+
+### Story 24.13: Biểu đồ tròn trong Báo cáo
+
+As a Thành viên,
+I want xem báo cáo dạng biểu đồ tròn,
+So that thấy ngay tiền đi vào đâu, như ở Money Manager.
+
+*Nguồn: Vuong, 31/12/2026. Thay thanh xếp chồng của Story 4.6.*
+
+**Acceptance Criteria:**
+
+**Given** Báo cáo theo Danh mục, Tài khoản tiền hoặc Người tạo có khoản lớn hơn 0
+**When** mở
+**Then** có biểu đồ vòng, mỗi khoản một lát cùng màu với danh sách, giữa vòng là tổng; từ hai khoản dưới 3% gộp thành "Các mục nhỏ (N)"; khoản âm không có lát nhưng vẫn ở danh sách
+
+**Given** biểu đồ vòng
+**When** chạm một lát
+**Then** lát nhô ra, giữa vòng hiện tên, số tiền và %; chạm lại lát thì về tổng; chạm giữa vòng thì mở và cuộn tới hàng đó
+
+**Given** trình đọc màn hình hoặc cỡ chữ 200%
+**When** xem Báo cáo
+**Then** "Xem dạng bảng" vẫn có đủ số liệu và chữ trong vòng không bị cắt
