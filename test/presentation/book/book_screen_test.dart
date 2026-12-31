@@ -57,14 +57,15 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('a screen without actions has only the ⚙ in its top bar', (
+  testWidgets('a screen without actions has none in its top bar', (
     tester,
   ) async {
-    await pumpBook(tester, location: '/home');
+    await pumpBook(tester, location: '/household');
 
-    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, [
-      isA<HubButton>(),
-    ]);
+    expect(
+      tester.widget<AppTopBar>(find.byType(AppTopBar)).actions,
+      anyOf(isNull, isEmpty),
+    );
     expect(find.byKey(const ValueKey('book-more')), findsNothing);
   });
 
@@ -524,7 +525,6 @@ void main() {
   testWidgets("no household: the book's own empty state", (tester) async {
     await pumpShell(
       tester,
-      location: '/book',
       households: FakeHouseholdRepository.owner()
         ..householdAnswer = () => Stream<CurrentHousehold?>.value(null),
       overrides: [TestLedger(bookLedger()).override],
@@ -649,7 +649,7 @@ void main() {
       bookExpenseAt('b', bookToday, 19),
       bookExpenseAt('c', bookYesterday, 18),
     ]);
-    await pumpRecord(tester, server, location: '/book', size: tallCompactSize);
+    await pumpRecord(tester, server, size: tallCompactSize);
     expect(_rowIds(tester), ['a', 'b', 'c']);
 
     Future<void> deleteRow(String id) async {

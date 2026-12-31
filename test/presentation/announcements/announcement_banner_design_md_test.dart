@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:our_money/presentation/home/announcement_banner.dart';
+import 'package:our_money/presentation/announcements/announcement_banner.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:yaml/yaml.dart';
 

@@ -44,7 +44,7 @@ Future<void> _pumpHome(
   auth: FakeAuthService.signedIn(),
   consent: FakeConsentRepository.accepted(),
   homeScreenHint: hint,
-  location: '/home',
+  location: '/book',
   locale: locale,
   size: size,
   textScale: textScale,
@@ -72,7 +72,7 @@ void main() {
       auth: auth,
       consent: consent,
       homeScreenHint: hint,
-      location: '/home',
+      location: '/book',
     );
 
     // S1.
@@ -153,7 +153,7 @@ void main() {
     await pumpAuthApp(
       tester,
       auth: FakeAuthService.signedIn(),
-      location: '/home',
+      location: '/book',
     );
 
     expect(find.byType(AppShell), findsOneWidget);

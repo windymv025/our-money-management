@@ -252,10 +252,6 @@ class LongTextLocalizations implements AppLocalizations {
   String roleChipLabel(String role) => lengthened(_base.roleChipLabel(role));
 
   @override
-  String homePeriodEyebrow(String range, int day, int count) =>
-      lengthened(_base.homePeriodEyebrow(range, day, count));
-
-  @override
   String scopeNoteSentence(String transfers, String privateFunds) =>
       lengthened(_base.scopeNoteSentence(transfers, privateFunds));
 
@@ -287,10 +283,6 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String homePeriodRange(String start, String end) =>
       lengthened(_base.homePeriodRange(start, end));
-
-  @override
-  String homePeriodDay(int day, int count) =>
-      lengthened(_base.homePeriodDay(day, count));
 
   @override
   String membersYou(String name) => lengthened(_base.membersYou(name));

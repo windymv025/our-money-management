@@ -18,16 +18,16 @@ const double announcementBannerMinHeight = 72;
 /// DESIGN `announcement-banner` `iconSize` and `closeIconSize`.
 const double announcementBannerIconSize = 24;
 
-/// The announcement banner on Home (`announcement-banner`, Story 12.9,
-/// FR-61): a flat card below the Period card, with the `campaign` icon, the
-/// title, the body, an optional button and a ✕ "Ẩn thông báo". It shows what
+/// The announcement banner on top of the book (`announcement-banner`, Story
+/// 12.9, FR-61): a flat card with the `campaign` icon, the title, the body, an
+/// optional button and a ✕ "Ẩn thông báo". It shows what
 /// [announcementToShowNowProvider] says and nothing else: no banner is the
 /// default, a wrong Remote Config value included.
 ///
 /// The text is plain text and wraps at any text size. A screen reader hears
 /// one region, "Thông báo từ OurMoney. (tiêu đề). (nội dung)", then the
 /// button by its label, then the ✕; it is not a live region. ✕ hides it on
-/// this device and moves the focus on to "Ghi nhanh"; the button opens its
+/// this device and moves the focus on to what is next; the button opens its
 /// route through [allowedAnnouncementLocation] and leaves the banner. It
 /// is worked out again when the app comes back to the foreground, so an
 /// expired banner goes. Events (shown once per ID per session, hidden,
@@ -99,7 +99,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     final colors = context.appColors;
     final label = announcement.ctaLabel;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.spaceMd),
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
       child: Container(
         key: const ValueKey('announcement-banner'),
         constraints: const BoxConstraints(

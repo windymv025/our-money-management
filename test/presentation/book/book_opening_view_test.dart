@@ -24,7 +24,6 @@ Future<ProviderContainer> _pump(
   );
   await pumpShell(
     tester,
-    location: '/book',
     size: size,
     settings: settings,
     households: FakeHouseholdRepository.owner(testHousehold()),

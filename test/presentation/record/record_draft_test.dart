@@ -130,7 +130,7 @@ void main() {
 
     await tester.tap(find.byKey(recordSave));
     await _settleDrafts(tester);
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(_draftOf(drafts), isNull);
     final created = storedTransactions(server)
         .singleWhere((doc) => doc['kind'] == 'income');
@@ -158,12 +158,12 @@ void main() {
     expect(find.text(vi.recordDiscardTitle), findsOneWidget);
     await tester.tap(find.text(vi.discardChangesDiscard));
     await _settleDrafts(tester);
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(_draftOf(drafts), isNull);
 
     await _stopApp(tester);
     final again = await pumpRecord(tester, server, drafts: drafts);
-    expect(currentPath(again), '/home');
+    expect(currentPath(again), '/book');
   });
 
   testWidgets('opened once per run: back on Home with the draft kept, it '
@@ -187,16 +187,16 @@ void main() {
     );
     expect(currentPath(router), '/transaction/new/expense');
     // Leaving the form without closing it keeps the draft.
-    router.go('/home');
+    router.go('/book');
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(_draftOf(drafts), isNotNull);
 
     // The household changes: the resumer looks again, and opens nothing.
     households.emit([testHousehold(name: 'Nhà Minh và Lan')]);
     await tester.pumpAndSettle();
     expect(find.text('Nhà Minh và Lan'), findsWidgets);
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 
@@ -220,10 +220,10 @@ void main() {
     );
     expect(find.byType(RecordFormScreen), findsOneWidget);
 
-    router.go('/home');
+    router.go('/book');
     await tester.pumpAndSettle();
     expect(_draftOf(drafts), isNotNull);
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 
@@ -279,7 +279,7 @@ void main() {
       drafts: drafts,
       role: HouseholdRole.viewer,
     );
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 }

@@ -7,6 +7,7 @@ import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 
@@ -338,7 +339,7 @@ void main() {
       expect(call.email, _email);
       expect(call.password, '12345678');
       expect(pathOf(tester), AppRoutes.home);
-      expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
+      expect(find.byType(BookBody), findsOneWidget);
     });
 
     testWidgets('a 7-character password is refused on the device', (

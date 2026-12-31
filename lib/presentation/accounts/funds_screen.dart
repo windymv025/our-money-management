@@ -110,9 +110,8 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
   void _openDeleted() =>
       unawaited(context.push(AppRoutes.deletedMoneyAccounts));
 
-  void _openDetail(AccountEntry entry) => context.go(
-    AppRoutes.accountDetail(AppDestination.accounts, entry.account.id),
-  );
+  void _openDetail(AccountEntry entry) =>
+      context.go(AppRoutes.accountDetail(entry.account.id));
 
   void _unhide(AccountEntry entry) => unawaited(
     _run(

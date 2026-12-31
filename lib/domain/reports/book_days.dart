@@ -142,24 +142,6 @@ List<BookDay> bookDays(
   ];
 }
 
-/// The [count] newest rows of the book, whatever their day (Home "Giao
-/// dịch gần đây", UX-DR124): the same rows as [bookDays], ordered by
-/// `occurredOn` (newest first), then as within a day.
-List<BookEntry> recentEntries(LedgerSnapshot snapshot, {int count = 5}) {
-  final fees = shownFeesOf(snapshot);
-  final entries = <BookEntry>[];
-  for (final transaction in snapshot.transactions) {
-    if (!ledgerVisibility(transaction, snapshot).isShown) continue;
-    final entry = _entryOf(transaction, snapshot, fees);
-    if (entry != null) entries.add(entry);
-  }
-  entries.sort((a, b) {
-    final byDay = b.transaction.occurredOn.compareTo(a.transaction.occurredOn);
-    return byDay != 0 ? byDay : compareRowsNewestFirst(a, b);
-  });
-  return entries.length <= count ? entries : entries.sublist(0, count);
-}
-
 /// The row of transaction [id] as the details (S12) show it: the
 /// transaction with the fee of a transfer, as in [bookDays]; `null` when
 /// the snapshot does not have it or it does not show ([ledgerVisibility]).

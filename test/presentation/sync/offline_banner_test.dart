@@ -165,7 +165,7 @@ void main() {
     final page = find.ancestor(of: _banner, matching: find.byType(Scaffold));
     final heading = find.descendant(
       of: page.first,
-      matching: find.text(vi.navHome),
+      matching: find.text(vi.navBook),
     );
     expect(
       tester.getRect(_bannerBox).bottom,

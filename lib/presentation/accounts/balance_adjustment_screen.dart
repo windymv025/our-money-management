@@ -25,7 +25,6 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
-import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -122,9 +121,7 @@ class _BalanceAdjustmentScreenState
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(
-        AppRoutes.accountDetail(AppDestination.accounts, widget.accountId),
-      );
+      context.go(AppRoutes.accountDetail(widget.accountId));
     }
   }
 

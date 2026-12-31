@@ -12,6 +12,8 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/services/connectivity_service.dart';
 
 import 'fake_auth_service.dart';
@@ -38,8 +40,6 @@ const ValueKey<String> recordSaveReason = ValueKey('record-form-save-reason');
 const ValueKey<String> recordHideKeypad = ValueKey('record-form-hide-keypad');
 const ValueKey<String> recordRestored = ValueKey('record-form-restored');
 const ValueKey<String> fabRecordKey = ValueKey('fab-record');
-const ValueKey<String> quickExpense = ValueKey('quick-record-expense');
-const ValueKey<String> quickIncome = ValueKey('quick-record-income');
 
 /// The cash account "Ví" (250.000 ₫ to start with).
 const String walletId = 'acc-wallet';
@@ -124,7 +124,7 @@ Future<GoRouter> pumpRecord(
   WidgetTester tester,
   MemoryLedgerServer server, {
   HouseholdRole role = HouseholdRole.owner,
-  String location = '/home',
+  String location = '/book',
   Size size = compactSize,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -199,11 +199,19 @@ Future<void> tapShown(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps the quick record button [key] of Home where it is: it sits near the
-/// top, in view, and Home may scroll since it lists recent transactions
-/// (Story 3.10), where [tapShown] would scroll it under the top bar.
-Future<void> tapQuickRecord(WidgetTester tester, Key key) async {
-  await tester.tap(find.byKey(key));
+/// Opens a new transaction of [kind] as a person does: "+" (or "Ghi giao
+/// dịch" in the sidebar), then the tab of the kind.
+Future<void> openNewRecord(WidgetTester tester, TransactionKind kind) async {
+  final fab = find.byKey(fabRecordKey);
+  await tester.tap(
+    fab.evaluate().isEmpty ? find.byKey(const ValueKey('sidebar-record')) : fab,
+  );
+  await tester.pumpAndSettle();
+  if (kind == TransactionKind.expense) return;
+  final control = tester.widget<SegmentedControl<TransactionKind>>(
+    find.byKey(recordKind),
+  );
+  control.onSelected!(kind);
   await tester.pumpAndSettle();
 }
 
@@ -263,7 +271,6 @@ const ValueKey<String> recordFeeSummary = ValueKey('record-form-fee-summary');
 const ValueKey<String> recordFeeAmount = ValueKey('record-form-fee-amount');
 const ValueKey<String> recordFeeCategory = ValueKey('record-form-fee-category');
 const ValueKey<String> recordFeeCaption = ValueKey('record-form-fee-caption');
-const ValueKey<String> quickTransfer = ValueKey('quick-record-transfer');
 
 /// The e-wallet "MoMo", no group, nothing to start with.
 const String momoId = 'acc-momo';

@@ -325,17 +325,16 @@ void main() {
   testWidgets('back returns to where it was opened from', (tester) async {
     final router = await pumpBook(
       tester,
-      location: '/home',
       overrides: [
         syncIssuesOverride(issues(rejected: [_skew])),
       ],
     );
-    await tester.tap(find.byKey(const ValueKey('home-sync-review')));
+    await tester.tap(find.byKey(const ValueKey('book-sync-review')));
     await tester.pumpAndSettle();
     expect(find.byType(SyncReviewBody), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
   });
 
   testWidgets('the review, compact light golden', (tester) async {

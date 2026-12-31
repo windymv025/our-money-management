@@ -70,7 +70,7 @@ void main() {
               .getTopLeft(
                 find.descendant(
                   of: find.byType(AppSidebarNav),
-                  matching: find.text('Trang chủ'),
+                  matching: find.text('Sổ'),
                 ),
               )
               .dy,

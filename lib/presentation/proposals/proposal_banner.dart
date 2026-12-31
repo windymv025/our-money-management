@@ -11,11 +11,11 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// Key of the Home banner of the proposals waiting.
+/// Key of the banner of the proposals waiting.
 const ValueKey<String> proposalBannerKey = ValueKey('proposal-banner');
 
-/// The `proposal-banner` on Home (Story 14.4, S42): "N đề xuất từ AI đang
-/// chờ" below the Period card; a tap opens S42. Nothing when none wait.
+/// The `proposal-banner` on top of the book (Story 14.4, S42): "N đề xuất từ AI
+/// đang chờ"; a tap opens S42. Nothing when none wait.
 class ProposalBanner extends ConsumerWidget {
   /// Creates the banner.
   const new({super.key});
@@ -28,7 +28,7 @@ class ProposalBanner extends ConsumerWidget {
     final colors = context.appColors;
     final text = l10n.proposalBannerCount(count);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.spaceMd),
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
       child: Semantics(
         container: true,
         button: true,

@@ -258,10 +258,7 @@ void main() {
         await pumpMinh(
           tester,
           state.lan,
-          location: AppRoutes.accountDetail(
-            AppDestination.accounts,
-            bookBankId,
-          ),
+          location: AppRoutes.accountDetail(bookBankId),
         );
 
         expect(

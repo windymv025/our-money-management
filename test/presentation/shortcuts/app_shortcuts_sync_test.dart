@@ -176,7 +176,7 @@ void main() {
       await pump(tester, role: HouseholdRole.viewer);
       shortcuts.tap(shortcutRecordLocation('expense'));
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
       expect(find.text('Vai trò Người xem không ghi được Giao dịch'), findsOne);
     });
 
@@ -184,7 +184,7 @@ void main() {
       await pump(tester);
       shortcuts.tap('https://evil.example/transaction/new/expense');
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
     });
 
     testWidgets('with nobody signed in goes to S1', (tester) async {

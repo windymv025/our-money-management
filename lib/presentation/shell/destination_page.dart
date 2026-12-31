@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/app/router.dart' show AppRoutes;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -36,8 +35,7 @@ typedef DestinationBodyBuilder = Widget Function(
 /// on the funds segment of Accounts, [AppDestination.showsAsTabRoot]) the
 /// household switcher and role chip ([HouseholdIdentity]), or the app name
 /// while the household loads, when there is none and when it cannot be
-/// read ([shownHouseholdOf]), and at the end of the bar, after [actions], the
-/// ⚙ button ([HubButton]) that opens the household and settings hub; on a
+/// read ([shownHouseholdOf]); on a
 /// child screen a back button and the destination name
 /// ([AppDestination.compactLabel]). The content uses the
 /// window class margin and, on medium windows, is at most
@@ -47,8 +45,8 @@ typedef DestinationBodyBuilder = Widget Function(
 /// [backOnExpanded], and
 /// the [OfflineBanner] sits above it, the full width of the content.
 ///
-/// A screen below a destination, such as S22 under S21 or S12 under Home
-/// or the book, passes its own [title], which replaces the destination
+/// A screen below a destination, such as S22 under S21 or S12 under the
+/// book, passes its own [title], which replaces the destination
 /// name in both places and, below a tab root, brings the back button; the
 /// sidebar still selects [destination].
 ///
@@ -140,7 +138,7 @@ class DestinationPage extends ConsumerWidget {
       );
     }
     // A screen with its own title sits below the destination, even below a
-    // tab root (S12 under Home or the book).
+    // tab root (S12 under the book).
     final tabRoot = destination.showsAsTabRoot && title == null;
     final household = tabRoot
         ? shownHouseholdOf(ref.watch(currentHouseholdProvider))
@@ -156,7 +154,7 @@ class DestinationPage extends ConsumerWidget {
             : HouseholdIdentity(household: household),
         leading: tabRoot ? AppTopBarLeading.none : AppTopBarLeading.back,
         onLeadingPressed: tabRoot ? null : () => _goBack(context),
-        actions: tabRoot ? [...?actions, const HubButton()] : actions,
+        actions: actions,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -191,11 +189,7 @@ class DestinationPage extends ConsumerWidget {
     if (router.canPop()) {
       router.pop();
     } else {
-      router.go(
-        destination == AppDestination.householdHub
-            ? AppRoutes.home
-            : destination.tab.path,
-      );
+      router.go(destination.tab.path);
     }
   }
 
@@ -227,23 +221,6 @@ class DestinationPage extends ConsumerWidget {
       padding: padding,
     );
   }
-}
-
-/// The ⚙ button at the end of the top bar of a tab root on compact and
-/// medium windows (UX-DR443): reads "Hộ và Cài đặt" and opens the hub
-/// ([AppRoutes.household]) over the tab, so Back returns to the tab and its
-/// scroll position.
-class HubButton extends StatelessWidget {
-  /// Creates the button.
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    key: const ValueKey('hub-button'),
-    tooltip: AppLocalizations.of(context).navHouseholdAndSettings,
-    icon: const Icon(Symbols.settings_rounded),
-    onPressed: () => context.push(AppRoutes.household),
-  );
 }
 
 /// A row of the household hub (`householdHubBody`) that opens

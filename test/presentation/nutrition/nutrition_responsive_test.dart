@@ -185,7 +185,7 @@ Future<ProviderContainer> _pump(
 
 void main() {
   final routes = <String, String>{
-    'Home card': '/home',
+    'hub card': AppRoutes.household,
     'S61 Hôm nay': AppRoutes.meals,
     'S65 Đi chợ': AppRoutes.mealsShopping,
     'Cá nhân': AppRoutes.mealsMe,

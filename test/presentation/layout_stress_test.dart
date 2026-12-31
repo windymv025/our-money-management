@@ -42,8 +42,6 @@ import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
-import 'package:our_money/presentation/home/home_balances.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -56,7 +54,6 @@ import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
-import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
@@ -99,8 +96,8 @@ void main() {
     final long = LongTextLocalizations(const Locale('vi'));
     final base = lookupAppLocalizations(const Locale('vi'));
     expect(
-      long.navHome.length,
-      greaterThanOrEqualTo(base.navHome.length * 1.4),
+      long.navReports.length,
+      greaterThanOrEqualTo(base.navReports.length * 1.4),
     );
     expect(long.settingsTextSizeValue(150), startsWith('150%'));
     expect(long.pendingSyncCount(3), startsWith(base.pendingSyncCount(3)));
@@ -151,7 +148,7 @@ void main() {
         testWidgets('splash', (tester) async {
           await pumpAt(
             tester,
-            location: '/home',
+            location: '/book',
             auth: FakeAuthService.loading(),
             settle: false,
           );
@@ -182,7 +179,7 @@ void main() {
         testWidgets('ConsentScreen', (tester) async {
           await pumpAt(
             tester,
-            location: '/home',
+            location: '/book',
             consent: FakeConsentRepository.none(),
           );
           expect(find.byType(ConsentScreen), findsOneWidget);
@@ -193,7 +190,7 @@ void main() {
         ) async {
           final households = FakeHouseholdRepository.none()
             ..resultFor = (_) => const Err(NetworkRequiredFailure());
-          await pumpAt(tester, location: '/home', households: households);
+          await pumpAt(tester, location: '/book', households: households);
           expect(find.byType(CreateHouseholdScreen), findsOneWidget);
           await tester.enterText(find.byType(TextFormField), 'Nhà Minh');
           await tester.ensureVisible(find.byType(FilledButton));
@@ -251,7 +248,7 @@ void main() {
         testWidgets('HomeScreenHintSheet (S5)', (tester) async {
           await pumpAt(
             tester,
-            location: '/home',
+            location: '/book',
             homeScreenHint: FakeHomeScreenHintService(),
           );
           expect(find.byType(HomeScreenHintSheet), findsOneWidget);
@@ -275,7 +272,7 @@ void main() {
                 featureFlags: FakeFeatureFlags.withMinVersion('99.0.0'),
                 linkOpener: (_) async => false,
                 isWeb: isWeb,
-                location: '/home',
+                location: '/book',
                 locale: locale,
                 size: layout.size,
                 textScale: layout.textScale,
@@ -377,16 +374,7 @@ void main() {
             account('M', name: 'Ví MoMo', hidden: true, groupId: 'G'),
           );
           final ledger = MemoryLedgerBackend(server);
-          await pumpAt(tester, location: '/home', ledger: ledger);
-          expect(find.byType(HomeBalances), findsOneWidget);
-          // A group opens on a tap, with its cards at this size.
-          final group = find.text('Ngân hàng Việt Nam');
-          await tester.ensureVisible(group);
-          await tester.tap(group);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          routerOf(tester).go('/accounts');
-          await tester.pumpAndSettle();
+          await pumpAt(tester, location: '/accounts', ledger: ledger);
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
           await tester.scrollUntilVisible(
@@ -560,16 +548,13 @@ void main() {
           );
           await pumpAt(
             tester,
-            location: '/home',
+            location: '/book',
             ledger: MemoryLedgerBackend(server),
           );
           final chip = find.byKey(const ValueKey('template-chip-T1'));
-          await tester.scrollUntilVisible(
-            chip,
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
+          routerOf(tester).go('/transaction/new/expense');
           await tester.pumpAndSettle();
+          expect(chip, findsOneWidget);
           expect(tester.takeException(), isNull);
           routerOf(tester).go('/transaction/new/expense?template=T1');
           await tester.pumpAndSettle();
@@ -908,7 +893,7 @@ void main() {
             await scrollThrough();
           }
 
-          routerOf(tester).go('/home');
+          routerOf(tester).go('/book');
           await tester.pumpAndSettle();
           expect(await scrollThrough(), isTrue);
         });
@@ -1897,7 +1882,6 @@ void main() {
           for (final location in [
             '/book/transaction/tx-chi',
             '/book',
-            '/home',
             '/sync-review',
           ]) {
             routerOf(tester).go(location);
@@ -1940,14 +1924,12 @@ void main() {
         }
 
         for (final tab in AppDestination.bottomTabs) {
-          testWidgets('the bottom bar and the ⚙ button on ${tab.name} '
+          testWidgets('the bottom bar on ${tab.name} '
               '(Story 4.19)', (tester) async {
             await pumpAt(tester, location: tab.path);
-            final hubButton = find.byKey(const ValueKey('hub-button'));
             final bar = find.byType(AppBottomNav);
             if (layout.size.width >= 840) {
               expect(bar, findsNothing);
-              expect(hubButton, findsNothing);
               return;
             }
             expect(bar, findsOneWidget);
@@ -1956,71 +1938,25 @@ void main() {
               expect(
                 find.descendant(
                   of: bar,
-                  matching: find.text(lengthened(destination.label(strings))),
+                  matching: find.text(
+                    lengthened(destination.tabLabel(strings)),
+                  ),
                 ),
                 findsOneWidget,
                 reason: destination.name,
               );
             }
-            expect(hubButton, findsOneWidget);
-            final rect = tester.getRect(hubButton);
-            expect(rect.left, greaterThanOrEqualTo(0));
-            expect(rect.right, lessThanOrEqualTo(layout.size.width));
           });
         }
 
-        testWidgets('the hub has nine rows and no bottom bar '
-            '(Story 4.19)', (tester) async {
+        testWidgets('the hub has nine rows', (tester) async {
           await pumpAt(tester, location: '/household');
-          expect(find.byType(AppBottomNav), findsNothing);
           expect(find.byType(HubLinkRow), findsNWidgets(9));
         });
       });
     }
   }
 
-  group('Home "Ghi nhanh" and its three tiles (Story 4.20)', () {
-    for (final locale in AppLocalizations.supportedLocales) {
-      for (final width in [320.0, 360.0, 600.0, 840.0, 1000.0, 1600.0]) {
-        for (final scale in [1.0, 1.3, 2.0]) {
-          testWidgets(
-            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
-            'three equal tiles of one height in one row, inside the content',
-            (tester) async {
-              await pumpShell(
-                tester,
-                size: Size(width, 800),
-                locale: locale,
-                textScale: scale,
-              );
-              expect(tester.takeException(), isNull);
-              final tiles = [
-                for (final kind in ['expense', 'income', 'transfer'])
-                  find.byKey(ValueKey('quick-record-$kind')),
-              ];
-              expect(tiles.first, findsOneWidget);
-              final rects = [for (final tile in tiles) tester.getRect(tile)];
-              for (final rect in rects) {
-                expect(rect.left, greaterThanOrEqualTo(0));
-                expect(rect.right, lessThanOrEqualTo(width));
-                expect(rect.width, greaterThanOrEqualTo(48));
-                expect(rect.height, greaterThanOrEqualTo(48));
-              }
-              // One row, equal widths, one height, in order.
-              expect(rects[0].top, rects[1].top);
-              expect(rects[1].top, rects[2].top);
-              expect(rects[0].width, moreOrLessEquals(rects[1].width));
-              expect(rects[1].width, moreOrLessEquals(rects[2].width));
-              expect(rects[0].height, rects[1].height);
-              expect(rects[1].height, rects[2].height);
-              expect(rects[0].right, lessThan(rects[1].left));
-              expect(rects[1].right, lessThan(rects[2].left));
-            },
-          );
-        }
-      }
-    }
-  });
   group('Lean rows, day blocks and totals strip (Story 4.13)', () {
     for (final locale in AppLocalizations.supportedLocales) {
       for (final width in [320.0, 360.0, 600.0, 1000.0]) {
@@ -2058,66 +1994,6 @@ void main() {
                   rect.height,
                   greaterThanOrEqualTo(TransactionRowTokens.minHeight),
                 );
-              }
-            },
-          );
-          testWidgets(
-            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
-            'Home holds: the Period card, the block of recent rows',
-            (tester) async {
-              await pumpBook(
-                tester,
-                location: '/home',
-                size: Size(width, 1000),
-                locale: locale,
-                textScale: scale,
-              );
-              expect(tester.takeException(), isNull);
-              expect(find.byType(PeriodCard), findsOneWidget);
-              expect(
-                tester.getRect(find.byType(PeriodCard)).right,
-                lessThanOrEqualTo(width),
-              );
-            },
-          );
-        }
-      }
-    }
-  });
-
-  group('Home order and two columns (Story 4.15)', () {
-    for (final locale in AppLocalizations.supportedLocales) {
-      for (final width in [320.0, 360.0, 600.0, 900.0, 1280.0, 1600.0]) {
-        for (final scale in [1.0, 1.3, 2.0]) {
-          testWidgets(
-            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
-            'Home holds in one column or two, nothing cut or overflowing',
-            (tester) async {
-              await pumpBook(
-                tester,
-                location: '/home',
-                size: Size(width, 900),
-                locale: locale,
-                textScale: scale,
-              );
-              expect(tester.takeException(), isNull);
-              expect(find.byType(PeriodCard), findsOneWidget);
-              final right = find.byKey(const ValueKey('home-right-column'));
-              // Two columns only on an expanded window, from 960 of content.
-              expect(
-                right.evaluate().isNotEmpty,
-                width >= expandedMinWidth &&
-                    width - sidebarNavWidth >= homeTwoColumnsFromWidth,
-              );
-              if (right.evaluate().isNotEmpty) {
-                expect(
-                  tester.getSize(right).width,
-                  greaterThanOrEqualTo(homeRightColumnMinWidth),
-                );
-              }
-              for (final card in find.byType(PeriodCard).evaluate()) {
-                final rect = tester.getRect(find.byWidget(card.widget));
-                expect(rect.right, lessThanOrEqualTo(width));
               }
             },
           );

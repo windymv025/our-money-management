@@ -12,7 +12,6 @@ import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
@@ -110,14 +109,8 @@ void _expectSealed(WidgetTester tester, String where, {String? typed}) {
   }
 }
 
-/// The income and expense of the only Period card (Home, reports) or totals
-/// strip (the book) on screen.
+/// The income and expense of the only totals strip on screen.
 ({int income, int expense}) _periodCard(WidgetTester tester) {
-  final cards = tester.widgetList<PeriodCard>(find.byType(PeriodCard));
-  if (cards.isNotEmpty) {
-    final card = cards.single;
-    return (income: card.income, expense: card.expense);
-  }
   final strip = tester
       .widgetList<SummaryStrip>(find.byType(SummaryStrip))
       .single;
@@ -171,7 +164,7 @@ void main() {
   /// The shell at [location] on Minh's device, as the owner.
   Future<void> pumpMinh(
     WidgetTester tester, {
-    String location = '/home',
+    String location = '/book',
     Size size = _tallerCompactSize,
   }) => pumpBook(
     tester,
@@ -183,7 +176,7 @@ void main() {
   /// The shell at [location] on Lan's device, as an editor.
   Future<void> pumpLan(
     WidgetTester tester, {
-    String location = '/home',
+    String location = '/book',
     Size size = _tallerCompactSize,
   }) => pumpBook(
     tester,
@@ -197,43 +190,11 @@ void main() {
   String fromLan() => '${vi.bookPrivateFundOf('Lan')} → Techcombank';
 
   group("Minh's device", () {
-    testWidgets('Home: the Period card counts only the shared income and '
-        'expense and has the note; Số dư, recent transactions and templates '
-        'show nothing of the fund; the transfers read "Tài khoản riêng của '
-        'Lan" '
-        'with the badge', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pumpMinh(tester);
-
-      final card = _periodCard(tester);
-      expect(card.income, sharedIncome);
-      expect(card.expense, sharedExpense);
-      expect(find.text(vi.scopeNoteLine), findsOneWidget);
-      expect(find.text(sharedTemplateName), findsOneWidget);
-      expect(find.text(_money(bankBalance)), findsWidgets);
-      for (final (id, title) in [
-        (household.transferInId, toLan()),
-        (household.transferOutId, fromLan()),
-      ]) {
-        final row = homeRecentRow(id);
-        expect(_inside(row, find.text(title)), findsOneWidget, reason: id);
-        expect(
-          _inside(row, find.byType(PrivateFundBadge)),
-          findsOneWidget,
-          reason: id,
-        );
-      }
-      expect(homeRecentRow(household.privateIncomeId), findsNothing);
-      expect(homeRecentRow(household.privateExpenseId), findsNothing);
-      _expectSealed(tester, 'Home');
-      semantics.dispose();
-    });
-
     testWidgets('the book, in every view, shows nothing of the fund; the day '
         'list has both transfers with the badge, and the Period card has '
         'the note and only the shared totals', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpMinh(tester, location: '/book', size: tallCompactSize);
+      await pumpMinh(tester, size: tallCompactSize);
 
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
@@ -264,7 +225,7 @@ void main() {
     testWidgets('searching the note of her income finds nothing; the money '
         'account filter offers no private fund', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpMinh(tester, location: '/book', size: tallCompactSize);
+      await pumpMinh(tester, size: tallCompactSize);
 
       await _tap(tester, find.byKey(const ValueKey('book-search-button')));
       await tester.enterText(
@@ -309,7 +270,7 @@ void main() {
     testWidgets('S14 without and with a filter: nothing of the fund, the '
         'note under the totals of the results', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpMinh(tester, location: '/book', size: _tallerExpandedSize);
+      await pumpMinh(tester, size: _tallerExpandedSize);
 
       expect(find.byKey(const ValueKey('book-table')), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
@@ -434,7 +395,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpMinh(
         tester,
-        location: AppRoutes.accountDetail(AppDestination.accounts, bookBankId),
+        location: AppRoutes.accountDetail(bookBankId),
         size: tallCompactSize,
       );
 
@@ -505,7 +466,7 @@ void main() {
       expect(card.expense, sharedExpense + privateExpense);
       expect(find.text(vi.scopeNoteLine), findsOneWidget);
 
-      await pumpLan(tester, location: '/book', size: tallCompactSize);
+      await pumpLan(tester, size: tallCompactSize);
       card = _periodCard(tester);
       expect(card.income, sharedIncome + privateIncome);
       expect(card.expense, sharedExpense + privateExpense);
@@ -581,11 +542,10 @@ void main() {
     );
   });
 
-  testWidgets('a household without any private fund: Home still has the '
+  testWidgets('a household without any private fund: the book still has the '
       'note', (tester) async {
     await pumpBook(
       tester,
-      location: '/home',
       ledger: TestLedger(
         LedgerSnapshot(
           accounts: [account(bookBankId, name: 'Techcombank')],

@@ -9,7 +9,6 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/book_harness.dart';
@@ -414,15 +413,6 @@ void main() {
     await tester.flingFrom(const Offset(180, 600), const Offset(20, -200), 800);
     await tester.pumpAndSettle();
     expect(_range(tester), range);
-  });
-
-  testWidgets('Home has no selector and no switcher', (tester) async {
-    await _pump(tester, location: '/home');
-
-    expect(find.byType(PeriodCard), findsOneWidget);
-    expect(find.byType(SummaryStrip), findsNothing);
-    expect(find.byType(BookPeriodSelector), findsNothing);
-    expect(find.byType(BookViewSwitcher), findsNothing);
   });
 
   testWidgets('the range is a button read "{kind}, {range}. Đổi khoảng"; ‹ '

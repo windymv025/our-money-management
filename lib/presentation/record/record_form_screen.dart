@@ -67,6 +67,7 @@ import 'package:our_money/presentation/record/record_event_picker.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_market_price_chip.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/record/record_template_row.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -1523,6 +1524,63 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     }
   }
 
+  /// The templates offered over the fields (Story 24.15): for a new
+  /// transaction that is not opened for something already (a copy, an event, a
+  /// transfer with its accounts).
+  List<TransactionTemplate> _offeredTemplates(LedgerSnapshot snapshot) =>
+      _editing ||
+          widget.copyOfId != null ||
+          widget.transferPrefill != null ||
+          widget.eventId != null
+      ? const []
+      : liveTemplates(snapshot);
+
+  /// Fills the form from [template] ([templatePrefill]). What the template
+  /// leaves out keeps what the form has; the day and time stay.
+  void _applyTemplate(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    TransactionTemplate template,
+  ) {
+    final untouched = !_dirty;
+    final prefill = templatePrefill(
+      snapshot,
+      template,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _setKind(prefill.kind);
+    _update(() {
+      _templateName = template.name;
+      _restored = false;
+      _categoryId = prefill.categoryId ?? _categoryId;
+      _accountId = prefill.accountId ?? _accountId;
+      final to = prefill.toAccountId;
+      if (to != null) {
+        _toAccountId = to;
+        _toMemberFund = null;
+      }
+      if (_toAccountId == _accountId) _toAccountId = null;
+      if (prefill.tags.isNotEmpty) _tags = prefill.tags;
+      _rateEdited = false;
+    });
+    final accountId = _accountId;
+    final account = accountId == null ? null : snapshot.account(accountId);
+    if (account != null) _amount?.currency = account.currency;
+    if (prefill.amount case final amount?
+        when amount.currency == _amount?.currency) {
+      _amount?.setMoney(amount);
+      _amountFocus.unfocus();
+      setState(() => _keypadOpen = false);
+    } else {
+      _amountFocus.requestFocus();
+      setState(() => _keypadOpen = true);
+    }
+    if (prefill.note.isNotEmpty) _note.text = prefill.note;
+    _syncFx();
+    // Only a template: ✕ closes at once, as when the form opens from one.
+    if (untouched) _initial = _values;
+  }
+
   void _setKind(TransactionKind kind) {
     if (kind == _kind) return;
     final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
@@ -2490,6 +2548,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             _ => null,
           };
 
+    final templates = _offeredTemplates(snapshot);
+
     // Focus follows the order of the fields, not where they are on the
     // screen: a field scrolled under the "Lưu" bar still comes before it.
     final fields = FocusTraversalGroup(
@@ -2509,6 +2569,17 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.spaceSm),
+          ],
+          if (templates.isNotEmpty) ...[
+            RecordTemplateRow(
+              templates: templates,
+              snapshot: snapshot,
+              language: language,
+              onPick: enabled
+                  ? (template) => _applyTemplate(snapshot, household, template)
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
           ],
           // As wide as the form, so long labels wrap instead of overflowing.
           SegmentedControl<TransactionKind>(

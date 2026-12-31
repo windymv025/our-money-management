@@ -12,14 +12,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'native_ad_providers.g.dart';
 
-/// A place for one native ad card: Home, or the `index`th card of the Book.
+/// A place for one native ad card: the `index`th card of the Book.
 typedef NativeAdSlot = ({AdPlacement placement, int index});
-
-/// The slot of the Home card.
-const NativeAdSlot homeNativeSlot = (
-  placement: AdPlacement.homeNative,
-  index: 0,
-);
 
 /// The slot of the `index`th Book card (0-based).
 NativeAdSlot bookNativeSlot(int index) =>
@@ -94,19 +88,13 @@ class NativeAdPool extends _$NativeAdPool {
       _held.clear();
     });
     if (!ref.watch(nativeAdsVisibleProvider)) return const {};
-    final home = ref.watch(
-      adsConfigProvider.select((config) => config.homeNativeEnabled),
-    );
     final book = ref.watch(
       adsConfigProvider.select(
         (config) =>
             config.bookNativeEnabled ? config.bookNativeMaxPerPeriod : 0,
       ),
     );
-    final slots = [
-      if (home) homeNativeSlot,
-      for (var i = 0; i < book; i++) bookNativeSlot(i),
-    ];
+    final slots = [for (var i = 0; i < book; i++) bookNativeSlot(i)];
     // After the build: a provider does not change state while it builds.
     for (final slot in slots) {
       unawaited(Future.microtask(() => _load(slot, epoch)));

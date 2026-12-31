@@ -43,7 +43,7 @@ void main() {
   testWidgets('each tab reports its index, also when selected', (tester) async {
     await pumpBar(tester, currentIndex: 1);
 
-    for (final label in ['Trang chủ', 'Sổ', 'Báo cáo', 'Tài khoản']) {
+    for (final label in ['Sổ', 'Báo cáo', 'Tài khoản', 'Cài đặt']) {
       await tester.tap(find.text(label));
     }
 
@@ -89,7 +89,7 @@ void main() {
       await pumpBar(tester, withRecord: false);
 
       expect(find.byType(FabRecord), findsNothing);
-      final labels = ['Trang chủ', 'Sổ', 'Báo cáo', 'Tài khoản'];
+      final labels = ['Sổ', 'Báo cáo', 'Tài khoản', 'Cài đặt'];
       final items = [
         for (final label in labels)
           find
@@ -112,24 +112,24 @@ void main() {
     testWidgets('each tab still reports its index', (tester) async {
       await pumpBar(tester, currentIndex: 2, withRecord: false);
 
-      for (final label in ['Trang chủ', 'Sổ', 'Báo cáo', 'Tài khoản']) {
+      for (final label in ['Sổ', 'Báo cáo', 'Tài khoản', 'Cài đặt']) {
         await tester.tap(find.text(label));
       }
 
       expect(tabs, [0, 1, 2, 3]);
     });
 
-    testWidgets('screen readers go Trang chủ, Sổ, Báo cáo, Tài khoản', (
+    testWidgets('screen readers go Sổ, Báo cáo, Tài khoản, Cài đặt', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       await pumpBar(tester, withRecord: false);
 
       const bar = [
-        'Trang chủ, tab 1 trên 4',
-        'Sổ, tab 2 trên 4',
-        'Báo cáo, tab 3 trên 4',
-        'Tài khoản, tab 4 trên 4',
+        'Sổ, tab 1 trên 4',
+        'Báo cáo, tab 2 trên 4',
+        'Tài khoản, tab 3 trên 4',
+        'Cài đặt, tab 4 trên 4',
       ];
       final order = [
         for (final node in tester.semantics.simulatedAccessibilityTraversal())

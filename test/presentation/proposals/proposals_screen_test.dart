@@ -122,7 +122,7 @@ void main() {
           _create('old', expiresAt: DateTime.utc(2026, 11, 24)),
         ],
       );
-      await pump(tester, repository, location: '/home');
+      await pump(tester, repository, location: '/book');
       expect(key(proposalBannerKey), findsOneWidget);
       expect(find.text(vi.proposalBannerCount(2)), findsOneWidget);
 
@@ -134,7 +134,7 @@ void main() {
     });
 
     testWidgets('is not there when nothing waits', (tester) async {
-      await pump(tester, FakeProposalRepository(), location: '/home');
+      await pump(tester, FakeProposalRepository(), location: '/book');
       expect(key(proposalBannerKey), findsNothing);
     });
 
@@ -142,7 +142,7 @@ void main() {
       await pump(
         tester,
         FakeProposalRepository(pending: [_create('p1')]),
-        location: '/home',
+        location: '/book',
         role: HouseholdRole.viewer,
       );
       expect(find.text(vi.proposalBannerCount(1)), findsOneWidget);
@@ -436,7 +436,7 @@ void main() {
       await pump(
         tester,
         FakeProposalRepository(pending: [_create('p1'), _edit('p2')]),
-        location: '/home',
+        location: '/book',
       );
       await expectLater(
         find.byKey(proposalBannerKey),

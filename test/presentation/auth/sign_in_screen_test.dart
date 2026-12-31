@@ -8,6 +8,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/presentation/auth/sign_in_controller.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -26,8 +27,8 @@ Future<void> _expectHome(WidgetTester tester) async {
   expect(pathOf(tester), AppRoutes.home);
   expect(find.byType(AppShell), findsOneWidget);
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-  expect(page.destination, AppDestination.home);
-  expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
+  expect(page.destination, AppDestination.book);
+  expect(find.byType(BookBody), findsOneWidget);
   expect(find.text(testHouseholdName), findsOneWidget);
 }
 

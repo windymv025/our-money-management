@@ -10,7 +10,6 @@ import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
@@ -733,17 +732,11 @@ void main() {
         findsOneWidget,
       );
 
-      // The book and Home keep the adjustment.
+      // The book keeps the adjustment.
       router.go('/book');
       await tester.pumpAndSettle();
       expect(
         tester.widget<SummaryStrip>(find.byType(SummaryStrip)).income,
-        5050000,
-      );
-      router.go('/home');
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<PeriodCard>(find.byType(PeriodCard)).income,
         5050000,
       );
       router.go('/reports');
@@ -821,7 +814,7 @@ void main() {
       await toggleReportsAdjustments(tester);
       await _tap(tester, _tab(ReportsTab.fund));
 
-      router.go('/home');
+      router.go('/book');
       await tester.pumpAndSettle();
       router.go('/reports');
       await tester.pumpAndSettle();

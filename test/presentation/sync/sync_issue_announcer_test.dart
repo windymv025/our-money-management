@@ -24,11 +24,7 @@ void main() {
     final repository = MemorySyncIssuesRepository(
       issues: SyncIssues(rejected: rejected),
     );
-    await pumpBook(
-      tester,
-      location: '/home',
-      overrides: [syncIssuesOverride(repository)],
-    );
+    await pumpBook(tester, overrides: [syncIssuesOverride(repository)]);
     return repository;
   }
 

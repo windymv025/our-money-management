@@ -7,12 +7,12 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
 void main() {
-  test('bottom tabs are Home, Book, Reports, Accounts in branch order', () {
+  test('bottom tabs are Book, Reports, Accounts, Settings in branch order', () {
     expect(AppDestination.bottomTabs, [
-      AppDestination.home,
       AppDestination.book,
       AppDestination.reports,
       AppDestination.accounts,
+      AppDestination.householdHub,
     ]);
     for (final (index, tab) in AppDestination.bottomTabs.indexed) {
       expect(tab.isTabRoot, isTrue);
@@ -20,9 +20,8 @@ void main() {
     }
   });
 
-  test('sidebar lists the five items in DESIGN order', () {
+  test('sidebar lists the four items in DESIGN order', () {
     expect(AppDestination.sidebarItems, [
-      AppDestination.home,
       AppDestination.book,
       AppDestination.reports,
       AppDestination.accounts,
@@ -32,19 +31,19 @@ void main() {
 
   test('the funds are a segment of the Accounts tab', () {
     expect(AppDestination.funds.tab, AppDestination.accounts);
-    expect(AppDestination.funds.branchIndex, 3);
+    expect(AppDestination.funds.branchIndex, 2);
     expect(AppDestination.funds.childSegment, 'funds');
     expect(AppDestination.funds.path, '/accounts/funds');
     expect(AppDestination.funds.showsAsTabRoot, isTrue);
     expect(AppDestination.funds.isInHub, isFalse);
   });
 
-  test('the hub and its screens are outside the tab branches', () {
+  test('the hub is a tab; its screens are below it', () {
     for (final destination in AppDestination.values) {
       if (!destination.isInHub) continue;
       expect(destination.tab, AppDestination.householdHub);
-      expect(destination.branchIndex, -1);
-      expect(destination.isTabRoot, isFalse);
+      expect(destination.branchIndex, 3);
+      expect(destination.isTabRoot, destination == AppDestination.householdHub);
       if (destination == AppDestination.householdHub) continue;
       expect(destination.path, '/household/${destination.childSegment}');
     }
@@ -53,7 +52,7 @@ void main() {
   test('paths are unique and match AppRoutes', () {
     final paths = AppDestination.values.map((d) => d.path).toList();
     expect(paths.toSet(), hasLength(AppDestination.values.length));
-    expect(AppRoutes.home, '/home');
+    expect(AppRoutes.home, '/book');
     expect(AppRoutes.book, '/book');
     expect(AppRoutes.reports, '/reports');
     expect(AppRoutes.household, '/household');
@@ -68,17 +67,9 @@ void main() {
     expect(AppRoutes.deletedMoneyAccounts, '/money-account/deleted');
   });
 
-  test('S26 is below Accounts or Home', () {
-    expect(
-      AppRoutes.accountDetail(AppDestination.accounts, 'a/1'),
-      '/accounts/a%2F1',
-    );
-    expect(
-      AppRoutes.accountDetail(AppDestination.home, 'a1'),
-      '/home/account/a1',
-    );
+  test('S26 is below Accounts', () {
+    expect(AppRoutes.accountDetail('a/1'), '/accounts/a%2F1');
     expect(AppRoutes.isAccountDetailPath('/accounts/a1'), isTrue);
-    expect(AppRoutes.isAccountDetailPath('/home/account/a1'), isTrue);
     expect(AppRoutes.isAccountDetailPath('/accounts/funds'), isFalse);
     expect(
       AppRoutes.isAccountDetailPath('/accounts/a1/transaction/t'),
@@ -115,12 +106,11 @@ void main() {
   test('each destination has its own Material Symbols Rounded icon', () {
     final icons = AppDestination.values.map((d) => d.icon).toSet();
     expect(icons, hasLength(AppDestination.values.length));
-    expect(AppDestination.home.icon, Symbols.home_rounded);
+    expect(AppDestination.book.icon, Symbols.menu_book_rounded);
   });
 
   group('sidebarDestinationFor', () {
     test('picks the destination with the longest matching path', () {
-      expect(sidebarDestinationFor('/home'), AppDestination.home);
       expect(sidebarDestinationFor('/book'), AppDestination.book);
       expect(sidebarDestinationFor('/reports'), AppDestination.reports);
       expect(sidebarDestinationFor('/accounts'), AppDestination.accounts);
@@ -183,11 +173,16 @@ void main() {
   test('Vietnamese labels use the AGENTS.md terms', () async {
     final l10n = await AppLocalizations.delegate.load(const Locale('vi'));
     expect(AppDestination.sidebarItems.map((d) => d.label(l10n)), [
-      'Trang chủ',
       'Sổ',
       'Báo cáo',
       'Tài khoản',
       'Hộ và Cài đặt',
+    ]);
+    expect(AppDestination.bottomTabs.map((d) => d.tabLabel(l10n)), [
+      'Sổ',
+      'Báo cáo',
+      'Tài khoản',
+      'Cài đặt',
     ]);
     expect(AppDestination.funds.label(l10n), 'Tài khoản riêng');
     expect(l10n.navTabPosition('Tài khoản', 5, 5), 'Tài khoản, tab 5 trên 5');
@@ -201,23 +196,19 @@ void main() {
     expect(l10n.pendingSyncCount(3), '3 changes pending sync');
   });
 
-  test('S12 is below Home and the book; the sidebar keeps the tab', () {
+  test('S12 is below the book; the sidebar keeps the tab', () {
     expect(
       AppRoutes.transactionDetail(AppDestination.book, 'tx-1'),
       '/book/transaction/tx-1',
     );
     expect(
-      AppRoutes.transactionDetail(AppDestination.home, 'a b'),
-      '/home/transaction/a%20b',
+      AppRoutes.transactionDetail(AppDestination.book, 'a b'),
+      '/book/transaction/a%20b',
     );
     expect(AppRoutes.transactionDetailSegment, 'transaction/:transactionId');
     expect(
       sidebarDestinationFor('/book/transaction/tx-1'),
       AppDestination.book,
-    );
-    expect(
-      sidebarDestinationFor('/home/transaction/tx-1'),
-      AppDestination.home,
     );
   });
 }

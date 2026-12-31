@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 
@@ -81,7 +82,7 @@ void main() {
       );
 
       expect(_appLocale(tester, DestinationPage), const Locale('vi'));
-      expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
+      expect(find.byType(BookBody), findsOneWidget);
     });
 
     testWidgets('settings that are loading, then cannot be read, follow '

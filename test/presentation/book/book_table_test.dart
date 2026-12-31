@@ -560,7 +560,7 @@ void main() {
       'next, or the one before for the last) is selected and the table has '
       'the focus; then the empty state', (tester) async {
     final server = bookServer(_numbered(3));
-    await pumpRecord(tester, server, location: '/book', size: expandedSize);
+    await pumpRecord(tester, server, size: expandedSize);
 
     Future<void> deleteRow(String note) async {
       await tester.tap(_inTable(find.text(note)));

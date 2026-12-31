@@ -24,7 +24,6 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
-import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 
@@ -93,7 +92,12 @@ MemoryLedgerServer _seeded() {
   return server;
 }
 
+/// Opens a new transaction with "+", then taps the template [id] on top of
+/// the form.
 Future<void> _tapChip(WidgetTester tester, String id) async {
+  if (_chip(id).evaluate().isEmpty) {
+    await openNewRecord(tester, TransactionKind.expense);
+  }
   await tester.ensureVisible(_chip(id));
   await tester.pumpAndSettle();
   await tester.tap(_chip(id));
@@ -172,7 +176,6 @@ void main() {
     );
     await pumpRecord(tester, server, role: HouseholdRole.editor);
 
-    expect(_chip('own-coffee'), findsOneWidget);
     await _tapChip(tester, 'own-coffee');
     expect(
       find.descendant(
@@ -306,16 +309,13 @@ void main() {
     expect(_reasonText(tester), _vi.recordPickAccount);
   });
 
-  testWidgets('✕ with nothing changed closes at once; the focus goes back to '
-      'the chip', (tester) async {
+  testWidgets('✕ with nothing changed closes at once', (tester) async {
     await pumpRecord(tester, _seeded());
     await _tapChip(tester, 'coffee');
     await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text(_vi.recordDiscardTitle), findsNothing);
     expect(find.byType(RecordFormScreen), findsNothing);
-    final chip = tester.widget<TemplateChip>(_chip('coffee'));
-    expect(chip.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('a draft on the device is not opened; the form saves its own, '
@@ -382,48 +382,49 @@ void main() {
     await tester.tap(find.byKey(recordSave));
     await tester.pumpAndSettle();
     expect(find.byType(RecordFormPanel), findsNothing);
-    final chip = tester.widget<TemplateChip>(_chip('coffee'));
-    expect(chip.focusNode!.hasFocus, isTrue);
   });
 
-  group('the path "tap the template → type the amount → Lưu" (FR-21)', () {
-    for (final (name, size, platform) in [
-      ('Android, 360 × 800', compactSize, TargetPlatform.android),
-      ('a web phone, 390 × 844', _webPhoneSize, null),
-    ]) {
-      testWidgets('$name: at most 3 actions, the expense saved right', (
-        tester,
-      ) async {
-        if (platform != null) debugDefaultTargetPlatformOverride = platform;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        final server = _seeded();
-        await pumpRecord(tester, server, size: size);
-        // Home as it opens: the chip is on screen and takes a tap, no
-        // scroll needed (a scroll would be one more action).
-        expect(_chip('market').hitTestable(), findsOneWidget);
+  group(
+    'the path "[+] → tap the template → type the amount → Lưu" (FR-21)',
+    () {
+      for (final (name, size, platform) in [
+        ('Android, 360 × 800', compactSize, TargetPlatform.android),
+        ('a web phone, 390 × 844', _webPhoneSize, null),
+      ]) {
+        testWidgets('$name: at most 4 actions, the expense saved right', (
+          tester,
+        ) async {
+          if (platform != null) debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final server = _seeded();
+          await pumpRecord(tester, server, size: size);
+          final steps = _Steps();
+          await steps.tap(tester, find.byKey(fabRecordKey));
+          // The chip is on screen and takes a tap, no scroll needed (a scroll
+          // would be one more action).
+          expect(_chip('market').hitTestable(), findsOneWidget);
+          await steps.tap(tester, _chip('market'));
+          expect(_amountFocused(), isTrue);
+          expect(find.byType(AmountKeypad), findsOneWidget);
+          await steps.type(tester, '350000+42000');
+          expect(saveEnabled(tester), isTrue);
+          await steps.tap(tester, find.byKey(recordSave));
 
-        final steps = _Steps();
-        await steps.tap(tester, _chip('market'));
-        expect(_amountFocused(), isTrue);
-        expect(find.byType(AmountKeypad), findsOneWidget);
-        await steps.type(tester, '350000+42000');
-        expect(saveEnabled(tester), isTrue);
-        await steps.tap(tester, find.byKey(recordSave));
-
-        expect(steps.count, lessThanOrEqualTo(3));
-        expect(find.byType(RecordFormScreen), findsNothing);
-        final saved = storedTransactions(server).single;
-        expect(saved['kind'], 'expense');
-        expect(saved['amount'], 392000);
-        expect(saved['currency'], 'VND');
-        expect(saved['category_id'], marketId);
-        expect(saved['account_id'], walletId);
-        expect(saved['note'], 'Chợ sáng');
-        expect(saved['tags'], ['chợ']);
-        expect(saved['origin'], 'normal');
-        expect(saved['occurred_on'], CalendarDay.localDateOf(testNow).iso);
-        debugDefaultTargetPlatformOverride = null;
-      });
-    }
-  });
+          expect(steps.count, lessThanOrEqualTo(4));
+          expect(find.byType(RecordFormScreen), findsNothing);
+          final saved = storedTransactions(server).single;
+          expect(saved['kind'], 'expense');
+          expect(saved['amount'], 392000);
+          expect(saved['currency'], 'VND');
+          expect(saved['category_id'], marketId);
+          expect(saved['account_id'], walletId);
+          expect(saved['note'], 'Chợ sáng');
+          expect(saved['tags'], ['chợ']);
+          expect(saved['origin'], 'normal');
+          expect(saved['occurred_on'], CalendarDay.localDateOf(testNow).iso);
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
+    },
+  );
 }

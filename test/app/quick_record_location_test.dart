@@ -50,7 +50,7 @@ void main() {
       ]) {
         expect(
           allowedQuickRecordLocation(location),
-          '/home',
+          '/book',
           reason: '$location',
         );
       }
@@ -63,7 +63,7 @@ void main() {
         '/transaction/new/expense?date=2026-12-09',
         '/transaction/new/expense?copy=abc',
       ]) {
-        expect(allowedQuickRecordLocation(location), '/home', reason: location);
+        expect(allowedQuickRecordLocation(location), '/book', reason: location);
       }
     });
 
@@ -76,7 +76,7 @@ void main() {
         '/transaction/new/expense?template=../x',
         '/transaction/new/expense?source=$tooLong',
       ]) {
-        expect(allowedQuickRecordLocation(location), '/home', reason: location);
+        expect(allowedQuickRecordLocation(location), '/book', reason: location);
       }
     });
   });

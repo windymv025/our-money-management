@@ -15,16 +15,6 @@ void main() {
   test('page-layout widths', () {
     expect(parsePx(layout['expandedMaxWidth']), expandedMaxContentWidth);
     expect(parsePx(layout['readingMaxWidth']), mediumMaxContentWidth);
-    expect(parsePx(layout['homeTwoColumnsFrom']), homeTwoColumnsFromWidth);
-  });
-
-  test('page-layout Home columns 7fr 5fr', () {
-    expect(
-      layout['homeColumns'],
-      '$homeLeftColumnFlex'
-      'fr $homeRightColumnFlex'
-      'fr',
-    );
   });
 
   test('page-layout gaps and section headings', () {

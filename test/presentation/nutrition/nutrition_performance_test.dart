@@ -171,10 +171,10 @@ void main() {
     ) async {
       final backend = MemoryNutritionBackend(server);
       // Loading and decoding the stored data is the one step with its own
-      // budget; Home already listens to it.
+      // budget; the hub already listens to it.
       late final GoRouter router;
       final loaded = await _time(() async {
-        router = await _pump(tester, backend, '/home');
+        router = await _pump(tester, backend, AppRoutes.household);
       });
       expect(loaded, lessThan(_loadBudget), reason: 'load the data: $loaded');
       final container = ProviderScope.containerOf(
@@ -213,7 +213,7 @@ void main() {
               ? timings[key]!
               : value,
         );
-        router.go('/home');
+        router.go(AppRoutes.household);
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
@@ -226,7 +226,7 @@ void main() {
       tester,
     ) async {
       final backend = MemoryNutritionBackend(server);
-      await _pump(tester, backend, '/home');
+      await _pump(tester, backend, AppRoutes.household);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(WidgetsApp)),
       );

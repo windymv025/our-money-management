@@ -9,10 +9,8 @@ import 'package:our_money/domain/accounts/account_layout.dart' as layout;
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_range.dart';
-import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/account_detail.dart' as detail;
 import 'package:our_money/domain/reports/balances.dart' as balances;
-import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -106,37 +104,6 @@ layout.AccountLayout? sharedAccountLayout(Ref ref) =>
 @riverpod
 layout.AccountLayout? privateAccountLayout(Ref ref) =>
     _scopedLayout(ref, layout.AccountScope.private);
-
-/// The income and expense of the current period of Home's Period card, in
-/// minor units of the main currency, without transfers
-/// ([incomeExpenseTotals]); 0 and 0 until the ledger has loaded.
-@riverpod
-({int income, int expense}) homePeriodTotals(Ref ref) {
-  final household = ref.watch(
-    currentHouseholdProvider.select((state) {
-      final current = shownHouseholdOf(state);
-      return current == null
-          ? null
-          : (startDay: current.periodStartDay, currency: current.mainCurrency);
-    }),
-  );
-  final ledger = ref.watch(ledgerStateProvider).value;
-  if (household == null || ledger == null || !ledger.loaded) {
-    return (income: 0, expense: 0);
-  }
-  // Worked out again right after midnight, when the period may change.
-  ref.watch(appTodayProvider);
-  final period = currentPeriod(
-    startDay: household.startDay,
-    today: ref.watch(appClockProvider)(),
-  );
-  return incomeExpenseTotals(
-    ledger.snapshot,
-    from: CalendarDay(period.start.year, period.start.month, period.start.day),
-    to: CalendarDay(period.end.year, period.end.month, period.end.day),
-    mainCurrency: household.currency,
-  );
-}
 
 /// The points of the net worth chart of S24, oldest first ([netWorthTrend]).
 @immutable

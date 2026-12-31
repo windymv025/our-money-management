@@ -913,21 +913,10 @@ void main() {
     );
   });
 
-  testWidgets('Home on compact opens /home/transaction/<id>', (tester) async {
-    final router = await pumpBook(tester, location: '/home');
-    final row = homeRecentRow('tx-chi');
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    expect(currentPath(router), '/home/transaction/tx-chi');
-    expect(_inDetail(find.text('Ăn uống › Đi chợ')), findsOneWidget);
-  });
-
-  testWidgets('expanded Home: the side panel; the scrim closes it and the '
+  testWidgets('expanded: the side panel; the scrim closes it and the '
       'focus goes back to the row', (tester) async {
-    await pumpBook(tester, location: '/home', size: expandedSize);
-    final row = homeRecentRow('tx-thu');
+    await pumpBook(tester, size: expandedSize);
+    final row = find.byKey(const ValueKey('book-row-tx-thu'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     await tester.tap(row);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -63,8 +64,8 @@ void main() {
     expect(find.byType(SplashScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
     final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-    expect(page.destination, AppDestination.home);
-    expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
+    expect(page.destination, AppDestination.book);
+    expect(find.byType(BookBody), findsOneWidget);
     expect(find.text('Nhà Minh'), findsOneWidget);
   });
 

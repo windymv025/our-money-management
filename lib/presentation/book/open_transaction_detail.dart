@@ -70,13 +70,8 @@ Future<TransactionDetailResult?> showTransactionDetail(
         AppRoutes.transactionDetailBelow(location, transactionId),
       );
     } else {
-      final tab =
-          location == AppRoutes.book ||
-              location.startsWith('${AppRoutes.book}/')
-          ? AppDestination.book
-          : AppDestination.home;
       result = await context.push<TransactionDetailResult>(
-        AppRoutes.transactionDetail(tab, transactionId),
+        AppRoutes.transactionDetail(AppDestination.book, transactionId),
       );
     }
   }

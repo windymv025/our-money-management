@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/ads/ad_placement.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -17,6 +19,7 @@ import 'package:our_money/presentation/book/book_account_card.dart';
 import 'package:our_money/presentation/book/book_calendar.dart';
 import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_notes.dart';
+import 'package:our_money/presentation/book/book_notices.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_selection.dart';
@@ -377,6 +380,7 @@ class BookBody extends ConsumerWidget {
         ? _accountCard(ref, view, language)
         : null;
     final totals = LedgerTotals(view: view, results: results != null);
+    final notices = BookNotices(householdId: current.id);
     final toolbar = BookToolbar(
       key: const ValueKey('book-toolbar-content'),
       view: view,
@@ -415,7 +419,10 @@ class BookBody extends ConsumerWidget {
     if (expanded && !notesView) {
       return BookTable(
         view: view,
-        header: toolbar,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [notices, toolbar],
+        ),
         summary: LedgerSummaryBar(view: view, totals: totals),
         empty: BookEmptyPeriod(
           household: current,
@@ -436,16 +443,27 @@ class BookBody extends ConsumerWidget {
               top: padding.top + AppSpacing.spaceSmMd,
               bottom: 0,
             ),
-            sliver: SliverToBoxAdapter(child: toolbar),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [notices, toolbar],
+              ),
+            ),
           ),
         ],
         padding: padding,
       );
     }
     return LedgerPinnedLayout(
-      lead: BookViewSwitcher(
-        selected: view.mode,
-        onSelected: selection.selectMode,
+      lead: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          notices,
+          BookViewSwitcher(
+            selected: view.mode,
+            onSelected: selection.selectMode,
+          ),
+        ],
       ),
       toolbar: toolbar,
       listHeader: listHeader,
@@ -563,8 +581,9 @@ class BookBody extends ConsumerWidget {
 /// "Kỳ này chưa có Giao dịch" under the strip of an empty period
 /// ("Khoảng này chưa có Giao dịch" unless [inPeriod]), with "Ghi Giao
 /// dịch" (S11, an expense) for a member of [household] who may record
-/// transactions.
-class BookEmptyPeriod extends StatefulWidget {
+/// transactions. A household without any money account is told to create one
+/// first (Story 24.15): there is nothing to record on before that.
+class BookEmptyPeriod extends ConsumerStatefulWidget {
   /// Creates the empty state of [household]'s range.
   const new({super.key, required this.household, this.inPeriod = true});
 
@@ -575,10 +594,10 @@ class BookEmptyPeriod extends StatefulWidget {
   final bool inPeriod;
 
   @override
-  State<BookEmptyPeriod> createState() => _BookEmptyPeriodState();
+  ConsumerState<BookEmptyPeriod> createState() => _BookEmptyPeriodState();
 }
 
-class _BookEmptyPeriodState extends State<BookEmptyPeriod> {
+class _BookEmptyPeriodState extends ConsumerState<BookEmptyPeriod> {
   final FocusNode _record = FocusNode(debugLabel: 'BookEmptyRecord');
 
   @override
@@ -590,6 +609,35 @@ class _BookEmptyPeriodState extends State<BookEmptyPeriod> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final withoutAccount = ref.watch(
+      ledgerStateProvider.select(
+        (state) => switch (state.value) {
+          final ledger? when ledger.loaded => ledger.snapshot.accounts.every(
+            (account) => account.deletedAt != null,
+          ),
+          _ => false,
+        },
+      ),
+    );
+    if (withoutAccount) {
+      final canCreate = widget.household.can(
+        HouseholdPermission.manageAccountsAndCategories,
+      );
+      return EmptyState(
+        key: const ValueKey('book-no-accounts'),
+        icon: AppDestination.accounts.icon,
+        title: l10n.emptyMoneyAccountsTitle,
+        body: canCreate
+            ? l10n.homeNoMoneyAccountsOwnerBody
+            : l10n.homeNoMoneyAccountsOthersBody,
+        action: canCreate
+            ? FilledButton(
+                onPressed: () => context.go(AppRoutes.accounts),
+                child: Text(l10n.homeCreateMoneyAccount),
+              )
+            : null,
+      );
+    }
     return EmptyState(
       key: const ValueKey('book-empty-period'),
       icon: AppDestination.book.icon,

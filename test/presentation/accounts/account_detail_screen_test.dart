@@ -1073,14 +1073,16 @@ void main() {
     expect(currentPath(router), '/accounts/$bookWalletId');
   });
 
-  testWidgets("below Home, S12 opens below Home's S26", (tester) async {
+  testWidgets('an old Home address opens S26 of the accounts (Story 24.15)', (
+    tester,
+  ) async {
     final router = await _pump(tester, location: '/home/account/$bookWalletId');
 
     await _tapShown(tester, _row('ck'));
-    expect(currentPath(router), '/home/account/$bookWalletId/transaction/ck');
+    expect(currentPath(router), '/accounts/$bookWalletId/transaction/ck');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/home/account/$bookWalletId');
+    expect(currentPath(router), '/accounts/$bookWalletId');
   });
 
   testWidgets('expanded: the table of the book; a row opens the side panel', (

@@ -23,7 +23,6 @@ import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
-import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -129,15 +128,14 @@ void main() {
     seedTransferLedger(server);
   });
 
-  testWidgets('Home "Chuyển khoản" opens S11 on the transfer tab: amount → '
+  testWidgets('[+], then "Chuyển khoản": S11 on the transfer tab: amount → '
       'Nguồn → ⇄ → Đích → Ghi chú → Tag → Ngày giờ → Phí, no category; '
       'Nguồn is the last account used, Đích empty, no fee', (tester) async {
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
-    expect(find.byKey(quickTransfer), findsOneWidget);
-    await tapQuickRecord(tester, quickTransfer);
+    await openNewRecord(tester, TransactionKind.transfer);
 
-    expect(currentPath(router), '/transaction/new/transfer');
+    expect(currentPath(router), '/transaction/new/expense');
     final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
     );
@@ -226,7 +224,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
-    await tapQuickRecord(tester, quickTransfer);
+    await openNewRecord(tester, TransactionKind.transfer);
     await typeOnKeypad(tester, '2000k');
     await chooseTo(tester, momoId);
     await _typeFee(tester, '3300');
@@ -251,7 +249,7 @@ void main() {
     );
     await tapShown(tester, find.byKey(recordSave));
 
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     final docs = storedTransactions(server)
         .where((doc) => doc['id'] != 'tx-before')
         .toList();
@@ -277,12 +275,6 @@ void main() {
       text.semanticsLabel,
       vi.recordSavedSpoken('Chuyển khoản 2.000.000 đồng'),
     );
-    final button = tester.widget<QuickEntryTile>(find.byKey(quickTransfer));
-    expect(button.focusNode!.hasFocus, isTrue);
-    // Home: Techcombank 1.000.000 − 10.000 − 2.000.000 − 3.300; MoMo
-    // 2.000.000.
-    expect(find.text(_vnd(-1013300)), findsWidgets);
-    expect(find.text(_vnd(2000000)), findsWidgets);
     semantics.dispose();
   });
 
@@ -897,7 +889,7 @@ void main() {
       connectivity: FakeConnectivityService.offline(),
     );
     server.reachable = false;
-    await tapQuickRecord(tester, quickTransfer);
+    await openNewRecord(tester, TransactionKind.transfer);
     await typeOnKeypad(tester, '2000k');
     await chooseTo(tester, momoId);
     await _typeFee(tester, '3300');
@@ -924,7 +916,7 @@ void main() {
         'the transfer tab with them', (tester) async {
       seedLastUsed(server, bankId);
       await pumpRecord(tester, server, drafts: drafts);
-      await tapQuickRecord(tester, quickTransfer);
+      await openNewRecord(tester, TransactionKind.transfer);
       await typeOnKeypad(tester, '2000k');
       await chooseTo(tester, momoId);
       await _typeFee(tester, '3.300');
@@ -991,7 +983,7 @@ void main() {
     ) async {
       seedLastUsed(server, bankId);
       await pumpRecord(tester, server, drafts: drafts);
-      await tapQuickRecord(tester, quickTransfer);
+      await openNewRecord(tester, TransactionKind.transfer);
       await typeOnKeypad(tester, '200k');
       await tapShown(tester, find.byKey(recordTo));
       await tapShown(
@@ -1031,20 +1023,15 @@ void main() {
     });
   });
 
-  testWidgets('expanded: "Chuyển khoản" on Home opens the panel on the '
+  testWidgets('expanded: "Chuyển khoản" in the panel on the '
       'transfer tab, without keypad', (tester) async {
     seedLastUsed(server, bankId);
     await pumpRecord(tester, server, size: expandedSize);
-    await tapQuickRecord(tester, quickTransfer);
+    await openNewRecord(tester, TransactionKind.transfer);
     expect(find.byType(RecordFormPanel), findsOneWidget);
     expect(find.byType(AmountKeypad), findsNothing);
     expect(find.byKey(recordFrom), findsOneWidget);
     expect(find.byKey(recordSwap), findsOneWidget);
-  });
-
-  testWidgets('a viewer has no "Chuyển khoản" on Home', (tester) async {
-    await pumpRecord(tester, server, role: HouseholdRole.viewer);
-    expect(find.byKey(quickTransfer), findsNothing);
   });
 
   testWidgets('200% text at 360, in both languages: the transfer tab with '

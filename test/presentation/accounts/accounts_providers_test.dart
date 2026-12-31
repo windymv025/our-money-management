@@ -6,10 +6,8 @@ import 'package:our_money/domain/accounts/account_layout.dart' as layout;
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart' as pure;
-import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
@@ -124,58 +122,6 @@ void main() {
       expect(told.values, isEmpty);
 
       ledger.emit(_with(_amount(bookExpense, 400000)));
-      await pumpEventQueue();
-      expect(told.values, hasLength(1));
-    });
-  });
-
-  group('homePeriodTotalsProvider', () {
-    test('is the income and expense of the current period', () async {
-      final ledger = TestLedger(bookLedger());
-      final container = _container(ledger);
-      final value = await _settled(container, homePeriodTotalsProvider);
-      final period = currentPeriod(startDay: 1, today: testNow);
-      expect(
-        value,
-        incomeExpenseTotals(
-          ledger.current!.snapshot,
-          from: CalendarDay(
-            period.start.year,
-            period.start.month,
-            period.start.day,
-          ),
-          to: CalendarDay(period.end.year, period.end.month, period.end.day),
-          mainCurrency: 'VND',
-        ),
-      );
-      expect(value.income, 5000000);
-    });
-
-    test('a note tells nobody, an amount once, a transaction outside the '
-        'period nobody', () async {
-      final ledger = TestLedger(bookLedger());
-      final container = _container(ledger);
-      await _settled(container, homePeriodTotalsProvider);
-      final told = _count(container, homePeriodTotalsProvider);
-
-      ledger.emit(_with(_note(bookExpense, 'Chợ Tết')));
-      await pumpEventQueue();
-      expect(told.values, isEmpty);
-
-      ledger.emit(_with(_amount(bookExpense, 400000)));
-      await pumpEventQueue();
-      expect(told.values, hasLength(1));
-
-      final old = bookExpenseAt('tx-old', CalendarDay(2026, 9, 3), 10);
-      ledger.emit(
-        bookLedger([
-          bookIncome,
-          bookTransfer,
-          bookFee,
-          _amount(bookExpense, 400000),
-          old,
-        ]),
-      );
       await pumpEventQueue();
       expect(told.values, hasLength(1));
     });

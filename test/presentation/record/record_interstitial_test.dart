@@ -40,7 +40,7 @@ void main() {
     adsConfigProvider.overrideWithValue(const AdsConfig(enabled: true)),
   ];
 
-  Future<void> pump(WidgetTester tester, {String location = '/home'}) async {
+  Future<void> pump(WidgetTester tester, {String location = '/book'}) async {
     await pumpRecord(
       tester,
       server,

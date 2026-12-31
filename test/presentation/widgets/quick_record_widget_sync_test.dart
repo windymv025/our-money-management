@@ -379,7 +379,7 @@ void main() {
       await pump(tester, role: HouseholdRole.viewer);
       surface.tap(tileRecordLocation);
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
     });
 
     testWidgets('with nobody signed in goes to S1', (tester) async {
@@ -396,7 +396,7 @@ void main() {
         surface.tap('/transaction/new/$kind?source=widget');
         await tester.pumpAndSettle();
         expect(pathOf(tester), '/transaction/new/$kind');
-        routerOf(tester).go('/home');
+        routerOf(tester).go('/book');
         await tester.pumpAndSettle();
       }
     });
@@ -421,14 +421,14 @@ void main() {
       await pump(tester);
       surface.tap('//evil.example/transaction/new/expense');
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
     });
 
     testWidgets('of a viewer goes Home', (tester) async {
       await pump(tester, role: HouseholdRole.viewer);
       surface.tap('/transaction/new/expense?source=widget');
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
     });
 
     testWidgets('with nobody signed in goes to S1', (tester) async {
