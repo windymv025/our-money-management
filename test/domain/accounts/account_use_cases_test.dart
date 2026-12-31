@@ -1364,6 +1364,35 @@ void main() {
       },
     );
 
+    test('a group that only a private account uses is deleted; the account '
+        'keeps its balance and shows under its type', () async {
+      await env.useCases.createGroup(env.snapshot, 'Để dành');
+      final groupId = env.lastChanges.single.id;
+      final saved = await env.save(
+        AccountDraft(
+          type: AccountType.bank,
+          name: 'Lương',
+          initialBalance: 500,
+          group: ExistingGroup(groupId),
+          private: true,
+        ),
+      );
+      expect(saved, const Ok<void, Failure>(null));
+      final id = env.lastChanges.whereType<AccountChange>().last.after.id;
+      expect(
+        await env.useCases.deleteGroup(env.snapshot, groupId),
+        const Ok<void, Failure>(null),
+      );
+      final section = accountLayout(
+        env.snapshot,
+        'VND',
+        scope: AccountScope.private,
+      ).sections.singleWhere((s) => s.entries.isNotEmpty);
+      expect(section.key, typeSectionKey(AccountType.bank));
+      expect(section.entries.single.account.id, id);
+      expect(section.total, vnd(500));
+    });
+
     test(
       'names of 1 to 40 characters; missing or deleted groups refused',
       () async {

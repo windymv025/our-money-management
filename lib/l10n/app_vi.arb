@@ -1616,7 +1616,7 @@
       }
     }
   },
-  "accountGroupDeleteBody": "Nhóm không còn Tài khoản tiền nào nên xoá được.",
+  "accountGroupDeleteBody": "Nhóm không còn Tài khoản chung nào. Tài khoản riêng đang xếp trong nhóm, nếu có, giữ nguyên Số dư và Giao dịch, chỉ chuyển sang xếp theo loại.",
   "@accountGroupDeleteBody": {
     "description": "Body of the dialog that confirms deleting an empty account group."
   },
@@ -9398,6 +9398,8 @@
   "@goldTypePriceSourceLabel": {"description": "Label of the price source of a gold type."},
   "goldTypePriceSourceManual": "Chỉ nhập tay",
   "@goldTypePriceSourceManual": {"description": "Price source: the price changes only when a person types it."},
+  "goldTypePriceSourceHelper": "Điền sẵn giá mua vào mới nhất và báo khi có giá mới.",
+  "@goldTypePriceSourceHelper": {"description": "Helper under the price source of a gold type."},
   "goldTypePriceLabel": "Giá quy đổi cho 1 {unit} ({symbol})",
   "@goldTypePriceLabel": {"description": "Label of the conversion price field of a gold type.", "placeholders": {"unit": {"type": "String"}, "symbol": {"type": "String"}}},
   "goldTypePriceHelper": "Giá hiện hành của Loại vàng. Giao dịch đã ghi giữ giá của chúng.",

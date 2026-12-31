@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -12,7 +13,10 @@ import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/gold_quantity.dart';
 import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/market_rates.dart';
+import 'package:our_money/domain/money/market_snapshot.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
@@ -21,6 +25,7 @@ import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/gold/gold_labels.dart';
+import 'package:our_money/presentation/gold/price_freshness.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -28,8 +33,9 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// S54, the gold type editor (Story 16.2, FR-67): the name, the unit
-/// (Chỉ, Lượng (cây), Gram), the price source ("Chỉ nhập tay" until the
-/// market prices of Story 16.3) and the conversion price for one unit.
+/// (Chỉ, Lượng (cây), Gram), the price source (a product of the market
+/// snapshot, or "Chỉ nhập tay") and the conversion price for one unit, which
+/// a source fills in with its market price in that unit.
 ///
 /// With [code] it edits that gold type: the unit is locked, with the note
 /// "Không đổi được đơn vị sau khi tạo". With [private] it is the variant
@@ -62,6 +68,13 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _price = TextEditingController();
   GoldUnit _unit = GoldUnit.chi;
+
+  /// The market price the type follows, or `null` for "Chỉ nhập tay".
+  String? _priceKey;
+
+  /// What the source last put in the price field: a price the user has not
+  /// touched follows the unit.
+  String? _filledPrice;
   bool _loaded = false;
   bool _busy = false;
   Failure? _failure;
@@ -80,6 +93,49 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
       ? null
       : lookupGoldType(widget.code!, shared, private);
 
+  /// The market price of the chosen source for one [_unit] in the main
+  /// currency; `null` without a source, a price, or one at most 72 hours old.
+  MarketQuote? _quote() {
+    final main = ref.read(currentHouseholdProvider).value?.mainCurrency;
+    final snapshot = ref.read(marketSnapshotProvider).value;
+    final key = _priceKey;
+    if (main == null || snapshot == null || key == null) return null;
+    final quote = marketRateToMain(
+      snapshot,
+      mainCurrency: main,
+      priceKey: key,
+      unit: _unit,
+      vndRate: ref.read(currencyRatesProvider).value?['VND'],
+    );
+    if (quote == null) return null;
+    final now = ref.read(appClockProvider)();
+    return priceFreshness(quote.fetchedAt, now) == PriceFreshness.expired
+        ? null
+        : quote;
+  }
+
+  void _fillPrice() {
+    final quote = _quote();
+    if (quote == null) return;
+    _price.text = quote.rate;
+    _filledPrice = quote.rate;
+  }
+
+  void _pickSource(String key, MarketSnapshot snapshot, AppLanguage language) {
+    setState(() {
+      _priceKey = key.isEmpty ? null : key;
+      if (_priceKey == null) return;
+      final product = snapshot.gold[key];
+      if (product != null && _name.text.trim().isEmpty) {
+        _name.text = _productName(product, language);
+      }
+      _fillPrice();
+    });
+  }
+
+  static String _productName(MarketGoldPrice product, AppLanguage language) =>
+      language == AppLanguage.vi ? product.labelVi : product.labelEn;
+
   Future<void> _save(GoldType? existing, bool isPrivate) async {
     if (_busy) return;
     setState(() => _failure = null);
@@ -90,6 +146,10 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
       return;
     }
     setState(() => _busy = true);
+    final quote = _quote();
+    final market = quote == null
+        ? null
+        : (rate: quote.rate, at: quote.fetchedAt);
     final Result<GoldType, Failure> result;
     if (existing == null) {
       result = isPrivate
@@ -97,11 +157,15 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
               label: _name.text,
               unit: _unit,
               priceText: _price.text,
+              priceKey: _priceKey,
+              market: market,
             )
           : await useCases.createHouseholdType(
               label: _name.text,
               unit: _unit,
               priceText: _price.text,
+              priceKey: _priceKey,
+              market: market,
             );
     } else {
       result = isPrivate
@@ -109,11 +173,17 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
               existing,
               label: _name.text,
               priceText: _price.text,
+              priceKey: _priceKey,
+              manualOnly: _priceKey == null,
+              market: market,
             )
           : await useCases.editHouseholdType(
               existing,
               label: _name.text,
               priceText: _price.text,
+              priceKey: _priceKey,
+              manualOnly: _priceKey == null,
+              market: market,
             );
     }
     if (!mounted) return;
@@ -170,6 +240,7 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
           _name.text = existing.label;
           _price.text = existing.fxToMain;
           _unit = existing.unit;
+          _priceKey = existing.priceKey;
         }
       }
       body = WriteAccessGate(
@@ -205,6 +276,20 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
     final main = ref.watch(
       currentHouseholdProvider.select((state) => state.value?.mainCurrency),
     );
+    final snapshot =
+        ref.watch(marketSnapshotProvider).value ?? const MarketSnapshot();
+    final products = snapshot.gold.values.toList()
+      ..sort((a, b) => b.priceKey.compareTo(a.priceKey));
+    final followed = _priceKey;
+    // A price the snapshot no longer has stays listed while the type
+    // follows it.
+    final sources = [
+      ('', l10n.goldTypePriceSourceManual),
+      for (final product in products)
+        (product.priceKey, _productName(product, language)),
+      if (followed != null && !snapshot.gold.containsKey(followed))
+        (followed, followed),
+    ];
     final margin = windowClassOf(context).margin;
     final failure = _failure;
     final note = AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant);
@@ -245,7 +330,12 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
         labelOf: (unit) => goldUnitName(l10n, unit),
         onSelected: _editing || _busy
             ? null
-            : (unit) => setState(() => _unit = unit),
+            : (unit) => setState(() {
+                _unit = unit;
+                if (_filledPrice != null && _price.text == _filledPrice) {
+                  _fillPrice();
+                }
+              }),
       ),
       if (_editing) ...[
         const SizedBox(height: AppSpacing.spaceXs),
@@ -256,16 +346,30 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
         ),
       ],
       const SizedBox(height: AppSpacing.spaceMd),
-      InputDecorator(
+      DropdownButtonFormField<String>(
         key: const ValueKey('gold-type-source'),
+        icon: const Icon(Symbols.chevron_right_rounded),
+        initialValue: _priceKey ?? '',
+        isExpanded: true,
         decoration: InputDecoration(
           labelText: l10n.goldTypePriceSourceLabel,
-          enabled: false,
+          helperText: l10n.goldTypePriceSourceHelper,
+          helperMaxLines: 4,
         ),
-        child: Text(
-          l10n.goldTypePriceSourceManual,
-          style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
-        ),
+        items: [
+          for (final (key, name) in sources)
+            DropdownMenuItem(
+              value: key,
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+              ),
+            ),
+        ],
+        onChanged: _busy
+            ? null
+            : (key) => _pickSource(key ?? '', snapshot, language),
       ),
       const SizedBox(height: AppSpacing.spaceMd),
       TextFormField(
@@ -287,6 +391,25 @@ class _GoldTypeEditorScreenState extends ConsumerState<GoldTypeEditorScreen> {
             : null,
         errorBuilder: fieldErrorBuilder,
       ),
+      if (_quote() case final quote?)
+        ValueListenableBuilder(
+          valueListenable: _price,
+          builder: (context, value, _) =>
+              normalizeRateInput(value.text) != quote.rate
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+                  child: PriceFreshnessLine(
+                    key: const ValueKey('gold-type-price-freshness'),
+                    source: RateSource.market,
+                    at: quote.fetchedAt,
+                    freshness: priceFreshness(
+                      quote.fetchedAt,
+                      ref.read(appClockProvider)(),
+                    ),
+                  ),
+                ),
+        ),
       if (isPrivate) ...[
         const SizedBox(height: AppSpacing.spaceMd),
         Text(

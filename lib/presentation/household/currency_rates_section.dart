@@ -89,6 +89,21 @@ class CurrencyRatesSection extends ConsumerWidget {
   }) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final l10n = AppLocalizations.of(context);
+    final snapshot = ref.read(marketSnapshotProvider).value;
+    final now = ref.read(appClockProvider)();
+    final addable = adding
+        ? addableCurrencies(mainCurrency, current.keys)
+        : null;
+    final suggested = <String, MarketQuote>{};
+    for (final code in addable ?? const <String>[]) {
+      final quote = snapshot == null
+          ? null
+          : marketRateToMain(snapshot, mainCurrency: mainCurrency, code: code);
+      if (quote != null &&
+          priceFreshness(quote.fetchedAt, now) != PriceFreshness.expired) {
+        suggested[code] = quote;
+      }
+    }
     final saved = await showDialog<Map<String, String>>(
       context: context,
       builder: (_) => _RatesDialog(
@@ -96,7 +111,8 @@ class CurrencyRatesSection extends ConsumerWidget {
         mainCurrency: mainCurrency,
         current: current,
         codes: codes,
-        addable: adding ? addableCurrencies(mainCurrency, current.keys) : null,
+        addable: addable,
+        suggested: suggested,
       ),
     );
     if (saved == null) return;
@@ -392,7 +408,8 @@ class _PriceLine extends ConsumerWidget {
 
 /// The dialog of the owner: a rate field for each of [codes] prefilled from
 /// [current], plus, when [addable] is given, a chooser of the currency to
-/// add with its own field. "Lưu" closes it with the rates to write (only
+/// add with its own field, filled with its market rate when there is one.
+/// "Lưu" closes it with the rates to write (only
 /// valid ones, in canonical form); nothing is written before that.
 class _RatesDialog extends StatefulWidget {
   const new({
@@ -401,6 +418,7 @@ class _RatesDialog extends StatefulWidget {
     required this.current,
     required this.codes,
     required this.addable,
+    required this.suggested,
   });
 
   final String title;
@@ -408,6 +426,10 @@ class _RatesDialog extends StatefulWidget {
   final Map<String, String> current;
   final List<String> codes;
   final List<String>? addable;
+
+  /// The market rate of the currencies to add that have one: it fills the
+  /// field, and the owner may change it.
+  final Map<String, MarketQuote> suggested;
 
   @override
   State<_RatesDialog> createState() => _RatesDialogState();
@@ -426,7 +448,7 @@ class _RatesDialogState extends State<_RatesDialog> {
     }
     _added = widget.addable?.firstOrNull;
     final added = _added;
-    if (added != null) _controllers[added] = TextEditingController();
+    if (added != null) _controllers[added] = _suggestedController(added);
   }
 
   @override
@@ -437,6 +459,9 @@ class _RatesDialogState extends State<_RatesDialog> {
     super.dispose();
   }
 
+  TextEditingController _suggestedController(String code) =>
+      TextEditingController(text: widget.suggested[code]?.rate);
+
   List<String> get _shown => [...widget.codes, ?_added];
 
   void _pick(String? code) {
@@ -445,7 +470,7 @@ class _RatesDialogState extends State<_RatesDialog> {
       final old = _added;
       if (old != null) _controllers.remove(old)?.dispose();
       _added = code;
-      _controllers[code] = TextEditingController();
+      _controllers[code] = _suggestedController(code);
     });
   }
 
@@ -512,6 +537,13 @@ class _RatesDialogState extends State<_RatesDialog> {
                 ),
                 decoration: InputDecoration(
                   labelText: l10n.householdSettingsRateFieldLabel(code, symbol),
+                  helperText: switch (widget.suggested[code]) {
+                    final quote?
+                        when normalizeRateInput(_controllers[code]!.text) ==
+                            quote.rate =>
+                      l10n.priceLineMarketAt(priceTimeText(quote.fetchedAt)),
+                    _ => null,
+                  },
                   errorText:
                       _showErrors &&
                           normalizeRateInput(_controllers[code]!.text) == null
