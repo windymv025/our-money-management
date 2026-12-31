@@ -25,6 +25,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/ledger_scope.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -197,6 +198,13 @@ String bookFilterRowName(AppLocalizations l10n, BookFilterRow row) =>
     ? l10n.bookFilterFieldFunds
     : bookFilterFieldLabel(l10n, row.field);
 
+/// The rows the filter of [view] offers: the details of an account leave out
+/// "Tài khoản tiền" and "Quỹ", every row there is of that account.
+List<BookFilterRow> bookFilterRowsOf(BookView view) => [
+  for (final row in BookFilterRow.values)
+    if (view.accountId == null || row.field != BookFilterField.accounts) row,
+];
+
 /// How many conditions are on (the search words are not counted).
 int bookFilterCount(BookFilter filter) =>
     BookFilterField.values.where(filter.isSet).length;
@@ -247,7 +255,10 @@ BookLabels bookLabelsOf(WidgetRef ref, BuildContext context) => BookLabels(
 /// field; [autofocus] gives the field the focus when it shows.
 class BookSearchField extends ConsumerStatefulWidget {
   /// Creates the field.
-  const new({super.key, this.autofocus = false, this.onClose});
+  const new({super.key, this.accountId, this.autofocus = false, this.onClose});
+
+  /// The account whose details are searched; `null` for the book.
+  final String? accountId;
 
   /// Whether the field takes the focus when it is built.
   final bool autofocus;
@@ -261,7 +272,7 @@ class BookSearchField extends ConsumerStatefulWidget {
 
 class _BookSearchFieldState extends ConsumerState<BookSearchField> {
   late final TextEditingController _controller = TextEditingController(
-    text: ref.read(bookFilterProvider).query,
+    text: ref.read(ledgerFilterProvider(widget.accountId)).query,
   );
   final FocusNode _focus = FocusNode(debugLabel: 'book-search');
   late final KeyboardHub _hub = ref.read(keyboardHubProvider);
@@ -282,12 +293,13 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
   }
 
   void _changed(String text) =>
-      ref.read(bookFilterProvider.notifier).setQuery(text);
+      ledgerFilterActions(ref, widget.accountId).setQuery(text);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(bookFilterProvider.select((filter) => filter.query), (_, next) {
+    final filter = ledgerFilterProvider(widget.accountId);
+    ref.listen(filter.select((filter) => filter.query), (_, next) {
       if (_controller.text != next) _controller.text = next;
     });
     final field = TextField(
@@ -510,7 +522,7 @@ class BookFilterPicker {
   final BuildContext context;
 
   /// The session's filters.
-  final BookFilterNotifier notifier;
+  final LedgerFilterActions notifier;
 
   /// The names of the ledger.
   final BookLabels labels;
@@ -792,7 +804,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
     final labels = bookLabelsOf(ref, context);
     final view = widget.view;
     final filter = view.filter;
-    final notifier = ref.read(bookFilterProvider.notifier);
+    final notifier = ledgerFilterActions(ref, view.accountId);
     final picker = BookFilterPicker(
       context: context,
       notifier: notifier,
@@ -1111,7 +1123,10 @@ class _BookFilterSheetState extends State<BookFilterSheet> {
 /// and every filter.
 class BookNoMatch extends ConsumerWidget {
   /// Creates the empty state.
-  const new({super.key});
+  const new({super.key, this.accountId});
+
+  /// The account whose details are searched; `null` for the book.
+  final String? accountId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1123,7 +1138,7 @@ class BookNoMatch extends ConsumerWidget {
       body: l10n.bookNoMatchBody,
       action: TonalButton(
         key: const ValueKey('book-filter-clear-all'),
-        onPressed: () => ref.read(bookFilterProvider.notifier).clearAll(),
+        onPressed: () => ledgerFilterActions(ref, accountId).clearAll(),
         child: Text(l10n.bookFilterClearAll),
       ),
     );

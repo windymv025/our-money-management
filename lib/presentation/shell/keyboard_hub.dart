@@ -29,30 +29,33 @@ class KeyboardHub {
   String? savedTransactionId;
 
   bool _disposed = false;
-  FocusNode? _tableFocus;
-  bool Function(String id)? _focusRow;
+  // The book stays built under the details of an account, which have a table
+  // and a search of their own: the last one registered that is on show wins.
+  final List<({FocusNode focus, bool Function(String id) focusRow})> _tables =
+      [];
   FocusNode? _skipFocus;
-  FocusNode? _searchFocus;
-  bool Function()? _openSearch;
+  final List<FocusNode> _searches = [];
+  final List<bool Function()> _openSearches = [];
+
+  ({FocusNode focus, bool Function(String id) focusRow})? get _table =>
+      _tables.where((table) => _onShow(table.focus)).lastOrNull ??
+      _tables.lastOrNull;
 
   /// Registers the table: [focus] is its focus node, [focusRow] focuses the
   /// row of a transaction and tells whether it can.
   void registerTable(FocusNode focus, bool Function(String id) focusRow) {
-    _tableFocus = focus;
-    _focusRow = focusRow;
+    _tables.add((focus: focus, focusRow: focusRow));
     scheduleMicrotask(_syncHasTable);
   }
 
   // Later than the build that registers, so listeners may rebuild.
   void _syncHasTable() {
-    if (!_disposed) hasTable.value = _tableFocus != null;
+    if (!_disposed) hasTable.value = _tables.isNotEmpty;
   }
 
-  /// Takes the table out, if [focus] is still the one registered.
+  /// Takes the table of [focus] out.
   void unregisterTable(FocusNode focus) {
-    if (!identical(_tableFocus, focus)) return;
-    _tableFocus = null;
-    _focusRow = null;
+    _tables.removeWhere((table) => identical(table.focus, focus));
     scheduleMicrotask(_syncHasTable);
   }
 
@@ -75,35 +78,33 @@ class KeyboardHub {
 
   /// Whether the table is the one on show: the book keeps its screen built
   /// while another tab is open, and then its focus is not for the keyboard.
-  bool get _tableOnShow => _onShow(_tableFocus);
+  bool get _tableOnShow => _onShow(_table?.focus);
 
   static bool _onShow(FocusNode? focus) {
     final context = focus?.context;
     return context != null && TickerMode.valuesOf(context).enabled;
   }
 
-  /// Registers the search field of the book.
-  // ignore: use_setters_to_change_properties
-  void registerSearch(FocusNode focus) => _searchFocus = focus;
+  /// Registers a search field.
+  void registerSearch(FocusNode focus) => _searches.add(focus);
 
-  /// Takes the search field out, if [focus] is still the one registered.
+  /// Takes the search field of [focus] out.
   void unregisterSearch(FocusNode focus) {
-    if (identical(_searchFocus, focus)) _searchFocus = null;
+    _searches.removeWhere((search) => identical(search, focus));
   }
 
   /// Registers what opens the search where the field is not always there
   /// (compact windows); it tells whether it did.
-  // ignore: use_setters_to_change_properties
-  void registerOpenSearch(bool Function() open) => _openSearch = open;
+  void registerOpenSearch(bool Function() open) => _openSearches.add(open);
 
-  /// Takes [open] out, if it is still the one registered.
+  /// Takes [open] out.
   void unregisterOpenSearch(bool Function() open) {
-    if (_openSearch == open) _openSearch = null;
+    _openSearches.remove(open);
   }
 
   /// Moves the focus into the table; `false` when there is none.
   bool focusTable() {
-    final focus = _tableFocus;
+    final focus = _table?.focus;
     if (focus == null || !_tableOnShow) return false;
     focus.requestFocus();
     return true;
@@ -111,18 +112,18 @@ class KeyboardHub {
 
   /// Moves the focus to the row of [id] in the table; `false` when the
   /// table cannot take it (none shown).
-  bool focusRow(String id) => _focusRow?.call(id) ?? false;
+  bool focusRow(String id) => _table?.focusRow(id) ?? false;
 
   /// Moves the focus to the search field, opening it first when it is
   /// closed; `false` when the book has no search.
   bool focusSearch() {
-    final field = _searchFocus;
-    if (field != null && field.context != null) {
-      if (!_onShow(field)) return false;
+    final field = _searches.where(_onShow).lastOrNull;
+    if (field != null) {
       field.requestFocus();
       return true;
     }
-    return _openSearch?.call() ?? false;
+    // Each one tells whether it is on show.
+    return _openSearches.reversed.any((open) => open());
   }
 
   /// Moves the focus to the action bar of the selection; `false` while it

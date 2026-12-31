@@ -274,11 +274,11 @@ void main() {
     expect(_months, findsOneWidget);
     expect(_range(tester), '05/01/2026 – 04/01/2027');
     expect(_noCaption, findsNothing);
-    // Not a period of today: "Còn lại", no "Ngày x/y".
+    // Not a period of today: the balance at its end, no "Ngày x/y".
     expect(
       find.descendant(
         of: find.byType(SummaryStrip),
-        matching: find.text(vi.bookRemaining),
+        matching: find.text(vi.accountDetailClosingBalance),
       ),
       findsOneWidget,
     );

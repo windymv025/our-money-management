@@ -35,10 +35,10 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// texts instead of next to them, so it is never cut.
 const double transactionRowAmountMaxShare = 0.45;
 
-/// How a [TransactionRow] writes when its transaction happened.
+/// Whether a [TransactionRow] writes when its transaction happened.
 enum TransactionRowMoment {
-  /// The time of day only: the book, where the day heading has the day.
-  time,
+  /// Nothing: the band above the rows has the day, the details have the time.
+  none,
 
   /// The time of day today, the short date (`10/11`) any other day: Home.
   dayAndTime,
@@ -85,8 +85,9 @@ List<Widget> transactionTags(
   BookLabels labels,
   Transaction transaction, {
   required bool pending,
+  bool transferTag = true,
 }) => [
-  if (transaction is Transfer) RowTag(l10n.bookTransferTag),
+  if (transferTag && transaction is Transfer) RowTag(l10n.bookTransferTag),
   if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
   for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
   if (labels.eventOf(transaction) case final event?) EventChip(event),
@@ -193,7 +194,7 @@ class BookAmount extends ConsumerWidget {
 ///
 /// - Start: the round icon of the category ([CategoryIcon], 36), `swap_horiz`
 ///   for a transfer.
-/// - Tier 1: the category "Cha › Con", or "Nguồn → Đích" of a transfer
+/// - Tier 1: the category (its own name), or "Nguồn → Đích" of a transfer
 ///   (`label-lg`), " · " and the note (`body-md`, one line with an ellipsis),
 ///   then the tags ([transactionTags]; they wrap inside their share when
 ///   there is no room), and at the end the amount ([BookAmount],
@@ -202,9 +203,10 @@ class BookAmount extends ConsumerWidget {
 ///   [TransactionRowTokens.noteOwnLineScale] of text size the note has a line
 ///   of its own under tier 1, two lines at most, and all its lines from
 ///   [TransactionRowTokens.noteAllLinesScale].
-/// - Tier 2 (`body-sm`, `on-surface-variant`): "Tài khoản tiền • Người tạo
-///   • thời điểm" (a transfer leaves out the account), [moment] saying how
-///   the time is written.
+/// - Tier 2 (`body-sm`, `on-surface-variant`): "Danh mục cha · Tài khoản
+///   tiền" ("Chuyển khoản" for a transfer, no account in the details of one),
+///   then the name of the member who recorded it when that is another member,
+///   and the time when [moment] asks for it.
 /// - Under it, about its sync (Story 3.12, [SyncRowNotice]): "Bản sửa của
 ///   bạn không được giữ — xem Lịch sử sửa" when another edit won over the
 ///   user's; the title of the reason in `field-error` when a change of it
@@ -228,7 +230,12 @@ class TransactionRow extends ConsumerStatefulWidget {
     required this.entry,
     required this.moment,
     this.selectable = false,
+    this.accountId,
   });
+
+  /// The account whose details the row is in: the row leaves out its name.
+  /// `null` for the book and every other list.
+  final String? accountId;
 
   /// Whether the row can be chosen for a bulk edit.
   final bool selectable;
@@ -310,26 +317,27 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     final canSelect = widget.selectable && ref.watch(canSelectRowsProvider);
     final selecting =
         canSelect &&
-        ref.watch(rowSelectionProvider.select((state) => state.active));
+        ref.watch(
+          rowSelectionProvider.select(
+            (state) => state.activeIn(widget.accountId),
+          ),
+        );
     final selected =
         selecting &&
         ref.watch(rowSelectionProvider.select((s) => s.ids.contains(id)));
-    final blocked =
-        canSelect &&
-        rowBlocked(
-          transaction,
-          ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
-        );
+    final uid = ref.watch(ledgerScopeProvider.select((scope) => scope?.uid));
+    final blocked = canSelect && rowBlocked(transaction, uid);
     final selection = ref.read(rowSelectionProvider.notifier);
     final tap = selecting
-        ? (blocked ? () {} : () => selection.toggle(id))
+        ? (blocked
+              ? () {}
+              : () => selection.toggle(id, accountId: widget.accountId))
         : () => unawaited(_open());
     final startSelecting = canSelect && !selecting && !blocked
-        ? () => selection.enter(id)
+        ? () => selection.enter(id, widget.accountId)
         : null;
     final now = ref.watch(appClockProvider)();
-    // Screen readers always hear the day too (UX-DR306); the book shows
-    // only the time, its day heading has the day.
+    // Screen readers always hear the day and the time (UX-DR306).
     final dayAndTime = dayAndTimeText(
       context,
       l10n,
@@ -341,18 +349,21 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     final time = timeOfDayText(context, transaction.occurredAt);
     final day = transaction.occurredOn;
     final momentText = switch (widget.moment) {
-      TransactionRowMoment.time => time,
+      TransactionRowMoment.none => null,
       // The time today, the short date any other day.
       TransactionRowMoment.dayAndTime =>
         day == CalendarDay.localDateOf(now)
             ? time
             : formatDayMonth(day.month, day.day, language),
     };
-    final creator = labels.memberName(transaction.createdBy);
+    final creator = transaction.createdBy == uid
+        ? null
+        : labels.memberName(transaction.createdBy);
     final meta = [
-      ?labels.accountOf(transaction),
+      ?labels.rowParentOf(transaction),
+      if (widget.accountId == null) ?labels.accountOf(transaction),
       ?creator,
-      momentText,
+      ?momentText,
     ].join(bookMetaSeparator);
     final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
     final noteOnItsLine = scale >= TransactionRowTokens.noteOwnLineScale;
@@ -361,7 +372,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       color: colors.onSurfaceVariant,
     );
     final title = Text(
-      labels.titleOf(transaction),
+      labels.rowTitleOf(transaction),
       maxLines: noteOnItsLine ? null : 1,
       overflow: noteOnItsLine ? null : TextOverflow.ellipsis,
       style: AppTypography.labelLg.copyWith(color: colors.onSurface),
@@ -380,7 +391,13 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
               color: colors.onSurfaceVariant,
             ),
           );
-    final tags = transactionTags(l10n, labels, transaction, pending: pending);
+    final tags = transactionTags(
+      l10n,
+      labels,
+      transaction,
+      pending: pending,
+      transferTag: false,
+    );
     final tagWrap = tags.isEmpty
         ? null
         : Wrap(
@@ -443,7 +460,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
               _textWidth(context, ' · ', secondary);
           final titleWidth = _textWidth(
             context,
-            labels.titleOf(transaction),
+            labels.rowTitleOf(transaction),
             AppTypography.labelLg,
           );
           final noteWidth = _textWidth(context, note, AppTypography.bodyMd);
@@ -468,7 +485,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
           children: [
             tierOne(),
             if (noteBelow && noteText != null) noteText,
-            Text(meta, style: secondary),
+            if (meta.isNotEmpty) Text(meta, style: secondary),
             if (sync.any) ...[
               const SizedBox(height: AppSpacing.spaceXs),
               SyncRowNotice(state: sync),
@@ -477,7 +494,6 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
         );
         if (beside) {
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               leading,
               const SizedBox(width: AppSpacing.spaceSmMd),

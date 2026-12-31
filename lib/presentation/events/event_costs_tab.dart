@@ -117,6 +117,7 @@ class EventCostsSlivers extends ConsumerWidget {
                     expense: day.expense,
                     currency: currency,
                     language: language,
+                    showMonth: true,
                   ),
                   rows: [
                     for (final entry in day.entries)
@@ -126,7 +127,7 @@ class EventCostsSlivers extends ConsumerWidget {
                         ),
                         child: TransactionRow(
                           entry: entry,
-                          moment: TransactionRowMoment.time,
+                          moment: TransactionRowMoment.none,
                         ),
                       ),
                   ],

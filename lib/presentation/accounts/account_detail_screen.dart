@@ -16,25 +16,33 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
+import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
-import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/account_page_providers.dart';
 import 'package:our_money/presentation/accounts/accounts_providers.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/book/book_filter_bar.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
-import 'package:our_money/presentation/book/day_group.dart';
-import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
+import 'package:our_money/presentation/book/ledger_day_list.dart';
+import 'package:our_money/presentation/book/ledger_scope.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/gold/gold_detail_head.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -50,23 +58,11 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
-/// Diameter of the type icon in the header of S26.
-const double _headerIconSize = 32;
+export 'package:our_money/presentation/accounts/account_page_providers.dart'
+    show AccountDetailMode;
 
 /// Minimum height of a period or year row of S26 (a touch target).
 const double accountDetailRowMinHeight = 48;
-
-/// How S26 groups the account's transactions.
-enum AccountDetailMode {
-  /// One period, day by day.
-  day,
-
-  /// One year, period by period.
-  month,
-
-  /// Every year.
-  year,
-}
 
 /// S26 (FR-7), the details of money account [accountId], below [tab]:
 /// below the Accounts tab (S24, [AppDestination.accounts]) or Home
@@ -96,7 +92,13 @@ class AccountDetailScreen extends ConsumerWidget {
       title: account != null && account.deletedAt == null
           ? account.name
           : l10n.navMoneyAccounts,
-      actions: [AccountDetailActions(accountId: accountId)],
+      backOnExpanded: true,
+      actions: [
+        LedgerTitleActions(accountId: accountId),
+        AccountDetailActions(accountId: accountId),
+        if (account != null && account.deletedAt == null)
+          BookHeaderActions(accountId: accountId),
+      ],
       body: (context, padding) => RowFocusGroup(
         child: AccountDetailBody(accountId: accountId, padding: padding),
       ),
@@ -105,7 +107,8 @@ class AccountDetailScreen extends ConsumerWidget {
 }
 
 /// The buttons of S26 and S27 for the top bar (Story 4.18): "Sửa" (`edit`,
-/// opens S25) and a menu ⋮ with "Điều chỉnh số dư" (not for a debit card),
+/// opens S25) and a menu ⋮ with "Chọn" (Story 24.14, on the days, for who
+/// may record) and "Điều chỉnh số dư" (not for a debit card),
 /// for the members who may manage the account: on a shared account the
 /// owner only, on a private fund its owner (an editor too, Story 6.2, D-1);
 /// nothing for the others, or when the account is gone.
@@ -139,7 +142,14 @@ class AccountDetailActions extends ConsumerWidget {
     // Gold trades go to whoever may record, even without the right to
     // manage the account (a Writer on a shared gold account).
     final goldTrades = isGold && canRecord;
-    if (!canManage && !goldTrades) return const SizedBox.shrink();
+    // Only the days have rows to choose.
+    final canSelect =
+        canRecord &&
+        ref.watch(
+          accountPageSelectionProvider(accountId)
+              .select((choice) => choice.mode == AccountDetailMode.day),
+        );
+    if (!canManage && !goldTrades && !canSelect) return const SizedBox.shrink();
     // A private gold fund is never the source of a shared-ledger transfer
     // (its gold code would reach the shared document), so only buying is
     // offered there.
@@ -156,14 +166,24 @@ class AccountDetailActions extends ConsumerWidget {
               context.push<void>(AppRoutes.editMoneyAccount(accountId)),
             ),
           ),
-        if (account.type != AccountType.debitCard)
+        if (canSelect ||
+            ((canManage || goldTrades) &&
+                account.type != AccountType.debitCard))
           PopupMenuButton<VoidCallback>(
             key: const ValueKey('account-detail-menu'),
             tooltip: l10n.moneyAccountsMenu,
             icon: const Icon(Symbols.more_vert_rounded),
             onSelected: (action) => action(),
             itemBuilder: (context) => [
-              if (canManage)
+              if (canSelect)
+                PopupMenuItem(
+                  key: const ValueKey('account-detail-select'),
+                  value: () => ref
+                      .read(rowSelectionProvider.notifier)
+                      .enter(null, accountId),
+                  child: Text(l10n.bookSelectAction),
+                ),
+              if (canManage && account.type != AccountType.debitCard)
                 PopupMenuItem(
                   key: const ValueKey('account-detail-adjust'),
                   value: () => unawaited(
@@ -204,23 +224,19 @@ class AccountDetailActions extends ConsumerWidget {
   }
 }
 
-/// The content of S26 for account [accountId]:
+/// The content of S26 for account [accountId], laid out like the book, with
+/// the same parts:
 ///
-/// - at the top the type line (as on its `account-card`), the "Không tính
-///   vào tổng" and "Đã ẩn" tags, and the balance now ([accountBalance]; a
-///   negative one with `−` in `expense-text`; none for a debit card);
-/// - "Sửa" and "Điều chỉnh số dư" are on the top bar
-///   ([AccountDetailActions]), not here;
-/// - the Ngày / Tháng / Năm switcher (Ngày and the current period first;
-///   kept by the screen only), with ‹ label › for the period (Ngày) or the
-///   year (Tháng);
-/// - the totals of the range shown: "Tiền vào", "Tiền ra" and "Số dư cuối
-///   kỳ" (not for a debit card);
-/// - Ngày: each day with a transaction touching the account, a heading
-///   (the day, what came in and went out, the balance at its end) over its
-///   [TransactionRow]s, which open S12; Tháng and Năm: one row per period
-///   or year (the label, in, out, the balance at its end), a tap opening
-///   Ngày on that period or Tháng on that year;
+/// - what only an account has ([_AccountHeader]: tags, the debt, due and
+///   installments of a credit card, the quantity of gold), then the Ngày /
+///   Tháng / Năm switcher ([accountPageSelectionProvider]); both scroll away;
+/// - the range (‹ › or a swipe), with the search and filters on Ngày, and the
+///   totals "Tiền vào", "Tiền ra" and "Số dư cuối kỳ" (not for a debit card);
+///   on compact and medium windows they stay on top ([LedgerPinnedLayout]);
+/// - Ngày: the [LedgerDayList] of the book, or its [BookTable] on expanded
+///   windows, of [accountBookViewProvider]; Tháng and Năm: one row per period
+///   or year (the label, in, out, the balance at its end), a tap opening Ngày
+///   on that period or Tháng on that year;
 /// - "Không có Giao dịch trong khoảng này" when the range has nothing.
 ///
 /// While the ledger has its first load, a skeleton; a missing or deleted
@@ -247,29 +263,43 @@ class AccountDetailBody extends ConsumerStatefulWidget {
 }
 
 class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
-  AccountDetailMode _mode = AccountDetailMode.day;
+  late ProviderContainer _container;
 
-  /// A day of the period shown on Ngày; `null` for the current one.
-  CalendarDay? _periodDay;
+  String get _id => widget.accountId;
 
-  /// The year shown on Tháng; `null` for the current one.
-  int? _year;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _container = ProviderScope.containerOf(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    // Rows chosen here are not chosen in the book. Later than the unmount:
+    // providers do not change while the tree does.
+    final container = _container;
+    final id = _id;
+    scheduleMicrotask(() {
+      try {
+        if (container.read(rowSelectionProvider).activeIn(id)) {
+          container.read(rowSelectionProvider.notifier).exit();
+        }
+      } on Object catch (_) {
+        // The app is closing: its providers are gone.
+      }
+    });
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final padding = widget.padding;
-    final scrollPadding = padding.copyWith(
-      // The content starts right under the bar: S26 puts the first day in
-      // view at 360 x 800.
-      top: padding.top,
-      bottom: padding.bottom + AppSpacing.spaceXl,
-    );
     final household = ref.watch(currentHouseholdProvider);
     final loading = ref.watch(ledgerStateProvider.select(isLedgerLoading));
     if (household.isLoading || loading) {
       return SingleChildScrollView(
-        padding: scrollPadding,
+        padding: padding.copyWith(bottom: padding.bottom + AppSpacing.spaceXl),
         child: const BookSkeleton(),
       );
     }
@@ -277,9 +307,7 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     // Only this account's own record, not the whole ledger: the figures
     // below come from providers keyed by the account and the range.
     final account = ref.watch(
-      bookSnapshotProvider.select(
-        (snapshot) => snapshot.account(widget.accountId),
-      ),
+      bookSnapshotProvider.select((snapshot) => snapshot.account(_id)),
     );
     Widget gone() => EmptyState(
       key: const ValueKey('account-detail-gone'),
@@ -291,222 +319,302 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     if (current == null || account == null || account.deletedAt != null) {
       return gone();
     }
-    final language = ref.watch(appLanguageProvider);
-    final startDay = current.periodStartDay;
-    final today = todayOf(ref);
-    final labels = _Labels(l10n, language, startDay, account.currency);
+    // Other rows, or another way to list them: nothing stays chosen.
+    void leaveSelection(Object? _, Object? _) {
+      if (ref.read(rowSelectionProvider).activeIn(_id)) {
+        ref.read(rowSelectionProvider.notifier).exit();
+      }
+    }
+
+    ref
+      ..listen(accountPageSelectionProvider(_id), leaveSelection)
+      ..listen(accountFilterProvider(_id), leaveSelection);
+
+    final choice = ref.watch(accountPageSelectionProvider(_id));
+    final view = ref.watch(accountBookViewProvider(_id));
+    if (view == null) return gone();
     final canRecord = current.can(HouseholdPermission.recordTransactions);
-
-    final header = <Widget>[
-      Consumer(
-        builder: (context, ref, _) => _AccountHeader(
-          account: account,
-          snapshot: ref.watch(bookSnapshotProvider),
-          language: language,
-          today: today,
-          canPay: current.can(HouseholdPermission.recordTransactions),
-        ),
-      ),
-      const SizedBox(height: AppSpacing.spaceSm),
-      _ModeSwitcher(
-        mode: _mode,
-        onChanged: (mode) => setState(() => _mode = mode),
-      ),
-      const SizedBox(height: AppSpacing.spaceXs),
-    ];
-
-    final List<Object> items;
-    final AccountTotals totals;
-    switch (_mode) {
-      case AccountDetailMode.day:
-        final period = periodRangeOf(_periodDay ?? today, startDay: startDay);
-        final view = ref.watch(
-          accountDaysViewProvider(widget.accountId, period),
-        );
-        if (view == null) return gone();
-        totals = view.totals;
-        header.add(
-          _RangeNavigator(
-            label: labels.period(period),
-            previous: l10n.accountDetailPreviousPeriod,
-            next: l10n.accountDetailNextPeriod,
-            onStep: (step) => setState(
-              () => _periodDay = shiftPeriod(
-                period,
-                step,
-                startDay: startDay,
-              ).first,
-            ),
-          ),
-        );
-        // One block per day, with its rows.
-        items = [...view.days];
-        RowFocusGroup.maybeOf(context)?.order = [
-          for (final day in view.days)
-            for (final entry in day.entries) entry.transaction.id,
-        ];
-      case AccountDetailMode.month:
-        final year = _year ?? yearOf(today, startDay: startDay);
-        final view = ref.watch(
-          accountMonthsViewProvider(widget.accountId, year, startDay, today),
-        );
-        if (view == null) return gone();
-        totals = view.totals;
-        header.add(
-          _RangeNavigator(
-            label: l10n.accountDetailYearLabel('$year'),
-            previous: l10n.accountDetailPreviousYear,
-            next: l10n.accountDetailNextYear,
-            onStep: (step) => setState(() => _year = year + step),
-          ),
-        );
-        items = [
-          for (final row in view.rows)
-            _RangeItem(
-              row: row,
-              label: labels.period(row.range),
-              onTap: () => setState(() {
-                _mode = AccountDetailMode.day;
-                _periodDay = row.range.first;
-              }),
-            ),
-        ];
-      case AccountDetailMode.year:
-        final view = ref.watch(
-          accountYearsViewProvider(widget.accountId, startDay, today),
-        );
-        if (view == null) return gone();
-        totals = view.totals;
-        items = [
-          for (final row in view.rows)
-            _RangeItem(
-              row: row,
-              label: l10n.accountDetailYearLabel(
-                '${yearOf(row.range.first, startDay: startDay)}',
-              ),
-              onTap: () => setState(() {
-                _mode = AccountDetailMode.month;
-                _year = yearOf(row.range.first, startDay: startDay);
-              }),
-            ),
-        ];
-    }
-    header
-      ..add(const SizedBox(height: AppSpacing.spaceXs))
-      ..add(
-        _TotalsCard(
-          totals: totals,
-          currency: account.currency,
-          language: language,
-        ),
-      );
-    if (items.isEmpty) {
-      header.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceLg),
-          child: Text(
-            l10n.accountDetailEmptyRange,
-            key: const ValueKey('account-detail-empty'),
-            textAlign: TextAlign.center,
-            style: AppTypography.bodyMd.copyWith(
-              color: context.appColors.onSurfaceVariant,
-            ),
+    final selecting =
+        canRecord &&
+        ref.watch(rowSelectionProvider.select((state) => state.activeIn(_id)));
+    final lead = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Consumer(
+          builder: (context, ref, _) => _AccountHeader(
+            account: account,
+            snapshot: ref.watch(bookSnapshotProvider),
+            language: ref.watch(appLanguageProvider),
+            today: todayOf(ref),
+            canPay: canRecord,
           ),
         ),
-      );
-    }
-
-    final indexByKey = <Key, int>{
-      for (final (index, item) in items.indexed) _keyOf(item): index,
-    };
-    return CustomScrollView(
-      key: const ValueKey('account-detail-list'),
-      slivers: [
-        SliverPadding(
-          padding: scrollPadding.copyWith(bottom: 0),
-          sliver: SliverConstrainedCrossAxis(
-            maxExtent: mediumMaxContentWidth,
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: header,
-              ),
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: scrollPadding.copyWith(top: 0),
-          sliver: SliverConstrainedCrossAxis(
-            maxExtent: mediumMaxContentWidth,
-            sliver: SliverList.builder(
-              itemCount: items.length,
-              findChildIndexCallback: (key) => indexByKey[key],
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return switch (item) {
-                  final AccountDay day => Padding(
-                    key: _keyOf(item),
-                    padding: EdgeInsets.only(
-                      top: index == 0 ? 0 : DayGroup.dayGroupGap,
-                    ),
-                    child: DayGroup(
-                      header: DayGroupHeader(
-                        day: day.day,
-                        today: today,
-                        income: day.totals.inflow,
-                        expense: day.totals.outflow,
-                        closingBalance: day.totals.closingBalance,
-                        currency: account.currency,
-                        language: language,
-                        account: true,
-                        onRecord: canRecord
-                            ? (focus) => unawaited(
-                                openRecordForm(
-                                  context,
-                                  kind: TransactionKind.expense,
-                                  date: day.day,
-                                  accountId: account.id,
-                                  returnFocus: focus,
-                                ),
-                              )
-                            : null,
-                      ),
-                      rows: [
-                        for (final entry in day.entries)
-                          KeyedSubtree(
-                            key: ValueKey(
-                              'account-detail-tx-${entry.transaction.id}',
-                            ),
-                            child: TransactionRow(
-                              entry: entry,
-                              moment: TransactionRowMoment.time,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  final _RangeItem range => Padding(
-                    key: _keyOf(item),
-                    padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
-                    child: _RangeRow(item: range, labels: labels),
-                  ),
-                  _ => const SizedBox.shrink(),
-                };
-              },
-            ),
-          ),
+        _ModeSwitcher(
+          mode: choice.mode,
+          onChanged: ref
+              .read(accountPageSelectionProvider(_id).notifier)
+              .selectMode,
         ),
       ],
     );
+    return BookSelectionLayer(
+      accountId: _id,
+      bottom: padding.bottom,
+      child: choice.mode == AccountDetailMode.day
+          ? _days(
+              view,
+              lead,
+              selecting
+                  ? padding.copyWith(
+                      bottom: padding.bottom + batchActionBarHeight,
+                    )
+                  : padding,
+              canRecord: canRecord,
+              selecting: selecting,
+            )
+          : _ranges(view, choice, lead, padding, account.currency),
+    );
   }
 
-  static Key _keyOf(Object item) => switch (item) {
-    final AccountDay day => ValueKey('account-detail-day-${day.day.iso}'),
-    final _RangeItem range => ValueKey(
-      'account-detail-row-${range.row.range.first.iso}',
+  /// Ngày: the list or the table of the book.
+  Widget _days(
+    BookView view,
+    Widget lead,
+    EdgeInsets padding, {
+    required bool canRecord,
+    required bool selecting,
+  }) {
+    final results = view.results;
+    final days = results ?? view.days;
+    final rowFocus = RowFocusGroup.maybeOf(context)
+      ?..order = [
+        for (final day in days)
+          for (final entry in day.entries) entry.transaction.id,
+      ];
+    const empty = _EmptyRange();
+    final totals = LedgerTotals(view: view);
+    if (windowClassOf(context) == WindowClass.expanded) {
+      return BookTable(
+        view: view,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _switcherWidth(lead),
+            BookToolbar(view: view, filterable: true),
+          ],
+        ),
+        summary: LedgerSummaryBar(view: view, totals: totals),
+        empty: empty,
+        padding: padding,
+      );
+    }
+    final none = results == null ? empty : BookNoMatch(accountId: _id);
+    return LedgerPinnedLayout(
+      lead: lead,
+      toolbar: BookToolbar(
+        key: const ValueKey('book-toolbar-content'),
+        view: view,
+        filterable: true,
+        summary: totals,
+      ),
+      padding: padding,
+      onStep: selecting ? null : (step) => stepLedger(ref, view, step),
+      builder: (slivers, listPadding) => KeyedSubtree(
+        // A new period: a new list, at its start.
+        key: ValueKey(view.range),
+        child: LedgerDayList(
+          view: view,
+          days: ledgerDayItems(days, const []),
+          headerSlivers: slivers,
+          padding: listPadding,
+          language: ref.watch(appLanguageProvider),
+          canRecord: canRecord && !selecting,
+          selectable: canRecord,
+          empty: rowFocus == null
+              ? none
+              : Focus(focusNode: rowFocus.emptyFocus, child: none),
+        ),
+      ),
+    );
+  }
+
+  /// Tháng and Năm: a row per period of the year, or per year.
+  Widget _ranges(
+    BookView days,
+    AccountPageChoice choice,
+    Widget lead,
+    EdgeInsets padding,
+    String currency,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final language = ref.watch(appLanguageProvider);
+    final startDay = days.periodStartDay;
+    final today = days.today;
+    final labels = _Labels(l10n, language, currency);
+    final page = ref.read(accountPageSelectionProvider(_id).notifier);
+    final byMonth = choice.mode == AccountDetailMode.month;
+    final year = choice.year ?? yearOf(today, startDay: startDay);
+    final AccountTotals totals;
+    final List<_RangeItem> items;
+    if (byMonth) {
+      final view = ref.watch(
+        accountMonthsViewProvider(_id, year, startDay, today),
+      );
+      if (view == null) return const SizedBox.shrink();
+      totals = view.totals;
+      items = [
+        for (final row in view.rows)
+          _RangeItem(
+            row: row,
+            label: ledgerRangeName(l10n, language, row.range),
+            onTap: () => page.openPeriod(row.range.first),
+          ),
+      ];
+    } else {
+      final view = ref.watch(accountYearsViewProvider(_id, startDay, today));
+      if (view == null) return const SizedBox.shrink();
+      totals = view.totals;
+      items = [
+        for (final row in view.rows)
+          _RangeItem(
+            row: row,
+            label: l10n.accountDetailYearLabel(
+              '${yearOf(row.range.first, startDay: startDay)}',
+            ),
+            onTap: () =>
+                page.openYear(yearOf(row.range.first, startDay: startDay)),
+          ),
+      ];
+    }
+    // The same header as Ngày, on the year.
+    final view = BookView(
+      accountId: _id,
+      range: yearRange(year, startDay: startDay),
+      kind: ReportRangeKind.year,
+      today: today,
+      periodStartDay: startDay,
+      weekStartDay: days.weekStartDay,
+      currency: currency,
+      loaded: true,
+      days: const [],
+    );
+    final strip = SummaryStrip(
+      income: totals.inflow,
+      expense: totals.outflow,
+      currency: currency,
+      language: language,
+      closingBalance: totals.closingBalance,
+      account: true,
+      showRemaining: false,
+      showScope: false,
+      flat: true,
+    );
+    List<Widget> rows(EdgeInsets padding) => [
+      if (items.isEmpty)
+        const SliverToBoxAdapter(child: _EmptyRange())
+      else
+        SliverPadding(
+          padding: padding,
+          sliver: SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) => Padding(
+              key: ValueKey(
+                'account-detail-row-${items[index].row.range.first.iso}',
+              ),
+              padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
+              child: _RangeRow(item: items[index], labels: labels),
+            ),
+          ),
+        ),
+    ];
+    if (windowClassOf(context) == WindowClass.expanded) {
+      final colors = context.appColors;
+      return CustomScrollView(
+        key: const ValueKey('account-detail-ranges'),
+        slivers: [
+          SliverPadding(
+            padding: padding.copyWith(
+              top: padding.top + AppSpacing.spaceSmMd,
+              bottom: 0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _switcherWidth(lead),
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(AppRadius.lg),
+                      ),
+                      border: Border.all(color: colors.outlineVariant),
+                      boxShadow: context.appElevation.level1,
+                    ),
+                    child: LedgerSummaryBar(
+                      view: view,
+                      totals: strip,
+                      showSelector: byMonth,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ...rows(
+            padding.copyWith(
+              top: 0,
+              bottom: padding.bottom + AppSpacing.spaceXl,
+            ),
+          ),
+        ],
+      );
+    }
+    return LedgerPinnedLayout(
+      lead: lead,
+      toolbar: BookToolbar(
+        key: const ValueKey('book-toolbar-content'),
+        view: view,
+        filterable: false,
+        showSelector: byMonth,
+        summary: strip,
+      ),
+      padding: padding,
+      onStep: byMonth ? page.step : null,
+      builder: (slivers, listPadding) => CustomScrollView(
+        key: ValueKey(('account-detail-ranges', choice.mode, year)),
+        slivers: [...slivers, ...rows(listPadding)],
+      ),
+    );
+  }
+
+  /// [lead] of an expanded window: not as wide as the table.
+  static Widget _switcherWidth(Widget lead) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: lead,
     ),
-    _ => ValueKey(item),
-  };
+  );
+}
+
+/// "Không có Giao dịch trong khoảng này".
+class _EmptyRange extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceLg),
+    child: Text(
+      AppLocalizations.of(context).accountDetailEmptyRange,
+      key: const ValueKey('account-detail-empty'),
+      textAlign: TextAlign.center,
+      style: AppTypography.bodyMd.copyWith(
+        color: context.appColors.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 /// A period or year row, with what a tap on it does.
@@ -520,26 +628,11 @@ final class _RangeItem {
 
 /// The texts S26 builds from figures, in one language and currency.
 final class _Labels {
-  const new(this.l10n, this.language, this.startDay, this.currency);
+  const new(this.l10n, this.language, this.currency);
 
   final AppLocalizations l10n;
   final AppLanguage language;
-  final int startDay;
   final String currency;
-
-  /// A period: "Tháng 11/2026" when periods start on the 1st, otherwise
-  /// its first and last days.
-  String period(DayRange range) {
-    final first = range.first;
-    if (startDay == 1) {
-      return l10n.accountDetailMonthLabel('${first.month}', '${first.year}');
-    }
-    final last = range.last;
-    return l10n.homePeriodRange(
-      formatDay(first.year, first.month, first.day, language),
-      formatDay(last.year, last.month, last.day, language),
-    );
-  }
 
   Money money(int minor) => Money(minor, currency);
 
@@ -563,7 +656,10 @@ final class _Labels {
   }
 }
 
-/// The type line and tags of the account, and its balance now.
+/// What only the details of an account have: the card a debit card is linked
+/// to, the private and "Không tính vào tổng", "Đã ẩn" tags, the debt, due and
+/// installments of a credit card, the quantity of a gold account. Nothing for
+/// a plain shared account: its balance is in the totals.
 class _AccountHeader extends StatelessWidget {
   const new({
     required this.account,
@@ -591,59 +687,32 @@ class _AccountHeader extends StatelessWidget {
     final linkedName = linkedId == null
         ? null
         : snapshot.account(linkedId)?.name;
-    final typeLine = isCard && linkedName != null
-        ? l10n.accountDebitCardLine(linkedName)
-        : accountTypeLabel(l10n, account.type);
-    return Column(
+    final tags = <Widget>[
+      if (showsPrivateFundBadge(account))
+        Semantics(
+          label: l10n.privateFundHeaderLabel,
+          excludeSemantics: true,
+          child: const PrivateFundBadge(),
+        ),
+      if (isCard && linkedName != null)
+        Text(
+          l10n.accountDebitCardLine(linkedName),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        ),
+      if (!account.includeInTotal && !isCard)
+        AccountTag(l10n.accountTagNotInTotal),
+      if (account.hidden) AccountTag(l10n.accountTagHidden),
+    ];
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: _headerIconSize,
-                height: _headerIconSize,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  accountTypeIcon(account.type),
-                  size: _headerIconSize * 0.6,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.spaceSmMd),
-            Expanded(
-              child: Wrap(
-                spacing: AppSpacing.spaceSm,
-                runSpacing: AppSpacing.spaceXs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  // A private fund: the badge in place of the type line
-                  // (Story 6.1); the page title already reads the name.
-                  if (showsPrivateFundBadge(account))
-                    Semantics(
-                      label: l10n.privateFundHeaderLabel,
-                      excludeSemantics: true,
-                      child: const PrivateFundBadge(),
-                    )
-                  else
-                    Text(
-                      typeLine,
-                      style: AppTypography.bodyMd.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  if (!account.includeInTotal && !isCard)
-                    AccountTag(l10n.accountTagNotInTotal),
-                  if (account.hidden) AccountTag(l10n.accountTagHidden),
-                ],
-              ),
-            ),
-          ],
-        ),
+        if (tags.isNotEmpty)
+          Wrap(
+            spacing: AppSpacing.spaceSm,
+            runSpacing: AppSpacing.spaceXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: tags,
+          ),
         if (isCredit) ...[
           const SizedBox(height: AppSpacing.spaceSmMd),
           _CreditCardDebt(
@@ -674,31 +743,14 @@ class _AccountHeader extends StatelessWidget {
             quantity: accountBalance(account, snapshot),
             language: language,
           ),
-        ] else if (!isCard) ...[
-          const SizedBox(height: AppSpacing.spaceXs),
-          MergeSemantics(
-            child: Column(
-              key: const ValueKey('account-detail-balance'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.accountDetailCurrentBalance,
-                  style: AppTypography.labelMd.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                MoneyText(
-                  accountBalance(account, snapshot),
-                  language: language,
-                  style: AppTypography.currencyDisplay.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ],
+    );
+    final isGold = !isCard && isGoldCode(account.currency);
+    if (tags.isEmpty && !isCredit && !isGold) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+      child: content,
     );
   }
 }
@@ -1020,174 +1072,6 @@ class _ModeSwitcher extends StatelessWidget {
         AccountDetailMode.year => l10n.accountDetailViewYear,
       },
       onSelected: onChanged,
-    );
-  }
-}
-
-/// ‹ [label] ›: the period or the year shown, with buttons to the one
-/// before and the one after.
-class _RangeNavigator extends StatelessWidget {
-  const new({
-    required this.label,
-    required this.previous,
-    required this.next,
-    required this.onStep,
-  });
-
-  final String label;
-  final String previous;
-  final String next;
-  final ValueChanged<int> onStep;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Row(
-      children: [
-        IconButton(
-          key: const ValueKey('account-detail-previous'),
-          tooltip: previous,
-          icon: const Icon(Symbols.chevron_left_rounded),
-          onPressed: () => onStep(-1),
-        ),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              label,
-              key: const ValueKey('account-detail-range-label'),
-              textAlign: TextAlign.center,
-              style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-            ),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('account-detail-next'),
-          tooltip: next,
-          icon: const Icon(Symbols.chevron_right_rounded),
-          onPressed: () => onStep(1),
-        ),
-      ],
-    );
-  }
-}
-
-/// The totals of the range shown (DESIGN `summary-card`): "Tiền vào" and
-/// "Tiền ra", then "Số dư cuối kỳ" (none for a debit card).
-class _TotalsCard extends StatelessWidget {
-  const new({
-    required this.totals,
-    required this.currency,
-    required this.language,
-  });
-
-  final AccountTotals totals;
-  final String currency;
-  final AppLanguage language;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final closing = totals.closingBalance;
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(10) / 10 >=
-        SummaryStripTokens.stackAtScale;
-    Widget figure(String label, Money money, AmountTone tone, Key key) {
-      final labelText = Text(
-        label,
-        style: AppTypography.labelMd.copyWith(color: colors.onSurfaceVariant),
-      );
-      final amount = FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: stacked
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: MoneyText(
-          money,
-          language: language,
-          tone: tone,
-          style: AppTypography.currencyBody.copyWith(
-            color: colors.onSurface,
-            fontWeight: FontWeight.w600,
-          ),
-          semanticsLabel: spokenMoney(l10n, language, money),
-        ),
-      );
-      return MergeSemantics(
-        key: key,
-        child: stacked
-            ? Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.space2xs,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: labelText),
-                    const SizedBox(width: AppSpacing.spaceSm),
-                    Flexible(child: amount),
-                  ],
-                ),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [labelText, amount],
-              ),
-      );
-    }
-
-    final cells = [
-      figure(
-        l10n.accountDetailInflow,
-        Money(totals.inflow, currency),
-        AmountTone.income,
-        const ValueKey('account-detail-inflow'),
-      ),
-      figure(
-        l10n.accountDetailOutflow,
-        Money(totals.outflow, currency),
-        AmountTone.expense,
-        const ValueKey('account-detail-outflow'),
-      ),
-      if (closing != null)
-        figure(
-          l10n.accountDetailClosingBalance,
-          Money(closing, currency),
-          AmountTone.neutral,
-          const ValueKey('account-detail-closing'),
-        ),
-    ];
-    return DecoratedBox(
-      key: const ValueKey('account-detail-totals'),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: SummaryStripTokens.minHeight,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.spaceSm,
-            horizontal: AppSpacing.spaceMd,
-          ),
-          child: stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: cells,
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final (index, cell) in cells.indexed) ...[
-                      if (index > 0) const SizedBox(width: AppSpacing.spaceSm),
-                      Expanded(child: cell),
-                    ],
-                  ],
-                ),
-        ),
-      ),
     );
   }
 }

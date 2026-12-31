@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,12 +18,17 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/account_page_providers.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/common/tonal_button.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -196,7 +202,7 @@ Finder _row(String id) => _key('account-detail-tx-$id');
 Finder _rangeRow(CalendarDay first) => _key('account-detail-row-${first.iso}');
 
 String _rangeLabel(WidgetTester tester) =>
-    tester.widget<Text>(_key('account-detail-range-label')).data!;
+    tester.widget<Text>(_key('account-detail-period-range')).data!;
 
 Future<void> _tapShown(WidgetTester tester, Finder finder) async {
   // Scrolls only when it cannot be tapped where it is: scrolling a visible
@@ -215,8 +221,12 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) =>
       200,
       scrollable: find
           .descendant(
-            of: _key('account-detail-list'),
-            matching: find.byType(Scrollable),
+            of: find.byType(AccountDetailBody),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
           )
           .first,
     );
@@ -234,10 +244,8 @@ void main() {
 
     expect(find.byType(AccountDetailScreen), findsOneWidget);
     expect(find.text('Ví'), findsWidgets);
-    expect(find.text(vi.accountTypeCash), findsOneWidget);
-    expect(find.text(vi.accountDetailCurrentBalance), findsOneWidget);
     expect(_rangeLabel(tester), 'Tháng 11/2026');
-    final totals = _key('account-detail-totals');
+    final totals = find.byType(SummaryStrip);
     expect(
       find.descendant(of: totals, matching: find.text('+${_money(200000)}')),
       findsOneWidget,
@@ -253,11 +261,10 @@ void main() {
       find.descendant(of: totals, matching: find.text(_money(1051700))),
       findsOneWidget,
     );
-    // The balance now, at the top.
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
-        matching: find.text(_money(1051700)),
+        of: totals,
+        matching: find.text(vi.accountDetailClosingBalance),
       ),
       findsOneWidget,
     );
@@ -301,8 +308,8 @@ void main() {
     );
   });
 
-  testWidgets('a private fund of the user has the badge in place of its type '
-      'line (Story 6.1); the header reads the name once', (tester) async {
+  testWidgets('a private fund of the user has the badge '
+      '(Story 6.1); the header reads the name once', (tester) async {
     final semantics = tester.ensureSemantics();
     final server = _server();
     seedPrivateAccount(
@@ -352,7 +359,13 @@ void main() {
     await _pump(tester, role: HouseholdRole.viewer);
 
     expect(find.byType(DayGroupHeader), findsWidgets);
-    expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(DayGroupHeader),
+        matching: find.byType(InkWell),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('the heading of a day shows the closing balance and the '
@@ -400,13 +413,13 @@ void main() {
   ) async {
     await _pump(tester);
 
-    await _tapShown(tester, _key('account-detail-previous'));
+    await _tapShown(tester, _key('account-detail-period-previous'));
     expect(_rangeLabel(tester), 'Tháng 10/2026');
     expect(_row('october'), findsOneWidget);
     expect(_row('ck'), findsNothing);
 
-    await _tapShown(tester, _key('account-detail-next'));
-    await _tapShown(tester, _key('account-detail-next'));
+    await _tapShown(tester, _key('account-detail-period-next'));
+    await _tapShown(tester, _key('account-detail-period-next'));
     expect(_rangeLabel(tester), 'Tháng 12/2026');
     expect(find.text(vi.accountDetailEmptyRange), findsOneWidget);
   });
@@ -446,7 +459,7 @@ void main() {
     await _pump(tester);
 
     await _tapShown(tester, _key('account-detail-mode-year'));
-    expect(_key('account-detail-range-label'), findsNothing);
+    expect(_key('account-detail-period-range'), findsNothing);
     expect(_rangeRow(CalendarDay(2026, 1, 1)), findsOneWidget);
     expect(_rangeRow(CalendarDay(2025, 1, 1)), findsOneWidget);
     expect(
@@ -489,8 +502,15 @@ void main() {
       await _pump(tester, role: role);
 
       expect(_row('ck'), findsOneWidget);
-      expect(_key('account-detail-totals'), findsOneWidget);
-      expect(accountDetailMenu, findsNothing);
+      expect(find.byType(SummaryStrip), findsOneWidget);
+      // An editor may choose rows, nothing else.
+      if (role == HouseholdRole.viewer) {
+        expect(accountDetailMenu, findsNothing);
+      } else {
+        await openAccountDetailMenu(tester);
+        expect(_key('account-detail-select'), findsOneWidget);
+        expect(accountDetailAdjust, findsNothing);
+      }
       expect(_key('account-detail-edit'), findsNothing);
     });
   }
@@ -525,7 +545,8 @@ void main() {
     router.go('/accounts/$bookWalletId');
     await tester.pumpAndSettle();
     expect(_row('ck'), findsOneWidget);
-    expect(accountDetailMenu, findsNothing);
+    await openAccountDetailMenu(tester);
+    expect(accountDetailAdjust, findsNothing);
     expect(_key('account-detail-edit'), findsNothing);
   });
 
@@ -535,18 +556,18 @@ void main() {
     await _pump(tester, location: '/accounts/card');
 
     expect(find.text(vi.accountDebitCardLine('Techcombank')), findsOneWidget);
-    expect(_key('account-detail-balance'), findsNothing);
-    expect(_key('account-detail-closing'), findsNothing);
-    expect(accountDetailMenu, findsNothing);
+    expect(_key('summary-strip-closing'), findsNothing);
     expect(_key('account-detail-edit'), findsOneWidget);
     expect(_row('card-chi'), findsOneWidget);
     expect(
       find.descendant(
-        of: _key('account-detail-totals'),
+        of: find.byType(SummaryStrip),
         matching: find.text('$minusSign${_money(200000)}'),
       ),
       findsOneWidget,
     );
+    await openAccountDetailMenu(tester);
+    expect(accountDetailAdjust, findsNothing);
   });
 
   group('a credit card (Story 7.1)', () {
@@ -615,7 +636,6 @@ void main() {
       );
       expect(find.text(vi.creditCardDebtLabel), findsOneWidget);
       expect(find.text(vi.creditCardDebtExplain), findsOneWidget);
-      expect(_key('account-detail-balance'), findsNothing);
       expect(find.text(vi.creditCardBlockPaying('Techcombank')), findsOne);
       expect(find.text(vi.creditCardBlockStatement('20')), findsOneWidget);
       expect(find.text(vi.creditCardBlockDue('5')), findsOneWidget);
@@ -978,7 +998,7 @@ void main() {
     // 100.000 in, 200.000 out.
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
+        of: _key('summary-strip-closing'),
         matching: find.text('$minusSign${_money(100000)}'),
       ),
       findsOneWidget,
@@ -986,16 +1006,13 @@ void main() {
   });
 
   testWidgets('a negative closing balance is in expense-text, by day and '
-      'by period; a positive one is not', (tester) async {
+      'by period; a positive one is in income-text by day', (tester) async {
     Color? colorOf(Finder finder) => tester.widget<Text>(finder).style!.color;
     final colors = AppColors.defaultLight;
 
     await _pump(tester, location: '/accounts/$bookBankId');
     final dayClosing = _key('account-detail-day-closing-${bookToday.iso}');
-    expect(
-      tester.widget<Text>(dayClosing).data,
-      vi.accountDetailDayClosing('$minusSign${_money(100000)}'),
-    );
+    expect(tester.widget<Text>(dayClosing).data, '$minusSign${_money(100000)}');
     expect(colorOf(dayClosing), colors.expenseText);
     await _tapShown(tester, _key('account-detail-mode-month'));
     final novemberClosing = _key('account-detail-row-closing-2026-11-01');
@@ -1007,7 +1024,7 @@ void main() {
 
     await _pump(tester);
     final positive = _key('account-detail-day-closing-${bookToday.iso}');
-    expect(colorOf(positive), colors.onSurfaceVariant);
+    expect(colorOf(positive), colors.incomeText);
   });
 
   testWidgets('a hidden account left out of the total has both tags', (
@@ -1066,10 +1083,14 @@ void main() {
     expect(currentPath(router), '/home/account/$bookWalletId');
   });
 
-  testWidgets('expanded: a row opens the side panel', (tester) async {
+  testWidgets('expanded: the table of the book; a row opens the side panel', (
+    tester,
+  ) async {
     final router = await _pump(tester, size: expandedSize);
 
-    await _tapShown(tester, _row('ck'));
+    expect(find.byType(BookTable), findsOneWidget);
+    expect(_key('page-back'), findsOneWidget);
+    await _tapShown(tester, find.text('Ví → Techcombank · Chuyển khoản'));
     expect(_key('transaction-detail-panel'), findsOneWidget);
     expect(currentPath(router), '/accounts/$bookWalletId');
   });
@@ -1100,17 +1121,16 @@ void main() {
     }
   }
 
-  testWidgets('at 360 x 800 the balance, the mode switch, the period, the '
-      'totals and then the first day come in that order, the day not below '
-      'y = 330', (tester) async {
+  testWidgets('at 360 x 800 the mode switch, the period, the totals and then '
+      'the first day come in that order, the day not below y = 330', (
+    tester,
+  ) async {
     await _pump(tester);
     double top(Finder finder) => tester.getTopLeft(finder).dy;
-    final balance = top(_key('account-detail-balance'));
     final mode = top(_key('account-detail-mode'));
-    final range = top(_key('account-detail-range-label'));
-    final totals = top(_key('account-detail-totals'));
+    final range = top(_key('account-detail-period-range'));
+    final totals = top(find.byType(SummaryStrip));
     final firstDay = top(_day(bookToday));
-    expect(balance, lessThan(mode));
     expect(mode, lessThan(range));
     expect(range, lessThan(totals));
     expect(totals, lessThan(firstDay));
@@ -1118,6 +1138,102 @@ void main() {
     // No big buttons any more.
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(TonalButton), findsNothing);
+  });
+
+  group('the same tools as the book (Story 24.14)', () {
+    testWidgets('a swipe goes to the period before and after', (tester) async {
+      await _pump(tester);
+      await tester.fling(
+        find.byType(AccountDetailBody),
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(_rangeLabel(tester), 'Tháng 10/2026');
+      expect(_row('october'), findsOneWidget);
+      await tester.fling(
+        find.byType(AccountDetailBody),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(_rangeLabel(tester), 'Tháng 11/2026');
+    });
+
+    testWidgets('the search keeps the rows that match, without a balance; '
+        'the book keeps its own', (tester) async {
+      final server = _server();
+      seedTransaction(
+        server,
+        _at(
+          expense(
+            'noted',
+            amount: vnd(1000),
+            account: owned(bookWalletId),
+            categoryId: bookFoodId,
+            createdBy: 'test-uid',
+            note: 'Đi chợ',
+          ),
+          _nov23,
+          10,
+        ),
+      );
+      await _pump(tester, server: server);
+      await tester.tap(_key('book-search-button'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_key('book-search'), 'chợ');
+      await tester.pumpAndSettle();
+
+      expect(_row('noted'), findsOneWidget);
+      expect(_row('thu'), findsNothing);
+      expect(_row('chi'), findsNothing);
+      expect(_row('ck'), findsNothing);
+      expect(_key('summary-strip-closing'), findsNothing);
+      expect(_key('account-detail-day-closing-${_nov23.iso}'), findsNothing);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AccountDetailBody)),
+      );
+      expect(container.read(accountFilterProvider(bookWalletId)).query, 'chợ');
+      expect(container.read(bookFilterProvider).query, '');
+
+      await tester.enterText(_key('book-search'), 'zzz');
+      await tester.pumpAndSettle();
+      expect(_key('book-no-match'), findsOneWidget);
+      await _tapShown(tester, _key('book-filter-clear-all'));
+      expect(_row('ck'), findsOneWidget);
+    });
+
+    testWidgets('the filter has no row for the account itself', (tester) async {
+      await _pump(tester);
+      await tester.tap(_key('book-filter-button'));
+      await tester.pumpAndSettle();
+      expect(_key('book-filter-row-kinds'), findsOneWidget);
+      expect(_key('book-filter-row-accounts'), findsNothing);
+    });
+
+    testWidgets('a long press chooses rows here, not in the book', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await tester.longPress(_row('ck'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RowCheckbox), findsWidgets);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AccountDetailBody)),
+      );
+      final selection = container.read(rowSelectionProvider);
+      expect(selection.ids, {'ck'});
+      expect(selection.activeIn(bookWalletId), isTrue);
+      expect(selection.activeIn(null), isFalse);
+
+      // Another period leaves the mode.
+      await _tapShown(tester, _key('account-detail-period-previous'));
+      expect(
+        container.read(rowSelectionProvider).activeIn(bookWalletId),
+        isFalse,
+      );
+    });
   });
 
   testWidgets('golden: S26 compact, light', (tester) async {

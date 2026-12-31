@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -53,7 +55,26 @@ class SummaryStrip extends StatelessWidget {
     this.selectedKind,
     this.onSelectKind,
     this.kindKeyPrefix = 'summary-strip-kind',
+    this.closingBalance,
+    this.account = false,
+    this.showRemaining = true,
+    this.flat = false,
   });
+
+  /// The balance at the end of the range, in minor units of [currency]: the
+  /// last cell is then "Số dư cuối kỳ", `income-text` when it is 0 or more
+  /// and `expense-text` below 0, in place of "Còn lại".
+  final int? closingBalance;
+
+  /// Whether the figures are what came in and went out of an account ("Tiền
+  /// vào", "Tiền ra").
+  final bool account;
+
+  /// Whether "Còn lại" shows when there is no [closingBalance].
+  final bool showRemaining;
+
+  /// Whether the strip has no card of its own: it is part of a header.
+  final bool flat;
 
   /// The income of the range, in minor units of [currency].
   final int income;
@@ -111,7 +132,22 @@ class SummaryStrip extends StatelessWidget {
         SummaryStripTokens.stackAtScale;
     final matchCount = this.matchCount;
     String speak(Money money) => spokenMoney(l10n, language, money);
-    final spoken = matchCount != null
+    final closing = closingBalance;
+    final closingMoney = closing == null ? null : Money(closing, currency);
+    final incomeLabel = account
+        ? l10n.accountDetailInflow
+        : l10n.homePeriodIncome;
+    final expenseLabel = account
+        ? l10n.accountDetailOutflow
+        : l10n.homePeriodExpense;
+    final spoken = closingMoney != null || !showRemaining
+        ? [
+            '$incomeLabel ${speak(incomeMoney)}',
+            '$expenseLabel ${speak(expenseMoney)}',
+            if (closingMoney != null)
+              '${l10n.accountDetailClosingBalance} ${speak(closingMoney)}',
+          ].join(', ')
+        : matchCount != null
         ? l10n.summaryStripResultsSpoken(
             matchCount,
             speak(incomeMoney),
@@ -129,7 +165,7 @@ class SummaryStrip extends StatelessWidget {
     final cells = [
       _Cell(
         key: const ValueKey('summary-strip-income'),
-        label: l10n.homePeriodIncome,
+        label: incomeLabel,
         money: incomeMoney,
         tone: AmountTone.income,
         language: language,
@@ -150,7 +186,7 @@ class SummaryStrip extends StatelessWidget {
       ),
       _Cell(
         key: const ValueKey('summary-strip-expense'),
-        label: l10n.homePeriodExpense,
+        label: expenseLabel,
         money: expenseMoney,
         tone: AmountTone.expense,
         language: language,
@@ -169,33 +205,50 @@ class SummaryStrip extends StatelessWidget {
               )
             : null,
       ),
-      _Cell(
-        key: const ValueKey('summary-strip-remaining'),
-        label: l10n.bookRemaining,
-        money: remainingMoney,
-        tone: AmountTone.neutral,
-        language: language,
-        stacked: stacked,
-        plainSpoken: selectable
-            ? '${l10n.bookRemaining} ${speak(remainingMoney)}'
-            : null,
-      ),
+      if (closingMoney != null)
+        _Cell(
+          key: const ValueKey('summary-strip-closing'),
+          label: l10n.accountDetailClosingBalance,
+          money: closingMoney,
+          tone: AmountTone.neutral,
+          color: closingMoney.minor < 0
+              ? colors.expenseText
+              : colors.incomeText,
+          language: language,
+          stacked: stacked,
+        )
+      else if (showRemaining)
+        _Cell(
+          key: const ValueKey('summary-strip-remaining'),
+          label: l10n.bookRemaining,
+          money: remainingMoney,
+          tone: AmountTone.neutral,
+          language: language,
+          stacked: stacked,
+          plainSpoken: selectable
+              ? '${l10n.bookRemaining} ${speak(remainingMoney)}'
+              : null,
+        ),
     ];
     final body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
-        border: Border.all(color: colors.outlineVariant),
-        boxShadow: context.appElevation.level1,
-      ),
+      decoration: flat
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: colors.surfaceContainerLowest,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AppRadius.lg),
+              ),
+              border: Border.all(color: colors.outlineVariant),
+              boxShadow: context.appElevation.level1,
+            ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: SummaryStripTokens.minHeight,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.spaceSm,
-            horizontal: AppSpacing.spaceMd,
+          padding: EdgeInsets.symmetric(
+            vertical: flat ? AppSpacing.spaceXs : AppSpacing.spaceSm,
+            horizontal: flat ? 0 : AppSpacing.spaceMd,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -274,7 +327,11 @@ class _Cell extends StatelessWidget {
     required this.stacked,
     this.choice,
     this.plainSpoken,
+    this.color,
   });
+
+  /// The colour of a figure that is not coloured by its [tone].
+  final Color? color;
 
   final String label;
   final Money money;
@@ -290,10 +347,13 @@ class _Cell extends StatelessWidget {
   final String? plainSpoken;
 
   /// The share of the row this cell asks for.
-  int get weight => formatMoney(
-    Money(money.minor.abs(), money.currency),
-    language,
-  ).length.clamp(4, 24);
+  int get weight => math
+      .max(
+        formatMoney(Money(money.minor.abs(), money.currency), language).length,
+        // A label keeps to one line; its letters are smaller than the figure's.
+        label.length * 3 ~/ 4,
+      )
+      .clamp(4, 24);
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +372,7 @@ class _Cell extends StatelessWidget {
         language: language,
         tone: tone,
         style: AppTypography.currencyBody.copyWith(
-          color: colors.onSurface,
+          color: color ?? colors.onSurface,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -452,7 +512,12 @@ class _ResultsLine extends StatelessWidget {
         Expanded(
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FittedBox(fit: BoxFit.scaleDown, child: action),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.spaceSm,
+              ),
+              child: FittedBox(fit: BoxFit.scaleDown, child: action),
+            ),
           ),
         ),
       ],

@@ -73,7 +73,7 @@ void main() {
       parsePx(group['dividerInsetStart']),
       DayGroupTokens.dividerInsetStart,
     );
-    expect(group['headerDivider'], 'none');
+    expect(group['flat'], ['book', 'account-detail']);
     // space-md + the icon + space-sm-md.
     expect(
       DayGroupTokens.dividerInsetStart,

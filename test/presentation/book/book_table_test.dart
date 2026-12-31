@@ -14,6 +14,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/money_text.dart';
@@ -105,12 +106,9 @@ void main() {
       ),
     );
     for (final heading in [
-      vi.bookColumnDate,
-      vi.transactionDetailKind,
       vi.recordCategoryLabel,
       vi.recordAccountLabel,
       vi.recordNoteLabel,
-      vi.transactionDetailCreatedBy,
       vi.bookColumnAmount,
     ]) {
       final cell = find.descendant(
@@ -121,9 +119,10 @@ void main() {
       expect(tester.getSemantics(cell), isSemantics(isHeader: true));
     }
     // Three rows (the fee is on its transfer), newest first.
-    expect(_inTable(find.text('24/11/2026')), findsNWidgets(3));
-    final chi = _inTable(find.text('Ăn uống › Đi chợ'));
-    final ck = _inTable(find.text('Techcombank → MoMo'));
+    // One band over them.
+    expect(find.byType(DayGroupHeader), findsOneWidget);
+    final chi = _inTable(find.text('Đi chợ · Ăn uống'));
+    final ck = _inTable(find.text('Techcombank → MoMo · Chuyển khoản'));
     final thu = _inTable(find.text('Lương'));
     expect(tester.getTopLeft(chi).dy, lessThan(tester.getTopLeft(ck).dy));
     expect(tester.getTopLeft(ck).dy, lessThan(tester.getTopLeft(thu).dy));
@@ -131,17 +130,15 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a transfer: the kind "Chuyển khoản nội bộ", "—" read "Không có '
-      'Danh mục", "Nguồn → Đích", the fee line under the amount', (
-    tester,
-  ) async {
+  testWidgets('a transfer: "Nguồn → Đích · Chuyển khoản", its accounts, the '
+      'fee line under the amount; another member by name', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpBook(tester, size: expandedSize);
 
-    expect(_inTable(find.text(vi.bookTransferTag)), findsOneWidget);
-    expect(_inTable(find.text(vi.bookKindExpense)), findsOneWidget);
-    expect(_inTable(find.text(vi.bookKindIncome)), findsOneWidget);
-    expect(_inTable(find.text('—')), findsOneWidget);
+    expect(
+      _inTable(find.text('Techcombank → MoMo · Chuyển khoản')),
+      findsOneWidget,
+    );
     expect(_inTable(find.text('Techcombank → MoMo')), findsOneWidget);
     expect(
       _inTable(find.text(vi.bookRowFee(_money(3300, AmountTone.expense)))),
@@ -177,7 +174,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a waiting row has the pending pill under its kind', (
+  testWidgets('a waiting row has the pending pill under its category', (
     tester,
   ) async {
     final pending = MemoryPendingChangesRepository()
@@ -186,7 +183,7 @@ void main() {
 
     final pill = _inTable(find.byType(PendingSyncPill));
     expect(pill, findsOneWidget);
-    final kind = _inTable(find.text(vi.bookKindExpense));
+    final kind = _inTable(find.text('Đi chợ · Ăn uống'));
     expect(tester.getTopLeft(pill).dy, greaterThan(tester.getTopLeft(kind).dy));
     expect(
       (tester.getTopLeft(pill).dx - tester.getTopLeft(kind).dx).abs(),
@@ -205,7 +202,7 @@ void main() {
   ) async {
     await pumpBook(tester, size: const Size(1024, 800));
 
-    final date = _inTable(find.text(vi.bookColumnDate));
+    final date = _inTable(find.text(vi.recordCategoryLabel));
     final amountHeading = _inTable(find.text(vi.bookColumnAmount));
     final note = _inTable(find.text('Chợ'));
     final amount = _inTable(find.text(_money(392000, AmountTone.expense)));
@@ -213,12 +210,12 @@ void main() {
     final noteX = tester.getTopLeft(note).dx;
     final amountX = tester.getTopLeft(amount).dx;
     final amountHeadingX = tester.getTopLeft(amountHeading).dx;
-    final incomeRowDate = _inTable(find.text('24/11/2026')).last;
+    final incomeRowDate = _inTable(find.text('Lương'));
     final incomeDateX = tester.getTopLeft(incomeRowDate).dx;
 
     // Dragged by the category, the first cell in view that scrolls.
     await tester.drag(
-      _inTable(find.text('Ăn uống › Đi chợ')),
+      _inTable(find.text('Đi chợ · Ăn uống')),
       const Offset(-200, 0),
     );
     await tester.pumpAndSettle();
@@ -248,7 +245,7 @@ void main() {
     final note = _inTable(find.text('Chợ'));
     final noteX = tester.getTopLeft(note).dx;
     await tester.drag(
-      _inTable(find.text('Ăn uống › Đi chợ')),
+      _inTable(find.text('Đi chợ · Ăn uống')),
       const Offset(-200, 0),
     );
     await tester.pumpAndSettle();
@@ -364,10 +361,10 @@ void main() {
       matching: find.text(text),
     );
 
-    /// The date cell of the row with note [note].
-    Finder dateOf(String note) => find.descendant(
+    /// The category cell of the row with note [note].
+    Finder categoryOf(String note) => find.descendant(
       of: find.ancestor(of: find.text(note), matching: find.byType(InkWell)),
-      matching: find.text('24/11/2026'),
+      matching: find.textContaining('Ăn uống'),
     );
 
     Future<FocusNode> focusTable(WidgetTester tester) async {
@@ -388,25 +385,25 @@ void main() {
         size: const Size(1024, 800),
         ledger: TestLedger(bookLedger(_numbered(25))),
       );
-      final dateX = tester.getTopLeft(heading(vi.bookColumnDate)).dx;
+      final dateX = tester.getTopLeft(heading(vi.recordCategoryLabel)).dx;
 
-      await tester.drag(dateOf('n0'), const Offset(-200, 0));
+      await tester.drag(categoryOf('n0'), const Offset(-200, 0));
       await tester.pumpAndSettle();
-      final shifted = tester.getTopLeft(heading(vi.bookColumnDate)).dx;
+      final shifted = tester.getTopLeft(heading(vi.recordCategoryLabel)).dx;
       expect(shifted, lessThan(dateX - 100));
       expect(_inTable(find.text('n24')), findsNothing);
 
       await focusTable(tester);
       await _key(tester, LogicalKeyboardKey.end);
       expect(_inTable(find.text('n24')), findsOneWidget);
-      expect(tester.getTopLeft(dateOf('n24')).dx, shifted);
+      expect(tester.getTopLeft(categoryOf('n24')).dx, shifted);
     });
 
     testWidgets('← and → scroll the columns sideways, within their range', (
       tester,
     ) async {
       await pumpBook(tester, size: const Size(1024, 800));
-      final date = heading(vi.bookColumnDate);
+      final date = heading(vi.recordCategoryLabel);
       final x = tester.getTopLeft(date).dx;
       final amountX = tester.getTopLeft(heading(vi.bookColumnAmount)).dx;
       await focusTable(tester);
@@ -414,7 +411,10 @@ void main() {
       await _key(tester, LogicalKeyboardKey.arrowRight);
       await _key(tester, LogicalKeyboardKey.arrowRight);
       expect(tester.getTopLeft(date).dx, x - 2 * bookTableHorizontalStep);
-      expect(tester.getTopLeft(dateOf('Chợ')).dx, tester.getTopLeft(date).dx);
+      expect(
+        tester.getTopLeft(categoryOf('Chợ')).dx,
+        tester.getTopLeft(date).dx,
+      );
       expect(tester.getTopLeft(heading(vi.bookColumnAmount)).dx, amountX);
 
       await _key(tester, LogicalKeyboardKey.arrowLeft);
@@ -527,7 +527,7 @@ void main() {
       ledger: TestLedger(bookLedger(const [])),
     );
     expect(find.text(vi.bookEmptyPeriodTitle), findsOneWidget);
-    expect(_table, findsNothing);
+    expect(find.byKey(const ValueKey('book-table-heading')), findsNothing);
   });
 
   testWidgets('200% text: no overflow', (tester) async {
@@ -587,7 +587,7 @@ void main() {
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
   });
 
-  testWidgets('sync issues (Story 3.12): the line under the kind, as the '
+  testWidgets('sync issues (Story 3.12): the line under the category, as the '
       'pending pill, and in the sentence', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpBook(
@@ -616,8 +616,8 @@ void main() {
     );
     final lost = _inTable(find.text(vi.syncLostEdit));
     expect(lost, findsOneWidget);
-    // Under the kind "Chi" of its row.
-    final kind = _inTable(find.text(vi.bookKindExpense)).first;
+    // Under the category of its row.
+    final kind = _inTable(find.text('Đi chợ · Ăn uống'));
     expect(tester.getTopLeft(lost).dy, greaterThan(tester.getTopLeft(kind).dy));
     expect(_inTable(find.text(vi.syncReasonDeletedTitle)), findsOneWidget);
     expect(

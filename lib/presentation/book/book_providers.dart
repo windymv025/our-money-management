@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
@@ -21,6 +22,7 @@ import 'package:our_money/domain/reports/book_days.dart'
     show recentEntries;
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/carry_over.dart';
+import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart'
     show BookOpeningView;
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -384,6 +386,9 @@ final class BookView {
     required this.currency,
     required this.loaded,
     required List<BookDay> days,
+    this.accountId,
+    Map<CalendarDay, int> closingBalances = const {},
+    this.closingBalance,
     this.carryOver,
     this.mode = BookViewMode.day,
     this.focusDay,
@@ -392,10 +397,24 @@ final class BookView {
     List<DayNote> dayNotes = const [],
     List<DayNote> notes = const [],
   }) : days = List.unmodifiable(days),
+       closingBalances = Map.unmodifiable(closingBalances),
        dayNotes = List.unmodifiable(dayNotes),
        notes = List.unmodifiable(notes),
        filter = filter ?? BookFilter(),
        results = results == null ? null : List.unmodifiable(results);
+
+  /// The account whose transactions the view lists (its details, S26), with
+  /// amounts and balances in the account's currency; `null` for the book.
+  final String? accountId;
+
+  /// The balance at the end of each day of the list, in minor units of
+  /// [currency]: the household's net worth in the book ([netWorthByDay]), the
+  /// balance of the account in its details. Empty when the days show none
+  /// (searched or filtered, a debit card).
+  final Map<CalendarDay, int> closingBalances;
+
+  /// The same balance at the end of [range]; `null` when it does not show.
+  final int? closingBalance;
 
   /// The days shown, both ends included.
   final DayRange range;
@@ -414,7 +433,8 @@ final class BookView {
   /// `DateTime.sunday`).
   final int weekStartDay;
 
-  /// The ISO 4217 code of the household's main currency.
+  /// The code of the currency of the totals: the household's main currency,
+  /// or that of the account of [accountId].
   final String currency;
 
   /// Whether the ledger had its first load; until then [days] is empty and
@@ -496,6 +516,9 @@ final class BookView {
   @override
   bool operator ==(Object other) =>
       other is BookView &&
+      other.accountId == accountId &&
+      other.closingBalance == closingBalance &&
+      mapEquals(other.closingBalances, closingBalances) &&
       other.range == range &&
       other.kind == kind &&
       other.today == today &&
@@ -514,6 +537,8 @@ final class BookView {
 
   @override
   int get hashCode => Object.hash(
+    accountId,
+    closingBalance,
     range,
     kind,
     today,
@@ -609,7 +634,40 @@ BookView? bookView(Ref ref) {
       choice.mode == BookViewMode.day || choice.mode == BookViewMode.notes;
   final noteSource = !loaded || filtered ? notes : liveDayNotes(snapshot);
   final noteRange = filtered && filter.isActive ? resultRange : range;
+  final days = loaded
+      ? bookDays(
+          snapshot,
+          from: range.first,
+          to: range.last,
+          mainCurrency: household.currency,
+        )
+      : const <BookDay>[];
+  final dayNotes = [
+    for (final note in noteSource)
+      if (CalendarDay.tryParse(note.occurredOn) case final day?
+          when noteRange.contains(day))
+        note,
+  ];
+  // The balances are those of whole days: none next to the rows of a search
+  // or a filter.
+  final balances = !loaded || (filtered && filter.isActive)
+      ? const <CalendarDay, int>{}
+      : netWorthByDay(
+          snapshot,
+          household.currency,
+          days: [
+            range.last,
+            if (choice.mode == BookViewMode.day) ...[
+              for (final day in days) day.day,
+              for (final note in dayNotes)
+                ?CalendarDay.tryParse(note.occurredOn),
+            ],
+          ],
+          goldTypes: ref.watch(goldTypesByCodeProvider),
+        );
   return BookView(
+    closingBalances: balances,
+    closingBalance: balances[range.last],
     range: range,
     kind: bookShownKindOf(choice),
     today: today,
@@ -633,14 +691,7 @@ BookView? bookView(Ref ref) {
     mode: choice.mode,
     focusDay: choice.focusDay,
     filter: filter,
-    days: loaded
-        ? bookDays(
-            snapshot,
-            from: range.first,
-            to: range.last,
-            mainCurrency: household.currency,
-          )
-        : const [],
+    days: days,
     results: loaded && filter.isActive
         ? bookDays(
             snapshot,
@@ -651,29 +702,18 @@ BookView? bookView(Ref ref) {
           )
         : null,
     notes: notes,
-    dayNotes: [
-      for (final note in noteSource)
-        if (CalendarDay.tryParse(note.occurredOn) case final day?
-            when noteRange.contains(day))
-          note,
-    ],
+    dayNotes: dayNotes,
   );
 }
 
-/// The search and filters of the book in this session ([BookFilter]): by
-/// default none. Back to none when another household opens and when the
-/// user goes to a destination other than the book (the shell clears it);
-/// kept when the view, the range, the orientation or the window size
-/// change. Never stored on the device or the server.
-@Riverpod(keepAlive: true, name: 'bookFilterProvider')
-class BookFilterNotifier extends _$BookFilterNotifier {
-  @override
-  BookFilter build() {
-    ref.watch(
-      currentHouseholdProvider.select((household) => household.value?.id),
-    );
-    return BookFilter();
-  }
+/// What the search field and the filters change: the filter of the book
+/// ([BookFilterNotifier]) or that of the details of an account.
+mixin LedgerFilterActions {
+  /// The filter now.
+  BookFilter get state;
+
+  /// Replaces the filter.
+  set state(BookFilter value);
 
   /// Searches the notes for [query] (trimmed when matched).
   void setQuery(String query) {
@@ -729,6 +769,22 @@ class BookFilterNotifier extends _$BookFilterNotifier {
   void clearAll() {
     final none = BookFilter();
     if (state != none) state = none;
+  }
+}
+
+/// The search and filters of the book in this session ([BookFilter]): by
+/// default none. Back to none when another household opens and when the
+/// user goes to a destination other than the book (the shell clears it);
+/// kept when the view, the range, the orientation or the window size
+/// change. Never stored on the device or the server.
+@Riverpod(keepAlive: true, name: 'bookFilterProvider')
+class BookFilterNotifier extends _$BookFilterNotifier with LedgerFilterActions {
+  @override
+  BookFilter build() {
+    ref.watch(
+      currentHouseholdProvider.select((household) => household.value?.id),
+    );
+    return BookFilter();
   }
 }
 

@@ -75,57 +75,11 @@ List<NetWorthPoint> netWorthTrend(
   int maxPeriods = defaultNetWorthPeriods,
   Map<String, GoldType> goldTypes = const {},
 }) {
-  final counted = <String, Account>{
-    for (final account in snapshot.accounts)
-      if (account.deletedAt == null &&
-          account.includeInTotal &&
-          account.type != AccountType.debitCard)
-        account.id: account,
-  };
-  // The gold code of each counted gold account: its balance is a quantity
-  // of gold until it is valued.
-  final goldCodes = <String, String>{
-    for (final account in counted.values)
-      if (isGoldCode(account.initialBalance.currency))
-        account.id: account.initialBalance.currency,
-  };
-  final opening = <String, int>{
-    for (final account in counted.values)
-      account.id: goldCodes.containsKey(account.id)
-          ? account.initialBalance.minor
-          : _openingInMain(account, mainCurrency),
-  };
-
-  // What each transaction adds to a counted account, in the main currency.
-  final moves = <({String accountId, CalendarDay day, int minor})>[];
-  CalendarDay? earliest;
-  for (final transaction in snapshot.transactions) {
-    if (transaction.deletedAt != null) continue;
-    final first = earliest;
-    if (first == null || transaction.occurredOn.isBefore(first)) {
-      earliest = transaction.occurredOn;
-    }
-    for (final MapEntry(:key, :value) in balanceContribution(
-      transaction,
-      snapshot,
-    ).entries) {
-      if (key is! Owned || !counted.containsKey(key.accountId)) continue;
-      final goldCode = goldCodes[key.accountId];
-      final minor = goldCode == null
-          ? _inMain(transaction, value, mainCurrency)
-          : (value.currency == goldCode ? value.minor : null);
-      if (minor == null) continue;
-      moves.add((
-        accountId: key.accountId,
-        day: transaction.occurredOn,
-        minor: minor,
-      ));
-    }
-  }
+  final ledger = _CountedLedger.of(snapshot, mainCurrency, goldTypes);
 
   final currentPeriod = periodOf(today, startDay: startDay);
   final periods = <Period>[currentPeriod];
-  final first = earliest;
+  final first = ledger.earliest;
   if (first != null) {
     var period = currentPeriod;
     while (periods.length < maxPeriods &&
@@ -140,18 +94,15 @@ List<NetWorthPoint> netWorthTrend(
   }
 
   NetWorthPoint pointOf(Period period, CalendarDay cutoff) {
-    final balances = {...opening};
-    for (final move in moves) {
+    final balances = {...ledger.opening};
+    for (final move in ledger.moves) {
       if (move.day.isAfter(cutoff)) continue;
       balances[move.accountId] = balances[move.accountId]! + move.minor;
     }
     var assets = 0;
     var debt = 0;
     for (final MapEntry(:key, value: quantity) in balances.entries) {
-      final goldCode = goldCodes[key];
-      final balance = goldCode == null
-          ? quantity
-          : _goldInMain(quantity, goldCode, mainCurrency, goldTypes);
+      final balance = ledger.valueOf(key, quantity);
       if (balance >= 0) {
         assets += balance;
       } else {
@@ -170,6 +121,144 @@ List<NetWorthPoint> netWorthTrend(
             : CalendarDay(period.end.year, period.end.month, period.end.day),
       ),
   ];
+}
+
+/// The net worth ([NetWorthPoint.net]) at the end of each of [days], in minor
+/// units of [mainCurrency], by the rules of [netWorthTrend]: the balance the
+/// book shows next to each day. Every entry up to a day counts, by
+/// `occurred_on`, later than today too. One pass over the ledger, however
+/// many days.
+Map<CalendarDay, int> netWorthByDay(
+  LedgerSnapshot snapshot,
+  String mainCurrency, {
+  required Iterable<CalendarDay> days,
+  Map<String, GoldType> goldTypes = const {},
+}) {
+  final ledger = _CountedLedger.of(snapshot, mainCurrency, goldTypes);
+  final moves = [...ledger.moves]..sort((a, b) => a.day.compareTo(b.day));
+  final balances = {...ledger.opening};
+  // The sum of what is not gold; gold is valued as a whole quantity.
+  var plain = 0;
+  for (final MapEntry(:key, :value) in balances.entries) {
+    if (!ledger.isGold(key)) plain += value;
+  }
+  final result = <CalendarDay, int>{};
+  var next = 0;
+  for (final day in days.toSet().toList()..sort((a, b) => a.compareTo(b))) {
+    while (next < moves.length && !moves[next].day.isAfter(day)) {
+      final (:accountId, day: _, :minor) = moves[next++];
+      if (ledger.isGold(accountId)) {
+        balances[accountId] = balances[accountId]! + minor;
+      } else {
+        plain += minor;
+      }
+    }
+    var net = plain;
+    for (final id in ledger.goldCodes.keys) {
+      net += ledger.valueOf(id, balances[id]!);
+    }
+    result[day] = net;
+  }
+  return result;
+}
+
+/// The accounts of a ledger that count in the net worth, with their opening
+/// balances and what each transaction adds to them.
+final class _CountedLedger {
+  factory of(
+    LedgerSnapshot snapshot,
+    String mainCurrency,
+    Map<String, GoldType> goldTypes,
+  ) {
+    final counted = <String, Account>{
+      for (final account in snapshot.accounts)
+        if (account.deletedAt == null &&
+            account.includeInTotal &&
+            account.type != AccountType.debitCard)
+          account.id: account,
+    };
+    // The gold code of each counted gold account: its balance is a quantity
+    // of gold until it is valued.
+    final goldCodes = <String, String>{
+      for (final account in counted.values)
+        if (isGoldCode(account.initialBalance.currency))
+          account.id: account.initialBalance.currency,
+    };
+    final opening = <String, int>{
+      for (final account in counted.values)
+        account.id: goldCodes.containsKey(account.id)
+            ? account.initialBalance.minor
+            : _openingInMain(account, mainCurrency),
+    };
+
+    // What each transaction adds to a counted account, in the main currency.
+    final moves = <({String accountId, CalendarDay day, int minor})>[];
+    CalendarDay? earliest;
+    for (final transaction in snapshot.transactions) {
+      if (transaction.deletedAt != null) continue;
+      final first = earliest;
+      if (first == null || transaction.occurredOn.isBefore(first)) {
+        earliest = transaction.occurredOn;
+      }
+      for (final MapEntry(:key, :value) in balanceContribution(
+        transaction,
+        snapshot,
+      ).entries) {
+        if (key is! Owned || !counted.containsKey(key.accountId)) continue;
+        final goldCode = goldCodes[key.accountId];
+        final minor = goldCode == null
+            ? _inMain(transaction, value, mainCurrency)
+            : (value.currency == goldCode ? value.minor : null);
+        if (minor == null) continue;
+        moves.add((
+          accountId: key.accountId,
+          day: transaction.occurredOn,
+          minor: minor,
+        ));
+      }
+    }
+    return _CountedLedger._(
+      mainCurrency: mainCurrency,
+      goldTypes: goldTypes,
+      goldCodes: goldCodes,
+      opening: opening,
+      moves: moves,
+      earliest: earliest,
+    );
+  }
+
+  const new _({
+    required this.mainCurrency,
+    required this.goldTypes,
+    required this.goldCodes,
+    required this.opening,
+    required this.moves,
+    required this.earliest,
+  });
+
+  final String mainCurrency;
+  final Map<String, GoldType> goldTypes;
+
+  /// The gold code of each counted gold account.
+  final Map<String, String> goldCodes;
+
+  /// The opening balance of each counted account: in the main currency, or a
+  /// quantity of gold.
+  final Map<String, int> opening;
+  final List<({String accountId, CalendarDay day, int minor})> moves;
+
+  /// The day of the first live transaction, or `null`.
+  final CalendarDay? earliest;
+
+  bool isGold(String accountId) => goldCodes.containsKey(accountId);
+
+  /// [balance] of account [accountId] in the main currency.
+  int valueOf(String accountId, int balance) {
+    final code = goldCodes[accountId];
+    return code == null
+        ? balance
+        : _goldInMain(balance, code, mainCurrency, goldTypes);
+  }
 }
 
 /// [quantity] of gold [code] in the main currency at the price of its gold

@@ -8,7 +8,6 @@ import 'package:flutter/services.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -19,10 +18,13 @@ import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_selection.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/ledger_day_list.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/events/event_chip.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/keyboard_hub.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
@@ -34,7 +36,7 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// The smallest widths of the columns that scroll sideways, in order: Ngày,
 /// Loại, Danh mục, Tài khoản tiền, Ghi chú, Người tạo. Wider tables share
 /// the extra width out in the same proportions.
-const List<double> bookTableColumnMinWidths = [104, 152, 170, 200, 200, 120];
+const List<double> bookTableColumnMinWidths = [280, 180, 180];
 
 /// Width of the checkbox column of a member who may record (Story 11.2).
 const double bookTableCheckboxWidth = 48;
@@ -118,24 +120,26 @@ class LinkedScrollGroup {
   }
 }
 
-/// S14 `book-table` (expanded windows, FR-25): the [header] (the
-/// [BookToolbar]: the selector of the range, the search and filters, the
-/// totals strip or the account card), then a `surface-container-lowest` card
-/// (`rounded.md`, `level-1`) holding the heading row (`surface-container-low`,
-/// `label-md`, each cell a heading, which stays on top while the rows
-/// scroll) and one row per transaction of [view], newest first, built
-/// lazily: the rows of its results ([BookView.results]) while it is
-/// searched or filtered; without results, "Không có Giao dịch khớp."
-/// ([BookNoMatch]) instead of the card. The caption ("Giao dịch ·
+/// S14 `book-table` (expanded windows, FR-25), of the book and of the details
+/// of an account: the [header] (search, filters, what the page adds), then a
+/// `surface-container-lowest` card
+/// (`rounded.md`, `level-1`) holding the [summary] (range and totals) and the
+/// heading row (`surface-container-low`, `label-md`, each cell a heading),
+/// which stay on top while the rows scroll, then for each day its band
+/// ([DayGroupHeader]) and one row per transaction, newest first, built
+/// lazily: the rows of the results ([BookView.results]) while [view] is
+/// searched or filtered. Without rows, [empty] is in the card, or "Không có
+/// Giao dịch khớp." ([BookNoMatch]) for a search. The caption ("Giao dịch ·
 /// 05/11/2026 – 04/12/2026 · mới nhất trước") is read by screen readers
 /// only.
 ///
-/// The columns are Ngày (by `occurredOn`), Loại (with the `pending-pill`
-/// and the `row-tag`s under it), Danh mục ("—" for a transfer), Tài khoản
-/// tiền ("Nguồn → Đích" for a transfer), Ghi chú (one line), Người tạo and
-/// Số tiền (with the fee line). Every column but "Số tiền" scrolls
-/// sideways together when the table is narrower than they are, with a
-/// scroll bar under the heading row; "Số tiền" stays on the right edge.
+/// The columns are Danh mục (the category in bold, then its parent;
+/// "Nguồn → Đích · Chuyển khoản" for a transfer; the `pending-pill`, the
+/// `row-tag`s and the name of another member who recorded it under it), Tài
+/// khoản tiền ("Nguồn → Đích" for a transfer), Ghi chú (one line) and Số
+/// tiền (with the fee line). Every column but "Số tiền" scrolls sideways
+/// together when the table is narrower than they are, with a scroll bar under
+/// the heading row; "Số tiền" stays on the right edge.
 ///
 /// The table is one Tab stop. It focuses a whole row (`focus-ring`), the
 /// first one by default: ↑ and ↓ go to the row before and after, Home and
@@ -159,8 +163,20 @@ class BookTable extends ConsumerStatefulWidget {
     super.key,
     required this.view,
     required this.header,
+    required this.summary,
     this.padding = EdgeInsets.zero,
+    this.empty,
+    this.footer,
   });
+
+  /// The first row of the card: the range and its totals.
+  final Widget summary;
+
+  /// What the card shows when [view] has no transaction.
+  final Widget? empty;
+
+  /// What shows under the card.
+  final Widget? footer;
 
   /// The book of the range shown.
   final BookView view;
@@ -183,6 +199,12 @@ class _BookTableState extends ConsumerState<BookTable> {
   final GlobalKey _headingKey = GlobalKey(debugLabel: 'book-table-heading');
   List<BookEntry> _entries = const [];
   Map<String, int> _indexById = const {};
+
+  /// What the list shows: a [BookDay] for the band of a day, then the index in
+  /// [_entries] of each of its rows.
+  List<Object> _items = const [];
+  Map<String, int> _itemById = const {};
+  String? get _accountId => widget.view.accountId;
   int _selected = 0;
   String? _selectedId;
   bool _focused = false;
@@ -295,7 +317,7 @@ class _BookTableState extends ConsumerState<BookTable> {
     setState(() => _select(index));
     ref
         .read(rowSelectionProvider.notifier)
-        .toggle(transaction.id, leaveWhenEmpty: true);
+        .toggle(transaction.id, leaveWhenEmpty: true, accountId: _accountId);
     return true;
   }
 
@@ -312,7 +334,7 @@ class _BookTableState extends ConsumerState<BookTable> {
     // after the table in the page but is the nearest control back.
     if (key == LogicalKeyboardKey.tab &&
         HardwareKeyboard.instance.isShiftPressed &&
-        ref.read(rowSelectionProvider.select((s) => s.active))) {
+        ref.read(rowSelectionProvider).activeIn(_accountId)) {
       return _hub.focusBatchBar()
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
@@ -419,12 +441,28 @@ class _BookTableState extends ConsumerState<BookTable> {
     final today = ref.watch(appClockProvider)();
     final canSelect = ref.watch(canSelectRowsProvider);
     final chosen = canSelect
-        ? ref.watch(rowSelectionProvider.select((state) => state.ids))
+        ? ref.watch(
+            rowSelectionProvider.select((state) => state.idsIn(_accountId)),
+          )
         : const <String>{};
     final uid = ref.watch(ledgerScopeProvider)?.uid;
     final view = widget.view;
     final results = view.results;
-    _entries = [for (final day in results ?? view.days) ...day.entries];
+    final days = results ?? view.days;
+    _entries = [for (final day in days) ...day.entries];
+    final items = <Object>[];
+    final itemById = <String, int>{};
+    var row = 0;
+    for (final day in days) {
+      items.add(day);
+      for (final entry in day.entries) {
+        itemById[entry.transaction.id] = items.length;
+        items.add(row++);
+      }
+    }
+    _items = items;
+    _itemById = itemById;
+    final showMonth = ledgerShowsMonth(view);
     _indexById = {
       for (final (index, entry) in _entries.indexed)
         entry.transaction.id: index,
@@ -451,11 +489,14 @@ class _BookTableState extends ConsumerState<BookTable> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final tableWidth = constraints.maxWidth - padding.horizontal;
-        final widths = _columnWidths(
-          tableWidth -
-              bookTableAmountWidth -
-              (canSelect ? bookTableCheckboxWidth : 0),
-        );
+        final room =
+            tableWidth -
+            bookTableAmountWidth -
+            (canSelect ? bookTableCheckboxWidth : 0);
+        final widths = _columnWidths(room);
+        final scrolls =
+            bookTableColumnMinWidths.fold<double>(0, (sum, w) => sum + w) >
+            room;
         return Focus(
           focusNode: _tableFocus,
           onKeyEvent: _onKey,
@@ -470,102 +511,183 @@ class _BookTableState extends ConsumerState<BookTable> {
                 ),
                 sliver: SliverToBoxAdapter(child: widget.header),
               ),
-              if (results != null && results.isEmpty)
-                SliverPadding(
-                  padding: padding.copyWith(
-                    top: 0,
-                    bottom: padding.bottom + AppSpacing.spaceXl,
+              SliverPadding(
+                padding: padding.copyWith(
+                  top: 0,
+                  bottom: widget.footer == null
+                      ? padding.bottom + AppSpacing.spaceXl
+                      : 0,
+                ),
+                sliver: DecoratedSliver(
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLowest,
+                    borderRadius: const BorderRadius.all(radius),
+                    border: Border.all(color: colors.outlineVariant),
+                    boxShadow: context.appElevation.level1,
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: switch (RowFocusGroup.maybeOf(context)) {
-                      final group? => Focus(
-                        focusNode: group.emptyFocus,
-                        child: const BookNoMatch(),
-                      ),
-                      null => const BookNoMatch(),
-                    },
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: padding.copyWith(
-                    top: 0,
-                    bottom: padding.bottom + AppSpacing.spaceXl,
-                  ),
-                  sliver: DecoratedSliver(
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLowest,
-                      borderRadius: const BorderRadius.all(radius),
-                      border: Border.all(color: colors.outlineVariant),
-                      boxShadow: context.appElevation.level1,
-                    ),
-                    sliver: SliverMainAxisGroup(
-                      slivers: [
-                        // The caption is for screen readers only.
-                        SliverToBoxAdapter(
-                          child: Semantics(
-                            key: const ValueKey('book-table-caption'),
-                            container: true,
-                            label: caption,
-                            // Screen readers skip a node without a size.
-                            child: const SizedBox(width: 1, height: 1),
-                          ),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      // The caption is for screen readers only.
+                      SliverToBoxAdapter(
+                        child: Semantics(
+                          key: const ValueKey('book-table-caption'),
+                          container: true,
+                          label: caption,
+                          // Screen readers skip a node without a size.
+                          child: const SizedBox(width: 1, height: 1),
                         ),
-                        // The heading row stays on top while the rows scroll.
-                        PinnedHeaderSliver(
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                              top: radius,
-                            ),
-                            child: KeyedSubtree(
-                              key: _headingKey,
-                              child: _HeadingRow(
-                                group: _columns,
-                                widths: widths,
-                                selectable: canSelect,
+                      ),
+                      // The heading row stays on top while the rows scroll.
+                      PinnedHeaderSliver(
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: radius,
+                          ),
+                          child: KeyedSubtree(
+                            key: _headingKey,
+                            child: ColoredBox(
+                              color: colors.surfaceContainerLowest,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  widget.summary,
+                                  if (_entries.isNotEmpty)
+                                    _HeadingRow(
+                                      group: _columns,
+                                      widths: widths,
+                                      selectable: canSelect,
+                                      scrolls: scrolls,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                        SliverList.builder(
-                          itemCount: _entries.length,
-                          findChildIndexCallback: (key) =>
-                              bookRowIndexOfKey(key, _idByKey, _indexById),
-                          itemBuilder: (context, index) {
-                            final entry = _entries[index];
-                            return _TableRow(
-                              key: _keyOf(entry.transaction.id),
-                              entry: entry,
-                              labels: labels,
-                              language: language,
-                              pending: isEntryPending(entry, pendingIds),
-                              sync: syncRowStateOf(review, entry),
-                              today: today,
-                              group: _columns,
-                              widths: widths,
+                      ),
+                      if (_entries.isEmpty)
+                        SliverToBoxAdapter(
+                          child: _empty(context, searched: results != null),
+                        ),
+                      SliverList.builder(
+                        itemCount: _items.length,
+                        findChildIndexCallback: (key) =>
+                            bookRowIndexOfKey(key, _idByKey, _itemById),
+                        itemBuilder: (context, place) {
+                          final item = _items[place];
+                          if (item is BookDay) {
+                            return _band(
+                              item,
+                              language,
                               selectable: canSelect,
-                              chosen: chosen.contains(entry.transaction.id),
-                              blocked:
-                                  canSelect &&
-                                  rowBlocked(entry.transaction, uid),
-                              onToggle: () => _toggle(index),
-                              focused: _focused && index == _selected,
-                              last: index == _entries.length - 1,
-                              onTap: () => unawaited(_open(index)),
+                              showMonth: showMonth,
                             );
-                          },
-                        ),
-                        const SliverToBoxAdapter(
-                          child: SizedBox(height: AppSpacing.spaceSm),
-                        ),
-                      ],
-                    ),
+                          }
+                          final index = item as int;
+                          final entry = _entries[index];
+                          return _TableRow(
+                            key: _keyOf(entry.transaction.id),
+                            entry: entry,
+                            labels: labels,
+                            language: language,
+                            pending: isEntryPending(entry, pendingIds),
+                            sync: syncRowStateOf(review, entry),
+                            today: today,
+                            group: _columns,
+                            widths: widths,
+                            selectable: canSelect,
+                            chosen: chosen.contains(entry.transaction.id),
+                            blocked:
+                                canSelect && rowBlocked(entry.transaction, uid),
+                            onToggle: () => _toggle(index),
+                            focused: _focused && index == _selected,
+                            uid: uid,
+                            scrolls: scrolls,
+                            // The band of the next day has its own line.
+                            last:
+                                place == _items.length - 1 ||
+                                _items[place + 1] is BookDay,
+                            onTap: () => unawaited(_open(index)),
+                          );
+                        },
+                      ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppSpacing.spaceSm),
+                      ),
+                    ],
                   ),
+                ),
+              ),
+              if (widget.footer case final footer?)
+                SliverPadding(
+                  padding: padding.copyWith(
+                    top: 0,
+                    bottom: padding.bottom + AppSpacing.spaceXl,
+                  ),
+                  sliver: SliverToBoxAdapter(child: footer),
                 ),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// What the card shows without a row; it takes the focus after the last
+  /// row is deleted.
+  Widget _empty(BuildContext context, {required bool searched}) {
+    final empty = widget.empty;
+    final child = searched || empty == null
+        ? BookNoMatch(accountId: _accountId)
+        : empty;
+    final group = RowFocusGroup.maybeOf(context);
+    return group == null
+        ? child
+        : Focus(focusNode: group.emptyFocus, child: child);
+  }
+
+  /// The band of [day], its tile over the checkboxes and its weekday over
+  /// "Danh mục". It takes taps only: the table is one Tab stop.
+  Widget _band(
+    BookDay day,
+    AppLanguage language, {
+    required bool selectable,
+    required bool showMonth,
+  }) {
+    final view = widget.view;
+    const inset = (bookTableCheckboxWidth - DayGroupHeaderTokens.tileSize) / 2;
+    return ExcludeFocus(
+      key: ValueKey('book-table-day-${day.day.iso}'),
+      child: DayGroupHeader(
+        key: ValueKey('book-day-${day.day.iso}'),
+        day: day.day,
+        today: view.today,
+        income: day.income,
+        expense: day.expense,
+        currency: view.currency,
+        language: language,
+        account: view.accountId != null,
+        closingBalance: view.closingBalances[day.day],
+        showMonth: showMonth,
+        wide: true,
+        padding: EdgeInsets.only(
+          left: selectable ? inset : AppSpacing.spaceSmMd,
+          right: AppSpacing.spaceSmMd,
+        ),
+        tileGap: selectable
+            ? inset + AppSpacing.spaceSmMd
+            : AppSpacing.spaceSmMd,
+        onRecord: selectable
+            ? (_) => unawaited(
+                openRecordForm(
+                  context,
+                  kind: TransactionKind.expense,
+                  date: day.day,
+                  accountId: view.accountId,
+                  returnFocus: _tableFocus,
+                ),
+              )
+            : null,
+      ),
     );
   }
 }
@@ -602,7 +724,12 @@ class _LinkedRow extends StatefulWidget {
     required this.amount,
     this.leading,
     this.scrollbar = false,
+    this.scrolls = false,
   });
+
+  /// Whether the cells are wider than their room: a line then parts them from
+  /// the amount.
+  final bool scrolls;
 
   final LinkedScrollGroup group;
   final List<Widget> cells;
@@ -664,9 +791,11 @@ class _LinkedRowState extends State<_LinkedRow> {
           ),
           DecoratedBox(
             decoration: BoxDecoration(
-              border: BorderDirectional(
-                start: BorderSide(color: colors.outlineVariant),
-              ),
+              border: !widget.scrolls
+                  ? null
+                  : BorderDirectional(
+                      start: BorderSide(color: colors.outlineVariant),
+                    ),
             ),
             child: SizedBox(width: bookTableAmountWidth, child: widget.amount),
           ),
@@ -692,7 +821,10 @@ class _HeadingRow extends StatelessWidget {
     required this.group,
     required this.widths,
     required this.selectable,
+    required this.scrolls,
   });
+
+  final bool scrolls;
 
   final LinkedScrollGroup group;
   final List<double> widths;
@@ -710,12 +842,9 @@ class _HeadingRow extends StatelessWidget {
       child: Text(text, style: style, textAlign: align),
     );
     final titles = [
-      l10n.bookColumnDate,
-      l10n.transactionDetailKind,
       l10n.recordCategoryLabel,
       l10n.recordAccountLabel,
       l10n.recordNoteLabel,
-      l10n.transactionDetailCreatedBy,
     ];
     return ColoredBox(
       color: colors.surfaceContainerLow,
@@ -725,7 +854,8 @@ class _HeadingRow extends StatelessWidget {
         leading: selectable
             ? const SizedBox(width: bookTableCheckboxWidth)
             : null,
-        scrollbar: true,
+        scrollbar: scrolls,
+        scrolls: scrolls,
         cells: [
           for (final (index, title) in titles.indexed)
             _cell(widths[index], heading(title)),
@@ -758,6 +888,8 @@ class _TableRow extends StatelessWidget {
     required this.onToggle,
     required this.focused,
     required this.last,
+    required this.uid,
+    required this.scrolls,
     required this.onTap,
   });
 
@@ -781,6 +913,10 @@ class _TableRow extends StatelessWidget {
   final VoidCallback onToggle;
   final bool focused;
   final bool last;
+
+  /// The signed-in user: the name of another member shows on their rows.
+  final String? uid;
+  final bool scrolls;
   final VoidCallback onTap;
 
   @override
@@ -790,69 +926,69 @@ class _TableRow extends StatelessWidget {
     final transaction = entry.transaction;
     final style = AppTypography.bodyMd.copyWith(color: colors.onSurface);
     final day = transaction.occurredOn;
-    final category = labels.categoryOf(transaction);
+    final parent = labels.rowParentOf(transaction);
     final account = switch (transaction) {
       final Transfer transfer => labels.sidesOf(transfer),
       _ => labels.accountOf(transaction)!,
     };
+    final muted = AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant);
+    final creator = transaction.createdBy == uid
+        ? null
+        : labels.memberName(transaction.createdBy);
+    final notes = <Widget>[
+      if (pending) PendingSyncPill(l10n.bookPendingSync),
+      if (sync.any) SyncRowNotice(state: sync),
+      if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
+      for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
+      if (labels.eventOf(transaction) case final event?) EventChip(event),
+      if (creator != null)
+        Text(
+          creator,
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+        ),
+    ];
     final cells = [
       _cell(
         widths[0],
-        Text(formatDay(day.year, day.month, day.day, language), style: style),
-      ),
-      _cell(
-        widths[1],
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(labels.kindOf(transaction), style: style),
-            if (pending) ...[
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: labels.rowTitleOf(transaction),
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  if (parent != null)
+                    TextSpan(text: '$bookMetaSeparator$parent', style: muted),
+                ],
+              ),
+              style: style,
+            ),
+            if (notes.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.spaceXs),
-              PendingSyncPill(l10n.bookPendingSync),
-            ],
-            if (sync.any) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
-              SyncRowNotice(state: sync),
-            ],
-            if (showsMemberFundBadge(transaction)) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
-              const PrivateFundBadge(),
-            ],
-            for (final tag in labels.rowTagsOf(transaction)) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
-              RowTag(tag),
-            ],
-            if (labels.eventOf(transaction) case final event?) ...[
-              const SizedBox(height: AppSpacing.spaceXs),
-              EventChip(event),
+              Wrap(
+                spacing: AppSpacing.spaceSm,
+                runSpacing: AppSpacing.spaceXs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: notes,
+              ),
             ],
           ],
         ),
       ),
+      _cell(widths[1], Text(account, style: style)),
       _cell(
         widths[2],
-        category == null
-            ? Semantics(
-                label: l10n.bookNoCategory,
-                child: ExcludeSemantics(
-                  child: Text(bookTableNoValue, style: style),
-                ),
-              )
-            : Text(category, style: style),
-      ),
-      _cell(widths[3], Text(account, style: style)),
-      _cell(
-        widths[4],
         Text(
           transaction.note.trim(),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: style,
+          style: muted,
         ),
-      ),
-      _cell(
-        widths[5],
-        Text(labels.memberName(transaction.createdBy) ?? '', style: style),
       ),
     ];
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
@@ -911,6 +1047,7 @@ class _TableRow extends StatelessWidget {
                   ),
                   child: _LinkedRow(
                     group: group,
+                    scrolls: scrolls,
                     cells: cells,
                     leading: selectable
                         ? GestureDetector(

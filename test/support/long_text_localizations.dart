@@ -897,6 +897,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.accountDetailRowSpokenNoBalance(label, inflow, outflow));
 
   @override
+  String bookWeekdayNumber(String number) =>
+      lengthened(_base.bookWeekdayNumber(number));
+
+  @override
   String accountDetailMonthLabel(String month, String year) =>
       lengthened(_base.accountDetailMonthLabel(month, year));
 

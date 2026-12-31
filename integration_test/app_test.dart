@@ -4824,7 +4824,7 @@ Future<void> _funds(
   // to 180.000: the adjustment lands in the owner's private zone, and its
   // row is tagged "Điều chỉnh". Deleted again on S12 afterwards.
   final privateDetailBalance = find.byKey(
-    const ValueKey('account-detail-balance'),
+    const ValueKey('summary-strip-closing'),
   );
   container
       .read(routerProvider)
@@ -6275,17 +6275,23 @@ Future<void> _book(
   await tester.pumpAndSettle();
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
-  // Story 4.12: the number of the day, the month.year and "Hôm nay".
+  // Story 24.14: the number of the day, "Hôm nay" and the balance.
   expect(
     find.descendant(of: header, matching: find.text('${today.day}')),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: header, matching: find.text(dayMonthYearText(today))),
+    find.descendant(
+      of: header,
+      matching: find.textContaining(l10n.bookDayTodayLabel),
+    ),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: header, matching: find.text(l10n.bookDayTodayLabel)),
+    find.descendant(
+      of: header,
+      matching: find.byKey(ValueKey('account-detail-day-closing-${today.iso}')),
+    ),
     findsOneWidget,
   );
   // Today's expense: 392.000 and the fee 3.300; the transfer is left out.
@@ -6334,7 +6340,7 @@ Future<void> _book(
   expect(
     find.descendant(
       of: row(transfer.id),
-      matching: find.text(l10n.bookTransferTag),
+      matching: find.text(l10n.recordKindTransfer),
     ),
     findsOneWidget,
   );
@@ -7713,7 +7719,6 @@ Future<void> _dayHeadingRecord(
   // 1. Sổ › Ngày.
   await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
-  expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
   await takeScreenshot(binding, tester, '31a-book-day-heading');
   await _tap(tester, find.byType(DayGroupHeader).first);
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
@@ -11348,7 +11353,7 @@ Future<void> _accountDetailAndAdjust(
   final wallet = store.current.snapshot.accounts.singleWhere(
     (account) => account.name == 'Ví E2E' && account.deletedAt == null,
   );
-  final balanceKey = find.byKey(const ValueKey('account-detail-balance'));
+  final balanceKey = find.byKey(const ValueKey('summary-strip-closing'));
   Finder mode(String name) => find.byKey(ValueKey('account-detail-mode-$name'));
   final startDay = container
       .read(currentHouseholdProvider)
@@ -11375,7 +11380,7 @@ Future<void> _accountDetailAndAdjust(
     find.descendant(of: balanceKey, matching: find.text(plain(before.minor))),
     findsOneWidget,
   );
-  expect(find.byKey(const ValueKey('account-detail-totals')), findsOneWidget);
+  expect(find.byType(SummaryStrip), findsOneWidget);
   await takeScreenshot(binding, tester, '25a-account-days');
 
   // 2. Tháng, then Năm.

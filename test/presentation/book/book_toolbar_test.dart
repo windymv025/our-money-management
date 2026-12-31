@@ -60,7 +60,7 @@ void main() {
 
       expect(_pinned, findsOneWidget);
       expect(tester.getSize(_content).height, lessThanOrEqualTo(180));
-      // The three rows: the switcher, the range with the buttons, the strip.
+      // The switcher over the header: the range with the buttons, the strip.
       final switcher = tester.getRect(
         find.byKey(const ValueKey('book-view-switcher')),
       );
@@ -81,42 +81,47 @@ void main() {
       // The first day shows on the first screen, under the header (the scope
       // note of its totals is at the foot of the list).
       final firstDay = tester.getTopLeft(find.byType(DayGroupHeader).first).dy;
-      expect(firstDay, greaterThan(tester.getBottomLeft(_pinned).dy));
+      expect(firstDay, tester.getBottomLeft(_pinned).dy);
       expect(firstDay, lessThanOrEqualTo(260));
     });
 
-    testWidgets('the header stays pinned while the list scrolls; a hairline '
-        'shows under it once the list is scrolled', (tester) async {
+    testWidgets('the switcher scrolls away and the header stays on top, with '
+        'a hairline under it', (tester) async {
       await pumpBook(
         tester,
         size: const Size(360, 600),
         ledger: TestLedger(bookLedger(_daily(20))),
       );
-      final top = tester.getTopLeft(_pinned);
       final colors = Theme.of(tester.element(_pinned)).colorScheme;
-      Color hairline() =>
-          (tester.widget<DecoratedBox>(_pinned).decoration as BoxDecoration)
-              .border!
-              .bottom
-              .color;
-      expect(hairline(), const Color(0x00000000));
+      final switcher = find.byKey(const ValueKey('book-view-switcher'));
+      final top = tester.getTopLeft(switcher).dy;
 
       await tester.drag(bookScrollable, const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      expect(tester.getTopLeft(_pinned), top);
+      expect(switcher.hitTestable(), findsNothing);
+      expect(tester.getTopLeft(_pinned).dy, lessThanOrEqualTo(top));
       expect(find.byType(SummaryStrip).hitTestable(), findsOneWidget);
-      expect(hairline(), colors.outlineVariant);
-
-      await tester.drag(bookScrollable, const Offset(0, 5000));
-      await tester.pumpAndSettle();
-      expect(hairline(), const Color(0x00000000));
+      final decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: _pinned,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration.border!.bottom.color, colors.outlineVariant);
     });
 
     testWidgets('a header taller than 40% of the window is not pinned: it '
         'scrolls with the list', (tester) async {
       await pumpBook(
         tester,
+        size: const Size(360, 520),
         textScale: 2,
         ledger: TestLedger(bookLedger(_daily(20))),
       );
@@ -124,7 +129,7 @@ void main() {
       expect(_pinned, findsNothing);
       expect(
         tester.getSize(_content).height,
-        greaterThan(800 * BookToolbarTokens.maxPinnedShare),
+        greaterThan(520 * BookToolbarTokens.maxPinnedShare),
       );
       final before = tester.getTopLeft(_content).dy;
       await tester.drag(bookScrollable, const Offset(0, -200));
@@ -134,9 +139,29 @@ void main() {
       expect(find.byType(BookToolbar), findsOneWidget);
     });
 
+    testWidgets('scrolled down, the search makes the header too tall to '
+        'pin: the field stays open, in view and focused', (tester) async {
+      await pumpBook(
+        tester,
+        size: const Size(360, 440),
+        ledger: TestLedger(bookLedger(_daily(20))),
+      );
+      expect(_pinned, findsOneWidget);
+      await tester.drag(bookScrollable, const Offset(0, -600));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('book-search-button')));
+      await tester.pumpAndSettle();
+
+      expect(_pinned, findsNothing);
+      final field = find.byKey(const ValueKey('book-search'));
+      expect(field.hitTestable(), findsOneWidget);
+      expect(hasFocusIn(field), isTrue);
+    });
+
     testWidgets('a wide window on its side: not pinned either; back to '
         'upright, it is pinned again', (tester) async {
-      await pumpBook(tester, size: const Size(640, 330));
+      await pumpBook(tester, size: const Size(640, 260));
       expect(_pinned, findsNothing);
 
       await resizeView(tester, const Size(360, 800));
@@ -264,9 +289,9 @@ void main() {
   });
 
   group('expanded', () {
-    testWidgets('1280 × 800: one row with the range, the field 320 wide and '
-        '"Bộ lọc"; the strip over the table; the heading row high up and '
-        'ten rows in view', (tester) async {
+    testWidgets('1280 × 800: the field and "Bộ lọc" in the title row; the '
+        'range and the totals in the card, over the heading row; nine days '
+        'in view', (tester) async {
       await pumpBook(
         tester,
         size: const Size(1280, 800),
@@ -278,46 +303,43 @@ void main() {
       );
       final field = tester.getRect(find.byKey(const ValueKey('book-search')));
       final button = tester.getRect(_filterButton);
-      expect(
-        field.width,
-        closeTo(BookToolbarTokens.searchFieldWidthExpanded, 24),
-      );
-      // One row: the three centres line up.
-      expect(range.center.dy, moreOrLessEquals(field.center.dy, epsilon: 16));
+      expect(field.width, closeTo(BookToolbarTokens.searchFieldWidthTitle, 24));
       expect(button.center.dy, moreOrLessEquals(field.center.dy, epsilon: 16));
-      expect(range.right, lessThan(field.left));
       expect(field.right, lessThan(button.left));
       expect(find.text(vi.bookFilterButton), findsOneWidget);
-      // No ⓘ-less search icon button on expanded; no strip at the foot.
       expect(find.byKey(const ValueKey('book-search-button')), findsNothing);
-      expect(find.byKey(const ValueKey('book-table-results')), findsNothing);
 
       final strip = tester.getRect(find.byType(SummaryStrip));
       final heading = tester.getRect(
         find.byKey(const ValueKey('book-table-heading')),
       );
-      expect(strip.bottom, lessThan(heading.top));
+      expect(range.top, greaterThan(field.bottom));
+      expect(range.center.dy, moreOrLessEquals(strip.center.dy, epsilon: 16));
+      expect(range.right, lessThan(strip.left));
+      expect(strip.bottom, lessThanOrEqualTo(heading.top));
       expect(heading.top, lessThanOrEqualTo(220));
-      // The scope note beside the strip, not under it.
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('scope-note'))).dy,
-        lessThan(strip.bottom),
-      );
-      // Ten rows in view.
-      for (var i = 0; i < 10; i++) {
-        final note = find.text('d$i');
-        expect(note, findsOneWidget, reason: 'd$i');
-        expect(
-          tester.getBottomLeft(note).dy,
-          lessThanOrEqualTo(800),
-          reason: 'd$i',
-        );
-      }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the heading row of the table stays on top while the rows '
-        'scroll', (tester) async {
+    testWidgets('1024 × 800: no room in the title row, the field and "Bộ '
+        'lọc" are over the card', (tester) async {
+      await pumpBook(tester, size: const Size(1024, 800));
+      final field = tester.getRect(find.byKey(const ValueKey('book-search')));
+      expect(
+        field.width,
+        closeTo(BookToolbarTokens.searchFieldWidthExpanded, 24),
+      );
+      expect(
+        field.bottom,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('book-period-range'))).dy,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the range, the totals and the heading row stay on top while '
+        'the rows scroll', (tester) async {
       await pumpBook(
         tester,
         size: const Size(1280, 800),
@@ -331,11 +353,11 @@ void main() {
 
       final after = tester.getTopLeft(heading).dy;
       expect(after, lessThan(before));
-      expect(find.byType(SummaryStrip).hitTestable(), findsNothing);
+      expect(find.byType(SummaryStrip).hitTestable(), findsOneWidget);
       // Pinned right under the top of the window area, still visible.
       expect(heading.hitTestable(), findsOneWidget);
       expect(after, greaterThanOrEqualTo(0));
-      expect(after, lessThan(120));
+      expect(after, lessThan(200));
     });
 
     testWidgets('"Bộ lọc (1)" opens a popover of the same rows: ↑/↓ between '

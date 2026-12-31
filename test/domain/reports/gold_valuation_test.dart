@@ -183,5 +183,35 @@ void main() {
       final points = netWorthTrend(snapshot, 'VND', startDay: 1, today: today);
       expect(points.single.net, 0);
     });
+
+    test('the net worth by day counts gold at the price of today too', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('A', initialBalance: vnd(1000000)),
+          _goldAccount(),
+        ],
+        transactions: [
+          income(
+            '1',
+            amount: const Money(500, _code),
+            account: owned('G'),
+            occurredOn: CalendarDay(2026, 11, 5),
+            fxToMain: '1',
+          ),
+        ],
+      );
+      expect(
+        netWorthByDay(
+          snapshot,
+          'VND',
+          days: [CalendarDay(2026, 11, 5), CalendarDay(2026, 11, 4)],
+          goldTypes: {_code: _type('1000000')},
+        ),
+        {
+          CalendarDay(2026, 11, 4): 11000000,
+          CalendarDay(2026, 11, 5): 16000000,
+        },
+      );
+    });
   });
 }

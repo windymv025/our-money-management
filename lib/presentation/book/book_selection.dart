@@ -38,7 +38,10 @@ const double batchActionBarHeight = 128;
 @immutable
 final class RowSelectionState {
   /// Creates the state.
-  const new({this.active = false, this.ids = const {}});
+  const new({this.active = false, this.ids = const {}, this.accountId});
+
+  /// The account whose details the rows are chosen in; `null` for the book.
+  final String? accountId;
 
   /// Whether the book is in selection mode: the checkboxes show and the
   /// [BatchActionBar] with them.
@@ -47,15 +50,25 @@ final class RowSelectionState {
   /// The IDs of the transactions chosen.
   final Set<String> ids;
 
+  /// Whether the list of account [accountId] (the book for `null`) is in
+  /// selection mode.
+  bool activeIn(String? accountId) => active && this.accountId == accountId;
+
+  /// The rows chosen in the list of account [accountId], or of the book.
+  Set<String> idsIn(String? accountId) =>
+      this.accountId == accountId ? ids : const {};
+
   @override
   bool operator ==(Object other) =>
       other is RowSelectionState &&
       other.active == active &&
+      other.accountId == accountId &&
       other.ids.length == ids.length &&
       other.ids.containsAll(ids);
 
   @override
-  int get hashCode => Object.hash(active, Object.hashAllUnordered(ids));
+  int get hashCode =>
+      Object.hash(active, accountId, Object.hashAllUnordered(ids));
 
   // IDs only: a selection never holds amounts or names.
   @override
@@ -82,8 +95,14 @@ class RowSelection extends _$RowSelection {
   }
 
   /// Starts selection mode, with [id] chosen when given.
-  void enter([String? id]) {
-    state = RowSelectionState(active: true, ids: {...state.ids, ?id});
+  /// The rows are those of the list of account [accountId], or of the book:
+  /// one list at a time has chosen rows.
+  void enter([String? id, String? accountId]) {
+    state = RowSelectionState(
+      active: true,
+      ids: {...state.idsIn(accountId), ?id},
+      accountId: accountId,
+    );
   }
 
   /// Leaves selection mode and chooses nothing.
@@ -95,18 +114,23 @@ class RowSelection extends _$RowSelection {
   /// Chooses [id], or takes it out when it is chosen. With [leaveWhenEmpty]
   /// (the table, where the mode is just "something is chosen"), choosing
   /// nothing leaves the mode.
-  void toggle(String id, {bool leaveWhenEmpty = false}) {
-    final ids = {...state.ids};
+  void toggle(String id, {bool leaveWhenEmpty = false, String? accountId}) {
+    final ids = {...state.idsIn(accountId)};
     if (!ids.remove(id)) ids.add(id);
     state = RowSelectionState(
       active: !(leaveWhenEmpty && ids.isEmpty),
       ids: ids,
+      accountId: accountId,
     );
   }
 
   /// Chooses exactly [ids], in selection mode.
-  void selectAll(Iterable<String> ids) {
-    state = RowSelectionState(active: true, ids: {...ids});
+  void selectAll(Iterable<String> ids, {String? accountId}) {
+    state = RowSelectionState(
+      active: true,
+      ids: {...ids},
+      accountId: accountId,
+    );
   }
 }
 
@@ -157,7 +181,9 @@ void selectAllResults(WidgetRef ref, BookView view) {
         if (!rowBlocked(entry.transaction, uid)) entry.transaction.id,
   ];
   if (ids.isEmpty) return;
-  ref.read(rowSelectionProvider.notifier).selectAll(ids);
+  ref
+      .read(rowSelectionProvider.notifier)
+      .selectAll(ids, accountId: view.accountId);
 }
 
 /// The checkbox of a row (DESIGN `checkbox`): the box of a row that can be
@@ -192,7 +218,10 @@ class RowCheckbox extends StatelessWidget {
 class BookSelectionLayer extends ConsumerWidget {
   /// Creates the layer over [child]; [bottom] keeps the bar clear of what the
   /// shell draws at the bottom.
-  const new({super.key, required this.child, this.bottom = 0});
+  const new({super.key, required this.child, this.bottom = 0, this.accountId});
+
+  /// The account whose details [child] is; `null` for the book.
+  final String? accountId;
 
   /// The body of the book.
   final Widget child;
@@ -203,7 +232,7 @@ class BookSelectionLayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active =
-        ref.watch(rowSelectionProvider.select((s) => s.active)) &&
+        ref.watch(rowSelectionProvider.select((s) => s.activeIn(accountId))) &&
         ref.watch(canSelectRowsProvider);
     void exit() => ref.read(rowSelectionProvider.notifier).exit();
     // The same widgets whether the mode is on or not, so the body keeps its

@@ -167,7 +167,7 @@ void main() {
     expect(find.text(vi.bookAdjustmentTag), findsOneWidget);
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
+        of: _key('summary-strip-closing'),
         matching: find.text(_money(1100000)),
       ),
       findsOneWidget,
@@ -199,7 +199,7 @@ void main() {
     expect(stored['amount'], 1071700);
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
+        of: _key('summary-strip-closing'),
         matching: find.text('$minusSign${_money(20000)}'),
       ),
       findsOneWidget,
@@ -222,7 +222,7 @@ void main() {
     expect(find.text(vi.bookAdjustmentTag), findsOneWidget);
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
+        of: _key('summary-strip-closing'),
         matching: find.text(_money(1100000)),
       ),
       findsOneWidget,
@@ -399,7 +399,7 @@ void main() {
     expect(find.text(vi.bookMissingCategory), findsNothing);
     expect(
       find.descendant(
-        of: _key('account-detail-balance'),
+        of: _key('summary-strip-closing'),
         matching: find.text(_money(600000)),
       ),
       findsOneWidget,

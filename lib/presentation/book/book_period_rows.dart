@@ -63,7 +63,8 @@ String periodRowSpoken(
 );
 
 /// The book's "Tuần" and "Tháng" views (UX-DR57, UX-DR207, UX-DR298,
-/// UX-DR307, UX-DR359): under [header] (the switcher, the period selector
+/// UX-DR307, UX-DR359): under [headerSlivers] (the switcher, the period
+/// selector
 /// and the Period card, whose totals stay those of the whole range), a
 /// [PeriodRow] per part of the range of [view], newest first, built
 /// lazily ([rangeTotals]):
@@ -79,12 +80,13 @@ String periodRowSpoken(
 /// screen reader, opens the day list of exactly that part
 /// ([BookSelection.openRange]).
 class BookPeriodRows extends ConsumerWidget {
-  /// Creates the rows of [view] under [header], keeping [padding] clear of
+  /// Creates the rows of [view] under [headerSlivers], keeping [padding] clear
+  /// of
   /// the bars.
   const new({
     super.key,
     required this.view,
-    required this.header,
+    required this.headerSlivers,
     this.padding = EdgeInsets.zero,
   });
 
@@ -92,7 +94,7 @@ class BookPeriodRows extends ConsumerWidget {
   final BookView view;
 
   /// What the rows scroll under.
-  final Widget header;
+  final List<Widget> headerSlivers;
 
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
@@ -117,10 +119,8 @@ class BookPeriodRows extends ConsumerWidget {
       child: CustomScrollView(
         key: ValueKey(isPeriod ? 'book-month-rows' : 'book-week-rows'),
         slivers: [
-          SliverPadding(
-            padding: padding.copyWith(bottom: AppSpacing.spaceMd),
-            sliver: SliverToBoxAdapter(child: header),
-          ),
+          ...headerSlivers,
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.spaceMd)),
           SliverPadding(
             padding: padding.copyWith(top: 0),
             sliver: SliverList.builder(

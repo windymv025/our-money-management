@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
@@ -127,9 +126,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      _inSummaryStrip(
-        find.text(formatMoney(const Money(4604700, 'VND'), AppLanguage.vi)),
-      ),
+      _inSummaryStrip(find.text(vi.accountDetailClosingBalance)),
       findsOneWidget,
     );
     // The scope note leaves the pinned strip: it opens the list.
@@ -139,17 +136,15 @@ void main() {
 
     expect(find.byType(DayGroupHeader), findsOneWidget);
     expect(_inHeader(find.text('24')), findsOneWidget);
-    expect(_inHeader(find.text('T3')), findsOneWidget);
-    expect(_inHeader(find.text('11.2026')), findsOneWidget);
-    expect(_inHeader(find.text('Hôm nay')), findsOneWidget);
+    expect(_inHeader(find.text('Thứ 3 · Hôm nay')), findsOneWidget);
     final income = _inHeader(find.text(_money(5000000, AmountTone.income)));
     final expense = _inHeader(find.text(_money(395300, AmountTone.expense)));
     expect(income, findsOneWidget);
     expect(expense, findsOneWidget);
-    // Income first, then expense.
+    // Income over expense.
     expect(
-      tester.getTopLeft(income).dx,
-      lessThan(tester.getTopLeft(expense).dx),
+      tester.getTopLeft(income).dy,
+      lessThan(tester.getTopLeft(expense).dy),
     );
     expect(_rowIds(tester), ['tx-chi', 'tx-ck', 'tx-thu']);
     expect(bookRow('tx-ck-fee'), findsNothing);
@@ -227,7 +222,6 @@ void main() {
         await pumpBook(tester, households: households);
 
         expect(find.byType(DayGroupHeader), findsOneWidget);
-        expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
         expect(
           find.descendant(
             of: find.byType(DayGroupHeader),
@@ -238,8 +232,10 @@ void main() {
         expect(
           tester.getSemantics(
             find.bySemanticsLabel(
-              'Thứ Ba, 24/11/2026, hôm nay. '
-              'Thu 5.000.000 đồng, Chi 395.300 đồng',
+              RegExp(
+                '^Thứ Ba, 24/11/2026, hôm nay. '
+                'Thu 5.000.000 đồng, Chi 395.300 đồng',
+              ),
             ),
           ),
           isSemantics(isHeader: true, isButton: false),
@@ -284,22 +280,26 @@ void main() {
   });
 
   testWidgets('the day heading is a heading and a button for who may record; '
-      'it reads the day in full, then "Thu …, Chi …"', (tester) async {
+      'it reads the day in full, then "Thu …, Chi …" and the balance', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await pumpBook(tester);
 
-    const label =
-        'Thứ Ba, 24/11/2026, hôm nay. Thu 5.000.000 đồng, Chi 395.300 đồng';
+    final label = RegExp(
+      '^Thứ Ba, 24/11/2026, hôm nay. Thu 5.000.000 đồng, Chi 395.300 đồng. '
+      r'Số dư cuối ngày: [\d.]+ đồng$',
+    );
     expect(find.bySemanticsLabel(label), findsOneWidget);
     expect(
       tester.getSemantics(find.bySemanticsLabel(label)),
       isSemantics(isHeader: true, isButton: true, hasTapAction: true),
     );
-    expect(find.bySemanticsLabel('T3'), findsNothing);
+    expect(find.bySemanticsLabel('Thứ 3 · Hôm nay'), findsNothing);
     semantics.dispose();
   });
 
-  testWidgets('a day with only an expense: "+0 ₫" first; another day has no '
+  testWidgets('a day with only an expense shows no income; another day has no '
       '"Hôm nay"', (tester) async {
     await pumpBook(
       tester,
@@ -318,11 +318,14 @@ void main() {
     );
 
     expect(_inHeader(find.text('23')), findsOneWidget);
-    expect(_inHeader(find.text('T2')), findsOneWidget);
+    expect(_inHeader(find.text('Thứ 2')), findsOneWidget);
     expect(_inHeader(find.textContaining('Hôm nay')), findsNothing);
-    expect(_inHeader(find.text('+${_money(0, AmountTone.neutral)}')), findsOne);
     expect(
-      _inHeader(find.text(_money(50000, AmountTone.expense))),
+      _inHeader(find.byKey(const ValueKey('day-heading-income'))),
+      findsNothing,
+    );
+    expect(
+      _inHeader(find.byKey(const ValueKey('day-heading-expense'))),
       findsOneWidget,
     );
   });

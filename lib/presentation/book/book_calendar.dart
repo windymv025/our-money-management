@@ -75,7 +75,7 @@ String calendarDaySpoken(
 }
 
 /// The book's "Lịch" view (UX-DR207, UX-DR298, UX-DR307, UX-DR358): under
-/// [header] (the switcher, the period selector and the Period card), the
+/// [headerSlivers] (the switcher, the period selector and the Period card), the
 /// range of [view] as a calendar, weeks from the household's first day of
 /// the week ([calendarWeeks]), built lazily (a year has about 53 weeks).
 ///
@@ -94,12 +94,12 @@ String calendarDaySpoken(
 ///   per week (its days in the range) and a row per day of the range with
 ///   income, expense and what remains, read and tapped as the cells.
 class BookCalendar extends ConsumerWidget {
-  /// Creates the calendar of [view] under [header], keeping [padding]
+  /// Creates the calendar of [view] under [headerSlivers], keeping [padding]
   /// clear of the bars.
   const new({
     super.key,
     required this.view,
-    required this.header,
+    required this.headerSlivers,
     this.padding = EdgeInsets.zero,
   });
 
@@ -107,7 +107,7 @@ class BookCalendar extends ConsumerWidget {
   final BookView view;
 
   /// What the calendar scrolls under.
-  final Widget header;
+  final List<Widget> headerSlivers;
 
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
@@ -135,10 +135,8 @@ class BookCalendar extends ConsumerWidget {
       child: CustomScrollView(
         key: ValueKey(asList ? 'book-calendar-list' : 'book-calendar'),
         slivers: [
-          SliverPadding(
-            padding: padding.copyWith(bottom: AppSpacing.spaceMd),
-            sliver: SliverToBoxAdapter(child: header),
-          ),
+          ...headerSlivers,
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.spaceMd)),
           if (!asList)
             SliverPadding(
               padding: padding.copyWith(top: 0, bottom: AppSpacing.spaceXs),

@@ -7,6 +7,7 @@ import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:yaml/yaml.dart';
 
 import '../../support/design_md.dart';
@@ -35,11 +36,8 @@ void main() {
     expect(group['pageSeparationMinDark'], 1.10);
     expect(row['selectedBackground'], '{colors.surface-container}');
     expect(row['selectedBackgroundDark'], '{colors.surface-container}');
-    expect(header['hoverBackground'], '{colors.surface-container-low}');
-    expect(header['pressedBackground'], '{colors.surface-container-low}');
-    expect(header['hoverBackgroundDark'], '{colors.surface-container-low}');
-    expect(header['pressedBackgroundDark'], '{colors.surface-container-low}');
-    expect(group['headerDivider'], 'none');
+    expect(header['stateLayer'], '{colors.primary}');
+    expect(group['flat'], ['book', 'account-detail']);
   });
 
   group('luminance ratio block / page in dark mode', () {
@@ -72,15 +70,6 @@ void main() {
             reason: name,
           );
         }
-        // The weekday chip of a day heading.
-        expect(
-          contrastRatio(
-            colors.onSurfaceVariant,
-            colors.surfaceContainerHighest,
-          ),
-          greaterThanOrEqualTo(4.5),
-          reason: 'weekday chip',
-        );
         // A selected row is one step up from the block.
         expect(
           contrastRatio(colors.onSurface, colors.surfaceContainer),
@@ -159,13 +148,13 @@ void main() {
     expect(await read(Brightness.dark), (
       dark.surfaceContainerLowest,
       dark.surfaceContainer,
-      dark.surfaceContainerLow,
+      dark.primary.withValues(alpha: DayGroupHeaderTokens.stateLayerOpacity),
     ));
     final light = AppColors.defaultLight;
     expect(await read(Brightness.light), (
       light.surfaceContainerLowest,
       light.surfaceContainer,
-      light.surfaceContainerLow,
+      light.primary.withValues(alpha: DayGroupHeaderTokens.stateLayerOpacity),
     ));
   });
 }

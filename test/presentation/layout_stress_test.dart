@@ -1535,8 +1535,12 @@ void main() {
           await tester.tapAt(const Offset(5, 400));
           await tester.pumpAndSettle();
           final list = find.descendant(
-            of: find.byKey(const ValueKey('account-detail-list')),
-            matching: find.byType(Scrollable),
+            of: find.byType(AccountDetailBody),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
           );
           for (final mode in ['month', 'year']) {
             // From the top, where the switcher is.

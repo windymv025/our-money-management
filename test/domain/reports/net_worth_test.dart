@@ -171,4 +171,76 @@ void main() {
       expect(point.net, 1000000);
     });
   });
+
+  group('netWorthByDay', () {
+    test('the net worth at the end of each day, debts taken off', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('A', initialBalance: vnd(1000000)),
+          account('L', type: AccountType.loan, initialBalance: vnd(-300000)),
+          account('X', initialBalance: vnd(9000000), includeInTotal: false),
+        ],
+        transactions: [
+          income(
+            '1',
+            amount: vnd(500000),
+            occurredOn: CalendarDay(2026, 9, 10),
+          ),
+          expense(
+            '2',
+            amount: vnd(200000),
+            occurredOn: CalendarDay(2026, 9, 12),
+          ),
+          transfer(
+            'T',
+            amount: vnd(100000),
+            from: owned('A'),
+            to: owned('L'),
+            occurredOn: CalendarDay(2026, 9, 13),
+          ),
+        ],
+      );
+      expect(
+        netWorthByDay(
+          snapshot,
+          'VND',
+          days: [
+            CalendarDay(2026, 9, 13),
+            CalendarDay(2026, 9, 12),
+            CalendarDay(2026, 9, 9),
+            CalendarDay(2026, 9, 10),
+          ],
+        ),
+        {
+          CalendarDay(2026, 9, 9): 700000,
+          CalendarDay(2026, 9, 10): 1200000,
+          CalendarDay(2026, 9, 12): 1000000,
+          CalendarDay(2026, 9, 13): 1000000,
+        },
+      );
+    });
+
+    test('is the last point of the chart on its day', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('A', initialBalance: vnd(1000000)),
+          account('U'),
+        ],
+        transactions: [
+          transfer(
+            'T',
+            amount: vnd(500000),
+            from: owned('A'),
+            to: owned('U'),
+            toAmount: usd(2000),
+            toFxToMain: '25000',
+          ),
+        ],
+      );
+      expect(
+        netWorthByDay(snapshot, 'VND', days: [_today])[_today],
+        _trend(snapshot).last.net,
+      );
+    });
+  });
 }

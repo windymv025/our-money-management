@@ -720,7 +720,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Ăn uống › Đi chợ'), findsOneWidget);
+    expect(find.text('Đi chợ · Ăn uống'), findsOneWidget);
     expect(find.text('Techcombank → MoMo'), findsNothing);
 
     await resizeView(tester, compactSize);
@@ -810,7 +810,7 @@ void main() {
   group('S14', () {
     testWidgets('filtered: the strip "Tổng của kết quả" above the table, none '
         'at its foot, the fee of the transfer an expense row of its own; no '
-        'Period card when the chip is not one account', (tester) async {
+        'account card when the chip is not one account', (tester) async {
       await pumpBook(tester, size: tallExpandedSize);
       _filter(tester)
           .setKinds({TransactionKind.expense, TransactionKind.income});
@@ -857,7 +857,7 @@ void main() {
       expect(find.byKey(const ValueKey('book-table-results')), findsNothing);
       expect(find.byType(SummaryStrip), findsOneWidget);
       expect(find.byKey(const ValueKey('book-account-card')), findsNothing);
-      expect(find.text('Techcombank → MoMo'), findsNothing);
+      expect(find.text('Techcombank → MoMo · Chuyển khoản'), findsNothing);
     });
 
     testWidgets('one account: the account card, its balances from the '
@@ -887,7 +887,8 @@ void main() {
 
       final card = find.byKey(const ValueKey('book-account-card'));
       expect(card, findsOneWidget);
-      expect(find.byType(SummaryStrip), findsNothing);
+      // The strip of the results stays with the range, over the card.
+      expect(_results, findsOneWidget);
       expect(
         find.descendant(
           of: card,
@@ -952,8 +953,8 @@ void main() {
         findsOneWidget,
       );
       // The table: the transfer (with its fee) and the income.
-      expect(find.text('Techcombank → MoMo'), findsOneWidget);
-      expect(find.text('Ăn uống › Đi chợ'), findsNothing);
+      expect(find.text('Techcombank → MoMo · Chuyển khoản'), findsOneWidget);
+      expect(find.text('Đi chợ · Ăn uống'), findsNothing);
       semantics.dispose();
     });
 
@@ -1190,9 +1191,9 @@ void main() {
 
       expect(card, findsOneWidget);
       expect(tiles(tester), before);
-      // The card stands in for the strip.
-      expect(_results, findsNothing);
-      expect(find.text('Techcombank → MoMo'), findsNothing);
+      // The strip is that of the results.
+      expect(tester.widget<SummaryStrip>(_results).matchCount, 1);
+      expect(find.text('Techcombank → MoMo · Chuyển khoản'), findsNothing);
       expect(find.text('Lương'), findsOneWidget);
     });
 

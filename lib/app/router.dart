@@ -31,6 +31,7 @@ import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/budgets/budget_form_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
@@ -1249,6 +1250,7 @@ List<RouteBase> appRoutes() => [
                 },
                 actions: switch (tab) {
                   AppDestination.book => const [
+                    LedgerTitleActions(),
                     BookMoreMenu(),
                     BookHeaderActions(),
                   ],

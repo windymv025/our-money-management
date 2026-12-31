@@ -9,6 +9,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_selection.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 
 import '../../support/book_harness.dart';
@@ -119,12 +120,16 @@ void main() {
         location: '/book',
         size: tallCompactSize,
       );
-      expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
+      final button = find.descendant(
+        of: find.byType(DayGroupHeader),
+        matching: find.byType(InkWell),
+      );
+      expect(button, findsWidgets);
 
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
+      expect(button, findsNothing);
     });
 
     testWidgets('Back leaves the selection mode', (tester) async {

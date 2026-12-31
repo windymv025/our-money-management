@@ -43,7 +43,8 @@ typedef DestinationBodyBuilder = Widget Function(
 /// window class margin and, on medium windows, is at most
 /// [mediumMaxContentWidth] wide and centred. On expanded windows there is
 /// no top bar (the sidebar navigates): the destination name
-/// ([AppDestination.label]) is the page heading, without a back button, and
+/// ([AppDestination.label]) is the page heading, without a back button unless
+/// [backOnExpanded], and
 /// the [OfflineBanner] sits above it, the full width of the content.
 ///
 /// A screen below a destination, such as S22 under S21 or S12 under Home
@@ -63,7 +64,11 @@ class DestinationPage extends ConsumerWidget {
     this.body,
     this.title,
     this.actions,
+    this.backOnExpanded = false,
   });
+
+  /// Whether the heading of an expanded window has a back button too.
+  final bool backOnExpanded;
 
   /// The destination shown.
   final AppDestination destination;
@@ -110,6 +115,7 @@ class DestinationPage extends ConsumerWidget {
                               top: AppSpacing.spaceLg,
                             ),
                             child: _withActions(
+                              context,
                               Semantics(
                                 header: true,
                                 child: Text(
@@ -194,11 +200,18 @@ class DestinationPage extends ConsumerWidget {
   }
 
   /// [heading] with the [actions] after it, or [heading] alone.
-  Widget _withActions(Widget heading) {
-    final buttons = actions;
-    if (buttons == null || buttons.isEmpty) return heading;
+  Widget _withActions(BuildContext context, Widget heading) {
+    final buttons = actions ?? const <Widget>[];
+    if (buttons.isEmpty && !backOnExpanded) return heading;
     return Row(
       children: [
+        if (backOnExpanded)
+          IconButton(
+            key: const ValueKey('page-back'),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: const Icon(Symbols.arrow_back_rounded),
+            onPressed: () => _goBack(context),
+          ),
         Expanded(child: heading),
         ...buttons,
       ],

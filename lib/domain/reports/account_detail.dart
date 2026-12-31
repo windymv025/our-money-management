@@ -380,6 +380,49 @@ AccountDaysView accountDays(
   );
 }
 
+/// The days of [view] of [account] that keep a row [where] accepts, each with
+/// only those rows and what they add to its "Tiền vào" and "Tiền ra", for a
+/// search or a filter; only the days inside [range] when there is one. The
+/// balance at the end of a day stays that of the whole day.
+List<AccountDay> matchingAccountDays(
+  AccountDaysView view,
+  Account account,
+  LedgerSnapshot snapshot, {
+  required bool Function(Transaction transaction) where,
+  DayRange? range,
+}) {
+  AccountDay? matching(AccountDay day) {
+    final entries = [
+      for (final entry in day.entries)
+        if (where(entry.transaction)) entry,
+    ];
+    if (entries.isEmpty) return null;
+    var inflow = 0;
+    var outflow = 0;
+    for (final entry in entries) {
+      for (final transaction in [entry.transaction, ?entry.fee]) {
+        final flow = accountFlowOf(transaction, account, snapshot);
+        inflow += flow?.inflow ?? 0;
+        outflow += flow?.outflow ?? 0;
+      }
+    }
+    return AccountDay(
+      day: day.day,
+      totals: AccountTotals(
+        inflow: inflow,
+        outflow: outflow,
+        closingBalance: day.totals.closingBalance,
+      ),
+      entries: entries,
+    );
+  }
+
+  return [
+    for (final day in view.days)
+      if (range == null || range.contains(day.day)) ?matching(day),
+  ];
+}
+
 /// The account details by period over year [year] ("Tháng", S26): the
 /// periods of the year ([yearRange]) that have started by [today] or have
 /// a transaction touching [account], newest first, each with its totals.
