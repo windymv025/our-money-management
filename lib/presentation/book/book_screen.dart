@@ -105,10 +105,14 @@ enum _BookMenuAction { select, export }
 /// record transactions (viewer, locked editor).
 class BookHeaderActions extends ConsumerStatefulWidget {
   /// Creates the buttons.
-  const new({super.key, this.accountId});
+  const new({super.key, this.accountId, this.canTransfer = true});
 
   /// The account the forms open on (its details); `null` for the book.
   final String? accountId;
+
+  /// Whether "Chuyển khoản" shows: not for a private gold account, which is
+  /// never the source of a transfer.
+  final bool canTransfer;
 
   @override
   ConsumerState<BookHeaderActions> createState() => _BookHeaderActionsState();
@@ -144,24 +148,26 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          RecordButton(
-            key: const ValueKey('book-transfer'),
-            label: l10n.recordKindTransfer,
-            icon: Symbols.swap_horiz_rounded,
-            style: RecordButtonStyle.secondary,
-            focusNode: _transfer,
-            onPressed: () => unawaited(
-              openRecordForm(
-                context,
-                kind: TransactionKind.transfer,
-                transferPrefill: widget.accountId == null
-                    ? null
-                    : TransferPrefill(fromAccountId: widget.accountId),
-                returnFocus: _transfer,
+          if (widget.canTransfer) ...[
+            RecordButton(
+              key: const ValueKey('book-transfer'),
+              label: l10n.recordKindTransfer,
+              icon: Symbols.swap_horiz_rounded,
+              style: RecordButtonStyle.secondary,
+              focusNode: _transfer,
+              onPressed: () => unawaited(
+                openRecordForm(
+                  context,
+                  kind: TransactionKind.transfer,
+                  transferPrefill: widget.accountId == null
+                      ? null
+                      : TransferPrefill(fromAccountId: widget.accountId),
+                  returnFocus: _transfer,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.spaceSm),
+            const SizedBox(width: AppSpacing.spaceSm),
+          ],
           RecordButton(
             key: const ValueKey('book-new-transaction'),
             label: l10n.bookNewTransaction,

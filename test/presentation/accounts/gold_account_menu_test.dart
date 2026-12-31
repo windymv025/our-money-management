@@ -36,6 +36,7 @@ Future<void> _pump(
   WidgetTester tester, {
   HouseholdRole role = HouseholdRole.owner,
   bool privateFund = false,
+  Size size = compactSize,
 }) async {
   final server = MemoryLedgerServer();
   seedTransferLedger(server);
@@ -57,6 +58,7 @@ Future<void> _pump(
       .createHouseholdType(testHouseholdId, _sjc);
   await pumpShell(
     tester,
+    size: size,
     location: '/accounts/$_goldId',
     households: FakeHouseholdRepository.owner(testHousehold(role: role)),
     ledger: MemoryLedgerBackend(server),
@@ -127,5 +129,15 @@ void main() {
     await _openMenu(tester);
     expect(find.text(vi.goldDetailBuy), findsOneWidget);
     expect(find.text(vi.goldDetailSell), findsNothing);
+  });
+
+  testWidgets('only a private gold fund has no "Chuyển khoản" on a wide '
+      'window', (tester) async {
+    const transfer = ValueKey('book-transfer');
+    await _pump(tester, size: expandedSize);
+    expect(find.byKey(transfer), findsOneWidget);
+    await _pump(tester, privateFund: true, size: expandedSize);
+    expect(find.byKey(transfer), findsNothing);
+    expect(find.byKey(const ValueKey('book-new-transaction')), findsOneWidget);
   });
 }

@@ -97,7 +97,13 @@ class AccountDetailScreen extends ConsumerWidget {
         LedgerTitleActions(accountId: accountId),
         AccountDetailActions(accountId: accountId),
         if (account != null && account.deletedAt == null)
-          BookHeaderActions(accountId: accountId),
+          BookHeaderActions(
+            accountId: accountId,
+            // Its gold code would reach the shared document, as for "Bán".
+            canTransfer:
+                !(isGoldCode(account.currency) &&
+                    account.visibility is PrivateVisibility),
+          ),
       ],
       body: (context, padding) => RowFocusGroup(
         child: AccountDetailBody(accountId: accountId, padding: padding),
