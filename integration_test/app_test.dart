@@ -463,6 +463,9 @@ final Stopwatch _flowClock = Stopwatch();
 /// Seconds each section took, reported to the driver.
 final Map<String, int> _sectionSeconds = {};
 
+/// The first error Flutter reported in this run.
+String? _firstFlutterError;
+
 /// Runs the section [name] of the flow when it belongs to this shard, and
 /// prints how long it took.
 Future<void> _section(String name, Future<void> Function() body) async {
@@ -473,8 +476,18 @@ Future<void> _section(String name, Future<void> Function() body) async {
   skipScreenshots = asPrerequisite;
   final watch = Stopwatch()..start();
   final binding = IntegrationTestWidgetsFlutterBinding.instance;
+  // The test framework only counts the errors Flutter reports, at the end of
+  // the whole flow; here the first one fails its section and says what it is.
+  final reported = FlutterError.onError;
+  void keepFirstError(FlutterErrorDetails details) {
+    _firstFlutterError ??= '$details';
+    reported?.call(details);
+  }
+
+  FlutterError.onError = keepFirstError;
   try {
     await body();
+    if (_firstFlutterError case final error?) fail('In section $name: $error');
   } catch (error, stack) {
     // On web the driver shows no test output: the report data carries the
     // section and the error (CI prints it, see ci.yml).
@@ -482,9 +495,14 @@ Future<void> _section(String name, Future<void> Function() body) async {
       'section_seconds': _sectionSeconds,
       'failed_section': name,
       'error': '$error',
+      'first_flutter_error': ?_firstFlutterError,
       'stack': '$stack'.split('\n').take(12).join('\n'),
     };
     rethrow;
+  } finally {
+    if (FlutterError.onError == keepFirstError) {
+      FlutterError.onError = reported;
+    }
   }
   skipScreenshots = false;
   _sectionSeconds[name] = watch.elapsed.inSeconds;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -973,7 +974,7 @@ class _LedgerPinnedLayoutState extends State<LedgerPinnedLayout> {
     final sides = EdgeInsets.only(left: padding.left, right: padding.right);
     final lead = widget.lead;
     final listHeader = widget.listHeader;
-    final toolbar = KeyedSubtree(
+    final toolbar = _FreshSemantics(
       key: _toolbarKey,
       child: NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {
@@ -1046,5 +1047,25 @@ class _LedgerPinnedLayoutState extends State<LedgerPinnedLayout> {
         ),
       ],
     );
+  }
+}
+
+/// Gives [child] new semantics nodes each time it moves to another place in
+/// the tree: the toolbar keeps its state (its focus, the text being searched)
+/// while the list under it is replaced, and the web engine leaves nodes behind
+/// when nodes move to another parent and change in the same frame.
+class _FreshSemantics extends SingleChildRenderObjectWidget {
+  const new({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFreshSemantics();
+}
+
+class _RenderFreshSemantics extends RenderProxyBox {
+  @override
+  void detach() {
+    clearSemantics();
+    super.detach();
   }
 }
