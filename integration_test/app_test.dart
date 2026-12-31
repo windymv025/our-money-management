@@ -1105,12 +1105,12 @@ void main() {
           findsOneWidget,
         );
       } else if (destination == AppDestination.book) {
-        // The book since Story 3.10: a new household has an empty period,
-        // with "Ghi Giao dịch" for its owner.
-        await _pumpUntilFound(tester, find.text(l10n.bookEmptyPeriodTitle));
+        // The book since Story 24.15: a new household has no account yet,
+        // with "Tạo Tài khoản tiền" for its owner.
+        await _pumpUntilFound(tester, find.text(l10n.emptyMoneyAccountsTitle));
         expect(find.byType(BookBody), findsOneWidget);
         expect(find.byType(SummaryStrip), findsOneWidget);
-        expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
+        expect(find.byKey(const ValueKey('book-no-accounts')), findsOneWidget);
       } else {
         // The reports since Story 4.6: a new household has no income or
         // expense, so the card at 0 and "Không có Giao dịch trong khoảng
