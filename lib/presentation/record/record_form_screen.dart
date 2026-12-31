@@ -1578,7 +1578,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     if (prefill.note.isNotEmpty) _note.text = prefill.note;
     _syncFx();
     // Only a template: ✕ closes at once, as when the form opens from one.
-    if (untouched) _initial = _values;
+    // Nor is it a draft: the one written above goes.
+    if (untouched) {
+      _initial = _values;
+      _persistDraft();
+    }
   }
 
   void _setKind(TransactionKind kind) {

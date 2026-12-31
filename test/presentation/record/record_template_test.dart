@@ -318,6 +318,21 @@ void main() {
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 
+  testWidgets('✕ after a template keeps no draft: the next form is empty', (
+    tester,
+  ) async {
+    final drafts = MemoryRecordDraftRepository();
+    await pumpRecord(tester, _seeded(), drafts: drafts);
+    await _tapChip(tester, 'coffee');
+    expect(find.text(_vi.recordFromTemplateTitle('Cà phê')), findsOneWidget);
+    expect(drafts.stored, isEmpty);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordFormScreen), findsNothing);
+    expect(drafts.stored, isEmpty);
+  });
+
   testWidgets(
     'a template over a restored draft keeps the note typed before, and '
     'a save clears the draft',

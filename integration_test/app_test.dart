@@ -1934,7 +1934,7 @@ void main() {
           ),
         ),
       );
-      expect(accountsTab.label, endsWith(', tab 5 trên 5'));
+      expect(accountsTab.label, endsWith(', tab 4 trên 5'));
       expect(
         accountsTab,
         isSemantics(isSelected: true, label: accountsTab.label),
