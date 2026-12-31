@@ -7,9 +7,11 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_gold_type_repository.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/data/memory/memory_market_prices_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/currency_code.dart';
 import 'package:our_money/domain/money/gold_type.dart';
+import 'package:our_money/domain/money/market_snapshot.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 
@@ -43,6 +45,7 @@ Future<void> _pump(
   Size size = compactSize,
   double textScale = 1,
   Locale locale = fallbackLocale,
+  MarketSnapshot market = const MarketSnapshot(),
 }) => pumpShell(
   tester,
   location: location,
@@ -54,6 +57,9 @@ Future<void> _pump(
   overrides: <Override>[
     goldTypeRepositoryProvider.overrideWithValue(
       MemoryGoldTypeRepository(server, isOwner: role == HouseholdRole.owner),
+    ),
+    marketPricesRepositoryProvider.overrideWithValue(
+      MemoryMarketPricesRepository(market),
     ),
   ],
 );
@@ -248,6 +254,204 @@ void main() {
         find.byKey(const ValueKey('household-settings-gold-add')),
         findsNothing,
       );
+    });
+  });
+
+  group('the price source', () {
+    MarketSnapshot market({int hours = 1}) => MarketSnapshot(
+      gold: {
+        'pnj_ring_9999': MarketGoldPrice(
+          priceKey: 'pnj_ring_9999',
+          labelVi: 'Nhẫn trơn PNJ 999,9',
+          labelEn: 'PNJ plain ring 999.9',
+          buy: '12500000',
+          sell: '12950000',
+          source: 'pnj',
+          fetchedAt: testNow.subtract(Duration(hours: hours)),
+        ),
+      },
+      updatedAt: testNow.subtract(Duration(hours: hours)),
+    );
+    const source = ValueKey('gold-type-source');
+    const price = ValueKey('gold-type-price');
+
+    Future<void> pick(WidgetTester tester, String name) async {
+      await tester.ensureVisible(find.byKey(source));
+      await tester.tap(find.byKey(source));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    String priceText(WidgetTester tester) =>
+        tester.widget<TextFormField>(find.byKey(price)).controller!.text;
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('gold-type-save')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a product fills in the name and its price in the unit, and '
+        'is saved as a market price', (tester) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      expect(priceText(tester), '12500000');
+      expect(
+        find.byKey(const ValueKey('gold-type-price-freshness')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('gold-type-unit-luong')),
+      );
+      await tester.tap(find.byKey(const ValueKey('gold-type-unit-luong')));
+      await tester.pumpAndSettle();
+      expect(priceText(tester), '125000000');
+      await save(tester);
+
+      final doc = _currencyDocs(server, householdPrefix).single;
+      expect(doc['label'], 'Nhẫn trơn PNJ 999,9');
+      expect(doc['price_key'], 'pnj_ring_9999');
+      expect(doc['fx_to_main'], '125000000');
+      expect(doc['rate_source'], 'market');
+      expect(doc['rate_source_at'], isNotNull);
+    });
+
+    testWidgets('a typed price is manual, stays when the unit changes, and '
+        'the type still follows the product', (tester) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await tester.enterText(find.byKey(price), '12000000');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('gold-type-unit-gram')),
+      );
+      await tester.tap(find.byKey(const ValueKey('gold-type-unit-gram')));
+      await tester.pumpAndSettle();
+      expect(priceText(tester), '12000000');
+      await save(tester);
+      final doc = _currencyDocs(server, householdPrefix).single;
+      expect(doc['price_key'], 'pnj_ring_9999');
+      expect(doc['rate_source'], 'manual');
+      expect(doc['rate_source_at'], isNull);
+    });
+
+    testWidgets('a filled price does not stay for another unit once the type '
+        'follows nothing', (tester) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await pick(tester, vi.goldTypePriceSourceManual);
+      expect(priceText(tester), '12500000');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('gold-type-unit-luong')),
+      );
+      await tester.tap(find.byKey(const ValueKey('gold-type-unit-luong')));
+      await tester.pumpAndSettle();
+      expect(priceText(tester), isEmpty);
+    });
+
+    testWidgets('a product with an old price clears the price of the one '
+        'before', (tester) async {
+      final fresh = market();
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: MarketSnapshot(
+          gold: {
+            ...fresh.gold,
+            'old': MarketGoldPrice(
+              priceKey: 'old',
+              labelVi: 'Vàng giá cũ',
+              labelEn: 'Old price gold',
+              buy: '8600000',
+              sell: '8700000',
+              source: 'pnj',
+              fetchedAt: testNow.subtract(const Duration(hours: 73)),
+            ),
+          },
+          updatedAt: fresh.updatedAt,
+        ),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await pick(tester, 'Vàng giá cũ');
+      expect(priceText(tester), isEmpty);
+    });
+
+    testWidgets('a stored type gets a source, then goes back to manual', (
+      tester,
+    ) async {
+      await MemoryGoldTypeRepository(server)
+          .createHouseholdType(testHouseholdId, _sjc);
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.editGoldType(_code),
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await save(tester);
+      var doc = _currencyDocs(server, householdPrefix).single;
+      expect(doc['label'], 'SJC miếng');
+      expect(doc['price_key'], 'pnj_ring_9999');
+      expect(doc['fx_to_main'], '12500000');
+
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.editGoldType(_code),
+        market: market(),
+      );
+      await pick(tester, vi.goldTypePriceSourceManual);
+      await save(tester);
+      doc = _currencyDocs(server, householdPrefix).single;
+      expect(doc['price_key'], isNull);
+      expect(doc['fx_to_main'], '12500000');
+    });
+
+    testWidgets('a private type is saved with its source in the own zone', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldTypeLocation(private: true),
+        market: market(),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      await save(tester);
+      expect(_currencyDocs(server, householdPrefix), isEmpty);
+      final doc = _currencyDocs(
+        server,
+        'households/$testHouseholdId/private/',
+      ).single;
+      expect(doc['price_key'], 'pnj_ring_9999');
+      expect(doc['rate_source'], 'market');
+    });
+
+    testWidgets('a price older than 72 hours fills nothing in', (tester) async {
+      await _pump(
+        tester,
+        server,
+        location: AppRoutes.newGoldType,
+        market: market(hours: 73),
+      );
+      await pick(tester, 'Nhẫn trơn PNJ 999,9');
+      expect(priceText(tester), isEmpty);
     });
   });
 }

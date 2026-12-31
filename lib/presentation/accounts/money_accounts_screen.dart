@@ -460,7 +460,7 @@ class DeletedAccountsEntry extends StatelessWidget {
 }
 
 /// The owner's menu of a group header: rename, and delete when the group
-/// has no live account.
+/// has no live shared account.
 class _GroupMenu extends StatelessWidget {
   const new({
     required this.group,

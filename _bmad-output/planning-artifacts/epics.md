@@ -2213,6 +2213,10 @@ Làm mới thị giác cả app theo "Calm Layers" (Vuong chốt 11/12/2026): ba
 Chủ hộ sửa Danh mục ngay từ bảng chọn Danh mục khi đang ghi rồi quay lại form như cũ (theo Money Manager); S41 đưa URL máy chủ MCP dạng `run.app` để claude.ai kết nối qua OAuth; danh sách dài dựng lười và màn chỉ dựng lại phần đổi, để app nhanh và mượt mà không đổi giao diện, giữ hiệu ứng mờ của thanh trên và thanh dưới. Thêm 13/12/2026, chạy sau Story 9.5 bằng `run_epic.sh 20 --batch`.
 **FRs covered:** FR-12 (sửa Danh mục từ bảng chọn), FR-58 (URL máy chủ); NFR-5, NFR-11; không có FR mới
 
+### Epic 24: Dùng thật trên web — sửa theo phản hồi của gia đình
+Bản web `prod` trên tên miền riêng, nhập file lớn nhanh, tài khoản chung và riêng, giá vàng và tỷ giá điền sẵn, web nhẹ trên điện thoại, cỡ chữ theo máy, xoá nhóm thừa.
+**FRs covered:** phần bổ sung của FR-7, FR-11, FR-13, FR-67, FR-68; không có FR mới
+
 **P3 — Ra mắt thương mại** (thêm 11/12/2026)
 
 ### Epic 17: Quảng cáo ở Gói Miễn phí
@@ -7409,3 +7413,175 @@ So that ai trong nhà cũng dùng được trên thiết bị của mình.
 **Given** `integration_test/app_test.dart` (Emulator; web headless như CI; Android ở `--android-qa`)
 **When** chạy luồng UJ-8 đầy đủ với file mẫu giả
 **Then** bật Ăn uống → nhập file → Hôm nay đánh dấu, đổi lượng, phát sinh → Đi chợ, Đã mua, Gửi danh sách → ghi cân, bảng 7 tuần → đề xuất AI (tạo qua handler) → Áp dụng; `takeScreenshot` ở mỗi bước chính và ở bản web 1280 × 800, để GIF của CI cho thấy cả luồng
+
+## Epic 24: Dùng thật trên web — sửa theo phản hồi của gia đình
+
+Các việc Vuong yêu cầu khi bắt đầu dùng thật bản web (29–31/12/2026). Làm trực tiếp theo phản hồi, không qua `run_epic.sh`; story 24.1–24.7 được ghi lại sau khi đã phát hành, theo nội dung các PR. Quảng cáo web là Story 17.6.
+
+**Quyết định của Vuong:** (1) bản web trước, chưa phát hành Android; (2) bỏ chạy automation trên máy ảo Android cho các PR này, dùng bản chạy web của CI; (3) dùng PNJ và Vietcombank trên `prod`; (4) "Quỹ riêng" gọi là "Tài khoản riêng", có đủ loại và nhóm.
+
+### Story 24.1: Phát hành bản web `prod` và tên miền riêng
+
+As a Chủ hộ,
+I want mở OurMoney trên tên miền riêng, đăng nhập được ở mọi mạng,
+So that cả nhà dùng thật bản web.
+
+*Nguồn: PR #102, #103, #106 (29–30/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** bản `prod` web
+**When** Vuong chạy `tool/release/prod_web.sh` với `--confirm-prod` từ `origin/main` sạch
+**Then** Rules, index, Functions và bản web lên `ourmoney-prod`, phục vụ ở `ourmoney.wmv.io.vn`; `dev` ở `ourmoney-dev.wmv.io.vn`; CI không bao giờ deploy `prod`
+
+**Given** mạng chặn `firebaseapp.com`
+**When** người dùng đăng nhập Google
+**Then** trang đăng nhập đi qua chính tên miền của app (`worker/firebase_auth_proxy.js`), không chuyển cookie
+
+### Story 24.2: Nhập file lớn nhanh, tài khoản nhập vào đúng nhóm
+
+As a Chủ hộ chuyển từ Money Manager,
+I want nhập file hàng nghìn dòng trong khoảng một phút và thấy tài khoản nằm đúng nhóm,
+So that không phải chờ hay xếp lại bằng tay.
+
+*Nguồn: PR #108 (30/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** file 6.600 dòng
+**When** nhập
+**Then** xong trong khoảng một phút trên bản web (đo với Emulator), rời màn nhập không mất tiến độ
+
+**Given** Hộ chưa có nhóm của một loại tài khoản
+**When** nhập có tài khoản loại đó
+**Then** nhóm mặc định được tạo và tài khoản nằm trong nhóm; tài khoản cũ chưa xếp nhóm được gom bằng một nút ở S24
+
+### Story 24.3: Đổi loại tài khoản, xoá vĩnh viễn, ô nhập rõ và logo mới
+
+As a Chủ hộ,
+I want đổi loại tài khoản đã nhập, xoá hẳn tài khoản đã xoá, và nhận ra ngay ô nào nhập được,
+So that sổ gọn và dễ dùng.
+
+*Nguồn: PR #108 (30/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** một tài khoản chung không phải thẻ hay vàng
+**When** Chủ hộ đổi loại
+**Then** Số dư và Giao dịch giữ nguyên; ngân hàng có thẻ ghi nợ liên kết giữ loại
+
+**Given** một tài khoản đã xoá
+**When** Chủ hộ chọn "Xoá vĩnh viễn" và xác nhận
+**Then** Command `purgeAccount` xoá Thu, Chi, Ảnh, lịch sử sửa của nó; Chuyển khoản còn lại nên số dư tài khoản khác không đổi
+
+**Given** mọi form
+**When** mở
+**Then** ô nhập nền trắng có viền thấy rõ, giá trị chỉ đọc nền xám; logo mới ở Android, web và favicon
+
+### Story 24.4: Chuyển tài khoản chung thành tài khoản riêng
+
+As a Chủ hộ,
+I want chuyển một tài khoản chung thành tài khoản riêng của mình,
+So that tiền cá nhân lỡ để chung không còn ai khác thấy.
+
+*Nguồn: PR #109 (30/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** một tài khoản chung không phải thẻ, vàng, không liên kết thẻ
+**When** Chủ hộ xác nhận chuyển
+**Then** Command `moveAccountToPrivate` đưa tài khoản, Thu, Chi, Ảnh, lịch sử, Mẫu, Định kỳ sang vùng riêng; Chuyển khoản với tài khoản chung ở lại sổ chung dưới bí danh `pf:`
+
+**Given** tài khoản đã chuyển
+**When** thành viên khác mở app
+**Then** không thấy tên, số dư hay Thu, Chi của nó
+
+### Story 24.5: Giá vàng PNJ và tỷ giá Vietcombank trên `prod`
+
+As a Chủ hộ,
+I want có giá vàng và tỷ giá mới mỗi giờ,
+So that tài sản quy đổi sát giá thị trường.
+
+*Nguồn: PR #110 (31/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** `prod`
+**When** `refreshMarketPrices` chạy
+**Then** đọc PNJ (vàng miếng SJC, nhẫn, nữ trang) và Vietcombank, dự phòng ExchangeRate-API; SJC và DOJI không bật (lý do ở `docs/market-prices.md`)
+
+### Story 24.6: Tài khoản chung và Tài khoản riêng
+
+As a Thành viên,
+I want có tài khoản riêng đủ loại và theo nhóm, tách khỏi tài khoản chung,
+So that tiền cá nhân chỉ mình tôi thấy.
+
+*Nguồn: PR #111 (31/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** tab Tài khoản
+**When** mở
+**Then** có hai đoạn "Tài khoản chung" (gồm Quỹ chung) và "Tài khoản riêng"; tài khoản riêng chọn được mọi loại thường (không thẻ; vàng riêng dùng loại Quỹ)
+
+**Given** tài khoản riêng không có nhóm
+**When** hiện ở đoạn Tài khoản riêng
+**Then** nằm dưới tên loại của nó; tạo tài khoản riêng không bao giờ tạo nhóm chung mới, vì nhóm ai cũng đọc được
+
+### Story 24.7: Bản web nhẹ trên điện thoại, cỡ chữ theo hệ thống
+
+As a người dùng bản web cài trên điện thoại,
+I want cuộn, chạm mượt và cỡ chữ vừa mắt,
+So that dùng hằng ngày không khó chịu.
+
+*Nguồn: PR #111 (31/12/2026).*
+
+**Acceptance Criteria:**
+
+**Given** trình duyệt điện thoại
+**When** mở app
+**Then** cây trợ năng không bật sẵn (trình đọc màn hình tự bật được); trình duyệt Chromium chạy bản WebAssembly, còn lại chạy JavaScript
+
+**Given** Cài đặt › cỡ chữ
+**When** chọn
+**Then** mặc định theo cỡ chữ của máy, chỉnh được 50–200%
+
+### Story 24.8: Loại vàng theo giá thị trường, tỷ giá điền sẵn
+
+As a Chủ hộ của Hộ dùng VND,
+I want chọn nguồn giá khi tạo Loại vàng và thấy sẵn tỷ giá USD,
+So that không phải tự tra và gõ giá.
+
+*Nguồn: 31/12/2026.*
+
+**Acceptance Criteria:**
+
+**Given** S54 và ảnh chụp giá có sản phẩm
+**When** chọn một "Nguồn giá"
+**Then** `price_key` được lưu, giá mua vào mới nhất đổi sang đơn vị đã chọn được điền sẵn (tên cũng vậy nếu còn trống); giá không sửa lưu `rate_source: market`; giá cũ hơn 72 giờ không điền
+
+**Given** Loại vàng đã có
+**When** sửa
+**Then** đổi được nguồn giá hoặc về "Chỉ nhập tay"; giá mới đến qua "Cập nhật giá" hay Tự áp dụng như Story 16.4
+
+**Given** "Thêm Tiền tệ phụ"
+**When** mở và có tỷ giá thị trường
+**Then** ô tỷ giá được điền sẵn, sửa được, chỉ lưu khi bấm Lưu
+
+### Story 24.9: Xoá nhóm chỉ còn tài khoản riêng dùng
+
+As a Chủ hộ,
+I want xoá nhóm không còn Tài khoản chung nào,
+So that danh sách không còn nhóm thừa.
+
+*Nguồn: 31/12/2026.*
+
+**Acceptance Criteria:**
+
+**Given** nhóm trống hoặc chỉ có tài khoản riêng
+**When** Chủ hộ mở menu ⋮ của nhóm ở S24
+**Then** có "Xoá nhóm"; hộp thoại nói tài khoản riêng trong nhóm giữ Số dư và Giao dịch, chuyển sang xếp theo loại, và không cho biết nhóm có tài khoản riêng của ai hay không
+
+**Given** nhóm còn Tài khoản chung, kể cả đang ẩn
+**When** mở menu ⋮
+**Then** không có "Xoá nhóm"

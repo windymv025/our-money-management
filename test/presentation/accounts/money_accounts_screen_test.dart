@@ -574,6 +574,29 @@ void main() {
       expect(find.text(vi.accountGroupDelete), findsNothing);
     });
 
+    testWidgets('a group that only a private account uses has "Xoá nhóm"', (
+      tester,
+    ) async {
+      final server = MemoryLedgerServer();
+      seedGroup(server, accountGroup('G', name: 'Ví'));
+      seedPrivateAccount(
+        server,
+        account(
+          'M',
+          name: 'MoMo',
+          groupId: 'G',
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
+      );
+      seedAccount(server, account('T', name: 'Techcombank'));
+      await _pump(tester, server);
+      await tester.tap(find.byKey(const ValueKey('account-group-menu-G')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.accountGroupDelete));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountGroupDeleteBody), findsOneWidget);
+    });
+
     testWidgets('a group with accounts has no "Xoá nhóm"', (tester) async {
       await _pump(tester, _seeded());
       await tester.tap(find.byKey(const ValueKey('account-group-menu-bank')));

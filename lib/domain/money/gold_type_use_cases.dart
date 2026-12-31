@@ -44,19 +44,22 @@ class GoldTypeUseCases {
 
   /// Creates a Household gold type named [label] counted in [unit] with the
   /// conversion price [priceText] per unit, following the market price
-  /// [priceKey] when given. Returns the new type, or [InvalidDataFailure]
-  /// for a bad label or price.
+  /// [priceKey] when given. A price that is still the rate of [market] is
+  /// stored as taken from the market at that time. Returns the new type, or
+  /// [InvalidDataFailure] for a bad label or price.
   Future<Result<GoldType, Failure>> createHouseholdType({
     required String label,
     required GoldUnit unit,
     required String priceText,
     String? priceKey,
+    AppliedRate? market,
   }) async {
     final made = _newType(
       label: label,
       unit: unit,
       priceText: priceText,
       priceKey: priceKey,
+      market: market,
       visibility: const GoldTypeVisibility.shared(),
     );
     if (made case Err(:final error)) return Err(error);
@@ -66,14 +69,24 @@ class GoldTypeUseCases {
   }
 
   /// Changes the label and price of the Household gold type [type]: the code
-  /// and the unit stay. The source becomes `manual`.
+  /// and the unit stay. A changed price is a manual one, unless it is the
+  /// rate of [market]. [priceKey] changes the market price the type follows;
+  /// [manualOnly] makes it follow none.
   Future<Result<GoldType, Failure>> editHouseholdType(
     GoldType type, {
     required String label,
     required String priceText,
     String? priceKey,
+    bool manualOnly = false,
+    AppliedRate? market,
   }) async {
-    final edited = _edited(type, label, priceText, priceKey);
+    final edited = _edited(
+      type,
+      label,
+      priceText,
+      priceKey: manualOnly ? null : priceKey ?? type.priceKey,
+      market: market,
+    );
     if (edited case Err(:final error)) return Err(error);
     final changed = (edited as Ok<GoldType, Failure>).value;
     final saved = await repository.updateHouseholdType(householdId, changed);
@@ -87,6 +100,7 @@ class GoldTypeUseCases {
     required GoldUnit unit,
     required String priceText,
     String? priceKey,
+    AppliedRate? market,
   }) async {
     final membership = membershipId;
     if (membership == null) return const Err(PermissionDeniedFailure());
@@ -95,6 +109,7 @@ class GoldTypeUseCases {
       unit: unit,
       priceText: priceText,
       priceKey: priceKey,
+      market: market,
       visibility: GoldTypeVisibility.private(membership),
     );
     if (made case Err(:final error)) return Err(error);
@@ -112,8 +127,16 @@ class GoldTypeUseCases {
     required String label,
     required String priceText,
     String? priceKey,
+    bool manualOnly = false,
+    AppliedRate? market,
   }) async {
-    final edited = _edited(type, label, priceText, priceKey);
+    final edited = _edited(
+      type,
+      label,
+      priceText,
+      priceKey: manualOnly ? null : priceKey ?? type.priceKey,
+      market: market,
+    );
     if (edited case Err(:final error)) return Err(error);
     final changed = (edited as Ok<GoldType, Failure>).value;
     final written = await writer.write([
@@ -182,11 +205,13 @@ class GoldTypeUseCases {
     required GoldUnit unit,
     required String priceText,
     required String? priceKey,
+    required AppliedRate? market,
     required GoldTypeVisibility visibility,
   }) {
     final input = validateGoldTypeInput(label: label, priceText: priceText);
     if (input case Err(:final error)) return Err(error);
     final checked = (input as Ok<GoldTypeInput, Failure>).value;
+    final fromMarket = market != null && market.rate == checked.fxToMain;
     final code = goldCodeFor(unit, _newUuid());
     if (code case Err(:final error)) return Err(error);
     return Ok(
@@ -197,6 +222,8 @@ class GoldTypeUseCases {
         fxToMain: checked.fxToMain,
         visibility: visibility,
         priceKey: priceKey,
+        rateSource: fromMarket ? RateSource.market : RateSource.manual,
+        rateSourceAt: fromMarket ? market.at.toUtc() : null,
       ),
     );
   }
@@ -204,21 +231,32 @@ class GoldTypeUseCases {
   Result<GoldType, Failure> _edited(
     GoldType type,
     String label,
-    String priceText,
-    String? priceKey,
-  ) {
+    String priceText, {
+    required String? priceKey,
+    required AppliedRate? market,
+  }) {
     final input = validateGoldTypeInput(label: label, priceText: priceText);
     if (input case Err(:final error)) return Err(error);
     final checked = (input as Ok<GoldTypeInput, Failure>).value;
-    // The source follows the price: a changed price is a manual one.
+    // The source follows the price: a changed price is a manual one, unless
+    // it is the market price.
     final priceChanged = checked.fxToMain != type.fxToMain;
+    final fromMarket = market != null && market.rate == checked.fxToMain;
     return Ok(
       type.copyWith(
         label: checked.label,
         fxToMain: checked.fxToMain,
-        priceKey: priceKey ?? type.priceKey,
-        rateSource: priceChanged ? RateSource.manual : type.rateSource,
-        rateSourceAt: priceChanged ? null : type.rateSourceAt,
+        priceKey: priceKey,
+        rateSource: !priceChanged
+            ? type.rateSource
+            : fromMarket
+            ? RateSource.market
+            : RateSource.manual,
+        rateSourceAt: !priceChanged
+            ? type.rateSourceAt
+            : fromMarket
+            ? market.at.toUtc()
+            : null,
       ),
     );
   }

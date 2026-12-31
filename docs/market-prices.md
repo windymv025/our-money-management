@@ -21,6 +21,10 @@ No source needs an API key, so no Secret Manager secret is bound. If one needs a
 
 Price keys in `gold.{price_key}`: `sjc_bar`, `sjc_ring`, `sjc_jewelry_9999`, `pnj_ring_9999`, `pnj_jewelry_9999`. The SJC bar has a backup: when SJC fails, the PNJ price of the same SJC bar fills `sjc_bar` (its `source` says `pnj`); the other keys have no backup. Gold is VND for 1 chi (SJC gives VND for 1 luong, divided by 10; PNJ gives thousand VND for 1 chi). A Household gold type follows one key through its `price_key`.
 
+## In the app
+
+A gold type follows a price only when a person picks a product under "Nguồn giá" (S54): the field lists the products of the snapshot and fills in the buy-in price for the unit. "Thêm Tiền tệ phụ" fills in the market rate too. Later prices come through "Cập nhật giá" or the owner's auto-apply; a private gold type is only ever updated by hand.
+
 ## Checks
 
 - A source that fails (HTTP error, 10 second timeout, changed format) keeps its last good prices with the old `fetched_at`, and `sources.{id}.consecutive_failures` goes up.

@@ -788,8 +788,9 @@ final class RenameAccountGroup {
 }
 
 /// Deletes (softly) a live account group (the owner only), only when no
-/// live account, hidden ones included, is in it: [InvalidDataFailure]
-/// otherwise.
+/// live shared account, hidden ones included, is in it: [InvalidDataFailure]
+/// otherwise. Private accounts do not keep it: the owner cannot see those of
+/// the others, and an account whose group is deleted shows under its type.
 final class DeleteAccountGroup {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -809,7 +810,10 @@ final class DeleteAccountGroup {
         group = value;
     }
     final inUse = snapshot.accounts.any(
-      (account) => account.deletedAt == null && account.groupId == groupId,
+      (account) =>
+          account.deletedAt == null &&
+          account.visibility is SharedVisibility &&
+          account.groupId == groupId,
     );
     if (inUse) return const Err(InvalidDataFailure());
     return await _write(_writer, [

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart' as layout;
 import 'package:our_money/domain/money/money.dart';
@@ -196,12 +197,13 @@ final class GroupIds {
   int get hashCode => Object.hashAllUnordered(ids);
 }
 
-/// The IDs of the account groups that still hold a live account, hidden
-/// ones too: S24 does not let the owner delete such a group.
+/// The IDs of the account groups that still hold a live shared account,
+/// hidden ones too: S24 does not let the owner delete such a group.
 @riverpod
 GroupIds accountGroupsInUse(Ref ref) => GroupIds({
   for (final account in ref.watch(bookSnapshotProvider).accounts)
-    if (account.deletedAt == null && account.groupId != null) account.groupId!,
+    if (account.deletedAt == null && account.visibility is SharedVisibility)
+      ?account.groupId,
 });
 
 /// How many accounts are deleted ("Tài khoản tiền đã xoá (N)" on S24).
