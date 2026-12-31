@@ -126,6 +126,7 @@ import 'package:our_money/presentation/applock/app_lock_controller.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show
         BookViewMode,
@@ -11385,7 +11386,12 @@ Future<void> _accountDetailAndAdjust(
 
   // 2. Tháng, then Năm.
   await _tap(tester, mode('month'));
-  expect(find.text(l10n.accountDetailYearLabel('$year')), findsWidgets);
+  expect(
+    tester
+        .widget<Text>(find.byKey(const ValueKey('account-detail-period-range')))
+        .data,
+    ledgerRangeName(l10n, language, yearRange(year, startDay: startDay)),
+  );
   await takeScreenshot(binding, tester, '25b-account-months');
   await _tap(tester, mode('year'));
   expect(
