@@ -8566,10 +8566,10 @@ Future<void> _reports(
   if (income.largest != null) {
     await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
     expect(find.byKey(const ValueKey('reports-chart-table')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reports-chart-bar')), findsNothing);
-    // "Xem dạng biểu đồ": the bar again, as the reports open by default.
+    expect(find.byKey(const ValueKey('reports-chart-donut')), findsNothing);
+    // "Xem dạng biểu đồ": the donut again, as the reports open by default.
     await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
-    expect(find.byKey(const ValueKey('reports-chart-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reports-chart-donut')), findsOneWidget);
   }
 
   // 5. Tài khoản tiền · Chi: a row per account, its whole amount; they add

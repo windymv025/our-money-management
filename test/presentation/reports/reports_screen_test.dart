@@ -34,7 +34,8 @@ const String _travelId = 'cat-travel';
 final Finder _body = find.byType(ReportsBody);
 final Finder _summary = find.byKey(const ValueKey('reports-summary'));
 final Finder _chart = find.byKey(const ValueKey('reports-chart'));
-final Finder _bar = find.byKey(const ValueKey('reports-chart-bar'));
+final Finder _donut = find.byKey(const ValueKey('reports-chart-donut'));
+final Finder _middle = find.byKey(const ValueKey('reports-chart-middle'));
 final Finder _table = find.byKey(const ValueKey('reports-chart-table'));
 final Finder _toggle = find.byKey(const ValueKey('reports-chart-toggle'));
 final Finder _chartSummary = find.byKey(
@@ -340,7 +341,7 @@ void main() {
       tester.getSemantics(_chartSummary).label,
       'Chi lớn nhất: Ăn uống 392.000 đồng, 99%',
     );
-    expect(tester.getSize(_bar).height, greaterThanOrEqualTo(16));
+    expect(tester.getSize(_donut).height, greaterThanOrEqualTo(16));
     expect(_empty, findsNothing);
     expect(tester.takeException(), isNull);
     semantics.dispose();
@@ -412,7 +413,7 @@ void main() {
 
     await _tap(tester, _toggle);
 
-    expect(_bar, findsNothing);
+    expect(_donut, findsNothing);
     expect(_table, findsOneWidget);
     expect(_inside(_toggle, find.text(vi.reportsShowChart)), findsOneWidget);
     for (final heading in [
@@ -435,7 +436,7 @@ void main() {
 
     await _tap(tester, _toggle);
     expect(_table, findsNothing);
-    expect(_bar, findsOneWidget);
+    expect(_donut, findsOneWidget);
     semantics.dispose();
   });
 
@@ -626,25 +627,47 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('tapping a part of the bar opens its row and scrolls to it', (
-    tester,
-  ) async {
-    await _pump(tester, size: compactSize);
-    expect(_line(bookFoodId, bookMarketId), findsNothing);
+  testWidgets(
+    'tapping a slice says it in the middle; the middle opens its row',
+    (tester) async {
+      await _pump(tester, size: compactSize);
+      expect(_line(bookFoodId, bookMarketId), findsNothing);
 
-    await _show(tester, _bar);
-    // "Ăn uống" takes 99% of the bar, from its left end.
-    await tester.tapAt(
-      tester.getCenter(_bar) - Offset(tester.getSize(_bar).width / 4, 0),
-    );
-    await tester.pumpAndSettle();
+      await _show(tester, _donut);
+      // The middle does nothing while no slice is chosen.
+      await tester.tapAt(tester.getCenter(_donut));
+      await tester.pumpAndSettle();
+      expect(_line(bookFoodId, bookMarketId), findsNothing);
 
-    expect(_line(bookFoodId, bookMarketId), findsOneWidget);
-    final view = tester.getRect(find.byType(Scaffold).first);
-    final row = tester.getRect(_row(bookFoodId));
-    expect(row.top, greaterThanOrEqualTo(view.top));
-    expect(row.bottom, lessThanOrEqualTo(view.bottom));
-  });
+      // "Ăn uống" takes 99% of the ring, so its left side too.
+      final slice =
+          tester.getCenter(_donut) -
+          Offset(tester.getSize(_donut).width / 2 - 20, 0);
+      await tester.tapAt(slice);
+      await tester.pumpAndSettle();
+      for (final text in ['Ăn uống', '−392.000$_nbsp₫', '99%']) {
+        expect(_inside(_middle, find.text(text)), findsOneWidget, reason: text);
+      }
+      expect(_line(bookFoodId, bookMarketId), findsNothing);
+
+      // Again: back to the total.
+      await tester.tapAt(slice);
+      await tester.pumpAndSettle();
+      expect(_inside(_middle, find.text('Chi')), findsOneWidget);
+      expect(_inside(_middle, find.text('−395.300$_nbsp₫')), findsOneWidget);
+
+      await tester.tapAt(slice);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(_donut));
+      await tester.pumpAndSettle();
+
+      expect(_line(bookFoodId, bookMarketId), findsOneWidget);
+      final view = tester.getRect(find.byType(Scaffold).first);
+      final row = tester.getRect(_row(bookFoodId));
+      expect(row.top, greaterThanOrEqualTo(view.top));
+      expect(row.bottom, lessThanOrEqualTo(view.bottom));
+    },
+  );
 
   testWidgets('a category that adds up to less than 0: signed "+", no '
       'percent; the others add up to 100%', (tester) async {

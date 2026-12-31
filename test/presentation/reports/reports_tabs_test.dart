@@ -33,7 +33,7 @@ const String _houseId = 'acc-house';
 final Finder _body = find.byType(ReportsBody);
 final Finder _summary = find.byKey(const ValueKey('reports-summary'));
 final Finder _chart = find.byKey(const ValueKey('reports-chart'));
-final Finder _bar = find.byKey(const ValueKey('reports-chart-bar'));
+final Finder _donut = find.byKey(const ValueKey('reports-chart-donut'));
 final Finder _table = find.byKey(const ValueKey('reports-chart-table'));
 final Finder _toggle = find.byKey(const ValueKey('reports-chart-toggle'));
 final Finder _chartSummary = find.byKey(
@@ -327,15 +327,20 @@ void main() {
       expect(tester.widget<SummaryStrip>(_summary).expense, 394000);
     });
 
-    testWidgets('tapping a part of the bar scrolls to its row', (tester) async {
+    testWidgets('the middle of the donut scrolls to the chosen row', (
+      tester,
+    ) async {
       await _pump(tester, size: compactSize);
       await _tap(tester, _tab(ReportsTab.account));
 
-      await _show(tester, _bar);
-      // "Ví" takes 99% of the bar, from its left end.
+      await _show(tester, _donut);
+      // "Ví" takes 99% of the ring, so its left side too.
       await tester.tapAt(
-        tester.getCenter(_bar) - Offset(tester.getSize(_bar).width / 4, 0),
+        tester.getCenter(_donut) -
+            Offset(tester.getSize(_donut).width / 2 - 20, 0),
       );
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(_donut));
       await tester.pumpAndSettle();
 
       final view = tester.getRect(find.byType(Scaffold).first);
