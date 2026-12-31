@@ -7625,3 +7625,21 @@ So that app hợp ý mình.
 **Given** chế độ tối
 **When** mở màn có nút icon không đặt màu riêng (như kỳ trước, kỳ sau ở chi tiết tài khoản)
 **Then** icon hiện màu sáng, đọc được trên nền tối
+
+### Story 24.12: Xoá được danh mục có nhiều danh mục con
+
+As a Chủ hộ,
+I want xoá danh mục có nhiều danh mục con và chuyển Giao dịch sang danh mục khác,
+So that dọn được danh mục nhập từ Money Manager.
+
+*Nguồn: lỗi Vuong báo 31/12/2026 (danh mục Food có 8 danh mục con). Bổ sung Story 3.18.*
+
+**Acceptance Criteria:**
+
+**Given** danh mục có từ 5 danh mục con trở lên
+**When** chọn danh mục nhận rồi xoá
+**Then** danh mục và mọi danh mục con được xoá, Giao dịch chuyển sang danh mục nhận; app tự chia thành nhiều lượt ghi vì Rules giới hạn số lần đọc mỗi lượt
+
+**Given** vừa xoá xong
+**When** chạm "Hoàn tác"
+**Then** danh mục và đúng các danh mục con vừa xoá được khôi phục, Giao dịch về chỗ cũ

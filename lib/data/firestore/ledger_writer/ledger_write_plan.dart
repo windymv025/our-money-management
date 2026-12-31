@@ -217,7 +217,10 @@ final class LedgerWritePlanner {
       groups.last.add(operation);
       groupCost += operation.lookups;
     }
-    return Ok([for (final group in groups) _materialize(group)]);
+    // One time for all batches of a write, so what was deleted together is
+    // found together again by a restore.
+    final now = clock().toUtc();
+    return Ok([for (final group in groups) _materialize(group, now)]);
   }
 
   Result<_ResolvedOperation, Failure> _resolveOperation(
@@ -1297,9 +1300,8 @@ final class LedgerWritePlanner {
     }
   }
 
-  PlannedBatch _materialize(List<_ResolvedOperation> operations) {
+  PlannedBatch _materialize(List<_ResolvedOperation> operations, DateTime now) {
     final writeId = newWriteId();
-    final now = clock().toUtc();
     final editedAt = DateTime.fromMillisecondsSinceEpoch(
       now.millisecondsSinceEpoch,
       isUtc: true,

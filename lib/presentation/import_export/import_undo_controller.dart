@@ -174,13 +174,10 @@ class ImportUndoController extends _$ImportUndoController {
       // Not `DeleteCategory`: it wants a replacement while deleted
       // transactions (the undone rows) are still filed under the category.
       final result = await writer.write([
-        LedgerOperation(
-          CategoryChange.delete(category),
-          companions: [
-            for (final child in liveChildrenOf(snapshot, category.id))
-              CategoryChange.delete(child),
-          ],
-        ),
+        // One operation each, since many do not fit in one batch.
+        for (final child in children)
+          LedgerOperation(CategoryChange.delete(child)),
+        LedgerOperation(CategoryChange.delete(category)),
       ]);
       if (result is Err) failed = true;
     }

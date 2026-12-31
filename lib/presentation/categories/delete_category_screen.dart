@@ -30,7 +30,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// with it, and has the row "Chuyển sang" that picks the category that takes
 /// the transactions over (only [replacementChoices]; a subcategory starts
 /// with its parent when that is one). "Chuyển và xoá" is off until one is
-/// chosen. Saving deletes the category and its subcategories in one batch
+/// chosen. Saving deletes the category and its subcategories in one write
 /// (`DeleteCategory`): no transaction is written. It goes back to S30 and
 /// the snackbar offers "Hoàn tác".
 class DeleteCategoryScreen extends ConsumerStatefulWidget {
