@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -165,6 +166,37 @@ void main() {
       findsOneWidget,
     );
     expect(bookRow('tx-chi'), findsOneWidget);
+  });
+
+  testWidgets('a new range gives the pinned header new semantics nodes and '
+      'keeps its focus: the web engine leaves nodes behind when they move', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+    final before = tester.getSemantics(_label).id;
+    final header = tester.element(_previous);
+    bool focused() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      return context != null &&
+          context.findAncestorWidgetOfExactType<IconButton>()?.key ==
+              const ValueKey('book-period-previous');
+    }
+
+    for (var i = 0; i < 20 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(_range(tester), '05/10/2026 – 04/11/2026');
+    expect(tester.getSemantics(_label).id, isNot(before));
+    expect(tester.element(_previous), same(header));
+    expect(focused(), isTrue);
+    semantics.dispose();
   });
 
   testWidgets('no "Kỳ bắt đầu ngày N" under the range: it is the second '
