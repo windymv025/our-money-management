@@ -436,7 +436,7 @@ describe('mcp endpoint', () => {
       const page = (await call(tokens.editor!.token, 'list_transactions', { from: '2026-12-04', to: '2026-12-04' })) as Page;
       assert.equal(page.transactions.length, 1);
       const transfer = page.transactions[0]!;
-      assert.match(String(transfer.to_account_label), /^Quỹ riêng của /);
+      assert.match(String(transfer.to_account_label), /^Tài khoản riêng của /);
       assert.equal(String(transfer.to_account_label).includes('Minh'), true);
     });
 

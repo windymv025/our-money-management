@@ -128,7 +128,7 @@ bool rowBlocked(Transaction transaction, String? uid) =>
     uid == null || bulkBlockOf(transaction, uid) != null;
 
 /// Why [transaction] cannot be chosen: "Không sửa hàng loạt được Giao dịch
-/// có Quỹ riêng của {tên}", read by screen readers on the disabled row.
+/// có Tài khoản riêng của {tên}", read by screen readers on the disabled row.
 String blockedReasonText(
   AppLocalizations l10n,
   BookLabels labels,

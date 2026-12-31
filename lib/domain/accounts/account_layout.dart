@@ -15,9 +15,28 @@ const String ungroupedSectionKey = '_ungrouped';
 /// The key of the section of hidden accounts ("Đã ẩn (N)").
 const String hiddenSectionKey = '_hidden';
 
-/// The key of the section of archived funds on the funds screen (S29,
-/// "Đã lưu trữ (N)").
-const String archivedFundsSectionKey = '_archived_funds';
+/// The key of the section of private accounts of [type] that have no live
+/// group (S29).
+String typeSectionKey(AccountType type) => '_type_${type.wireName}';
+
+/// Which accounts an [AccountLayout] holds.
+enum AccountScope {
+  /// The shared accounts and the reader's own private ones (Home, pickers).
+  all,
+
+  /// The accounts every member sees ("Tài khoản chung", S24).
+  shared,
+
+  /// The reader's own private accounts ("Tài khoản riêng", S29).
+  private;
+
+  /// Whether [account] is in this scope.
+  bool has(Account account) => switch (this) {
+    all => true,
+    shared => account.visibility is SharedVisibility,
+    private => account.visibility is PrivateVisibility,
+  };
+}
 
 /// What kind of section an [AccountSection] is.
 enum AccountSectionKind {
@@ -26,6 +45,9 @@ enum AccountSectionKind {
 
   /// The accounts whose group is missing or deleted.
   ungrouped,
+
+  /// The private accounts of one type that have no live group.
+  type,
 
   /// The hidden accounts.
   hidden,
@@ -69,17 +91,21 @@ final class AccountSection {
     required this.entries,
     required this.total,
     this.group,
+    this.type,
   });
 
   /// What the section is.
   final AccountSectionKind kind;
 
-  /// The group ID, [ungroupedSectionKey] or [hiddenSectionKey]: the key of
-  /// the collapsed state and of a reorder.
+  /// The group ID, [ungroupedSectionKey], [typeSectionKey] or
+  /// [hiddenSectionKey]: the key of the collapsed state and of a reorder.
   final String key;
 
   /// The group of a [AccountSectionKind.group] section, otherwise `null`.
   final AccountGroup? group;
+
+  /// The type of a [AccountSectionKind.type] section, otherwise `null`.
+  final AccountType? type;
 
   /// The accounts, in display order.
   final List<AccountEntry> entries;
@@ -96,12 +122,13 @@ final class AccountSection {
       other.kind == kind &&
       other.key == key &&
       other.group == group &&
+      other.type == type &&
       other.total == total &&
       _sameList(other.entries, entries);
 
   @override
   int get hashCode =>
-      Object.hash(kind, key, group, total, Object.hashAll(entries));
+      Object.hash(kind, key, group, type, total, Object.hashAll(entries));
 }
 
 bool _sameList<T>(List<T> a, List<T> b) {
@@ -228,12 +255,17 @@ List<Account> liveAccountsInOrder(LedgerSnapshot snapshot) {
 ///   balance is on its linked account). Accounts in another currency are in
 ///   no total (multi-currency comes in Epic 7).
 /// - [AccountLayout.total] adds every section, the hidden one included.
+/// - Only accounts of [scope] are in it. In [AccountScope.private] the
+///   accounts with no live group are in one section per type instead of
+///   "Chưa xếp nhóm": groups belong to the household, and only the owner
+///   makes them, so an editor's private accounts are still grouped.
 ///
 /// Balances are computed here, never stored (AD-11).
 AccountLayout accountLayout(
   LedgerSnapshot snapshot,
   String mainCurrency, {
   Map<String, GoldType> goldTypes = const {},
+  AccountScope scope = AccountScope.all,
 }) {
   final entryOf = _entryMaker(snapshot);
   final unpriced = <String>[];
@@ -245,10 +277,15 @@ AccountLayout accountLayout(
   final byKey = <String, List<AccountEntry>>{};
   final hidden = <AccountEntry>[];
   for (final account in ordered) {
+    if (!scope.has(account)) continue;
     if (account.hidden) {
       hidden.add(entryOf(account));
     } else {
-      (byKey[groupKeyOf(account, snapshot)] ??= []).add(entryOf(account));
+      var key = groupKeyOf(account, snapshot);
+      if (scope == AccountScope.private && key == ungroupedSectionKey) {
+        key = typeSectionKey(account.type);
+      }
+      (byKey[key] ??= []).add(entryOf(account));
     }
   }
 
@@ -262,6 +299,17 @@ AccountLayout accountLayout(
         mainCurrency,
         group: group,
       ),
+    if (scope == AccountScope.private)
+      for (final type in AccountType.values)
+        if (byKey[typeSectionKey(type)] case final entries?)
+          _section(
+            AccountSectionKind.type,
+            typeSectionKey(type),
+            entries,
+            totalOf,
+            mainCurrency,
+            type: type,
+          ),
     if (byKey[ungroupedSectionKey] case final entries?)
       _section(
         AccountSectionKind.ungrouped,
@@ -349,10 +397,12 @@ AccountSection _section(
   int Function(List<AccountEntry>) totalOf,
   String mainCurrency, {
   AccountGroup? group,
+  AccountType? type,
 }) => AccountSection(
   kind: kind,
   key: key,
   group: group,
+  type: type,
   entries: List.unmodifiable(entries),
   total: Money(totalOf(entries), mainCurrency),
 );
@@ -415,77 +465,4 @@ AccountGroup? defaultGroupFor(AccountType type, LedgerSnapshot snapshot) {
     if (group.defaultForType == type) return group;
   }
   return null;
-}
-
-/// The funds of a household as the funds screen (S29) shows them: the
-/// shared funds and the signed-in member's own private funds.
-@immutable
-final class FundLayout {
-  /// Creates a fund layout.
-  const new({
-    required this.active,
-    required this.archived,
-    required this.total,
-  });
-
-  /// The funds that are not archived, in display order.
-  final List<AccountEntry> active;
-
-  /// The archived (hidden) funds, as a section of kind
-  /// [AccountSectionKind.hidden] keyed [archivedFundsSectionKey], or `null`
-  /// when there is none.
-  final AccountSection? archived;
-
-  /// The sum of the balances of every fund, archived ones included, that
-  /// counts in the total and is in the main currency.
-  final Money total;
-
-  /// Whether there is no fund at all.
-  bool get isEmpty => active.isEmpty && archived == null;
-}
-
-/// The funds in [snapshot] (S29), with the total in [mainCurrency].
-///
-/// A fund is a live account of type [AccountType.fund]: a shared fund, or a
-/// private fund of the signed-in member (Story 6.1; the snapshot never has
-/// the private funds of anyone else). Funds keep the order of
-/// [liveAccountsInOrder].
-/// Archiving a fund is hiding it (FR-13), so hidden funds are in
-/// [FundLayout.archived]. The total follows the rule of [accountLayout].
-FundLayout fundLayout(
-  LedgerSnapshot snapshot,
-  String mainCurrency, {
-  Map<String, GoldType> goldTypes = const {},
-}) {
-  final entryOf = _entryMaker(snapshot);
-  final active = <AccountEntry>[];
-  final archived = <AccountEntry>[];
-  for (final account in liveAccountsInOrder(snapshot)) {
-    if (account.type != AccountType.fund) continue;
-    (account.hidden ? archived : active).add(entryOf(account));
-  }
-  final archivedSection = archived.isEmpty
-      ? null
-      : AccountSection(
-          kind: AccountSectionKind.hidden,
-          key: archivedFundsSectionKey,
-          entries: List.unmodifiable(archived),
-          total: Money(
-            _totalInMainCurrency(archived, mainCurrency, goldTypes, []),
-            mainCurrency,
-          ),
-        );
-  return FundLayout(
-    active: List.unmodifiable(active),
-    archived: archivedSection,
-    total: Money(
-      _totalInMainCurrency(
-        [...active, ...archived],
-        mainCurrency,
-        goldTypes,
-        [],
-      ),
-      mainCurrency,
-    ),
-  );
 }

@@ -597,7 +597,7 @@ void main() {
       expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
     });
 
-    testWidgets('the choices are the system size, then 100% to 200% in '
+    testWidgets('the choices are the system size, then 50% to 200% in '
         'steps of 10, the current one checked', (tester) async {
       await _pumpSettings(
         tester,
@@ -607,7 +607,7 @@ void main() {
       );
       expect(_valueOf(tester, _textSizeKey), vi.settingsTextSizeValue(150));
       await _open(tester, _textSizeKey);
-      expect(find.byType(SettingsChoiceRow), findsNWidgets(12));
+      expect(find.byType(SettingsChoiceRow), findsNWidgets(17));
       expect(
         find.descendant(
           of: _row(vi.settingsTextSizeValue(150)),

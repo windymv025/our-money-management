@@ -95,9 +95,9 @@ bool _sameItems(Iterable<Object> a, Iterable<Object> b) {
 ///
 /// - An account goes by its name, deleted or hidden ones included; one the
 ///   snapshot does not have is "Tài khoản tiền không còn"; the private
-///   fund of another member is "Quỹ riêng của `tên`" by [fundOwnerNames]
-///   (Story 6.3), or "Quỹ riêng của Thành viên khác" without a name, never
-///   the fund's name. The name stays after the membership ends: a member
+///   fund of another member is "Tài khoản riêng của `tên`" by [fundOwnerNames]
+///   (Story 6.3), or "Tài khoản riêng của Thành viên khác" without a name,
+///   never the fund's name. The name stays after the membership ends: a member
 ///   who left or was removed keeps their name, one who deleted their
 ///   account reads "Thành viên cũ" (the server renames them, AD-23), and
 ///   one who joined again keeps it on the `pf:` of their past memberships

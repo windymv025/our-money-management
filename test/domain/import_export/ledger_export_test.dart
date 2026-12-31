@@ -30,7 +30,7 @@ final ExportLabels _labels = ExportLabels(
   incomeCategory: 'Thu (danh mục)',
   expenseCategory: 'Chi (danh mục)',
   accountType: (type) => 'type:${type.name}',
-  privateFund: 'Quỹ riêng',
+  privateFund: 'Tài khoản riêng',
   yes: 'Có',
   deletedEventSuffix: ' (đã xoá)',
   memberName: (uid) => uid == 'u1' ? 'Lan' : 'Thành viên cũ',
@@ -380,33 +380,36 @@ void main() {
       );
     });
 
-    test('writes "Quỹ riêng" for the private fund of another member, never '
-        'its name or ID', () {
-      final table = _transactions(
-        _ledger([
-          transfer(
-            'to-fund',
-            amount: vnd(100000),
-            to: const AccountRef.privateFundOf('m2'),
-          ),
-          transfer(
-            'from-fund',
-            amount: vnd(50000),
-            from: const AccountRef.privateFundOf('m2'),
-            to: owned('A'),
-          ),
-        ]),
-      );
+    test(
+      'writes "Tài khoản riêng" for the private fund of another member, never '
+      'its name or ID',
+      () {
+        final table = _transactions(
+          _ledger([
+            transfer(
+              'to-fund',
+              amount: vnd(100000),
+              to: const AccountRef.privateFundOf('m2'),
+            ),
+            transfer(
+              'from-fund',
+              amount: vnd(50000),
+              from: const AccountRef.privateFundOf('m2'),
+              to: owned('A'),
+            ),
+          ]),
+        );
 
-      // Same moment: by ID, "from-fund" first.
-      final rows = _text(table);
-      expect(rows[0][5], 'Quỹ riêng');
-      expect(rows[1][6], 'Quỹ riêng');
-      expect(
-        rows.expand((row) => row).where((cell) => cell.contains('m2')),
-        isEmpty,
-      );
-    });
+        // Same moment: by ID, "from-fund" first.
+        final rows = _text(table);
+        expect(rows[0][5], 'Tài khoản riêng');
+        expect(rows[1][6], 'Tài khoản riêng');
+        expect(
+          rows.expand((row) => row).where((cell) => cell.contains('m2')),
+          isEmpty,
+        );
+      },
+    );
 
     test('leaves out deleted transactions, the fee of a deleted transfer and '
         'the transactions of a deleted account', () {
@@ -452,25 +455,28 @@ void main() {
       expect(tables[2].rows, hasLength(_categories.length));
     });
 
-    test("the type of the exporter's own private fund is \"Quỹ riêng\"", () {
-      final tables = _export(
-        LedgerSnapshot(
-          accounts: [
-            account('S', name: 'Quỹ nhà', type: AccountType.fund),
-            account(
-              'P',
-              name: 'Quỹ của tôi',
-              type: AccountType.fund,
-              visibility: const AccountVisibility.private('m1'),
-            ),
-          ],
-        ),
-      );
+    test(
+      "the type of the exporter's own private fund is \"Tài khoản riêng\"",
+      () {
+        final tables = _export(
+          LedgerSnapshot(
+            accounts: [
+              account('S', name: 'Quỹ nhà', type: AccountType.fund),
+              account(
+                'P',
+                name: 'Quỹ của tôi',
+                type: AccountType.fund,
+                visibility: const AccountVisibility.private('m1'),
+              ),
+            ],
+          ),
+        );
 
-      final rows = _text(tables[1]);
-      expect(rows.firstWhere((row) => row.last == 'S')[1], 'type:fund');
-      expect(rows.firstWhere((row) => row.last == 'P')[1], 'Quỹ riêng');
-    });
+        final rows = _text(tables[1]);
+        expect(rows.firstWhere((row) => row.last == 'S')[1], 'type:fund');
+        expect(rows.firstWhere((row) => row.last == 'P')[1], 'Tài khoản riêng');
+      },
+    );
 
     test('writes a USD amount with two digits and fxToMain as stored', () {
       final table = _transactions(
@@ -522,7 +528,7 @@ void main() {
         incomeCategory: 'Thu (danh mục)',
         expenseCategory: 'Chi (danh mục)',
         accountType: (type) => 'type:${type.name}',
-        privateFund: 'Quỹ riêng',
+        privateFund: 'Tài khoản riêng',
         yes: 'Có',
         memberName: (uid) => uid,
         deletedCategorySuffix: ' (đã xoá)',
@@ -740,7 +746,7 @@ void main() {
       expect(rows[0][5], 'A');
       expect(rows[0][10], 'food');
       expect(rows[2][5], 'A');
-      expect(rows[2][6], 'Quỹ riêng');
+      expect(rows[2][6], 'Tài khoản riêng');
     });
 
     test('writes a fee as its own expense row', () {

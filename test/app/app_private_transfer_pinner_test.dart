@@ -23,7 +23,7 @@ void main() {
       server,
       account(
         'acc-fund',
-        name: 'Quỹ riêng',
+        name: 'Tài khoản riêng',
         type: AccountType.fund,
         visibility: const AccountVisibility.private(testMembershipId),
       ),

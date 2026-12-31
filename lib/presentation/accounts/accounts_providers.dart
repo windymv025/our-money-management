@@ -75,7 +75,10 @@ AccountBalanceTable accountBalances(Ref ref) => AccountBalanceTable(
 /// pickers show them ([layout.accountLayout], in the main currency, gold at
 /// the price of today); `null` while there is no household or ledger state.
 @riverpod
-layout.AccountLayout? accountLayout(Ref ref) {
+layout.AccountLayout? accountLayout(Ref ref) =>
+    _scopedLayout(ref, layout.AccountScope.all);
+
+layout.AccountLayout? _scopedLayout(Ref ref, layout.AccountScope scope) {
   final currency = ref.watch(
     currentHouseholdProvider.select(
       (state) => shownHouseholdOf(state)?.mainCurrency,
@@ -87,8 +90,21 @@ layout.AccountLayout? accountLayout(Ref ref) {
     ledger.snapshot,
     currency,
     goldTypes: ref.watch(goldTypesByCodeProvider),
+    scope: scope,
   );
 }
+
+/// The accounts every member sees ("Tài khoản chung", S24), like
+/// [accountLayout].
+@riverpod
+layout.AccountLayout? sharedAccountLayout(Ref ref) =>
+    _scopedLayout(ref, layout.AccountScope.shared);
+
+/// The user's own private accounts ("Tài khoản riêng", S29), like
+/// [accountLayout].
+@riverpod
+layout.AccountLayout? privateAccountLayout(Ref ref) =>
+    _scopedLayout(ref, layout.AccountScope.private);
 
 /// The income and expense of the current period of Home's Period card, in
 /// minor units of the main currency, without transfers

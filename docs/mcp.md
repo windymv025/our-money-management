@@ -8,7 +8,7 @@ The AI sees what the member sees in the app, and no more:
 
 - `list_accounts`: the money accounts and funds of the shared book, and the member's own private funds. IDs, names, types and currencies, never balances.
 - `list_categories`: the categories that are not hidden, two levels (`parent_id` is `null` for a top-level one), with IDs.
-- `list_transactions(from, to, cursor, filter)`: transactions of the shared book and of the member's own private zone, by `occurred_on` (`YYYY-MM-DD`). At most 366 days per call and 500 rows per page; pass `next_cursor` back as `cursor` for the next page. `filter` takes `kind` (`income`, `expense`, `transfer`), `account_id` and `category_id`. Amounts are integers in the currency's minor unit, with the ISO 4217 code. A transfer to another member's private fund shows as "Quỹ riêng của <name>"; nothing of their private zone is read.
+- `list_transactions(from, to, cursor, filter)`: transactions of the shared book and of the member's own private zone, by `occurred_on` (`YYYY-MM-DD`). At most 366 days per call and 500 rows per page; pass `next_cursor` back as `cursor` for the next page. `filter` takes `kind` (`income`, `expense`, `transfer`), `account_id` and `category_id`. Amounts are integers in the currency's minor unit, with the ISO 4217 code. A transfer to another member's private fund shows as "Tài khoản riêng của <name>"; nothing of their private zone is read.
 
 ## Meals tools (Ăn uống, Story 23.1)
 

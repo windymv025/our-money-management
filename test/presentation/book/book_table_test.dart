@@ -483,7 +483,7 @@ void main() {
     });
 
     testWidgets("another member's private fund: the account cell has "
-        '"Quỹ riêng của Lan" and the badge, never the fund\'s name', (
+        '"Tài khoản riêng của Lan" and the badge, never the fund\'s name', (
       tester,
     ) async {
       await pumpBook(

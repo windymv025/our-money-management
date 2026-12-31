@@ -35,8 +35,9 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// - the period selector `‹ Kỳ 12/2026 ›` with its days ([BudgetPeriodChoice]);
 /// - for the owner, the text button "Sửa" at the end of that row (read "Sửa
 ///   Ngân sách"; the empty state has a button too);
-/// - the total row, then the `scope-note` "Không gồm Quỹ riêng người khác"
-///   (and "Đã loại Giao dịch điều chỉnh" while the reports leave them out);
+/// - the total row, then the `scope-note` "Không gồm Tài khoản riêng người
+///   khác" (and "Đã loại Giao dịch điều chỉnh" while the reports leave them
+///   out);
 /// - a line of text about what is over budget;
 /// - a `budget-bar` per category with a budget (limit, spend, "Còn X" or
 ///   "Vượt X"; "Sao từ Kỳ trước" for a copied limit);

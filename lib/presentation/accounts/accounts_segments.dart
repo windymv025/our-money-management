@@ -8,15 +8,16 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The two parts of the Accounts tab (UX-DR442).
 enum AccountsSegment {
-  /// The money accounts (S24, `/accounts`).
+  /// The shared accounts (S24, `/accounts`).
   accounts,
 
-  /// The funds (S29, `/accounts/funds`).
+  /// The user's own private accounts (S29, `/accounts/funds`).
   funds,
 }
 
 /// A body for `DestinationPage(body:)` with the `segmented-tabs` "Tài khoản
-/// tiền · Quỹ" at its head ([segment] selected) and [inner] below it.
+/// chung · Tài khoản riêng" at its head ([segment] selected) and [inner]
+/// below it.
 DestinationBodyBuilder accountsSegmentBody(
   AccountsSegment segment,
   DestinationBodyBuilder inner,
@@ -63,7 +64,7 @@ class AccountsSegmentBody extends StatelessWidget {
             values: AccountsSegment.values,
             selected: segment,
             labelOf: (value) => switch (value) {
-              AccountsSegment.accounts => l10n.navMoneyAccounts,
+              AccountsSegment.accounts => l10n.accountsSegmentShared,
               AccountsSegment.funds => l10n.navFunds,
             },
             onSelected: (value) => context.go(switch (value) {

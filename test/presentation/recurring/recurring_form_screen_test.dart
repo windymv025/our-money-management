@@ -37,7 +37,7 @@ const ValueKey<String> _delete = ValueKey('recurring-form-delete');
 /// "USD" in another currency, for the transfer currency check.
 const String _usdId = 'acc-usd';
 
-/// "Quỹ riêng", a private fund of the test user.
+/// "Tài khoản riêng", a private fund of the test user.
 const String _fundId = 'acc-mine';
 
 MemoryLedgerServer _seeded() {
@@ -54,7 +54,7 @@ void _seedFund(MemoryLedgerServer server) => seedPrivateAccount(
   server,
   account(
     _fundId,
-    name: 'Quỹ riêng',
+    name: 'Tài khoản riêng',
     type: AccountType.fund,
     sortOrder: 3,
     visibility: const AccountVisibility.private(testMembershipId),

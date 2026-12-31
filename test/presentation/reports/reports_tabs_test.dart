@@ -653,7 +653,7 @@ void main() {
     );
     final fund = account(
       'fund-own',
-      name: 'Quỹ riêng',
+      name: 'Tài khoản riêng',
       type: AccountType.fund,
       visibility: const AccountVisibility.private('m-test'),
     );

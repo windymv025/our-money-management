@@ -162,7 +162,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('funds-create')));
     await tester.pumpAndSettle();
 
-    // A Writer has no gold account type.
+    // Private gold is a private account of the type "Quỹ".
+    await tester.tap(find.byKey(const ValueKey('account-form-type')));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountTypeGold), findsNothing);
+    await tester.tap(find.text(vi.accountTypeChoiceFund).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-form-currency')));
     await tester.pumpAndSettle();
     expect(find.text(vi.goldPickerAddPrivate), findsOneWidget);

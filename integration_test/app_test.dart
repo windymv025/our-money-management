@@ -3342,8 +3342,8 @@ Future<void> _openAccounts(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the funds (S29, the Quỹ segment of the Tài khoản tab) through the
-/// router, from any screen.
+/// Opens the private accounts (S29, the Tài khoản riêng segment of the Tài
+/// khoản tab) through the router, from any screen.
 Future<void> _openFunds(WidgetTester tester) async {
   _routerOf(tester).go(AppRoutes.funds);
   await tester.pumpAndSettle();
@@ -4531,39 +4531,37 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 }
 
-/// The shared fund [_funds] creates.
+/// The shared fund [_funds] creates; it is on S24.
 const String _fundName = 'Quỹ chi tiêu nhà';
 
 /// The owner's private fund [_funds] creates, then deletes (Story 6.1).
-const String _privateFundName = 'Quỹ riêng E2E';
+const String _privateFundName = 'Tài khoản riêng E2E';
 
 /// The owner's second private fund [_funds] creates, then deletes
 /// (Story 6.1).
 const String _secondPrivateFundName = 'Quỹ dự phòng E2E';
 
-/// Expects S29 with the fund [_funds] created.
+/// Expects S29, which never shows the shared fund [_funds] created.
 void _expectFunds(WidgetTester tester) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.funds);
   expect(find.byType(FundsBody), findsOneWidget);
-  expect(find.text(_fundName), findsOneWidget);
+  expect(find.text(_fundName), findsNothing);
 }
 
 /// Story 3.5 from S21 of the owner of "Nhà E2E" ([householdId]), which has
 /// no fund yet:
 ///
-/// 1. Hộ › Quỹ shows the empty state (`18a-funds-empty`).
-/// 2. "Tạo Quỹ" opens S25 with the fund type, "Phạm vi" Chung and "Nhóm
-///    mới: Quỹ"; the owner types "Quỹ chi tiêu nhà", 500.000
-///    (`18b-fund-form`) and saves: S29 shows the card and the total
-///    (`18c-funds`).
-/// 3. Editing the fund with "Lưu trữ" on moves it to "Đã lưu trữ (1)";
-///    opened, "Bỏ lưu trữ" brings it back.
+/// 1. Tài khoản riêng shows the empty state (`18a-funds-empty`).
+/// 2. On Tài khoản chung, "+" opens S25; with the type "Quỹ" the group is
+///    "Nhóm mới: Quỹ"; the owner types "Quỹ chi tiêu nhà", 500.000
+///    (`18b-fund-form`) and saves: S24 shows the card (`18c-funds`).
+/// 3. Editing the fund with "Lưu trữ" on hides it; off brings it back.
 /// 4. The server has the "Quỹ" group (`default_for_type: fund`) and the
 ///    account (`type: fund`) in it, not hidden.
-/// 5. Story 6.1: "Tạo Quỹ" with "Phạm vi" Riêng, a name and 200.000 makes
-///    a private fund: S29 shows its card with the `private-fund-badge` and
-///    the total with it (`18d-private-fund`). Story 6.2: an expense of
+/// 5. Story 6.1: "Tạo Tài khoản riêng" with a name and 200.000 makes a
+///    private account: S29 shows its card with the `private-fund-badge` and
+///    the total (`18d-private-fund`). Story 6.2: an expense of
 ///    50.000 from it through S11 lowers the fund and the S29 total, and is
 ///    on the server in the owner's private zone, not in the shared book
 ///    (`18e-private-fund-expense`). "Điều chỉnh số dư" on its S26 lands in
@@ -4587,7 +4585,7 @@ void _expectFunds(WidgetTester tester) {
 ///    6.3 and 6.4 steps, the owner removes "Lan" through the real Command.
 ///    Her private zone is gone on the server (404), the transfer to her
 ///    `pf:` alias stays in the shared book, and the book still shows it as
-///    "Quỹ riêng của Lan E2E" with the badge
+///    "Tài khoản riêng của Lan E2E" with the badge
 ///    (`18g2-member-removed-transfer-kept`). Without the Command (CI web),
 ///    Lan leaves over REST instead.
 ///
@@ -4604,18 +4602,20 @@ Future<void> _funds(
   final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
   String money(int minor) => formatMoney(Money(minor, 'VND'), language);
 
-  // 1. S29, the Quỹ segment of the Tài khoản tab: no fund yet.
+  // 1. S29, the Tài khoản riêng segment: nothing yet.
   await _openFunds(tester);
   await _pumpUntilFound(tester, find.byType(FundsBody));
   await _pumpUntilFound(tester, find.text(l10n.emptyFundsTitle));
-  expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
+  expect(find.text(l10n.emptyFundsBody), findsOneWidget);
   await takeScreenshot(binding, tester, '18a-funds-empty');
 
-  // 2. A fund through S25.
-  await _tap(tester, find.byKey(const ValueKey('funds-create')));
+  // 2. A shared fund through S24 and S25.
+  await _openAccounts(tester);
+  await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
-  expect(find.text(l10n.fundCreate), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await _tap(tester, find.text(l10n.accountTypeChoiceFund).last);
   expect(find.text(l10n.fundFormScopeShared), findsOneWidget);
   expect(
     find.text(l10n.accountFormNewGroup(l10n.accountGroupDefaultFund)),
@@ -4633,29 +4633,33 @@ Future<void> _funds(
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '18b-fund-form');
   await _tap(tester, find.byKey(const ValueKey('account-form-save')));
-  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, find.text(_fundName));
-  // The total and the card.
-  expect(find.text(l10n.moneyAccountsTotal), findsOneWidget);
-  expect(find.text(money(500000)), findsNWidgets(2));
   await takeScreenshot(binding, tester, '18c-funds');
 
-  // 3. Archive it from S25, then bring it back from S29.
-  await _tap(tester, find.text(_fundName));
-  await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
-  await _tap(tester, find.byKey(const ValueKey('account-form-hidden')));
-  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
-  await _pumpUntilFound(tester, find.text(l10n.fundsArchivedSection(1)));
-  expect(find.byType(FundsBody), findsOneWidget);
-  expect(find.text(l10n.fundsAllArchived), findsOneWidget);
-  expect(find.text(_fundName), findsNothing);
-  await _tap(tester, find.text(l10n.fundsArchivedSection(1)));
-  await _pumpUntilFound(tester, find.text(_fundName));
-  await _tap(tester, find.text(l10n.fundUnarchive));
-  await tester.pumpAndSettle();
-  expect(find.text(l10n.fundsArchivedSection(1)), findsNothing);
-  expect(find.text(l10n.fundsAllArchived), findsNothing);
-  expect(find.text(_fundName), findsOneWidget);
+  // 3. Archive it from S25, then bring it back.
+  final createdFundId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _fundName)
+      .id;
+  for (final shown in [false, true]) {
+    container
+        .read(routerProvider)
+        .go(AppRoutes.editMoneyAccount(createdFundId));
+    await _pumpUntilFound(tester, find.text(l10n.fundFormArchive));
+    await _tap(tester, find.byKey(const ValueKey('account-form-hidden')));
+    await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await tester.pumpAndSettle();
+    // Hidden, it is in "Đã ẩn (1)", which an earlier step left open.
+    expect(
+      find.text(l10n.accountSectionHidden(1)),
+      shown ? findsNothing : findsOneWidget,
+    );
+  }
 
   // 4. The server, once the unarchive has landed.
   final deadline = DateTime.now().add(const Duration(seconds: 20));
@@ -4686,11 +4690,10 @@ Future<void> _funds(
   expect(fund['write_op']!['stringValue'], 'update');
   expect(fund['server_updated_at']!['timestampValue'], isA<String>());
 
-  // 5. A private fund of the owner (Story 6.1), then deleted again.
+  // 5. A private account of the owner (Story 6.1), then deleted again.
+  await _openFunds(tester);
   await _tap(tester, find.byKey(const ValueKey('funds-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
-  await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
-  await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
   expect(find.text(l10n.fundFormScopePrivateHelper), findsOneWidget);
   await tester.enterText(
     find.byKey(const ValueKey('account-form-name')),
@@ -4720,7 +4723,8 @@ Future<void> _funds(
     find.descendant(of: privateCard, matching: find.byType(PrivateFundBadge)),
     findsOneWidget,
   );
-  expect(find.text(money(700000)), findsOneWidget);
+  // The shared fund is not here.
+  expect(find.text(_fundName), findsNothing);
   await takeScreenshot(binding, tester, '18d-private-fund');
   // The server: the zone document names the fund, and the member takes
   // private transfers.
@@ -4787,10 +4791,10 @@ Future<void> _funds(
     tester,
     find.text(l10n.recordSaved(l10n.categoryKindExpense, money(50000))),
   );
-  // S29: the fund and the total are down by 50.000.
+  // S29: the account and the total are down by 50.000.
   container.read(routerProvider).go(AppRoutes.funds);
   await _pumpUntilFound(tester, find.byType(FundsBody));
-  await _pumpUntilFound(tester, find.text(money(650000)));
+  await _pumpUntilFound(tester, find.text(_privateFundName));
   expect(
     find.descendant(of: privateCard, matching: find.text(money(150000))),
     findsOneWidget,
@@ -4978,7 +4982,7 @@ Future<void> _funds(
   );
 
   // Story 6.3: "Lan" joins elsewhere and takes private transfers; the owner
-  // sends 30.000 from the shared fund to "Quỹ riêng của Lan" through S11.
+  // sends 30.000 from the shared fund to "Tài khoản riêng của Lan" through S11.
   final lanMembership = await _addSyncMember(
     householdId,
     uid: _lanUid,
@@ -5021,7 +5025,7 @@ Future<void> _funds(
     tester,
     find.text(l10n.recordSaved(l10n.recordKindTransfer, money(30000))),
   );
-  // The book: "Quỹ chi tiêu nhà → Quỹ riêng của Lan" with the badge.
+  // The book: "Quỹ chi tiêu nhà → Tài khoản riêng của Lan" with the badge.
   container.read(routerProvider).go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
   final lanRowTitle = find.text(l10n.bookTransferSides(_fundName, lanFund));
@@ -5122,8 +5126,8 @@ Future<void> _funds(
   // private zone on the server as her device would write them (skipping
   // the rules, as a seed does). The
   // owner's device never reads them: Home and the book show neither the
-  // note nor the fund's name, only "Quỹ riêng của Lan E2E" on the transfer
-  // and the note "Không gồm Quỹ riêng của người khác".
+  // note nor the fund's name, only "Tài khoản riêng của Lan E2E" on the
+  // transfer and the note "Không gồm Tài khoản riêng của người khác".
   final lanFundId = newId();
   final lanExpenseId = newId();
   await _writeLanPrivateExpense(
@@ -5151,7 +5155,7 @@ Future<void> _funds(
   await takeScreenshot(binding, tester, '18g-private-fund-sealed');
   // Story 6.6: the owner removes Lan with the real `removeMember`. Her
   // private zone is gone for good, the transfer to `pf:{her membership}`
-  // stays in the shared book, and the book still reads "Quỹ riêng của Lan
+  // stays in the shared book, and the book still reads "Tài khoản riêng của Lan
   // E2E" with the badge. Without the Command (CI web), Lan leaves over
   // REST, as the flow had no such member.
   if (await _commandIsLoaded(removeMemberCommand)) {
@@ -5224,7 +5228,7 @@ Future<void> _funds(
         .timeout(const Duration(seconds: 20));
   }
   // Stories 6.3 and 6.6: Lan no longer takes transfers, so the destination
-  // picker of a new transfer has no "Quỹ riêng của Lan E2E" any more.
+  // picker of a new transfer has no "Tài khoản riêng của Lan E2E" any more.
   container.read(routerProvider).go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
   await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
@@ -5367,8 +5371,6 @@ Future<void> _funds(
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
   // The "Đã xoá" snackbar of the step before covers "Lưu" until it goes.
   await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
-  await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
-  await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
   await tester.enterText(
     find.byKey(const ValueKey('account-form-name')),
     _secondPrivateFundName,
@@ -5404,7 +5406,7 @@ Future<void> _funds(
   // Deleting the default receiving fund while another private fund is
   // left: "Xoá" stays off until a new default is chosen.
   final deletePrivate = find.byKey(const ValueKey('account-form-delete'));
-  await _tap(tester, find.text(_privateFundName));
+  container.read(routerProvider).go(AppRoutes.editMoneyAccount(privateFund.id));
   await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
   await tester.ensureVisible(deletePrivate);
   await tester.pumpAndSettle();
@@ -5445,7 +5447,7 @@ Future<void> _funds(
   expect(stillAccepting?['accepts_private_transfers']?['booleanValue'], isTrue);
 
   // Deleting the last one warns that nobody can transfer to the owner.
-  await _tap(tester, find.text(_secondPrivateFundName));
+  container.read(routerProvider).go(AppRoutes.editMoneyAccount(secondFund.id));
   await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
   await tester.ensureVisible(deletePrivate);
   await tester.pumpAndSettle();
@@ -5457,7 +5459,7 @@ Future<void> _funds(
   expect(newReceiving, findsNothing);
   await _tap(tester, confirmDelete);
   await _pumpUntilFound(tester, find.byType(FundsBody));
-  await _pumpUntilFound(tester, find.text(_fundName));
+  await _pumpUntilFound(tester, find.text(l10n.emptyFundsTitle));
   expect(find.text(_privateFundName), findsNothing);
   expect(find.text(_secondPrivateFundName), findsNothing);
   // The server: no default receiving fund any more, and the member no
@@ -8091,7 +8093,7 @@ Future<void> _bookWeeksAndMonths(
 }
 
 /// Story 4.4: the book tab, "Tổng kết" of the period of today: the Period
-/// card says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của
+/// card says "Không gồm Chuyển khoản nội bộ" and "Không gồm Tài khoản riêng của
 /// người khác"; under it "Chi theo Tài khoản tiền" has a line per account
 /// of [expenseByAccount], its whole amount, and "Tổng Chi" equals the
 /// expense of the card. Ends on the hub, the book back to its default.
@@ -8449,9 +8451,9 @@ Future<void> _bookFilter(
 }
 
 /// Story 4.6: the reports tab, Báo cáo of the period of today: the card
-/// says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của người
-/// khác", its Thu and Chi are those of [incomeExpenseTotals]; on Danh mục ·
-/// Chi a row per row of [categoryBreakdown], its whole amount, and a row
+/// says "Không gồm Chuyển khoản nội bộ" and "Không gồm Tài khoản riêng của
+/// người khác", its Thu and Chi are those of [incomeExpenseTotals]; on Danh mục
+/// · Chi a row per row of [categoryBreakdown], its whole amount, and a row
 /// with subcategories opens; Thu shows the income rows; "Xem dạng bảng"
 /// shows the table. Story 4.7: Tài khoản tiền · Chi has a row per row of
 /// [accountBreakdown] with its amount; Quỹ a row per [fundFlows] with its

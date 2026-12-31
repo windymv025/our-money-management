@@ -8,17 +8,20 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// The title of [section]: the group name, "Chưa xếp nhóm" or "Đã ẩn (N)".
+/// The title of [section]: the group name, "Chưa xếp nhóm", the name of the
+/// default group of its type, or "Đã ẩn (N)".
 String accountSectionTitle(AppLocalizations l10n, AccountSection section) =>
     switch (section.kind) {
       AccountSectionKind.group => section.group!.name,
       AccountSectionKind.ungrouped => l10n.accountSectionUngrouped,
+      AccountSectionKind.type => defaultGroupName(l10n, section.type!),
       AccountSectionKind.hidden => l10n.accountSectionHidden(
         section.entries.length,
       ),

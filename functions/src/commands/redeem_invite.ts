@@ -26,7 +26,7 @@
 //    transaction lets one join; the other then finds it `used`. On a join
 //    back (Story 6.6), the member's earlier `membership_id`s go into
 //    `past_membership_ids` (the old list, then the last `membership_id`, no
-//    repeats), so other members still see "Quỹ riêng của <tên>" on old
+//    repeats), so other members still see "Tài khoản riêng của <tên>" on old
 //    transfers to or from `pf:{old membership_id}`. A first join writes no
 //    such field.
 //

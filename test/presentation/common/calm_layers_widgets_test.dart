@@ -241,7 +241,7 @@ void main() {
           home: _page(
             const TonalButton(
               onPressed: null,
-              child: Text('Chuyển khoản nội bộ giữa các Quỹ riêng'),
+              child: Text('Chuyển khoản nội bộ giữa các Tài khoản riêng'),
             ),
           ),
         ),
@@ -366,7 +366,7 @@ void main() {
         themedApp(
           home: _page(
             const GroupedListSection(
-              title: 'Quỹ riêng của Lan · CHUYỂN KHOẢN NỘI BỘ',
+              title: 'Tài khoản riêng của Lan · CHUYỂN KHOẢN NỘI BỘ',
               rows: [Text('Ở Ễ Ậ Ỗ Ữ Ỷ')],
               footer: 'Điều chỉnh số dư',
             ),
@@ -825,7 +825,7 @@ void main() {
         themedApp(
           home: _page(
             HeroCard.period(
-              eyebrow: 'Tháng 12 · Quỹ riêng của Lan',
+              eyebrow: 'Tháng 12 · Tài khoản riêng của Lan',
               figure: const HeroFigure('+123.456.789.000 ₫'),
               chips: const [
                 HeroChip(label: 'Thu', figure: '+12.500.000 ₫'),

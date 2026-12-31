@@ -3,7 +3,7 @@
 // private zone is deleted for good, while a transfer between the shared book
 // and the private fund (`pf:{membership_id}`) and its edit history stay in
 // the shared book unchanged, and `members/{uid}` stays so others still see
-// "Quỹ riêng của <tên>". Every test seeds its own household and uids
+// "Tài khoản riêng của <tên>". Every test seeds its own household and uids
 // (support/members.ts).
 import { PROJECT_ID, requireFirestoreEmulator } from './support/emulator.ts';
 

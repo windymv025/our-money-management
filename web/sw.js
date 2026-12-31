@@ -37,6 +37,23 @@ const REQUIRED_URLS = [
   'assets/FontManifest.json',
 ];
 
+/**
+ * What a browser on Chromium runs instead of main.dart.js (`flutter build
+ * web --wasm`): without these files a new build would not start offline.
+ * Other browsers run main.dart.js.
+ */
+const WASM_URLS = [
+  'main.dart.mjs',
+  'main.dart.wasm',
+  'canvaskit/skwasm.js',
+  'canvaskit/skwasm.wasm',
+];
+
+/** Whether this browser is on Chromium, which Flutter gives the Wasm build. */
+function runsWasm() {
+  return /\bChrome\//.test((self.navigator || {}).userAgent || '');
+}
+
 /** Other files worth having offline, relative to this script. */
 const OPTIONAL_URLS = ['favicon.png', 'icons/apple-touch-icon.png'];
 
@@ -257,7 +274,7 @@ async function installShell() {
   }
   const cache = await caches.open(CACHE_NAME);
   await Promise.all(
-    REQUIRED_URLS.map(async (path) => {
+    [...REQUIRED_URLS, ...(runsWasm() ? WASM_URLS : [])].map(async (path) => {
       const url = resolveUrl(path);
       const response = await fetch(url, { cache: 'reload' });
       if (!response || !response.ok) {

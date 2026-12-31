@@ -205,7 +205,7 @@ final class ExportLabels {
   /// The name of an account type ("Quỹ chung" for a fund).
   final String Function(AccountType type) accountType;
 
-  /// "Quỹ riêng": the private fund of another member, never with a name,
+  /// "Tài khoản riêng": the private fund of another member, never with a name,
   /// and the type of the exporter's own private fund.
   final String privateFund;
 
@@ -404,7 +404,7 @@ final class _TransactionCells {
     );
   }
 
-  /// The name of [side]; "Quỹ riêng" for the private fund of another
+  /// The name of [side]; "Tài khoản riêng" for the private fund of another
   /// member (never its name or ID), the ID of an account the snapshot does
   /// not have.
   ExportCell _side(AccountRef side) => switch (side) {

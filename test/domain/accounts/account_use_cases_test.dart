@@ -631,7 +631,6 @@ void main() {
       expect(changed.initialBalance, vnd(10));
       expect(env.snapshot.accountGroup(changed.groupId!)!.name, 'Quỹ');
       expect(env.doc('accounts/a')!['type'], 'fund');
-      expect(fundLayout(env.snapshot, 'VND').active.single.account.id, 'a');
 
       expect(
         await env.save(_bank('A', balance: 10), accountId: 'a'),
@@ -640,8 +639,8 @@ void main() {
       expect(env.snapshot.account('a')!.type, AccountType.bank);
     });
 
-    test('is refused to a card, gold or a private fund, and to a private '
-        'fund from a shared account', () async {
+    test('is refused to a card or gold, and to a private account from a '
+        'shared one', () async {
       final id = await env.create(_bank('A'));
       for (final draft in [
         const AccountDraft(type: AccountType.gold, name: 'A', group: NoGroup()),
@@ -846,9 +845,7 @@ void main() {
       expect(stored['initial_balance'], 500000);
       expect(stored['hidden'], isFalse);
       expect(stored['include_in_total'], isTrue);
-      final layout = fundLayout(env.snapshot, 'VND');
-      expect(layout.active.single.account.id, id);
-      expect(layout.total, vnd(500000));
+      expect(accountLayout(env.snapshot, 'VND').total, vnd(500000));
     });
 
     test(
@@ -873,16 +870,15 @@ void main() {
       );
       expect(env.doc('accounts/$id')!['hidden'], isTrue);
       expect(pickableAccounts(env.snapshot), isEmpty);
-      final archived = fundLayout(env.snapshot, 'VND');
-      expect(archived.active, isEmpty);
-      expect(archived.archived!.entries.single.balance, vnd(200000));
+      final hidden = accountLayout(env.snapshot, 'VND').hidden!;
+      expect(hidden.entries.single.balance, vnd(200000));
       expect(
         await env.useCases.setHidden(env.snapshot, id, hidden: false),
         const Ok<void, Failure>(null),
       );
       expect(env.doc('accounts/$id')!['hidden'], isFalse);
       expect(pickableAccounts(env.snapshot).map((a) => a.id), [id]);
-      expect(fundLayout(env.snapshot, 'VND').archived, isNull);
+      expect(accountLayout(env.snapshot, 'VND').hidden, isNull);
     });
   });
 
@@ -914,6 +910,20 @@ void main() {
     Map<String, Object?>? zone() => env.doc('private/m1');
     Map<String, Object?>? fund(String id) => env.doc('private/m1/accounts/$id');
 
+    test('never makes a shared group, which would name its type', () async {
+      final id = await createPrivate(
+        const AccountDraft(
+          type: AccountType.borrowed,
+          name: 'A',
+          group: NewDefaultGroup('Đi vay'),
+          private: true,
+        ),
+      );
+      expect(fund(id)!['group_id'], isNull);
+      expect(env.snapshot.accountGroups, isEmpty);
+      expect(env.lastChanges.whereType<AccountGroupChange>(), isEmpty);
+    });
+
     test('the first private fund: the fund and the zone document naming it, '
         'in one batch; published as taking VND', () async {
       final id = await createPrivate(private('Tiết kiệm', balance: 500000));
@@ -934,7 +944,10 @@ void main() {
       final account = env.snapshot.account(id)!;
       expect(account.visibility, const AccountVisibility.private('m1'));
       expect(receivingFundOf(env.snapshot)?.id, id);
-      expect(fundLayout(env.snapshot, 'VND').total, vnd(500000));
+      expect(
+        accountLayout(env.snapshot, 'VND', scope: AccountScope.private).total,
+        vnd(500000),
+      );
     });
 
     test('a second fund with the switch off: only the fund, the default '
@@ -1150,7 +1163,8 @@ void main() {
       expect(await env.published(), [(accepts: true, currency: 'VND')]);
     });
 
-    test('the scope never changes, and a private account is a fund', () async {
+    test('the scope never changes, and a private account is not a card, a '
+        'loan or a gold account', () async {
       final shared = await env.create(
         const AccountDraft(
           type: AccountType.fund,
@@ -1175,18 +1189,47 @@ void main() {
         ),
         const Err<void, Failure>(InvalidDataFailure()),
       );
-      expect(
-        await env.save(
-          const AccountDraft(
-            type: AccountType.cash,
-            name: 'Ví riêng',
-            group: NoGroup(),
-            private: true,
+      for (final type in AccountType.values) {
+        if (privateAccountTypes.contains(type)) continue;
+        expect(
+          await env.save(
+            AccountDraft(
+              type: type,
+              name: 'Riêng',
+              group: const NoGroup(),
+              private: true,
+            ),
           ),
-        ),
-        const Err<void, Failure>(InvalidDataFailure()),
-      );
+          isA<Err<void, Failure>>(),
+          reason: type.name,
+        );
+      }
       expect(env.writer.calls, hasLength(calls));
+    });
+
+    test('every ordinary type can be private, and its type can change later; '
+        'the first one that can receive money is the default', () async {
+      AccountDraft of(AccountType type, String name) => AccountDraft(
+        type: type,
+        name: name,
+        group: const NoGroup(),
+        private: true,
+      );
+      final first = await createPrivate(of(AccountType.investment, 'Cổ phiếu'));
+      expect(fund(first)!['type'], 'investment');
+      expect(env.snapshot.privateZone?.defaultReceivingFundId, isNull);
+      final wallet = await createPrivate(of(AccountType.cash, 'Ví riêng'));
+      expect(fund(wallet)!['type'], 'cash');
+      expect(zone()!['default_receiving_fund_id'], wallet);
+      expect(
+        await env.save(of(AccountType.savings, 'Ví riêng'), accountId: wallet),
+        const Ok<void, Failure>(null),
+      );
+      expect(fund(wallet)!['type'], 'savings');
+      expect(env.doc('accounts/$wallet'), isNull);
+      for (final type in privateAccountTypes) {
+        await createPrivate(of(type, type.name));
+      }
     });
 
     test('without the membership, a private fund is not saved', () async {

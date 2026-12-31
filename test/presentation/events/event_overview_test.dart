@@ -194,7 +194,10 @@ void main() {
     // plus g2; g3 is not sure).
     expect(find.text('420.000.000 ₫'), findsOneWidget);
     expect(find.text('3'), findsNWidgets(2));
-    expect(find.text('Không gồm Quỹ riêng của người khác'), findsOneWidget);
+    expect(
+      find.text('Không gồm Tài khoản riêng của người khác'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Tổng is income-text when positive, expense-text when negative, '

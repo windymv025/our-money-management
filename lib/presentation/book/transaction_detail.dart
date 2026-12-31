@@ -158,11 +158,11 @@ bool canChangeTransactionNow(WidgetRef ref, String transactionId) {
 /// - "Sửa" and "Xoá" are not here but in the top bar
 ///   ([TransactionDetailActions]);
 /// - for a transfer with a private fund the user may not change (Story
-///   6.3), a line saying why instead: "Giao dịch có Quỹ riêng của `tên` —
+///   6.3), a line saying why instead: "Giao dịch có Tài khoản riêng của `tên` —
 ///   chỉ `tên` hoặc người tạo sửa được" for another member's fund (the
 ///   destination first), or that it waits to be put in the user's default
 ///   receiving fund;
-/// - for the owner of the private fund of a transfer, "Đổi Quỹ riêng"
+/// - for the owner of the private fund of a transfer, "Đổi Tài khoản riêng"
 ///   while another of their funds may take it, also when the other side is
 ///   another member's private fund and "Sửa" and "Xoá" are off
 ///   ([repinCandidates]): it opens the account picker on those funds and

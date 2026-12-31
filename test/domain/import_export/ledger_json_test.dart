@@ -113,7 +113,7 @@ LedgerSnapshot _fullLedger() {
       ),
       account(
         'P',
-        name: 'Quỹ riêng của tôi',
+        name: 'Tài khoản riêng của tôi',
         type: AccountType.fund,
         visibility: const AccountVisibility.private(_me),
         initialBalance: vnd(300000),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/web_semantics.dart';
@@ -5,9 +6,24 @@ import 'package:our_money/app/web_semantics.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  tearDown(releaseSemanticsForTest);
+  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
 
-  test('on web the semantics tree is on from the start, without the '
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    releaseSemanticsForTest();
+  });
+
+  for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
+    test('in the browser of a phone (${phone.name}) it stays off', () {
+      debugDefaultTargetPlatformOverride = phone;
+
+      keepSemanticsOn(isWeb: true);
+
+      expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
+    });
+  }
+
+  test('on a computer the semantics tree is on from the start, without the '
       '"Enable accessibility" button', () {
     expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
 

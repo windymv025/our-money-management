@@ -49,7 +49,7 @@ final class _Env {
       AccountDto.fromAccount(
         account(
           'mine',
-          name: 'Quỹ riêng',
+          name: 'Tài khoản riêng',
           type: AccountType.fund,
           visibility: const AccountVisibility.private('m1'),
         ),

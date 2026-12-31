@@ -1187,7 +1187,7 @@ void main() {
       expect(inStep(step1(), find.text(body)), findsOneWidget);
       expect(body, contains('3 Thành viên'));
       expect(body, contains('2 Giao dịch, 2 Tài khoản tiền'));
-      expect(body, contains('Danh mục, Mẫu, lịch sử sửa và Quỹ riêng'));
+      expect(body, contains('Danh mục, Mẫu, lịch sử sửa và Tài khoản riêng'));
       expect(body, contains('14 ngày'));
       expect(body, contains('xuất ra file'));
       expect(body, isNot(contains(vi.deleteHouseholdOnlyMemberBody)));

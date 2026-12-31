@@ -101,7 +101,7 @@ void main() {
       'reCAPTCHA Enterprise',
       'Play Integrity',
       'địa chỉ IP',
-      'Quỹ riêng của bạn và Giao dịch trong đó chỉ mình bạn xem được',
+      'Tài khoản riêng của bạn và Giao dịch trong đó chỉ mình bạn xem được',
       'Hộ › Cài đặt › Giới thiệu &amp; pháp lý › Rút lại đồng ý',
       'Hộ › Cài đặt › Xoá tài khoản',
     ]) {

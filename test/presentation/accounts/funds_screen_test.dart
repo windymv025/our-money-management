@@ -45,7 +45,7 @@ String _money(int minor, [String currency = 'VND']) =>
 Finder _card(String id) => find.byKey(ValueKey('account-card-$id'));
 
 Finder _archivedHeader() =>
-    find.byKey(const ValueKey('account-group-header-$archivedFundsSectionKey'));
+    find.byKey(const ValueKey('account-group-header-$hiddenSectionKey'));
 
 /// A writer whose every write fails with [failure].
 final class _FailingWriter implements LedgerWriter {
@@ -59,10 +59,13 @@ final class _FailingWriter implements LedgerWriter {
   ) async => Err(failure);
 }
 
-/// Seeds the household of most tests: a cash account "Ví" (not a fund),
-/// the "Quỹ" group with "Quỹ chi tiêu nhà" (500.000), "Quỹ du lịch"
-/// (1.200.000) and the archived "Quỹ cũ" (100.000), a USD fund "Quỹ USD"
-/// (out of the total), a deleted fund and a private fund.
+const AccountVisibility _mine = AccountVisibility.private(testMembershipId);
+
+/// Seeds the household of most tests: the shared cash account "Ví" and the
+/// shared fund "Quỹ chung", and the user's own private accounts: in the
+/// "Quỹ" group "Quỹ chi tiêu nhà" (500.000), "Quỹ du lịch" (1.200.000), the
+/// hidden "Quỹ cũ" (100.000) and "Quỹ USD" (out of the total), and a
+/// deleted one.
 MemoryLedgerServer _seeded() {
   final server = MemoryLedgerServer();
   seedGroup(
@@ -91,29 +94,42 @@ MemoryLedgerServer _seeded() {
   seedAccount(
     server,
     account(
+      'FS',
+      name: 'Quỹ chung',
+      type: AccountType.fund,
+      groupId: 'funds',
+      initialBalance: vnd(7000000),
+    ),
+  );
+  seedPrivateAccount(
+    server,
+    account(
       'F1',
       name: 'Quỹ chi tiêu nhà',
+      visibility: _mine,
       type: AccountType.fund,
       groupId: 'funds',
       initialBalance: vnd(500000),
     ),
   );
-  seedAccount(
+  seedPrivateAccount(
     server,
     account(
       'F2',
       name: 'Quỹ du lịch',
+      visibility: _mine,
       type: AccountType.fund,
       groupId: 'funds',
       sortOrder: 1,
       initialBalance: vnd(1200000),
     ),
   );
-  seedAccount(
+  seedPrivateAccount(
     server,
     account(
       'FA',
       name: 'Quỹ cũ',
+      visibility: _mine,
       type: AccountType.fund,
       groupId: 'funds',
       sortOrder: 2,
@@ -121,22 +137,24 @@ MemoryLedgerServer _seeded() {
       initialBalance: vnd(100000),
     ),
   );
-  seedAccount(
+  seedPrivateAccount(
     server,
     account(
       'FU',
       name: 'Quỹ USD',
+      visibility: _mine,
       type: AccountType.fund,
       groupId: 'funds',
       sortOrder: 3,
       initialBalance: usd(5000),
     ),
   );
-  seedAccount(
+  seedPrivateAccount(
     server,
     account(
       'FD',
       name: 'Quỹ đã xoá',
+      visibility: _mine,
       type: AccountType.fund,
       groupId: 'funds',
       deletedAt: DateTime.utc(2026, 11, 2),
@@ -191,8 +209,8 @@ void main() {
     vi = await AppLocalizations.delegate.load(fallbackLocale);
   });
 
-  testWidgets('the owner sees "Tạo Quỹ", the total and the shared funds in '
-      'order; archived funds collapsed at the end', (tester) async {
+  testWidgets('the owner sees "+", the total and their private accounts in '
+      'order; hidden ones collapsed at the end', (tester) async {
     await _pump(tester, _seeded());
     expect(find.byType(FundsBody), findsOneWidget);
     expect(find.byKey(const ValueKey('funds-create')), findsOneWidget);
@@ -200,7 +218,7 @@ void main() {
     expect(find.text(vi.fundCreate), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
-    // 500.000 + 1.200.000 + 100.000 (archived); the USD fund is out.
+    // 500.000 + 1.200.000 + 100.000 (hidden); the USD account is out.
     expect(find.text(_money(1800000)), findsOneWidget);
     expect(_card('F1'), findsOneWidget);
     expect(_card('F2'), findsOneWidget);
@@ -210,17 +228,53 @@ void main() {
       tester.getTopLeft(_card('F2')).dy,
       greaterThan(tester.getTopLeft(_card('F1')).dy),
     );
-    // Not funds, deleted funds: not here.
+    // Shared accounts and deleted ones: not here.
     expect(_card('W'), findsNothing);
+    expect(_card('FS'), findsNothing);
     expect(_card('FD'), findsNothing);
-    // The archived fund is collapsed under "Đã lưu trữ (1)".
-    expect(find.text(vi.fundsArchivedSection(1)), findsOneWidget);
+    // The hidden account is collapsed under "Đã ẩn (1)".
+    expect(find.text(vi.accountSectionHidden(1)), findsOneWidget);
     expect(_card('FA'), findsNothing);
-    expect(find.text(vi.fundsAllArchived), findsNothing);
+  });
+
+  testWidgets('private accounts of any type: under their group, or under '
+      'the name of their type when they have none', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Nhóm của tôi'));
+    seedGroup(server, accountGroup('E', name: 'Nhóm trống', sortOrder: 1));
+    for (final (id, type, group) in [
+      ('B', AccountType.bank, 'G'),
+      ('C', AccountType.cash, null),
+      ('S', AccountType.savings, null),
+    ]) {
+      seedPrivateAccount(
+        server,
+        account(id, type: type, groupId: group, visibility: _mine),
+      );
+    }
+    await _pump(tester, server);
+    Finder header(String key) =>
+        find.byKey(ValueKey('account-group-header-$key'));
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final order = [
+      header('G'),
+      _card('B'),
+      header(typeSectionKey(AccountType.cash)),
+      _card('C'),
+      header(typeSectionKey(AccountType.savings)),
+      _card('S'),
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i]), greaterThan(top(order[i - 1])));
+    }
+    expect(find.text(vi.accountTypeCash), findsWidgets);
+    expect(find.text(vi.accountSectionUngrouped), findsNothing);
+    expect(find.text('Nhóm trống'), findsNothing);
   });
 
   testWidgets("the owner's own private fund is on S29 with its badge, in "
-      'the total; screen readers hear its name, "Quỹ riêng, chỉ bạn thấy" '
+      'the total; screen readers hear its name, "Tài khoản riêng, chỉ bạn '
+      'thấy" '
       '(Story 6.1)', (tester) async {
     final handle = tester.ensureSemantics();
     final server = _seeded();
@@ -242,23 +296,17 @@ void main() {
       find.descendant(of: _card('FP'), matching: find.byType(PrivateFundBadge)),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: _card('FP'), matching: find.text(vi.accountTypeFund)),
-      findsNothing,
-    );
-    // 1.800.000 of the shared funds + 300.000.
+    // 1.800.000 + 300.000.
     expect(find.text(_money(2100000)), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp(vi.privateFundOwnerLabel('Tiết kiệm'))),
       findsOneWidget,
     );
-    // The same card, with its badge, on S24.
+    // Not on S24, which has the shared accounts only.
     router.go('/accounts');
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: _card('FP'), matching: find.byType(PrivateFundBadge)),
-      findsOneWidget,
-    );
+    expect(_card('FP'), findsNothing);
+    expect(_card('FS'), findsOneWidget);
     handle.dispose();
   });
 
@@ -282,14 +330,13 @@ void main() {
     expect(_card('FX'), findsNothing);
     expect(find.text('Quỹ của Lan'), findsNothing);
     expect(find.text(_money(1800000)), findsOneWidget);
-    expect(find.byType(PrivateFundBadge), findsNothing);
     router.go('/accounts');
     await tester.pumpAndSettle();
     expect(_card('FX'), findsNothing);
     expect(find.text('Quỹ của Lan'), findsNothing);
   });
 
-  testWidgets('the owner creates a private fund: Riêng, name, balance; it is '
+  testWidgets('the owner creates a private account: name, balance; it is '
       'the default receiving fund and shows with its badge (Story 6.1)', (
     tester,
   ) async {
@@ -297,10 +344,6 @@ void main() {
     final receiving = FakePrivateReceivingPublisher();
     await _pump(tester, server, receiving: receiving);
     await tester.tap(find.byKey(const ValueKey('funds-create')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('account-form-scope')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(vi.fundFormScopePrivate).last);
     await tester.pumpAndSettle();
     expect(find.text(vi.fundFormScopePrivateHelper), findsOneWidget);
     await tester.enterText(
@@ -318,7 +361,9 @@ void main() {
         '$householdsPath/$testHouseholdId/$privateCollection/'
         '$testMembershipId';
     final fundPath = server.paths.singleWhere(
-      (path) => path.startsWith('$zone/$accountsCollection/'),
+      (path) =>
+          path.startsWith('$zone/$accountsCollection/') &&
+          server.document(path)!['name'] == 'Tiết kiệm',
     );
     final fundId = fundPath.split('/').last;
     expect(server.document(fundPath)!['name'], 'Tiết kiệm');
@@ -335,16 +380,14 @@ void main() {
     expect(find.text(_money(2300000)), findsOneWidget);
   });
 
-  testWidgets('"Đã lưu trữ" opens, keeps its state on this device, and '
-      '"Bỏ lưu trữ" brings the fund back', (tester) async {
+  testWidgets('"Đã ẩn" opens, keeps its state on this device, and '
+      '"Bỏ ẩn" brings the fund back', (tester) async {
     final server = _seeded();
     final collapsed = MemoryCollapsedGroupsRepository();
     await _pump(tester, server, collapsed: collapsed);
     await _openArchived(tester);
     expect(_card('FA'), findsOneWidget);
-    expect(collapsed.stored['test-uid/$testHouseholdId'], {
-      archivedFundsSectionKey,
-    });
+    expect(collapsed.stored['test-uid/$testHouseholdId'], {hiddenSectionKey});
 
     final unarchive = find.byKey(const ValueKey('fund-unarchive-FA'));
     await tester.scrollUntilVisible(
@@ -353,20 +396,22 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(
-      find.bySemanticsLabel(vi.fundUnarchiveLabel('Quỹ cũ')),
+      find.bySemanticsLabel(vi.accountUnhideLabel('Quỹ cũ')),
       findsOneWidget,
     );
     await tester.tap(unarchive);
     await tester.pumpAndSettle();
     expect(
-      server.document('households/$testHouseholdId/accounts/FA')!['hidden'],
+      server.document(
+        'households/$testHouseholdId/private/$testMembershipId/accounts/FA',
+      )!['hidden'],
       isFalse,
     );
-    expect(find.text(vi.fundsArchivedSection(1)), findsNothing);
+    expect(find.text(vi.accountSectionHidden(1)), findsNothing);
     expect(_card('FA'), findsOneWidget);
   });
 
-  testWidgets('"Bỏ lưu trữ" that fails shows the failure in a snackbar', (
+  testWidgets('"Bỏ ẩn" that fails shows the failure in a snackbar', (
     tester,
   ) async {
     await _pump(
@@ -389,16 +434,17 @@ void main() {
     expect(find.text(vi.failurePermissionDenied), findsOneWidget);
   });
 
-  testWidgets('every fund archived: the total, "Mọi Quỹ đều đã lưu trữ." and '
-      '"Đã lưu trữ (N)", not the empty state', (tester) async {
+  testWidgets('every private account hidden: the total and "Đã ẩn (N)", not '
+      'the empty state', (tester) async {
     final server = MemoryLedgerServer();
     for (final (i, id) in ['A', 'B'].indexed) {
-      seedAccount(
+      seedPrivateAccount(
         server,
         account(
           id,
           name: 'Quỹ $id',
           type: AccountType.fund,
+          visibility: _mine,
           sortOrder: i,
           hidden: true,
           initialBalance: vnd(1000),
@@ -408,25 +454,17 @@ void main() {
     await _pump(tester, server);
     expect(find.byType(EmptyState), findsNothing);
     expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
-    expect(find.text(vi.fundsAllArchived), findsOneWidget);
-    expect(find.text(vi.fundsArchivedSection(2)), findsOneWidget);
+    expect(find.text(vi.accountSectionHidden(2)), findsOneWidget);
   });
 
-  testWidgets('a card opens S25 to edit the fund; "Tạo Quỹ" opens S25 with '
-      'the fund type', (tester) async {
-    await _pump(tester, _seeded());
+  testWidgets('a card opens the details (S26); "+" opens S25 for a private '
+      'account', (tester) async {
+    final router = await _pump(tester, _seeded());
     await tester.tap(_card('F1'));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<AccountFormScreen>(find.byType(AccountFormScreen))
-          .accountId,
-      'F1',
-    );
-    expect(find.text(vi.fundFormEditTitle), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
+    expect(currentPath(router), '/accounts/F1');
+    router.go(_path);
     await tester.pumpAndSettle();
-    expect(find.byType(FundsBody), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('funds-create')));
     await tester.pumpAndSettle();
@@ -434,7 +472,8 @@ void main() {
       find.byType(AccountFormScreen),
     );
     expect(form.accountId, isNull);
-    expect(form.initialType, AccountType.fund);
+    expect(form.initialPrivate, isTrue);
+    expect(find.text(vi.fundCreate), findsOneWidget);
   });
 
   testWidgets('creating the first fund from the empty state shows it on S29 '
@@ -442,7 +481,7 @@ void main() {
     final server = MemoryLedgerServer();
     final router = await _pump(tester, server);
     expect(find.text(vi.emptyFundsTitle), findsOneWidget);
-    expect(find.text(vi.emptyFundsOwnerBody), findsOneWidget);
+    expect(find.text(vi.emptyFundsBody), findsOneWidget);
     await tester.tap(find.text(vi.fundCreate));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -457,7 +496,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, _path);
     expect(find.text('Quỹ chi tiêu nhà'), findsOneWidget);
-    expect(find.text(_money(500000)), findsNWidgets(2));
+    expect(find.text(_money(500000)), findsNWidgets(3));
   });
 
   testWidgets('a fund created offline shows at once', (tester) async {
@@ -476,14 +515,16 @@ void main() {
     expect(find.text('Quỹ chi tiêu nhà'), findsOneWidget);
     List<Map<String, Object?>> accounts() => [
       for (final path in server.paths)
-        if (path.startsWith('households/$testHouseholdId/accounts/'))
+        if (path.startsWith(
+          'households/$testHouseholdId/private/$testMembershipId/accounts/',
+        ))
           server.document(path)!,
     ];
     expect(accounts(), isEmpty);
     server.reachable = true;
     await tester.pumpAndSettle();
     final stored = accounts().single;
-    expect(stored['type'], 'fund');
+    expect(stored['type'], 'cash');
     expect(stored['name'], 'Quỹ chi tiêu nhà');
   });
 
@@ -493,25 +534,18 @@ void main() {
     (HouseholdRole.viewer, false),
   ]) {
     final name = writeLocked ? 'locked editor' : role.name;
-    // An editor creates private funds (Story 6.1); a locked editor and a
-    // viewer only read.
+    // The owner and an editor create private accounts (Story 6.1); a locked
+    // editor and a viewer only read.
     final creates = role == HouseholdRole.editor && !writeLocked;
-    testWidgets('$name: sees the funds and balances; '
-        '${creates ? '"Tạo Quỹ"' : 'no button'}, a shared card does nothing, '
-        'no "Bỏ lưu trữ" on a shared fund', (tester) async {
+    testWidgets('$name: ${creates ? '"+"' : 'no "+"'} and no shared '
+        'account', (tester) async {
       await _pump(tester, _seeded(), role: role, writeLocked: writeLocked);
       expect(_card('F1'), findsOneWidget);
-      expect(find.text(_money(500000)), findsOneWidget);
+      expect(_card('FS'), findsNothing);
       expect(
         find.byKey(const ValueKey('funds-create')),
         creates ? findsOneWidget : findsNothing,
       );
-      await tester.tap(_card('F1'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AccountFormScreen), findsNothing);
-      await _openArchived(tester);
-      expect(_card('FA'), findsOneWidget);
-      expect(find.text(vi.fundUnarchive), findsNothing);
     });
 
     testWidgets('$name: the empty state '
@@ -525,7 +559,7 @@ void main() {
       );
       expect(find.text(vi.emptyFundsTitle), findsOneWidget);
       expect(
-        find.text(creates ? vi.emptyFundsEditorBody : vi.emptyFundsOthersBody),
+        find.text(creates ? vi.emptyFundsBody : vi.emptyFundsOthersBody),
         findsOneWidget,
       );
       expect(
@@ -535,7 +569,7 @@ void main() {
     });
 
     testWidgets('$name: their own private fund shows; '
-        '${creates ? 'it opens S25' : 'read only'}', (tester) async {
+        '${creates ? 'with "Bỏ ẩn"' : 'read only'}', (tester) async {
       final server = MemoryLedgerServer();
       seedPrivateAccount(
         server,
@@ -563,12 +597,6 @@ void main() {
       await _openArchived(tester);
       expect(
         find.byKey(const ValueKey('fund-unarchive-FP')),
-        creates ? findsOneWidget : findsNothing,
-      );
-      await tester.tap(_card('FQ'));
-      await tester.pumpAndSettle();
-      expect(
-        find.byType(AccountFormScreen),
         creates ? findsOneWidget : findsNothing,
       );
     });
@@ -636,7 +664,7 @@ void main() {
       server,
       account(
         'FPD',
-        name: 'Quỹ riêng cũ',
+        name: 'Tài khoản riêng cũ',
         type: AccountType.fund,
         deletedAt: DateTime.utc(2026, 11, 3),
         visibility: const AccountVisibility.private(testMembershipId),
@@ -649,7 +677,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    // The count is what S28 lists: the deleted shared fund and this one.
+    // The count is what S28 lists: "Quỹ đã xoá" and this one.
     expect(find.text(vi.deletedAccountsEntry(2)), findsOneWidget);
     await tester.tap(entry);
     await tester.pumpAndSettle();
@@ -665,7 +693,7 @@ void main() {
       server,
       account(
         'FPD',
-        name: 'Quỹ riêng cũ',
+        name: 'Tài khoản riêng cũ',
         type: AccountType.fund,
         deletedAt: DateTime.utc(2026, 11, 3),
         visibility: const AccountVisibility.private(testMembershipId),
@@ -673,7 +701,7 @@ void main() {
     );
     await _pump(tester, server, role: HouseholdRole.editor);
     expect(find.byType(EmptyState), findsOneWidget);
-    expect(find.text(vi.emptyFundsEditorBody), findsOneWidget);
+    expect(find.text(vi.emptyFundsBody), findsOneWidget);
     final entry = find.byKey(const ValueKey('deleted-accounts-entry'));
     expect(entry, findsOneWidget);
     expect(find.text(vi.deletedAccountsEntry(1)), findsOneWidget);
@@ -736,9 +764,9 @@ void main() {
       ) async {
         final server = MemoryLedgerServer();
         for (final (i, id) in ['a', 'b', 'c', 'd'].indexed) {
-          seedAccount(
+          seedPrivateAccount(
             server,
-            account(id, name: id, type: AccountType.fund, sortOrder: i),
+            account(id, name: id, sortOrder: i, visibility: _mine),
           );
         }
         await _pump(tester, server, size: size);

@@ -17,7 +17,7 @@ enum HouseholdPermission {
   /// settings (AD-6: the owner writes `settings`).
   manageAccountsAndCategories('manage_accounts_and_categories'),
 
-  /// Tạo, sửa Quỹ riêng của mình.
+  /// Tạo, sửa Tài khoản riêng của mình.
   manageOwnPrivateFunds('manage_own_private_funds'),
 
   /// Mời, xoá Thành viên, change roles and hand over ownership.

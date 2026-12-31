@@ -1097,7 +1097,7 @@ void main() {
                 // state, with the owner's button.
                 expect(find.byType(FundsBody), findsOneWidget);
                 expect(find.text(l10n.emptyFundsTitle), findsOneWidget);
-                expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
+                expect(find.text(l10n.emptyFundsBody), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.categories) {

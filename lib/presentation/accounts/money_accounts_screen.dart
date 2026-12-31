@@ -249,7 +249,9 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
     final current = shownHouseholdOf(household);
     final canManage =
         current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
-    final layout = current == null ? null : ref.watch(accountLayoutProvider);
+    final layout = current == null
+        ? null
+        : ref.watch(sharedAccountLayoutProvider);
     final deletedCount = canManage ? ref.watch(deletedAccountCountProvider) : 0;
     final deletedEntry = deletedCount == 0
         ? null

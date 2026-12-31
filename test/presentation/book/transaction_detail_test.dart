@@ -541,7 +541,8 @@ void main() {
   });
 
   testWidgets("a transfer to another member's private fund: Đích is "
-      '"Quỹ riêng của Lan", never the fund\'s name; the owner reads why it '
+      '"Tài khoản riêng của Lan", never the fund\'s name; the owner reads why '
+      'it '
       'has no actions (Story 6.3)', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpDetail(
@@ -635,35 +636,38 @@ void main() {
     expect(find.byKey(_repin), findsOneWidget);
   });
 
-  testWidgets('"Đổi Quỹ riêng" refused: a snackbar says why, the side stays '
-      'on its fund and S12 stays', (tester) async {
-    final server = bookServer();
-    final sidePath = _seedTransferToMe(server);
-    final router = await pumpRecord(
-      tester,
-      server,
-      location: '/book/transaction/to-me',
-      overrides: [
-        transactionUseCasesProvider.overrideWithValue(
-          TransactionUseCases(_RefusingWriter()),
-        ),
-      ],
-    );
-    await tester.ensureVisible(find.byKey(_repin));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(_repin));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('account-picker-fund-b')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    '"Đổi Tài khoản riêng" refused: a snackbar says why, the side stays '
+    'on its fund and S12 stays',
+    (tester) async {
+      final server = bookServer();
+      final sidePath = _seedTransferToMe(server);
+      final router = await pumpRecord(
+        tester,
+        server,
+        location: '/book/transaction/to-me',
+        overrides: [
+          transactionUseCasesProvider.overrideWithValue(
+            TransactionUseCases(_RefusingWriter()),
+          ),
+        ],
+      );
+      await tester.ensureVisible(find.byKey(_repin));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_repin));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-picker-fund-b')));
+      await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const ValueKey('transaction-repin-failed-snackbar')),
-      findsOneWidget,
-    );
-    expect(find.text(vi.failurePermissionDenied), findsOneWidget);
-    expect(server.document(sidePath)!['fund_id'], 'fund-a');
-    expect(currentPath(router), '/book/transaction/to-me');
-  });
+      expect(
+        find.byKey(const ValueKey('transaction-repin-failed-snackbar')),
+        findsOneWidget,
+      );
+      expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+      expect(server.document(sidePath)!['fund_id'], 'fund-a');
+      expect(currentPath(router), '/book/transaction/to-me');
+    },
+  );
 
   testWidgets('a transfer to the private fund of a member who is gone: the '
       'reason names a former member (Story 6.3)', (tester) async {

@@ -596,13 +596,15 @@ void main() {
   for (final isWeb in [true, false]) {
     testWidgets(
       isWeb
-          ? 'on web, bootstrap turns the semantics tree on at start'
+          ? 'on web on a computer, bootstrap turns the semantics tree on at '
+                'start'
           : 'outside the web, bootstrap leaves semantics to the platform',
       (tester) async {
         final flutterOnError = FlutterError.onError;
         final platformOnError = PlatformDispatcher.instance.onError;
         try {
           expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
 
           bootstrap(
             Flavor.dev,
@@ -620,6 +622,7 @@ void main() {
           expect(find.byType(AppShell), findsOneWidget);
           expect(SemanticsBinding.instance.semanticsEnabled, isWeb);
         } finally {
+          debugDefaultTargetPlatformOverride = null;
           // Before the end-of-test check for open semantics handles.
           releaseSemanticsForTest();
           FlutterError.onError = flutterOnError;

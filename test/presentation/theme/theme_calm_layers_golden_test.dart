@@ -27,7 +27,7 @@ class _CalmLayersSample extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Quỹ riêng của Lan',
+          'Tài khoản riêng của Lan',
           style: AppTypography.groupTitle.copyWith(color: colors.groupTitle),
         ),
         const SizedBox(height: AppSpacing.spaceSm),

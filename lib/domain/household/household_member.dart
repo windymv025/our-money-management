@@ -46,7 +46,7 @@ final class HouseholdMember {
   /// The IDs of the member's earlier memberships in this household
   /// (`past_membership_ids`, Story 6.6), oldest first: kept when they join
   /// again, so old transfers to or from `pf:{old membership_id}` still read
-  /// "Quỹ riêng của `tên`". Never a transfer destination.
+  /// "Tài khoản riêng của `tên`". Never a transfer destination.
   final List<String> pastMembershipIds;
 
   @override

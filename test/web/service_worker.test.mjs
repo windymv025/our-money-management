@@ -118,6 +118,7 @@ function loadWorker({
   activeScript = null,
   installingScript = null,
   waitingScript = null,
+  userAgent = 'Mozilla/5.0 (iPhone) Safari/604.1',
 } = {}) {
   const listeners = {};
   const fetches = [];
@@ -130,6 +131,7 @@ function loadWorker({
     Promise,
     caches,
     console,
+    navigator: { userAgent },
     location: new URL(`${ORIGIN}/sw.js${query}`),
     registration: {
       active: activeScript ? { scriptURL: activeScript } : null,
@@ -298,6 +300,27 @@ for (const [name, failure] of [
     assert.equal(worker.state.skippedWaiting, false);
   });
 }
+
+const CHROME = 'Mozilla/5.0 (Linux; Android 16) Chrome/143.0.0.0 Mobile Safari/537.36';
+const WASM = ['main.dart.mjs', 'main.dart.wasm', 'canvaskit/skwasm.js', 'canvaskit/skwasm.wasm']
+  .map(at);
+
+test('on Chromium the WebAssembly build is part of the shell', async () => {
+  const routes = shellRoutes();
+  for (const url of WASM) routes[url] = response(`body of ${url}`);
+  const worker = loadWorker({ routes, userAgent: CHROME });
+
+  await worker.install();
+
+  const urls = (await worker.caches.open('ourmoney-shell-B')).urls();
+  for (const url of WASM) assert.ok(urls.includes(url), url);
+});
+
+test('on Chromium the install fails without the WebAssembly build', async () => {
+  const worker = loadWorker({ routes: shellRoutes(), userAgent: CHROME });
+
+  await assert.rejects(worker.install());
+});
 
 test('a font or web manifest that is not JSON (single-page fallback) does '
   + 'not break the install', async () => {

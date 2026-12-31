@@ -292,7 +292,7 @@ void main() {
     expect(find.text('Danh mục: Phí'), findsOneWidget);
   });
 
-  testWidgets("another member's private fund side reads \"Quỹ riêng của "
+  testWidgets("another member's private fund side reads \"Tài khoản riêng của "
       'Lan" in every version (Story 6.3)', (tester) async {
     final before = (bookTransfer as Transfer).copyWith(
       id: 'tx-lan',

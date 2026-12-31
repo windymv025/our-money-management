@@ -72,5 +72,5 @@ const List<String> diacriticSamples = [
   'Ở Ễ Ậ Ỗ Ữ Ỷ',
   'CHUYỂN KHOẢN NỘI BỘ',
   'Điều chỉnh số dư',
-  'Quỹ riêng của Lan',
+  'Tài khoản riêng của Lan',
 ];

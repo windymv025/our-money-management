@@ -35,7 +35,7 @@ ExportLabels _labels(String lang) => ExportLabels(
   incomeCategory: 'Thu',
   expenseCategory: 'Chi',
   accountType: (type) => type.name,
-  privateFund: 'Quỹ riêng',
+  privateFund: 'Tài khoản riêng',
   yes: 'Có',
   memberName: (uid) => uid,
 );

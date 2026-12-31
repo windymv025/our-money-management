@@ -78,7 +78,7 @@ Widget _groupedList() => GroupedList(
       rows: [
         for (final (title, value) in const [
           ('Tiền tệ chính', 'VND'),
-          ('Quỹ riêng của Lan', 'Điều chỉnh số dư'),
+          ('Tài khoản riêng của Lan', 'Điều chỉnh số dư'),
         ])
           _row(title, value),
       ],
@@ -198,7 +198,7 @@ String _viewName(_View view) => switch (view) {
 };
 
 Widget _heroPeriod() => HeroCard.period(
-  eyebrow: 'Tháng 12 · Quỹ riêng của Lan',
+  eyebrow: 'Tháng 12 · Tài khoản riêng của Lan',
   figure: const HeroFigure('+4.260.000 ₫'),
   chips: const [
     HeroChip(label: 'Thu', figure: '+12.500.000 ₫'),
@@ -348,7 +348,7 @@ class _FieldStatesState extends State<_FieldStates> {
           const SizedBox(height: AppSpacing.spaceSmMd),
           TextField(
             focusNode: _focus,
-            controller: TextEditingController(text: 'Quỹ riêng của Lan'),
+            controller: TextEditingController(text: 'Tài khoản riêng của Lan'),
             decoration: const InputDecoration(labelText: 'Tên Quỹ'),
           ),
           const SizedBox(height: AppSpacing.spaceSmMd),
