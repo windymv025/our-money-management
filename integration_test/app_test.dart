@@ -912,7 +912,7 @@ void main() {
       ),
     );
     expect(find.byType(HomeScreenHintSheet), findsNothing);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
     await takeScreenshot(binding, tester, 'calm_home');
@@ -948,7 +948,7 @@ void main() {
 
     // Lowered again: back on Home, where the user was.
     remoteConfig.setMinAppVersion('0.0.0');
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     expect(find.byType(UpdateRequiredScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
 
@@ -1031,7 +1031,7 @@ void main() {
     await tester.enterText(_field(l10n.authEmailLabel), email);
     await tester.enterText(_field(l10n.authPasswordLabel), password);
     await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     expect(find.byType(ConsentScreen), findsNothing);
     expect(find.byType(CreateHouseholdScreen), findsNothing);
     expect(FirebaseAuth.instance.currentUser?.email, email);
@@ -1047,7 +1047,7 @@ void main() {
     await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
     await takeScreenshot(binding, tester, '06-reconsent');
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
     // Nor after consenting again.
     expect(find.byType(HomeScreenHintSheet), findsNothing);
@@ -2021,7 +2021,7 @@ void main() {
 
       // Sổ › Ngày on the lighter dark block.
       _routerOf(tester).go(AppRoutes.book);
-      await _pumpUntilFound(tester, find.byType(BookBody));
+      await _pumpUntilFound(tester, _loadedBook);
       await takeScreenshot(binding, tester, '12-book-day-dark');
       // Story 19.5: Báo cáo and Tài khoản in dark mode.
       _routerOf(tester).go(AppRoutes.reports);
@@ -2541,7 +2541,7 @@ Future<void> _quickRecord(
     );
     // A location the gate does not know opens Home, never a screen.
     _routerOf(tester).go(AppRoutes.book);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     surface.tap('/settings?x=1');
     await _pumpUntil(
       tester,
@@ -3201,6 +3201,10 @@ Future<void> _pumpUntil(
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
 }
+
+/// The book once it has loaded: its body is there before that, while the
+/// router may still go to the splash screen.
+final Finder _loadedBook = find.byKey(const ValueKey('book-period-range'));
 
 Finder _inBottomNav(Finder matching) =>
     find.descendant(of: find.byType(AppBottomNav), matching: matching);
@@ -4107,7 +4111,7 @@ Future<void> _liveSyncAndOffline(
     // Not awaited at once: the restart waits for a frame, which only the
     // test pumps.
     final restarted = restart(() async {});
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await restarted;
     await _expectNewHome(tester, l10n);
     expect(banner, findsOneWidget);
@@ -4679,7 +4683,7 @@ Future<void> _funds(
 
   // Story 6.2: an expense of 50.000 from the private fund through S11.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
@@ -4840,7 +4844,7 @@ Future<void> _funds(
       .singleWhere((account) => account.name == _fundName)
       .id;
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _openRecordForm(tester, l10n, kind: TransactionKind.transfer);
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   // The "Đã xoá" snackbar covers the keypad until it goes.
@@ -4878,7 +4882,7 @@ Future<void> _funds(
   expect(ownSide?['fund_id']?['stringValue'], privateFund.id);
   expect(ownSide?['side']?['stringValue'], 'dest');
   container.read(routerProvider).go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntilFound(
     tester,
     find.text(l10n.bookTransferSides(_fundName, _privateFundName)),
@@ -4911,7 +4915,7 @@ Future<void> _funds(
     privateReceivingCurrency: 'VND',
   );
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _openRecordForm(tester, l10n, kind: TransactionKind.transfer);
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   // The "Đã xoá" snackbar of the step before covers the keypad until it
@@ -4947,7 +4951,7 @@ Future<void> _funds(
   );
   // The book: "Quỹ chi tiêu nhà → Tài khoản riêng của Lan" with the badge.
   container.read(routerProvider).go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   final lanRowTitle = find.text(l10n.bookTransferSides(_fundName, lanFund));
   await _pumpUntilFound(tester, lanRowTitle);
   expect(
@@ -5017,7 +5021,7 @@ Future<void> _funds(
   expect(pinned?['side']?['stringValue'], 'dest');
   expect(pinned?['created_by']?['stringValue'], scope.uid);
   container.read(routerProvider).go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntilFound(
     tester,
     find.text(l10n.bookTransferSides(_fundName, _privateFundName)),
@@ -5059,12 +5063,12 @@ Future<void> _funds(
   );
   await Future<void>.delayed(const Duration(seconds: 2));
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
   expect(find.textContaining(_lanPrivateFundName), findsNothing);
   container.read(routerProvider).go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntilFound(tester, lanRowTitle);
   expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
@@ -5118,9 +5122,9 @@ Future<void> _funds(
         .timeout(const Duration(seconds: 20));
     await tester.pumpAndSettle();
     container.read(routerProvider).go(AppRoutes.home);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     container.read(routerProvider).go(AppRoutes.book);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await _pumpUntilFound(tester, lanRowTitle);
     expect(
       find.descendant(
@@ -5150,7 +5154,7 @@ Future<void> _funds(
   // Stories 6.3 and 6.6: Lan no longer takes transfers, so the destination
   // picker of a new transfer has no "Tài khoản riêng của Lan E2E" any more.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _openRecordForm(tester, l10n, kind: TransactionKind.transfer);
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   await _tap(tester, find.byKey(const ValueKey('record-form-to')));
@@ -5168,13 +5172,13 @@ Future<void> _funds(
   );
   expect(accountPicker, findsNothing);
   await _tap(tester, find.byType(CloseButton));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
 
   // Story 6.5: the owner records an expense of 20.000 on the shared fund,
   // then moves it into their private fund and back through S11. Each move
   // keeps the ID: a tombstone where it was, the document where it goes.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   for (final key in [AmountKey.ofDigit(2), AmountKey.ofDigit(0)]) {
@@ -5676,7 +5680,7 @@ Future<void> _recordTransactions(
 
   // 1. [+] on Home: S11 on the expense tab, with the last account used.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
@@ -5866,7 +5870,7 @@ Future<void> _recordTransactions(
   await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
   await takeScreenshot(binding, tester, '20e-record-discard');
   await _tap(tester, find.text(l10n.discardChangesDiscard));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(find.byType(RecordFormScreen), findsNothing);
 
   // Back to the hub (after the restart, through its new providers).
@@ -5892,7 +5896,7 @@ Future<void> _categoryPickerEdit(
   );
   final categories = find.byType(CategoryPickerSheet);
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   for (final key in [AmountKey.ofDigit(8).name, AmountKey.tripleZero.name]) {
@@ -5961,7 +5965,7 @@ Future<void> _categoryPickerEdit(
   await _tap(tester, find.byType(CloseButton));
   await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
   await _tap(tester, find.text(l10n.discardChangesDiscard));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
   expect(
     snapshot.categories.where(
@@ -6014,7 +6018,7 @@ Future<void> _recordTransfer(
   // 1. "Chuyển khoản" under "Ghi nhanh": S11 on the transfer tab, the last
   // account used as "Nguồn", no "Đích" yet.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   await _openRecordForm(tester, l10n, kind: TransactionKind.transfer);
@@ -6181,7 +6185,7 @@ Future<void> _book(
 
   // 1. The book tab.
   await _openTab(tester, l10n, AppDestination.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   expect(find.byType(SummaryStrip), findsOneWidget);
   // Story 4.13: one block per day, the strip Thu · Chi · Còn lại over them,
@@ -6340,7 +6344,7 @@ Future<void> _book(
   await _tap(tester, find.byType(CloseButton));
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
   await _tap(tester, find.byType(BackButton));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   // Story 11.2: a long press starts the selection mode with the batch
   // action bar "Đã chọn 1"; ✕ leaves it.
   await scrollTo(row(expense.id));
@@ -6372,7 +6376,7 @@ Future<void> _book(
   );
   await takeScreenshot(binding, tester, '22b2-transfer-detail');
   await _tap(tester, find.byType(BackButton));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
 
   // 3. An expense from another device, through the server.
   final remoteId = newId();
@@ -6472,7 +6476,7 @@ Future<void> _editDeleteRestore(
   );
   Future<void> showBookRow(String id) async {
     router.go(AppRoutes.book);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await tester.scrollUntilVisible(row(id), 200, scrollable: bookList.first);
     await tester.pumpAndSettle();
   }
@@ -6538,7 +6542,7 @@ Future<void> _editDeleteRestore(
   // 2b. Story 20.3: back in the book the row shows the new note and amount,
   // and S12 opens again from it.
   await _tap(tester, find.byType(BackButton));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await tester.scrollUntilVisible(
     row(expense.id),
     200,
@@ -6575,7 +6579,7 @@ Future<void> _editDeleteRestore(
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await takeScreenshot(binding, tester, '23c-delete-confirm');
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(
     find.byKey(const ValueKey('transaction-deleted-snackbar')),
     findsOneWidget,
@@ -6667,7 +6671,7 @@ Future<void> _editDeleteRestore(
     find.byKey(const ValueKey('transaction-delete-confirm')),
   );
   await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(row(transfer.id), findsNothing);
   for (final id in [transfer.id, feeId]) {
     await _readTransactionWhere(
@@ -6804,7 +6808,7 @@ Future<void> _editHistoryAndConflict(
   // 2. Offline, the user edits it; meanwhile another device saves a later
   // edit of it. Online again, the server refuses the older edit.
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await FirebaseFirestore.instance.disableNetwork();
   final stored = store.current.snapshot.transaction(expense.id)!;
   final written = await container.read(ledgerWriterProvider)!.write([
@@ -6879,7 +6883,8 @@ Future<void> _editHistoryAndConflict(
   tester
       .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
       .clearSnackBars();
-  router.go(AppRoutes.home);
+  // The book is scrolled down to the row: a tap on its tab goes back up.
+  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
   final reviewRow = find.byKey(const ValueKey('book-sync-review'));
   await _pumpUntilFound(tester, reviewRow);
   expect(
@@ -6948,7 +6953,7 @@ Future<void> _editHistoryAndConflict(
 
   // 4. Seen: nothing left to review on Home, the row says nothing more.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntil(tester, () => reviewRow.evaluate().isEmpty);
   final outbox = container.read(syncIssuesRepositoryProvider) as LedgerOutbox;
   expect(outbox.currentIssues.rejected, isEmpty);
@@ -7031,7 +7036,7 @@ Future<void> _editHistoryAndConflict(
   await _pumpUntil(tester, () => goneCard.evaluate().isEmpty);
   expect(outbox.currentIssues.rejected, isEmpty);
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _pumpUntil(tester, () => reviewRow.evaluate().isEmpty);
 
   // Back to the hub.
@@ -7074,7 +7079,7 @@ Future<void> _noteSuggestions(
 
   // 2. S11 for an expense: "Mẫu" in the note field shows the suggestion.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   final field = find.byKey(const ValueKey('record-form-note'));
@@ -7098,7 +7103,7 @@ Future<void> _noteSuggestions(
   await _tap(tester, find.byType(CloseButton));
   await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
   await _tap(tester, find.text(l10n.discardChangesDiscard));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(find.byType(RecordFormScreen), findsNothing);
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
@@ -7218,7 +7223,7 @@ Future<void> _periodSettings(
 
   // 4. The book: its period runs from day 25 now.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   final language = container.read(appLanguageProvider);
   final period = currentPeriod(
     startDay: 25,
@@ -7856,7 +7861,7 @@ Future<void> _bookWeeksAndMonths(
   // 1. The book at its top, on "Ngày" (the steps before reset it), then
   // "Tuần": the period of today, today's week with its totals.
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
     await tester.pumpAndSettle();
@@ -7978,7 +7983,7 @@ Future<void> _bookSummary(
   // 1. The book at its top, on "Ngày" (the steps before reset it), then
   // "Tổng kết": the period of today, the card with its scope lines.
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
     await tester.pumpAndSettle();
@@ -8085,7 +8090,7 @@ Future<void> _bookFilter(
 
   // 1. The book at its top, on "Ngày" (the steps before reset it).
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   // The header is pinned: the range, 🔍 and "Bộ lọc" are always there.
   await _pumpUntilFound(tester, rangeText);
   await _pumpUntilFound(tester, searchButton);
@@ -8565,7 +8570,7 @@ Future<void> _reports(
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await goTab(AppDestination.book);
   final bookRange = find.byKey(const ValueKey('book-period-range'));
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   for (var i = 0; i < 10 && bookRange.evaluate().isEmpty; i++) {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
     await tester.pumpAndSettle();
@@ -9012,7 +9017,7 @@ Future<void> _export(
 
   // 1. Sổ › ⋮ › Xuất: Excel and the period of the book by default.
   await goTab(AppDestination.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   final range = container.read(bookViewProvider)!.range;
   await _tap(tester, find.byKey(const ValueKey('book-more')));
   await _tap(tester, find.byKey(const ValueKey('book-export')));
@@ -10596,7 +10601,7 @@ Future<void> _templates(
   // 3. [+]: the chip of the template on top of the form, on screen with no
   // scroll to count.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _openRecordForm(tester, l10n, kind: TransactionKind.expense);
   final chip = find.byKey(ValueKey('template-chip-${template.id}'));
   await _pumpUntilFound(tester, chip);
@@ -10734,7 +10739,7 @@ Future<void> _templates(
   expect(edited['note']?['stringValue'], note);
 
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _openRecordForm(tester, l10n, kind: TransactionKind.expense);
   await _pumpUntilFound(tester, chip);
   await _tap(tester, chip);
@@ -10745,7 +10750,7 @@ Future<void> _templates(
   if (find.text(l10n.recordDiscardTitle).evaluate().isNotEmpty) {
     await _tap(tester, find.text(l10n.discardChangesDiscard));
   }
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(find.byType(RecordFormScreen), findsNothing);
 
   // 6. "Xoá Mẫu" asks first; confirmed, S31 is empty again, the chip
@@ -10767,7 +10772,7 @@ Future<void> _templates(
   );
   expect(deleted['write_op']?['stringValue'], 'delete');
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   expect(chip, findsNothing);
 
   // Back to the hub.
@@ -11155,7 +11160,7 @@ Future<void> _carryOver(
     tester.element(find.byType(OurMoneyApp)),
   );
   container.read(routerProvider).go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await takeScreenshot(binding, tester, '29b-carry-over-book');
   container.read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
@@ -12000,7 +12005,7 @@ Future<void> _accountKinds(
 
   Future<void> openTransfer(String toId, String digits) async {
     container.read(routerProvider).go(AppRoutes.home);
-    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, _loadedBook);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await _openRecordForm(tester, l10n, kind: TransactionKind.transfer);
@@ -12107,7 +12112,7 @@ Future<void> _dayNotes(
 
   // 1. Sổ › Notes: nothing yet, and "Tạo" for the owner.
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('book-view-notes')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
   expect(find.byKey(const ValueKey('book-notes-empty')), findsOneWidget);
@@ -12918,7 +12923,7 @@ Future<void> _mealsDesktop(
   stage('leave the module at the desktop size');
   keepStore.close();
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   stage('back to the phone size');
   // As the expanded frame step does: the web semantics tree needs a handle
   // while the window changes size.
@@ -13528,7 +13533,7 @@ Future<void> _receiptPhotos(
 
   // 1. S11: an expense of 7.000 in the first category, on the last account.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   await _tap(
@@ -14517,7 +14522,7 @@ Future<void> _eventLinks(
 
   // 1. S11: 50.000 ₫, a category, the "Đám tiệc" chip, then Lưu.
   router.go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
@@ -14569,7 +14574,7 @@ Future<void> _eventLinks(
 
   // 2. The book: the row has the event chip.
   router.go(AppRoutes.book);
-  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, _loadedBook);
   final chip = find.byKey(ValueKey('event-chip-${event.id}'));
   await _pumpUntilFound(tester, chip);
   expect(
