@@ -4654,7 +4654,11 @@ Future<void> _funds(
     await _tap(tester, find.byKey(const ValueKey('account-form-save')));
     await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
     await tester.pumpAndSettle();
-    expect(find.text(_fundName), shown ? findsOneWidget : findsNothing);
+    // Hidden, it is in "Đã ẩn (1)", which an earlier step left open.
+    expect(
+      find.text(l10n.accountSectionHidden(1)),
+      shown ? findsNothing : findsOneWidget,
+    );
   }
 
   // 4. The server, once the unarchive has landed.
