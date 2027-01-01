@@ -89,10 +89,10 @@ void main() {
 
   testWidgets('on a phone, step 1 opens three taps from Home: ⚙ › Cài đặt › '
       'Xoá tài khoản', (tester) async {
-    await _pump(tester, location: '/home');
+    await _pump(tester, location: '/book');
     var taps = 0;
 
-    await tester.tap(find.byKey(const ValueKey('hub-button')));
+    await tester.tap(find.text('Cài đặt'));
     taps++;
     await tester.pumpAndSettle();
     await tester.tap(

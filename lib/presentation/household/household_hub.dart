@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/common/grouped_list.dart';
+import 'package:our_money/presentation/nutrition/meals_today_card.dart';
 import 'package:our_money/presentation/nutrition/nutrition_providers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -33,9 +34,8 @@ const double hubDividerInset = 16 + 24 + 16;
 Widget householdHubBody(BuildContext context, EdgeInsets padding) =>
     HouseholdHub(padding: padding);
 
-/// S20, "Hộ và Cài đặt", opened from the ⚙ button (or the sidebar item on
-/// expanded windows): one [HubLinkRow] (`settings-row`) per item of
-/// [householdHubItems].
+/// S20, "Hộ và Cài đặt", the last tab: [MealsTodayCard], then one [HubLinkRow]
+/// (`settings-row`) per item of [householdHubItems].
 class HouseholdHub extends ConsumerWidget {
   /// Creates the hub, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -57,6 +57,8 @@ class HouseholdHub extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // "Hôm nay ăn gì" while Ăn uống is on and has a profile.
+              const MealsTodayCard(),
               GroupedListSection(
                 dividerInsetStart: hubDividerInset,
                 rows: [

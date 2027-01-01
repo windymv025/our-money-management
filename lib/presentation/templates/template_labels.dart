@@ -1,5 +1,5 @@
 // What a transaction template shows besides its name (Story 3.14), shared
-// by the rows of S31 and the chips of the Home template row.
+// by the rows of S31 and the chips of the template row of the record form.
 
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';

@@ -192,7 +192,7 @@ class FirestoreProposalRepository implements ProposalRepository {
       });
     } on Object {
       // Firebase did not start (or the device is not signed in yet): there
-      // is nothing to show. Not reported: Home watches this on every start.
+      // is nothing to show. Not reported: the book watches this on every start.
       return Stream.value(const []);
     }
   }

@@ -1,7 +1,8 @@
 import 'dart:async' show scheduleMicrotask;
 
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart'
+    show BuildContext, GlobalKey, NavigatorState;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/admin/admin_gate.dart';
@@ -45,7 +46,6 @@ import 'package:our_money/presentation/events/event_form_screen.dart';
 import 'package:our_money/presentation/events/event_import_screen.dart';
 import 'package:our_money/presentation/events/events_screen.dart';
 import 'package:our_money/presentation/gold/gold_type_editor_screen.dart';
-import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
@@ -211,8 +211,13 @@ abstract final class AppRoutes {
   /// Path segment of [importFile] under S34.
   static const String importFileSegment = 'import';
 
-  /// Home, where the app opens.
-  static final String home = AppDestination.home.path;
+  /// Where the app opens, and where it goes when there is no other place:
+  /// the book.
+  static final String home = book;
+
+  /// The page the app opened on before Story 24.15; it now leads to the
+  /// book, for saved links, home-screen icons and old notifications.
+  static const String legacyHome = '/home';
 
   /// The book.
   static final String book = AppDestination.book.path;
@@ -294,33 +299,19 @@ abstract final class AppRoutes {
   static String balanceAdjustment(String id) =>
       '/money-account/adjust/${Uri.encodeComponent(id)}';
 
-  /// The route of S26 (money account details) relative to Home.
-  static const String homeAccountDetailSegment =
-      'account/:$moneyAccountIdParameter';
-
-  /// The location of S26 for account [id] below [tab]: under the Accounts
-  /// tab (`/accounts/<id>`) or Home (`/home/account/<id>`), so the bottom
-  /// bar and the sidebar keep the tab it opened from.
-  static String accountDetail(AppDestination tab, String id) {
-    final encoded = Uri.encodeComponent(id);
-    return tab == AppDestination.home
-        ? '${tab.path}/account/$encoded'
-        : '${AppDestination.accounts.path}/$encoded';
-  }
+  /// The location of S26 for account [id]: `/accounts/<id>`.
+  static String accountDetail(String id) =>
+      '${AppDestination.accounts.path}/${Uri.encodeComponent(id)}';
 
   /// Whether [path] is S26 ([accountDetail]) itself, not a route below it.
   static bool isAccountDetailPath(String path) {
-    for (final prefix in [
-      '${AppDestination.accounts.path}/',
-      '${AppDestination.home.path}/account/',
-    ]) {
-      if (path.startsWith(prefix)) {
-        final rest = path.substring(prefix.length);
-        // `/accounts/funds` is the funds segment, not an account.
-        return rest.isNotEmpty &&
-            !rest.contains('/') &&
-            path != AppDestination.funds.path;
-      }
+    final prefix = '${AppDestination.accounts.path}/';
+    if (path.startsWith(prefix)) {
+      final rest = path.substring(prefix.length);
+      // `/accounts/funds` is the funds segment, not an account.
+      return rest.isNotEmpty &&
+          !rest.contains('/') &&
+          path != AppDestination.funds.path;
     }
     return false;
   }
@@ -497,7 +488,7 @@ abstract final class AppRoutes {
   static TransactionKind transactionKindOf(String? value) =>
       TransactionKind.fromWire(value) ?? TransactionKind.expense;
 
-  /// Path parameter of the transaction ID of S12 under Home and the book,
+  /// Path parameter of the transaction ID of S12 under the book,
   /// and of S11 editing a transaction ([editTransactionPath]).
   static const String transactionIdParameter = 'transactionId';
 
@@ -703,16 +694,16 @@ abstract final class AppRoutes {
   static const String mealsConsent = '/meals/consent';
 
   /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
-  /// and the edits it did not keep. A root route, outside the shell: Home
-  /// opens it on every window size.
+  /// and the edits it did not keep. A root route, outside the shell: the
+  /// book opens it on every window size.
   static const String syncReview = '/sync-review';
 
-  /// The route of S12 relative to its tab (Home or the book).
+  /// The route of S12 relative to its tab (the book).
   static const String transactionDetailSegment =
       'transaction/:$transactionIdParameter';
 
-  /// The location of S12 for transaction [id] below [tab] (Home or the
-  /// book): `/home/transaction/<id>` or `/book/transaction/<id>`.
+  /// The location of S12 for transaction [id] below [tab]:
+  /// `/book/transaction/<id>`.
   static String transactionDetail(AppDestination tab, String id) =>
       '${tab.path}/transaction/${Uri.encodeComponent(id)}';
 
@@ -748,7 +739,7 @@ abstract final class AppRoutes {
 /// its screens are full-screen routes outside the shell
 /// ([AppRoutes.household], no bottom bar), opened from the ⚙ button; the old
 /// paths `/household/accounts[/<id>]` and `/household/funds` redirect to
-/// the Accounts tab. Home, the book (S13, S14 on
+/// the Accounts tab. The book (S13, S14 on
 /// expanded windows), the reports (S16), the hub,
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
@@ -773,11 +764,10 @@ abstract final class AppRoutes {
 /// not sync, at [AppRoutes.syncReview], and S8 (the public account
 /// deletion page), at [AppRoutes.deleteAccount] and
 /// [AppRoutes.deleteAccountDone]. S12 (transaction details)
-/// is a child route of Home and of the book
+/// is a child route of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
 /// opened from. S26 (money account details) is a child route of the
-/// Accounts tab and of Home ([AppRoutes.accountDetail]), each with S12 below
-/// it.
+/// Accounts tab ([AppRoutes.accountDetail]), with S12 below it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
 /// that was stopped ([RecordDraftResumer]).
@@ -787,7 +777,7 @@ abstract final class AppRoutes {
 ///
 /// Builds new routes on every call (each shell route owns global keys), so
 /// tests can build their own [GoRouter] with extra routes.
-List<RouteBase> appRoutes() => [
+List<RouteBase> appRoutes(GlobalKey<NavigatorState> rootNavigatorKey) => [
   ShellRoute(
     builder: (_, state, child) =>
         AdminShell(location: state.uri.path, child: child),
@@ -1034,7 +1024,6 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.legacyMoneyAccountDetailPath,
     redirect: (_, state) => AppRoutes.accountDetail(
-      AppDestination.accounts,
       state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
     ),
     routes: [
@@ -1043,7 +1032,6 @@ List<RouteBase> appRoutes() => [
         path: AppRoutes.transactionDetailSegment,
         redirect: (_, state) => AppRoutes.transactionDetailBelow(
           AppRoutes.accountDetail(
-            AppDestination.accounts,
             state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
           ),
           state.pathParameters[AppRoutes.transactionIdParameter]!,
@@ -1052,174 +1040,30 @@ List<RouteBase> appRoutes() => [
     ],
   ),
   GoRoute(path: AppRoutes.legacyFunds, redirect: (_, _) => AppRoutes.funds),
-  // The hub and its screens: full-screen, outside the tab branches, so the
-  // bottom bar is not there; the sidebar is, on expanded windows.
-  ShellRoute(
-    builder: (_, _, child) => HubFrame(child: child),
+  GoRoute(
+    path: AppRoutes.legacyHome,
+    redirect: (_, state) =>
+        state.uri.path == AppRoutes.legacyHome ? AppRoutes.home : null,
     routes: [
       GoRoute(
-        path: AppRoutes.household,
-        builder: (_, _) => const DestinationPage(
-          destination: AppDestination.householdHub,
-          body: householdHubBody,
+        path: AppRoutes.transactionDetailSegment,
+        redirect: (_, state) => AppRoutes.transactionDetail(
+          AppDestination.book,
+          state.pathParameters[AppRoutes.transactionIdParameter]!,
+        ),
+      ),
+      GoRoute(
+        path: 'account/:${AppRoutes.moneyAccountIdParameter}',
+        // With what is below it, such as `/transaction/<id>`.
+        redirect: (_, state) => state.uri.path.replaceFirst(
+          '${AppRoutes.legacyHome}/account/',
+          '${AppRoutes.accounts}/',
         ),
         routes: [
-          for (final child in AppDestination.values)
-            if (child.isInHub && child != AppDestination.householdHub)
-              GoRoute(
-                path: child.childSegment,
-                builder: (_, state) => switch (child) {
-                  AppDestination.settings => const SettingsScreen(),
-                  AppDestination.householdMembers => DestinationPage(
-                    destination: child,
-                    body: membersBody,
-                    actions: const [MembersActions()],
-                  ),
-                  AppDestination.categories => DestinationPage(
-                    destination: child,
-                    body: (context, padding) => CategoriesBody(
-                      padding: padding,
-                      initialKind:
-                          CategoryKind.fromWire(
-                            state.uri.queryParameters[AppRoutes
-                                .categoriesKindParameter],
-                          ) ??
-                          CategoryKind.expense,
-                    ),
-                  ),
-                  AppDestination.householdSettings => DestinationPage(
-                    destination: child,
-                    body: householdSettingsBody,
-                  ),
-                  AppDestination.templates => DestinationPage(
-                    destination: child,
-                    body: templatesBody,
-                  ),
-                  AppDestination.events => DestinationPage(
-                    destination: child,
-                    body: eventsBody,
-                    actions: const [EventsMoreMenu()],
-                  ),
-                  AppDestination.meals => const MealsScreen(
-                    tab: MealsTab.today,
-                  ),
-                  AppDestination.recurring => DestinationPage(
-                    destination: child,
-                    body: recurringBody,
-                  ),
-                  AppDestination.trash => DestinationPage(
-                    destination: child,
-                    body: trashBody,
-                  ),
-                  _ => DestinationPage(destination: child),
-                },
-                routes: [
-                  if (child == AppDestination.settings)
-                    GoRoute(
-                      path: AppRoutes.colorThemeSegment,
-                      builder: (_, _) => const ColorThemeScreen(),
-                    ),
-                  if (child == AppDestination.settings)
-                    GoRoute(
-                      path: AppRoutes.aiConnectionsSegment,
-                      builder: (_, _) => const AiConnectionsScreen(),
-                    ),
-                  if (child == AppDestination.settings)
-                    GoRoute(
-                      path: AppRoutes.planSegment,
-                      builder: (_, _) => const PlanScreen(),
-                    ),
-                  if (child == AppDestination.settings)
-                    GoRoute(
-                      path: AppRoutes.proposalsSegment,
-                      builder: (_, _) => const ProposalsScreen(),
-                    ),
-                  if (child == AppDestination.settings)
-                    GoRoute(
-                      path: AppRoutes.importFileSegment,
-                      builder: (_, _) => const ImportScreen(),
-                    ),
-                  if (child == AppDestination.events)
-                    GoRoute(
-                      path: ':${AppRoutes.eventIdParameter}',
-                      builder: (_, state) => EventDetailScreen(
-                        eventId:
-                            state.pathParameters[AppRoutes.eventIdParameter]!,
-                        guestQuery: state
-                            .uri
-                            .queryParameters[AppRoutes.eventGuestParameter],
-                      ),
-                    ),
-                  if (child == AppDestination.meals) ...[
-                    GoRoute(
-                      path: AppRoutes.mealsShoppingSegment,
-                      builder: (_, _) =>
-                          const MealsScreen(tab: MealsTab.shopping),
-                    ),
-                    GoRoute(
-                      path: AppRoutes.mealsMeSegment,
-                      builder: (_, _) => const MealsScreen(tab: MealsTab.me),
-                    ),
-                    GoRoute(
-                      path: AppRoutes.mealsSettingsSegment,
-                      builder: (_, _) => const NutritionSettingsScreen(),
-                    ),
-                    GoRoute(
-                      path: AppRoutes.mealsFoodsSegment,
-                      builder: (_, _) => const NutritionFoodsScreen(),
-                    ),
-                    // `foods/new` comes before `foods/:foodId`.
-                    GoRoute(
-                      path: AppRoutes.mealsNewFoodSegment,
-                      builder: (_, _) => const NutritionFoodFormScreen(),
-                    ),
-                    GoRoute(
-                      path:
-                          '${AppRoutes.mealsFoodSegment}/'
-                          ':${AppRoutes.mealsFoodIdParameter}',
-                      builder: (_, state) => NutritionFoodFormScreen(
-                        foodId: state
-                            .pathParameters[AppRoutes.mealsFoodIdParameter],
-                      ),
-                    ),
-                    GoRoute(
-                      path: AppRoutes.mealsImportSegment,
-                      builder: (_, _) => const NutritionImportScreen(),
-                    ),
-                    GoRoute(
-                      path:
-                          '${AppRoutes.mealsProposalSegment}/'
-                          ':${AppRoutes.mealsProposalIdParameter}',
-                      builder: (_, state) => MealPlanProposalScreen(
-                        proposalId:
-                            state.pathParameters[AppRoutes
-                                .mealsProposalIdParameter]!,
-                      ),
-                    ),
-                    GoRoute(
-                      path: AppRoutes.mealsNewPersonSegment,
-                      builder: (_, _) => const NutritionProfileFormScreen(),
-                    ),
-                    GoRoute(
-                      path:
-                          '${AppRoutes.mealsPersonSegment}/'
-                          ':${AppRoutes.mealsProfileIdParameter}',
-                      builder: (_, state) => NutritionProfileFormScreen(
-                        profileId: state
-                            .pathParameters[AppRoutes.mealsProfileIdParameter],
-                      ),
-                    ),
-                  ],
-                  if (child == AppDestination.householdMembers)
-                    GoRoute(
-                      path: ':${AppRoutes.memberUidParameter}',
-                      builder: (_, state) => MemberDetailScreen(
-                        memberUid:
-                            state.pathParameters[AppRoutes.memberUidParameter]!,
-                      ),
-                    ),
-                ],
-              ),
+          GoRoute(
+            path: AppRoutes.transactionDetailSegment,
+            redirect: (_, _) => null,
+          ),
         ],
       ),
     ],
@@ -1239,13 +1083,13 @@ List<RouteBase> appRoutes() => [
               builder: (_, _) => DestinationPage(
                 destination: tab,
                 body: switch (tab) {
-                  AppDestination.home => homeBody,
                   AppDestination.book => bookBody,
                   AppDestination.reports => reportsBody,
                   AppDestination.accounts => accountsSegmentBody(
                     AccountsSegment.accounts,
                     moneyAccountsBody,
                   ),
+                  AppDestination.householdHub => householdHubBody,
                   _ => null,
                 },
                 actions: switch (tab) {
@@ -1260,12 +1104,14 @@ List<RouteBase> appRoutes() => [
                 },
               ),
               routes: [
-                if (tab == AppDestination.home || tab == AppDestination.book)
-                  _transactionDetailRoute(tab),
-                if (tab == AppDestination.home)
-                  _accountDetailRoute(
-                    AppDestination.home,
-                    AppRoutes.homeAccountDetailSegment,
+                if (tab == AppDestination.book) _transactionDetailRoute(tab),
+                if (tab == AppDestination.householdHub)
+                  // Above the frame, so the bottom bar is not there; the
+                  // sidebar is, on expanded windows.
+                  ShellRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _, child) => HubFrame(child: child),
+                    routes: _hubRoutes(),
                   ),
                 if (tab == AppDestination.accounts) ...[
                   // Before the account ID, which would match it.
@@ -1280,10 +1126,7 @@ List<RouteBase> appRoutes() => [
                       actions: const [FundsActions()],
                     ),
                   ),
-                  _accountDetailRoute(
-                    AppDestination.accounts,
-                    ':${AppRoutes.moneyAccountIdParameter}',
-                  ),
+                  _accountDetailRoute(),
                 ],
               ],
             ),
@@ -1291,6 +1134,158 @@ List<RouteBase> appRoutes() => [
         ),
     ],
   ),
+];
+
+/// The screens of the hub, relative to its own route.
+List<RouteBase> _hubRoutes() => [
+  for (final child in AppDestination.values)
+    if (child.isInHub && child != AppDestination.householdHub)
+      GoRoute(
+        path: child.childSegment,
+        builder: (_, state) => switch (child) {
+          AppDestination.settings => const SettingsScreen(),
+          AppDestination.householdMembers => DestinationPage(
+            destination: child,
+            body: membersBody,
+            actions: const [MembersActions()],
+          ),
+          AppDestination.categories => DestinationPage(
+            destination: child,
+            body: (context, padding) => CategoriesBody(
+              padding: padding,
+              initialKind:
+                  CategoryKind.fromWire(
+                    state.uri.queryParameters[AppRoutes
+                        .categoriesKindParameter],
+                  ) ??
+                  CategoryKind.expense,
+            ),
+          ),
+          AppDestination.householdSettings => DestinationPage(
+            destination: child,
+            body: householdSettingsBody,
+          ),
+          AppDestination.templates => DestinationPage(
+            destination: child,
+            body: templatesBody,
+          ),
+          AppDestination.events => DestinationPage(
+            destination: child,
+            body: eventsBody,
+            actions: const [EventsMoreMenu()],
+          ),
+          AppDestination.meals => const MealsScreen(tab: MealsTab.today),
+          AppDestination.recurring => DestinationPage(
+            destination: child,
+            body: recurringBody,
+          ),
+          AppDestination.trash => DestinationPage(
+            destination: child,
+            body: trashBody,
+          ),
+          _ => DestinationPage(destination: child),
+        },
+        routes: [
+          if (child == AppDestination.settings)
+            GoRoute(
+              path: AppRoutes.colorThemeSegment,
+              builder: (_, _) => const ColorThemeScreen(),
+            ),
+          if (child == AppDestination.settings)
+            GoRoute(
+              path: AppRoutes.aiConnectionsSegment,
+              builder: (_, _) => const AiConnectionsScreen(),
+            ),
+          if (child == AppDestination.settings)
+            GoRoute(
+              path: AppRoutes.planSegment,
+              builder: (_, _) => const PlanScreen(),
+            ),
+          if (child == AppDestination.settings)
+            GoRoute(
+              path: AppRoutes.proposalsSegment,
+              builder: (_, _) => const ProposalsScreen(),
+            ),
+          if (child == AppDestination.settings)
+            GoRoute(
+              path: AppRoutes.importFileSegment,
+              builder: (_, _) => const ImportScreen(),
+            ),
+          if (child == AppDestination.events)
+            GoRoute(
+              path: ':${AppRoutes.eventIdParameter}',
+              builder: (_, state) => EventDetailScreen(
+                eventId: state.pathParameters[AppRoutes.eventIdParameter]!,
+                guestQuery:
+                    state.uri.queryParameters[AppRoutes.eventGuestParameter],
+              ),
+            ),
+          if (child == AppDestination.meals) ...[
+            GoRoute(
+              path: AppRoutes.mealsShoppingSegment,
+              builder: (_, _) => const MealsScreen(tab: MealsTab.shopping),
+            ),
+            GoRoute(
+              path: AppRoutes.mealsMeSegment,
+              builder: (_, _) => const MealsScreen(tab: MealsTab.me),
+            ),
+            GoRoute(
+              path: AppRoutes.mealsSettingsSegment,
+              builder: (_, _) => const NutritionSettingsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.mealsFoodsSegment,
+              builder: (_, _) => const NutritionFoodsScreen(),
+            ),
+            // `foods/new` comes before `foods/:foodId`.
+            GoRoute(
+              path: AppRoutes.mealsNewFoodSegment,
+              builder: (_, _) => const NutritionFoodFormScreen(),
+            ),
+            GoRoute(
+              path:
+                  '${AppRoutes.mealsFoodSegment}/'
+                  ':${AppRoutes.mealsFoodIdParameter}',
+              builder: (_, state) => NutritionFoodFormScreen(
+                foodId: state.pathParameters[AppRoutes.mealsFoodIdParameter],
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.mealsImportSegment,
+              builder: (_, _) => const NutritionImportScreen(),
+            ),
+            GoRoute(
+              path:
+                  '${AppRoutes.mealsProposalSegment}/'
+                  ':${AppRoutes.mealsProposalIdParameter}',
+              builder: (_, state) => MealPlanProposalScreen(
+                proposalId:
+                    state.pathParameters[AppRoutes.mealsProposalIdParameter]!,
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.mealsNewPersonSegment,
+              builder: (_, _) => const NutritionProfileFormScreen(),
+            ),
+            GoRoute(
+              path:
+                  '${AppRoutes.mealsPersonSegment}/'
+                  ':${AppRoutes.mealsProfileIdParameter}',
+              builder: (_, state) => NutritionProfileFormScreen(
+                profileId:
+                    state.pathParameters[AppRoutes.mealsProfileIdParameter],
+              ),
+            ),
+          ],
+          if (child == AppDestination.householdMembers)
+            GoRoute(
+              path: ':${AppRoutes.memberUidParameter}',
+              builder: (_, state) => MemberDetailScreen(
+                memberUid: state.pathParameters[AppRoutes.memberUidParameter]!,
+              ),
+            ),
+        ],
+      ),
 ];
 
 /// S12 below [tab], at [AppRoutes.transactionDetailSegment] of the route
@@ -1303,15 +1298,14 @@ GoRoute _transactionDetailRoute(AppDestination tab) => GoRoute(
   ),
 );
 
-/// S26 below [tab] at [path], with S12 below it, so Back from S12 returns
-/// to S26.
-GoRoute _accountDetailRoute(AppDestination tab, String path) => GoRoute(
-  path: path,
+/// S26 below the accounts, with S12 below it, so Back from S12 returns to
+/// S26.
+GoRoute _accountDetailRoute() => GoRoute(
+  path: ':${AppRoutes.moneyAccountIdParameter}',
   builder: (_, state) => AccountDetailScreen(
-    tab: tab,
     accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
   ),
-  routes: [_transactionDetailRoute(tab)],
+  routes: [_transactionDetailRoute(AppDestination.accounts)],
 );
 
 String? _emailExtra(GoRouterState state) => switch (state.extra) {
@@ -1353,20 +1347,20 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 /// - Signed in with consent and no household (the server's empty answer):
 ///   S3, whatever was asked for.
 /// - Signed in with consent and a household: away from the splash screen to
-///   its `from` location when it is a path of this app, otherwise Home; away
-///   from the sign-in and consent screens to Home. S3 stays where it is: it
-///   opens from S9 to create another household, and goes Home by itself
-///   once the household it created is shown.
+///   its `from` location when it is a path of this app, otherwise the book;
+///   away from the sign-in and consent screens to the book. S3 stays where
+///   it is: it opens from S9 to create another household, and goes to the
+///   book by itself once the household it created is shown.
 /// - Signed in with a household, at S11 for a new transaction
 ///   ([isNewTransactionPath]): a viewer or a Recorder whose writes are locked
-///   ([canRecord] `false`) goes Home; while the role is not known
+///   ([canRecord] `false`) goes to the book; while the role is not known
 ///   ([canRecord] `null`) the splash screen waits, keeping [location] in
 ///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
 /// - Signed in with a household, at `/admin` or below ([isAdminPath], Story
 ///   18.3): [adminGate] decides. Without [adminEnabled] (not the web) or
-///   without the claim ([isAdmin] `false`) it goes Home; while the claim is
-///   not known ([isAdmin] `null`) the splash screen waits. The defaults
-///   (`false`) keep the console closed.
+///   without the claim ([isAdmin] `false`) it goes to the book; while the
+///   claim is not known ([isAdmin] `null`) the splash screen waits. The
+///   defaults (`false`) keep the console closed.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -1542,7 +1536,7 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
     router.go(AppRoutes.home);
 
 /// Counts the times the router sent a viewer, or a Recorder whose writes are
-/// locked, from S11 to Home (Story 12.2): the app shows "Vai trò Người xem
+/// locked, from S11 to the book (Story 12.2): the app shows "Vai trò Người xem
 /// không ghi được Giao dịch" each time it changes.
 @Riverpod(keepAlive: true)
 class RecordBlockedNotice extends _$RecordBlockedNotice {
@@ -1619,9 +1613,11 @@ GoRouter router(Ref ref) {
       (_, next) => signingOut.value = next == SignOutPhase.signingOut,
       fireImmediately: true,
     );
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.home,
-    routes: appRoutes(),
+    routes: appRoutes(rootNavigatorKey),
     onException: goHomeOnUnknownRoute,
     refreshListenable: Listenable.merge([
       auth,

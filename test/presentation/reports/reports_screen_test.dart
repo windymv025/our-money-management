@@ -12,7 +12,6 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
@@ -367,7 +366,6 @@ void main() {
     // reach; the largest height here is the spec's residual risk.
     expect(ys.last, lessThanOrEqualTo(400));
     // No card, no switch, no separate Chi · Thu switch.
-    expect(find.byType(PeriodCard), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
     expect(_kindSwitch, findsNothing);
   });
@@ -895,7 +893,7 @@ void main() {
     await _tap(tester, _label);
     await _tap(tester, find.byKey(const ValueKey('reports-range-year')));
 
-    router.go('/home');
+    router.go('/book');
     await tester.pumpAndSettle();
     router.go('/reports');
     await tester.pumpAndSettle();

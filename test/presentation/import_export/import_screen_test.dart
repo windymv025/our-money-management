@@ -250,7 +250,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(_key('import-progress'), findsOneWidget);
 
-    router.go('/home');
+    router.go('/book');
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(_key('import-progress'), findsNothing);

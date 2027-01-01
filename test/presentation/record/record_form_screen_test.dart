@@ -23,7 +23,6 @@ import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/segmented_control.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
-import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -234,7 +233,7 @@ void main() {
     await tester.tap(find.byKey(recordSave));
     await tester.pumpAndSettle();
 
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     final created = storedTransactions(server)
         .where((doc) => doc['id'] != 'tx-before')
         .single;
@@ -265,11 +264,10 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('Home "Thu" opens S11 on the income tab, with the income '
+  testWidgets('[+], then "Thu": S11 on the income tab, with the income '
       'categories', (tester) async {
     await pumpRecord(tester, server);
-    expect(find.text(vi.homeQuickRecordHeading), findsOneWidget);
-    await tapShown(tester, find.byKey(quickIncome));
+    await openNewRecord(tester, TransactionKind.income);
 
     final kind = tester.widget<SegmentedControl<TransactionKind>>(
       find.byKey(recordKind),
@@ -291,8 +289,6 @@ void main() {
     expect(created['category_id'], salaryId);
     expect(created['account_id'], bankId);
     expect(_snackText(tester).data, vi.recordSaved('Thu', _vnd(5000000)));
-    final button = tester.widget<QuickEntryTile>(find.byKey(quickIncome));
-    expect(button.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('offline: saved on the device at once, the offline snackbar, '
@@ -316,8 +312,8 @@ void main() {
       vi.recordSavedOfflineSpoken('Chi 392.000 đồng'),
     );
     expect(storedTransactions(server), hasLength(1));
-    // Home already counts it: "Ví" 240.000 − 392.000.
-    expect(find.text(_vnd(-152000)), findsWidgets);
+    // The book already has it.
+    expect(find.text(_vnd(-392000)), findsWidgets);
     server.reachable = true;
     await tester.pumpAndSettle();
     expect(storedTransactions(server), hasLength(2));
@@ -543,7 +539,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
       expect(
         storedTransactions(server).where((doc) => doc['id'] != 'tx-before'),
         hasLength(1),
@@ -630,7 +626,7 @@ void main() {
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(find.byType(ConfirmDialog), findsNothing);
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
     });
 
     testWidgets('with an amount, ✕ asks "Bỏ Giao dịch này?"; "Tiếp tục sửa" '
@@ -650,7 +646,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(vi.discardChangesDiscard));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
       expect(storedTransactions(server), isEmpty);
     });
 
@@ -724,13 +720,11 @@ void main() {
     });
   });
 
-  testWidgets('expanded: "Chi" on Home opens the record-form-panel dialog '
-      'without keypad; saving closes it and gives the focus back', (
-    tester,
-  ) async {
+  testWidgets('expanded: the sidebar button opens the record-form-panel '
+      'dialog without keypad; saving closes it', (tester) async {
     seedLastUsed(server, walletId);
     await pumpRecord(tester, server, size: expandedSize);
-    await tapShown(tester, find.byKey(quickExpense));
+    await openNewRecord(tester, TransactionKind.expense);
 
     expect(find.byType(RecordFormPanel), findsOneWidget);
     expect(find.byType(AmountKeypad), findsNothing);
@@ -761,13 +755,11 @@ void main() {
 
     expect(find.byType(RecordFormPanel), findsNothing);
     expect(_snackText(tester).data, vi.recordSaved('Chi', _vnd(5000)));
-    final button = tester.widget<QuickEntryTile>(find.byKey(quickExpense));
-    expect(button.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('expanded: closing an empty panel with ✕', (tester) async {
     await pumpRecord(tester, server, size: expandedSize);
-    await tapShown(tester, find.byKey(quickIncome));
+    await openNewRecord(tester, TransactionKind.income);
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
     expect(find.byType(RecordFormPanel), findsNothing);
@@ -793,12 +785,10 @@ void main() {
       expect(saveEnabled(tester), isFalse);
     });
 
-    testWidgets('a viewer has no [+] and no "Ghi nhanh"; opened by link, '
+    testWidgets('a viewer has no [+]; opened by link, '
         'the form cannot save', (tester) async {
       await pumpRecord(tester, server, role: HouseholdRole.viewer);
       expect(find.byType(FabRecord), findsNothing);
-      expect(find.text(vi.homeQuickRecordHeading), findsNothing);
-      expect(find.byType(QuickRecordPanel), findsNothing);
 
       await pumpRecord(
         tester,
@@ -936,7 +926,7 @@ void main() {
   testWidgets('S11 expanded light golden: the panel', (tester) async {
     seedLastUsed(server, walletId);
     await pumpRecord(tester, server, size: expandedSize);
-    await tapShown(tester, find.byKey(quickExpense));
+    await openNewRecord(tester, TransactionKind.expense);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(

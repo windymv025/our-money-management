@@ -40,7 +40,8 @@ enum TransactionRowMoment {
   /// Nothing: the band above the rows has the day, the details have the time.
   none,
 
-  /// The time of day today, the short date (`10/11`) any other day: Home.
+  /// The time of day today, the short date (`10/11`) any other day: the
+  /// changes to review.
   dayAndTime,
 }
 
@@ -186,7 +187,7 @@ class BookAmount extends ConsumerWidget {
   }
 }
 
-/// DESIGN `transaction-row` (S13, S26, S27, Home "Giao dịch gần đây"): two
+/// DESIGN `transaction-row` (S13, S26, S27): two
 /// tiers in a [DayGroup] block. The row has no background, corners or
 /// shadow of its own: the block gives them, and a hairline separates it from
 /// the next row. It is at least [TransactionRowTokens.minHeight] tall, with

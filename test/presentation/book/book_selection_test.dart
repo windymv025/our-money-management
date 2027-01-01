@@ -56,12 +56,7 @@ void main() {
     testWidgets('a long press starts the selection mode; a tap chooses '
         'another row; ✕ leaves it', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
 
       expect(find.byKey(_bar), findsNothing);
       await tester.longPress(bookRow('tx-thu'));
@@ -89,12 +84,7 @@ void main() {
     testWidgets('the ⋮ menu has "Chọn", which starts with nothing chosen; '
         'a row tap does not open its details', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
 
       await tester.tap(find.byKey(const ValueKey('book-more')));
       await tester.pumpAndSettle();
@@ -114,12 +104,7 @@ void main() {
     testWidgets('the day heading does not open the record form in selection '
         'mode', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       final button = find.descendant(
         of: find.byType(DayGroupHeader),
         matching: find.byType(InkWell),
@@ -134,12 +119,7 @@ void main() {
 
     testWidgets('Back leaves the selection mode', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
 
@@ -151,12 +131,7 @@ void main() {
 
     testWidgets('Esc leaves the selection mode', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
       tester.widget<InkWell>(_rowInk('tx-thu')).focusNode!.requestFocus();
@@ -183,12 +158,7 @@ void main() {
         'off but takes the focus and reads why', (tester) async {
       final server = bookServer();
       seedTransaction(server, _privateFundTransfer);
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
 
@@ -215,12 +185,7 @@ void main() {
     testWidgets('delete: confirmation says the trash, then all rows are '
         'soft-deleted and the mode ends', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
       await tester.tap(bookRow('tx-chi'));
@@ -242,12 +207,7 @@ void main() {
     testWidgets('a note change: the confirmation counts the changed and the '
         'skipped, then the notes are replaced', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
       await tester.tap(bookRow('tx-chi'));
@@ -284,7 +244,6 @@ void main() {
       await pumpRecord(
         tester,
         server,
-        location: '/book',
         size: tallCompactSize,
         connectivity: connectivity,
       );
@@ -314,12 +273,7 @@ void main() {
           ).copyWith(note: 'tìm $i'),
         bookIncome,
       ]);
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       _container(tester).read(bookFilterProvider.notifier).setQuery('tìm');
       await tester.pumpAndSettle();
 
@@ -337,12 +291,7 @@ void main() {
       tester,
     ) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
       await tester.longPress(bookRow('tx-thu'));
       await tester.pumpAndSettle();
       expect(find.byKey(_bar), findsOneWidget);
@@ -362,12 +311,7 @@ void main() {
         bookExpenseAt('e2', bookToday, 7),
         bookIncome,
       ]);
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, server, size: tallCompactSize);
 
       // Mixed: the expense is changed, the income is skipped.
       await tester.longPress(bookRow('tx-thu'));
@@ -427,12 +371,7 @@ void main() {
       tester,
     ) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
       expect(find.byKey(_bar), findsNothing);
       expect(find.byType(Checkbox), findsWidgets);
 
@@ -488,12 +427,7 @@ void main() {
         'off', (tester) async {
       final server = bookServer();
       seedTransaction(server, _privateFundTransfer);
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
 
       final box = find.descendant(
         of: find.byKey(const ValueKey('book-table-check-tx-pf')),

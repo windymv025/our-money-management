@@ -913,24 +913,15 @@ void main() {
     );
   });
 
-  testWidgets('Home on compact opens /home/transaction/<id>', (tester) async {
-    final router = await pumpBook(tester, location: '/home');
-    final row = homeRecentRow('tx-chi');
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    expect(currentPath(router), '/home/transaction/tx-chi');
-    expect(_inDetail(find.text('Ăn uống › Đi chợ')), findsOneWidget);
-  });
-
-  testWidgets('expanded Home: the side panel; the scrim closes it and the '
-      'focus goes back to the row', (tester) async {
-    await pumpBook(tester, location: '/home', size: expandedSize);
-    final row = homeRecentRow('tx-thu');
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
+  testWidgets('expanded: the side panel; the scrim closes it and the '
+      'focus goes back to the table', (tester) async {
+    await pumpBook(tester, size: expandedSize);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-table')),
+        matching: find.text('Đi chợ · Ăn uống'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final panel = find.byKey(const ValueKey('transaction-detail-panel'));
@@ -943,7 +934,7 @@ void main() {
     await tester.tapAt(const Offset(100, 400));
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'TransactionRow');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'BookTable');
   });
 
   testWidgets('S12 compact light golden: an expense', (tester) async {

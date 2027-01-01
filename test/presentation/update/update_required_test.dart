@@ -47,7 +47,7 @@ final Finder _s7 = find.byType(UpdateRequiredScreen);
 Future<void> _pump(
   WidgetTester tester,
   FeatureFlags flags, {
-  String location = '/home',
+  String location = '/book',
   FakeAuthService? auth,
   FakeConsentRepository? consent,
   LinkOpener? linkOpener,
@@ -188,7 +188,7 @@ void main() {
 
     testWidgets('the router keeps navigating while blocked', (tester) async {
       final flags = FakeFeatureFlags.withMinVersion('2.0.0');
-      await _pump(tester, flags, location: '/book');
+      await _pump(tester, flags);
       expect(_s7, findsOneWidget);
 
       flags.setMinVersion('0.0.1');

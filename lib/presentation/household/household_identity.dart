@@ -19,7 +19,7 @@ const double householdSwitcherIconSize = 18;
 /// Size of the chevron of the [HouseholdSwitcher].
 const double householdSwitcherChevronSize = 20;
 
-/// The household the shell and Home show for the [state] of
+/// The household the shell shows for the [state] of
 /// `currentHouseholdProvider`: its value, or `null` while it loads (even
 /// when an earlier value is kept, such as `null` before the household ID
 /// was known), when there is none and when it cannot be read. An error

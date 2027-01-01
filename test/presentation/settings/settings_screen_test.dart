@@ -218,7 +218,7 @@ void main() {
       await _pumpSettings(
         tester,
         settings: FakeUserSettingsRepository(),
-        location: '/home',
+        location: '/book',
         size: const Size(1280, 800),
       );
 
@@ -584,7 +584,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Another screen: Home.
-      routerOf(tester).go('/home');
+      routerOf(tester).go('/book');
       await tester.pumpAndSettle();
       expect(_textScale(tester, find.byType(DestinationPage)), 2);
 

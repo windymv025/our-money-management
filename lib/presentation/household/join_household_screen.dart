@@ -63,10 +63,10 @@ String initialCodeText(String? initialCode) {
 ///   invite that expired, was used or revoked says so and asks for a new
 ///   one; offline says "Cần mạng để nhận Lời mời" with "Thử lại".
 /// - After joining (or "Mở Hộ"), the household becomes the one the app
-///   opens, the pending invite code is cleared, and Home opens once the
+///   opens, the pending invite code is cleared, and the book opens once the
 ///   app shows that household (never S3 while its membership arrives).
 /// - The way out clears the pending code: "Tạo Hộ mới" (to S3) for a user
-///   the server says has no household, "Huỷ" (to Home) otherwise, also
+///   the server says has no household, "Huỷ" (to the book) otherwise, also
 ///   while the households load or cannot be read.
 ///
 /// No top bar, like S3.
@@ -129,7 +129,7 @@ class _JoinHouseholdScreenState extends ConsumerState<JoinHouseholdScreen> {
   }
 
   /// Makes [householdId] the household the app opens, clears the pending
-  /// code, then goes Home once the app shows that household.
+  /// code, then goes to the book once the app shows that household.
   void _open(String householdId) {
     ref.read(preferredHouseholdIdProvider.notifier).set(householdId);
     ref.read(pendingInviteCodeProvider.notifier).clear();
@@ -168,8 +168,8 @@ class _JoinHouseholdScreenState extends ConsumerState<JoinHouseholdScreen> {
     final colors = context.appColors;
     final state = ref.watch(joinHouseholdControllerProvider);
     // Only the server's answer "no household" leads to S3: while the
-    // households load or fail, "Huỷ" goes Home and the router decides, so
-    // an owner whose households cannot be read never creates a second one.
+    // households load or fail, "Huỷ" goes to the book and the router decides,
+    // so an owner whose households cannot be read never creates a second one.
     final hasHousehold = ref.watch(
       currentHouseholdIdProvider.select(
         (id) => !(id.hasValue && !id.hasError && id.value == null),

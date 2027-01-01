@@ -33,7 +33,7 @@ const double skeletonRowHeight = TransactionRowTokens.minHeight;
 ///
 /// [BookSkeleton.new] stands in for S13 and S14: the totals strip, a day
 /// heading, then four rows. [BookSkeleton.rows] stands in for [rowCount] rows
-/// only (Home "Giao dịch gần đây"). The blocks pulse for
+/// only (a list without a header). The blocks pulse for
 /// [skeletonPulseFor], then stay still; they never move under reduced
 /// motion ([reduceMotionOf]). Screen readers read one label, "Đang tải
 /// Sổ".

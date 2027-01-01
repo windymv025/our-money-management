@@ -64,17 +64,13 @@ export 'package:our_money/presentation/accounts/account_page_providers.dart'
 /// Minimum height of a period or year row of S26 (a touch target).
 const double accountDetailRowMinHeight = 48;
 
-/// S26 (FR-7), the details of money account [accountId], below [tab]:
-/// below the Accounts tab (S24, [AppDestination.accounts]) or Home
-/// ([AppDestination.home]), a [DestinationPage] of that tab titled with the
-/// account's name, with a back button; the bottom bar and the sidebar keep
+/// S26 (FR-7), the details of money account [accountId]:
+/// below the Accounts tab (S24), a [DestinationPage] of that tab titled with
+/// the account's name, with a back button; the bottom bar and the sidebar keep
 /// the tab.
 class AccountDetailScreen extends ConsumerWidget {
-  /// Creates S26 for account [accountId] below [tab].
-  const new({super.key, required this.tab, required this.accountId});
-
-  /// The destination S26 opened from.
-  final AppDestination tab;
+  /// Creates S26 for account [accountId].
+  const new({super.key, required this.accountId});
 
   /// The ID of the account shown.
   final String accountId;
@@ -88,7 +84,7 @@ class AccountDetailScreen extends ConsumerWidget {
       ),
     );
     return DestinationPage(
-      destination: tab,
+      destination: AppDestination.accounts,
       title: account != null && account.deletedAt == null
           ? account.name
           : l10n.navMoneyAccounts,

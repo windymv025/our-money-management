@@ -55,13 +55,7 @@ void main() {
     WidgetTester tester, {
     HouseholdRole role = HouseholdRole.owner,
   }) async {
-    await pumpRecord(
-      tester,
-      bookServer(),
-      location: '/book',
-      size: tallExpandedSize,
-      role: role,
-    );
+    await pumpRecord(tester, bookServer(), size: tallExpandedSize, role: role);
   }
 
   group('skip link', () {
@@ -80,7 +74,12 @@ void main() {
     });
 
     testWidgets('a screen without a table has no link', (tester) async {
-      await pumpRecord(tester, bookServer(), size: tallExpandedSize);
+      await pumpRecord(
+        tester,
+        bookServer(),
+        size: tallExpandedSize,
+        location: '/accounts',
+      );
 
       await _press(tester, LogicalKeyboardKey.tab);
       expect(_focusLabel(), isNot('SkipToTable'));
@@ -138,12 +137,7 @@ void main() {
     });
 
     testWidgets('N opens the form on a compact window', (tester) async {
-      await pumpRecord(
-        tester,
-        bookServer(),
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, bookServer(), size: tallCompactSize);
 
       await _press(tester, LogicalKeyboardKey.keyN);
 
@@ -151,12 +145,7 @@ void main() {
     });
 
     testWidgets('/ opens the search on a compact window', (tester) async {
-      await pumpRecord(
-        tester,
-        bookServer(),
-        location: '/book',
-        size: tallCompactSize,
-      );
+      await pumpRecord(tester, bookServer(), size: tallCompactSize);
       expect(find.byKey(const ValueKey('book-search')), findsNothing);
 
       await _press(tester, LogicalKeyboardKey.slash);
@@ -207,12 +196,7 @@ void main() {
     testWidgets('Ctrl+Enter saves from the note; the new row of the table '
         'takes the focus', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
       await _press(tester, LogicalKeyboardKey.keyN);
       await _typeAmount(tester);
       await chooseCategory(tester, marketId, parentId: foodId);
@@ -233,12 +217,7 @@ void main() {
 
     testWidgets('Cmd+Enter saves too', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
       await _press(tester, LogicalKeyboardKey.keyN);
       await _typeAmount(tester);
       await chooseCategory(tester, marketId, parentId: foodId);
@@ -256,12 +235,7 @@ void main() {
 
     testWidgets('Enter saves from the amount field', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
       await _press(tester, LogicalKeyboardKey.keyN);
       await _typeAmount(tester);
       await chooseCategory(tester, marketId, parentId: foodId);
@@ -276,12 +250,7 @@ void main() {
 
     testWidgets('Enter in the multi-line note does not save', (tester) async {
       final server = bookServer();
-      await pumpRecord(
-        tester,
-        server,
-        location: '/book',
-        size: tallExpandedSize,
-      );
+      await pumpRecord(tester, server, size: tallExpandedSize);
       await _press(tester, LogicalKeyboardKey.keyN);
       await _typeAmount(tester);
       await chooseCategory(tester, marketId, parentId: foodId);

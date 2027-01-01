@@ -16,10 +16,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
-import 'package:our_money/domain/reports/book_days.dart' hide recentEntries;
-import 'package:our_money/domain/reports/book_days.dart'
-    as book_days
-    show recentEntries;
+import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/carry_over.dart';
 import 'package:our_money/domain/reports/net_worth.dart';
@@ -30,9 +27,6 @@ import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'book_providers.g.dart';
-
-/// How many rows Home's "Giao dịch gần đây" shows (UX-DR124).
-const int homeRecentCount = 5;
 
 /// The ways the book shows its range (DESIGN `view-switcher`, UX-DR187),
 /// in the order of the switcher.
@@ -815,21 +809,6 @@ AccountStatement? bookAccountStatement(Ref ref) {
     snapshot,
     account,
     range: filter.effectiveRange(view.range),
-  );
-}
-
-/// The [homeRecentCount] newest rows of the open household's book (Home
-/// "Giao dịch gần đây", [book_days.recentEntries]); `null` while the
-/// ledger is on its first load ([isLedgerLoading]).
-@riverpod
-List<BookEntry>? recentEntries(Ref ref) {
-  final ledgerState = ref.watch(ledgerStateProvider);
-  if (isLedgerLoading(ledgerState)) return null;
-  return book_days.recentEntries(
-    ledgerState.value?.snapshot ?? LedgerSnapshot(),
-    // Explicit, so Home's count does not hang on the default.
-    // ignore: avoid_redundant_argument_values
-    count: homeRecentCount,
   );
 }
 

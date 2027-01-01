@@ -73,7 +73,7 @@ _openSheet(
   Size size = compactSize,
   Locale locale = const Locale('vi'),
   double textScale = 1,
-  String location = '/home',
+  String location = '/book',
   bool settle = true,
 }) async {
   final repository =
@@ -236,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_sheet, findsNothing);
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
     });
 
     testWidgets('one household: one checked row and the two ways', (
@@ -303,7 +303,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_sheet, findsNothing);
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
       expect(
         find.descendant(of: _switcher(), matching: find.text('Nhà Lan')),
         findsOneWidget,
@@ -404,7 +404,7 @@ void main() {
 
       await tester.tap(find.text(vi.commonCancel));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
       expect(
         find.descendant(of: _switcher(), matching: find.text('Nhà Minh')),
         findsOneWidget,
@@ -424,7 +424,7 @@ void main() {
       await tester.tap(find.text(vi.createHouseholdSubmit).last);
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
       expect(
         find.descendant(of: _switcher(), matching: find.text('Nhà 2')),
         findsOneWidget,

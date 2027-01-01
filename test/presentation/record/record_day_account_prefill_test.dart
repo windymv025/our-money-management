@@ -266,7 +266,7 @@ void main() {
 
     router.pop();
     await tester.pumpAndSettle();
-    router.go('/home');
+    router.go('/book');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(fabRecordKey));
     await tester.pumpAndSettle();

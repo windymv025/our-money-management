@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:yaml/yaml.dart';
@@ -133,7 +132,6 @@ void main() {
     expect(card['padding'], '{spacing.space-md}');
     expect(card['figureTypography'], '{typography.currency-display}');
     expect(card['shadow'], '{elevation.level-1}');
-    expect(periodCardIconSize, greaterThan(0));
   });
 
   test('the typography the new parts use has the sizes of the frontmatter', () {

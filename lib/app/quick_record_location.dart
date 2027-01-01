@@ -77,7 +77,7 @@ final RegExp _value = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 /// the query parameters `template` and `source`, each once with a plain
 /// value; it is returned in that normal form. Anything else (any other
 /// path, a host or scheme, `//x`, a backslash, a fragment, another or a
-/// repeated parameter) gives Home. The router's `redirect` then applies the
+/// repeated parameter) gives the book. The router's `redirect` then applies the
 /// sign-in, consent, household and role gates to the result.
 String allowedQuickRecordLocation(String? location) {
   final home = AppRoutes.home;

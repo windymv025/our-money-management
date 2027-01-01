@@ -6,7 +6,7 @@ import 'package:our_money/services/announcement_messaging.dart';
 void main() {
   group('allowedAnnouncementLocation', () {
     test('opens the allowed places of the app', () {
-      expect(allowedAnnouncementLocation('/home'), AppRoutes.home);
+      expect(allowedAnnouncementLocation('/home'), AppRoutes.legacyHome);
       expect(allowedAnnouncementLocation('/book'), AppRoutes.book);
       expect(allowedAnnouncementLocation('/reports'), AppRoutes.reports);
       expect(allowedAnnouncementLocation('/accounts'), AppRoutes.accounts);

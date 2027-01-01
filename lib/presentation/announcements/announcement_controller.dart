@@ -165,10 +165,10 @@ AnnouncementReading announcementReading(Ref ref) {
   return reading;
 }
 
-/// The announcement the banner on Home shows now, or `null`: the reading is
+/// The announcement the banner of the book shows now, or `null`: the reading is
 /// valid, the time of the device is in its window, the plan of the household
 /// is in its audience and it was not hidden on this device. Worked out again
-/// each time Home is built and when the app comes back to the foreground.
+/// each time the book is built and when the app comes back to the foreground.
 @riverpod
 Announcement? announcementToShowNow(Ref ref) {
   final dismissed = ref.watch(dismissedAnnouncementsProvider).value;

@@ -216,7 +216,7 @@ void main() {
 
     testWidgets('Home has no strip and no load', (tester) async {
       final setup = _Setup();
-      await _pump(tester, setup, location: '/home');
+      await _pump(tester, setup, location: '/book');
 
       expect(_banner, findsNothing);
       expect(setup.service.bannerLoads, isEmpty);
@@ -266,7 +266,7 @@ void main() {
       expect(_banner, findsNothing);
 
       setup.service.bannerResult = _loaded;
-      router.go('/home');
+      router.go('/book');
       await tester.pumpAndSettle();
       router.go('/accounts');
       await tester.pumpAndSettle();
@@ -345,7 +345,7 @@ void main() {
       final (router, _) = await _pump(tester, setup);
       expect(handles, hasLength(1));
 
-      router.go('/home');
+      router.go('/book');
       await tester.pumpAndSettle();
       expect(_banner, findsNothing);
       expect(handles.single.disposeCalls, 1);
@@ -395,7 +395,7 @@ void main() {
       final (router, _) = await _pump(tester, setup);
       expect(setup.service.bannerLoads, hasLength(1));
 
-      router.go('/home');
+      router.go('/book');
       await tester.pumpAndSettle();
       wait.complete();
       await _settleStreams(tester);
@@ -503,7 +503,7 @@ void main() {
     });
 
     testWidgets('Home has none', (tester) async {
-      await _pump(tester, _Setup(), size: expandedSize, location: '/home');
+      await _pump(tester, _Setup(), size: expandedSize, location: '/book');
       expect(_banner, findsNothing);
     });
   });

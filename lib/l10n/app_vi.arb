@@ -84,10 +84,6 @@
   "@failureTooManyAttempts": {
     "description": "Error: too many wrong invite codes; the user is blocked for a few minutes."
   },
-  "navHome": "Trang chủ",
-  "@navHome": {
-    "description": "Navigation label of the Home destination (bottom bar and sidebar)."
-  },
   "navBook": "Sổ",
   "@navBook": {
     "description": "Navigation label of the Book destination, the list of transactions."
@@ -153,14 +149,6 @@
         "type": "int"
       }
     }
-  },
-  "emptyHomeTitle": "Chưa có Hộ",
-  "@emptyHomeTitle": {
-    "description": "Empty state title on Home before the user has a household."
-  },
-  "emptyHomeBody": "Khi bạn tạo hoặc tham gia một Hộ, tình hình tiền của cả nhà sẽ hiện ở đây.",
-  "@emptyHomeBody": {
-    "description": "Empty state text on Home before the user has a household."
   },
   "emptyBookTitle": "Sổ còn trống",
   "@emptyBookTitle": {
@@ -831,10 +819,6 @@
       }
     }
   },
-  "homePeriodHeading": "Kỳ này",
-  "@homePeriodHeading": {
-    "description": "Home: heading of the Period card."
-  },
   "homePeriodRange": "{start} – {end}",
   "@homePeriodRange": {
     "description": "Home Period card: first and last day of the current period.",
@@ -848,22 +832,6 @@
         "example": "04/12/2026"
       }
     }
-  },
-  "homePeriodDay": "Ngày {day}/{count}",
-  "@homePeriodDay": {
-    "description": "Home Period card: which day of the period today is, out of how many.",
-    "placeholders": {
-      "day": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "homePeriodRemaining": "Còn lại trong Kỳ",
-  "@homePeriodRemaining": {
-    "description": "Home Period card: label of the large figure, income minus expense of the period."
   },
   "homePeriodIncome": "Thu",
   "@homePeriodIncome": {
@@ -975,26 +943,6 @@
         "example": "4.260.000 đồng"
       }
     }
-  },
-  "homePeriodEyebrow": "Kỳ này · {range} · Ngày {day}/{count}",
-  "@homePeriodEyebrow": {
-    "description": "Home Period card: first line, also the heading of the card.",
-    "placeholders": {
-      "range": {
-        "type": "String",
-        "example": "05/11/2026 – 04/12/2026"
-      },
-      "day": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "homeBalancesHeading": "Số dư",
-  "@homeBalancesHeading": {
-    "description": "Home: heading of the balances of the money accounts."
   },
   "homeCreateMoneyAccount": "Tạo Tài khoản tiền",
   "@homeCreateMoneyAccount": {
@@ -2519,38 +2467,6 @@
   "@recordNoAccountsOthersBody": {
     "description": "Explanation of the empty money account picker, for the members who cannot create accounts."
   },
-  "homeQuickRecordHeading": "Ghi nhanh",
-  "@homeQuickRecordHeading": {
-    "description": "Heading of the quick record buttons on Home."
-  },
-  "quickRecordExpense": "Ghi khoản chi",
-  "@quickRecordExpense": {
-    "description": "Visible name of the primary quick record button on Home (the plus is its icon)."
-  },
-  "quickRecordIncome": "Thu",
-  "@quickRecordIncome": {
-    "description": "Visible name of the secondary income quick record button on Home (the plus is its icon)."
-  },
-  "quickEntryExpenseShort": "Chi",
-  "@quickEntryExpenseShort": {
-    "description": "Short name of the expense tile of Home's quick entry on a compact or medium window."
-  },
-  "quickEntryTransferShort": "Chuyển",
-  "@quickEntryTransferShort": {
-    "description": "Short name of the transfer tile of Home's quick entry on a compact or medium window."
-  },
-  "quickRecordExpenseSemantics": "Ghi khoản chi",
-  "@quickRecordExpenseSemantics": {
-    "description": "Screen reader name of the expense quick record button."
-  },
-  "quickRecordIncomeSemantics": "Ghi khoản thu",
-  "@quickRecordIncomeSemantics": {
-    "description": "Screen reader name of the income quick record button."
-  },
-  "quickRecordTransferSemantics": "Ghi Chuyển khoản",
-  "@quickRecordTransferSemantics": {
-    "description": "Screen reader name of the transfer quick record button."
-  },
   "sidebarRecordTransaction": "Ghi giao dịch",
   "@sidebarRecordTransaction": {
     "description": "Label of the record button at the top of the expanded sidebar (the plus is its icon)."
@@ -2689,22 +2605,6 @@
   "recordTransferZonePair": "Để chuyển vào Tài khoản riêng, chọn Tài khoản riêng của bạn cho cả Nguồn và Đích",
   "@recordTransferZonePair": {
     "description": "Reason Save is off when editing a transfer between two shared accounts after only one side was changed to the user's own private fund: the shared book takes no new private fund side, so both sides must be the user's private funds to move it into their private zone (Story 6.5)."
-  },
-  "homeRecentHeading": "Giao dịch gần đây",
-  "@homeRecentHeading": {
-    "description": "Heading of the recent transactions block on Home."
-  },
-  "homeSeeMoneyAccounts": "Xem Tài khoản tiền",
-  "@homeSeeMoneyAccounts": {
-    "description": "Home, link under the balances that opens the money accounts screen"
-  },
-  "homeRecentSeeAll": "Xem tất cả trong Sổ",
-  "@homeRecentSeeAll": {
-    "description": "Button next to the recent transactions heading on Home that opens the book tab."
-  },
-  "homeRecentEmpty": "Chưa có Giao dịch nào.",
-  "@homeRecentEmpty": {
-    "description": "Sentence of the recent transactions block on Home when the household has no transaction."
   },
   "adLabel": "QC",
   "@adLabel": {
@@ -3698,18 +3598,6 @@
   "templateNotFoundBody": "Có thể ai đó trong Hộ đã xoá Mẫu này.",
   "@templateNotFoundBody": {
     "description": "Explanation under \"This template is gone\"."
-  },
-  "templatesEdit": "Sửa",
-  "@templatesEdit": {
-    "description": "Text button next to the templates heading on Home; opens the templates screen."
-  },
-  "templatesPrevious": "Mẫu trước",
-  "@templatesPrevious": {
-    "description": "Button scrolling the Home template row back by one view (expanded windows)."
-  },
-  "templatesNext": "Mẫu sau",
-  "@templatesNext": {
-    "description": "Button scrolling the Home template row forward by one view (expanded windows)."
   },
   "recordFromTemplateTitle": "Mẫu: {name}",
   "@recordFromTemplateTitle": {

@@ -1,5 +1,5 @@
 // Pure functions over the transaction templates (Story 3.14): the order the
-// templates screen and the Home row show them in, and what the record form
+// templates screen and the record form show them in, and what the record form
 // takes from a template.
 
 import 'package:meta/meta.dart';
@@ -19,7 +19,7 @@ int compareTemplates(TransactionTemplate a, TransactionTemplate b) {
 }
 
 /// The templates that are not deleted, in order ([compareTemplates]): the
-/// templates screen (S31) and the Home row list them so.
+/// templates screen (S31) and the record form list them so.
 List<TransactionTemplate> liveTemplates(LedgerSnapshot snapshot) =>
     List.unmodifiable(
       snapshot.templates

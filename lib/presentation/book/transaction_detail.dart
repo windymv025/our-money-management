@@ -71,7 +71,7 @@ class TransactionDetailScreen extends StatelessWidget {
   /// Creates S12 for transaction [transactionId] below [tab].
   const new({super.key, required this.tab, required this.transactionId});
 
-  /// The destination the details opened from: Home, the book, or the
+  /// The destination the details opened from: the book, or the
   /// money accounts (below S26).
   final AppDestination tab;
 

@@ -82,6 +82,9 @@ class AmountInputController extends ChangeNotifier {
     );
   }
 
+  /// Replaces the expression with [money], an amount in [currency].
+  void setMoney(Money money) => _setExpression(amountExpressionOf(money));
+
   /// Empties the expression.
   void clear() => _setExpression('');
 

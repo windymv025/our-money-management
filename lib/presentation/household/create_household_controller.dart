@@ -59,7 +59,7 @@ final class CreateHouseholdFormState {
 /// choices, and creates the household through the `HouseholdRepository`.
 ///
 /// A successful creation makes the new household the household of the
-/// session ([PreferredHouseholdId.set]); S3 then goes Home once the app
+/// session ([PreferredHouseholdId.set]); S3 then goes to the book once the app
 /// shows it. Unexpected failures are reported by the repository adapter,
 /// with their error code, not here.
 @riverpod

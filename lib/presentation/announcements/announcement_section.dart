@@ -12,7 +12,7 @@ import 'package:our_money/services/reminder_scheduler.dart';
 /// "Thông báo" (Story 12.9, FR-61): the group with the switch "Thông báo từ
 /// OurMoney" (`settings-announcements`), for every role. It shows on Android
 /// and on the web, never where there is no push (tests). It turns the push
-/// notifications on this device on or off; the banner on Home shows either
+/// notifications on this device on or off; the banner of the book shows either
 /// way.
 ///
 /// The notification permission is never asked for at start: while it is

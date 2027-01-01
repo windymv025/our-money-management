@@ -20,7 +20,7 @@ const double adBannerMaxHeight = 64;
 /// The screen of [path] that may carry a banner, or `null`: the roots of
 /// Reports (`/reports`) and Accounts (`/accounts`, `/accounts/funds`), and
 /// the Book (`/book`) while it shows weeks or months ([bookMode]). Never
-/// Home, another view of the Book, or a screen below a root.
+/// The hub, another view of the Book, or a screen below a root.
 AdBannerScreen? adBannerScreenFor(String path, BookViewMode bookMode) {
   if (path == AppDestination.reports.path) return AdBannerScreen.reports;
   if (path == AppDestination.accounts.path ||

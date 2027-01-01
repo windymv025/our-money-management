@@ -5,7 +5,7 @@ import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_fee.dart';
 
-/// One row of the book (S13, S14, Home "Giao dịch gần đây"): a
+/// One row of the book (S13, S14): a
 /// [transaction], with the [fee] of a transfer shown on the same row
 /// (DESIGN `transaction-row`: no separate "Phí" row).
 @immutable
@@ -140,24 +140,6 @@ List<BookDay> bookDays(
         entries: byDay[day]!.entries..sort(compareRowsNewestFirst),
       ),
   ];
-}
-
-/// The [count] newest rows of the book, whatever their day (Home "Giao
-/// dịch gần đây", UX-DR124): the same rows as [bookDays], ordered by
-/// `occurredOn` (newest first), then as within a day.
-List<BookEntry> recentEntries(LedgerSnapshot snapshot, {int count = 5}) {
-  final fees = shownFeesOf(snapshot);
-  final entries = <BookEntry>[];
-  for (final transaction in snapshot.transactions) {
-    if (!ledgerVisibility(transaction, snapshot).isShown) continue;
-    final entry = _entryOf(transaction, snapshot, fees);
-    if (entry != null) entries.add(entry);
-  }
-  entries.sort((a, b) {
-    final byDay = b.transaction.occurredOn.compareTo(a.transaction.occurredOn);
-    return byDay != 0 ? byDay : compareRowsNewestFirst(a, b);
-  });
-  return entries.length <= count ? entries : entries.sublist(0, count);
 }
 
 /// The row of transaction [id] as the details (S12) show it: the

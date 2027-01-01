@@ -281,7 +281,7 @@ void main() {
   group('taps on an announcement notification', () {
     testWidgets('a tap while the app runs opens the allowed route, logs the '
         'event with the id only', (tester) async {
-      await pump(tester, location: '/home');
+      await pump(tester, location: '/book');
 
       messaging.tap(const AnnouncementTap(id: 'sale_1', route: '/book'));
       await tester.pumpAndSettle();
@@ -306,7 +306,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
     });
 
     testWidgets('a strange route or none opens Home', (tester) async {
@@ -319,20 +319,20 @@ void main() {
         await pump(tester, location: '/book');
         messaging.tap(AnnouncementTap(id: 'a1', route: route));
         await tester.pumpAndSettle();
-        expect(pathOf(tester), '/home', reason: '$route');
+        expect(pathOf(tester), '/book', reason: '$route');
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });
 
     testWidgets('the tap that started the app opens its place', (tester) async {
       messaging.launchTap = const AnnouncementTap(id: 'a1', route: '/reports');
-      await pump(tester, location: '/home');
+      await pump(tester, location: '/book');
       expect(pathOf(tester), '/reports');
     });
 
     testWidgets('the tap on a notification shown while the app was open comes '
         'with the reminder taps', (tester) async {
-      await pump(tester, location: '/home');
+      await pump(tester, location: '/book');
 
       scheduler.tap(announcementPayload(id: 'a1', route: '/accounts'));
       await tester.pumpAndSettle();

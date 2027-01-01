@@ -5,8 +5,6 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
-import 'package:our_money/presentation/home/home_balances.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
@@ -125,21 +123,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(rebuilds.rows(), isEmpty);
-  });
-
-  testWidgets('Home: editing a note rebuilds neither the Period card nor '
-      'the balances', (tester) async {
-    final ledger = TestLedger(_ledger());
-    await pumpBook(tester, ledger: ledger, location: '/home', size: _tall);
-    expect(find.byType(PeriodCard), findsOneWidget);
-
-    rebuilds.reset();
-    // The newest row of Home's recent transactions.
-    ledger.emit(_ledger(changedNote: 'Đã sửa', changed: 9));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Đã sửa'), findsOneWidget);
-    expect(rebuilds.of(PeriodCard), 0);
-    expect(rebuilds.of(HomeBalances), 0);
   });
 }

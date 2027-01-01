@@ -10,9 +10,8 @@ import 'package:our_money/domain/announcements/announcement.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
-import 'package:our_money/presentation/home/announcement_banner.dart';
-import 'package:our_money/presentation/home/period_card.dart';
-import 'package:our_money/presentation/home/quick_record.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
+import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/feature_flags.dart';
 
@@ -92,8 +91,8 @@ void main() {
   final dismiss = find.byKey(const ValueKey('announcement-banner-dismiss'));
   final cta = find.byKey(const ValueKey('announcement-banner-cta'));
 
-  group('announcement-banner on Home', () {
-    testWidgets('sits below the Period card and above "Ghi nhanh", with its '
+  group('announcement-banner on the book', () {
+    testWidgets('sits on top of the book, with its '
         'icon, title, body, button and ✕', (tester) async {
       await pumpHome(tester);
 
@@ -103,18 +102,10 @@ void main() {
       expect(cta, findsOneWidget);
       expect(find.text('Xem Sổ'), findsOneWidget);
       expect(dismiss, findsOneWidget);
-      final periodBottom = tester.getBottomLeft(find.byType(PeriodCard)).dy;
-      final bannerRect = tester.getRect(banner);
-      final quickTop = tester.getTopLeft(find.byType(QuickRecordPanel)).dy;
-      expect(bannerRect.top, greaterThanOrEqualTo(periodBottom));
-      expect(bannerRect.bottom, lessThanOrEqualTo(quickTop));
-    });
-
-    testWidgets('keeps the quick-record buttons on the first screen at 360 x '
-        '800 and 100% text', (tester) async {
-      await pumpHome(tester);
-      final quick = tester.getRect(find.byType(QuickRecordPanel));
-      expect(quick.bottom, lessThanOrEqualTo(800));
+      expect(
+        tester.getRect(banner).bottom,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(BookViewSwitcher)).dy),
+      );
     });
 
     testWidgets('has nothing without an announcement', (tester) async {
@@ -143,12 +134,9 @@ void main() {
       expect(find.text('Xem Sổ'), findsOneWidget);
     });
 
-    testWidgets('a viewer, who has no quick record, sees it too', (
-      tester,
-    ) async {
+    testWidgets('a viewer sees it too', (tester) async {
       await pumpHome(tester, role: HouseholdRole.viewer);
       expect(banner, findsOneWidget);
-      expect(find.byType(QuickRecordPanel), findsNothing);
     });
 
     testWidgets('shows only inside its window: before, in, after', (
@@ -304,7 +292,7 @@ void main() {
       );
       await tester.tap(cta);
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/home');
+      expect(currentPath(router), '/book');
     });
 
     testWidgets('is logged once per id per session, however often Home '
@@ -391,27 +379,18 @@ void main() {
       }
     });
 
-    testWidgets('expanded: in the left column, at the same place', (
-      tester,
-    ) async {
+    testWidgets('expanded: above the toolbar', (tester) async {
       await pumpHome(tester, size: expandedSize);
-      final left = find.byKey(const ValueKey('home-left-column'));
-      expect(left, findsOneWidget);
       expect(
-        find.descendant(of: left, matching: find.byType(AnnouncementBanner)),
-        findsOneWidget,
-      );
-      final bannerTop = tester.getTopLeft(banner).dy;
-      expect(
-        bannerTop,
-        greaterThanOrEqualTo(tester.getBottomLeft(find.byType(PeriodCard)).dy),
+        tester.getRect(banner).bottom,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(BookToolbar)).dy),
       );
     });
 
     testWidgets('has no banner on other screens', (tester) async {
       await pumpShell(
         tester,
-        location: '/book',
+        location: '/reports',
         overrides: [
           featureFlagsProvider.overrideWithValue(
             FakeFeatureFlags(initial: _flags()),

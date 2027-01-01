@@ -925,7 +925,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(vi.leaveHouseholdNetworkRequired), findsOneWidget);
 
-      router.go('/home');
+      router.go('/book');
       await tester.pumpAndSettle();
       expect(find.byType(MembersScreenBody), findsNothing);
       expect(find.text(vi.authTryAgain), findsOneWidget);

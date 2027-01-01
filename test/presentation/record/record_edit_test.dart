@@ -200,7 +200,7 @@ void main() {
 
     await tester.tap(find.text(vi.discardChangesDiscard));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/home');
+    expect(currentPath(router), '/book');
     expect(storedTransaction(server, 'tx-chi')!['note'], 'Chợ');
     expect(storedTransaction(server, 'tx-chi')!['write_op'], 'create');
   });
@@ -411,7 +411,7 @@ void main() {
   testWidgets('expanded: the panel "Sửa Giao dịch" over S12; "Lưu" closes '
       'it and the focus is back on "Sửa"', (tester) async {
     final server = bookServer();
-    await pumpRecord(tester, server, location: '/book', size: expandedSize);
+    await pumpRecord(tester, server, size: expandedSize);
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('book-table')),

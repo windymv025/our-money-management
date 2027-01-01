@@ -4,18 +4,15 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 
 /// A place the navigation frame leads to.
 ///
-/// [home], [book], [reports] and [accounts] are the roots of the four
-/// bottom-bar tabs (one navigation branch each); [funds] is the second
-/// segment of [accounts] (S29 next to S24). [householdHub] is the hub "Hộ và
-/// Cài đặt" (S20), opened from the ⚙ button, with the other destinations as
-/// its child screens; it is outside the tab branches and has no bottom bar.
+/// [book] (where the app opens), [reports], [accounts] and [householdHub] are
+/// the roots of the four bottom-bar tabs (one navigation branch each); [funds]
+/// is the second segment of [accounts] (S29 next to S24). [householdHub] is
+/// the hub "Hộ và Cài đặt" (S20), with the other destinations as its child
+/// screens, which have no bottom bar.
 /// Icons are Material Symbols Rounded (UX-DR28): one [icon] per destination,
 /// drawn with fill 0 at rest and fill 1 while selected (the nav items pass
 /// `fill`).
 enum AppDestination {
-  /// Home.
-  home('/home', Symbols.home_rounded),
-
   /// The book.
   book('/book', Symbols.menu_book_rounded),
 
@@ -29,7 +26,7 @@ enum AppDestination {
   /// Funds (S29), the second segment of [accounts].
   funds('/accounts/funds', Symbols.savings_rounded),
 
-  /// The household and settings hub (S20), outside the tab branches.
+  /// The household and settings hub (S20).
   householdHub('/household', Symbols.settings_rounded),
 
   /// Categories.
@@ -71,24 +68,17 @@ enum AppDestination {
   /// The four bottom-bar tabs, in branch order. The `[+]` button sits between
   /// the second and the third.
   static const List<AppDestination> bottomTabs = [
-    home,
-    book,
-    reports,
-    accounts,
-  ];
-
-  /// The five sidebar items, in DESIGN order.
-  static const List<AppDestination> sidebarItems = [
-    home,
     book,
     reports,
     accounts,
     householdHub,
   ];
 
+  /// The sidebar items, in DESIGN order.
+  static const List<AppDestination> sidebarItems = bottomTabs;
+
   /// The tab root this destination belongs to: itself for a tab root,
-  /// [accounts] for [funds], [householdHub] for the hub and its children
-  /// (which are outside the tab branches).
+  /// [accounts] for [funds], [householdHub] for the screens of the hub.
   AppDestination get tab {
     if (isTabRoot) return this;
     return this == funds ? accounts : householdHub;
@@ -97,17 +87,15 @@ enum AppDestination {
   /// Whether this destination is the root of a bottom-bar tab.
   bool get isTabRoot => bottomTabs.contains(this);
 
-  /// Whether this destination is the hub or one of its child screens, which
-  /// have no bottom bar.
+  /// Whether this destination is the hub or one of its child screens.
   bool get isInHub => tab == householdHub;
 
   /// Whether this screen is a root of its tab as far as the top bar goes: a
   /// tab root, or [funds] (a segment of the Accounts tab), which show the
-  /// household switcher and the ⚙ button and no back button.
+  /// household switcher and no back button.
   bool get showsAsTabRoot => isTabRoot || this == funds;
 
-  /// Index of [tab] in [bottomTabs], which is also its branch index; -1 for
-  /// the hub and its children.
+  /// Index of [tab] in [bottomTabs], which is also its branch index.
   int get branchIndex => bottomTabs.indexOf(tab);
 
   /// The path relative to [tab], for a child screen (`funds` for
@@ -119,7 +107,6 @@ enum AppDestination {
 
   /// The navigation label, also the title of a child screen.
   String label(AppLocalizations l10n) => switch (this) {
-    home => l10n.navHome,
     book => l10n.navBook,
     reports => l10n.navReports,
     accounts => l10n.navAccounts,
@@ -136,6 +123,11 @@ enum AppDestination {
     settings => l10n.navSettings,
   };
 
+  /// The label in the bottom bar, where there is room for a word or two:
+  /// "Cài đặt" for the hub.
+  String tabLabel(AppLocalizations l10n) =>
+      this == householdHub ? l10n.navSettings : label(l10n);
+
   /// The name in the household hub and in the top bar of a child screen
   /// (compact and medium windows): "Thành viên & Lời mời" for
   /// [householdMembers] (EXPERIENCE S21), [label] for the others. The
@@ -145,7 +137,6 @@ enum AppDestination {
 
   /// Title of the empty state shown until the feature exists.
   String emptyTitle(AppLocalizations l10n) => switch (this) {
-    home => l10n.emptyHomeTitle,
     book => l10n.emptyBookTitle,
     reports => l10n.emptyReportsTitle,
     accounts => l10n.emptyMoneyAccountsTitle,
@@ -164,7 +155,6 @@ enum AppDestination {
 
   /// Text of the empty state shown until the feature exists.
   String emptyBody(AppLocalizations l10n) => switch (this) {
-    home => l10n.emptyHomeBody,
     book => l10n.emptyBookBody,
     reports => l10n.emptyReportsBody,
     accounts => l10n.emptyMoneyAccountsBody,

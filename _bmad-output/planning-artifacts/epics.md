@@ -1419,8 +1419,8 @@ UX-DR179: **S40 Thông báo nhắc ghi sổ** — Thông báo hệ thống (Andr
 
 UX-DR180: Mọi thành phần tương tác có vùng chạm ≥ 48dp và hiện `{components.focus-ring}` khi nhận tiêu điểm bàn phím. (EXPERIENCE §Component Patterns)
 UX-DR181: `top-app-bar` (mobile): màn cấp 1 có household-switcher + chip Vai trò (chip xuống dòng ở cỡ chữ lớn); màn con có nút quay lại + tiêu đề, không có switcher; S11 có ✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>" khi mở từ Mẫu. (EXPERIENCE §Component Patterns)
-UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: ô thứ năm là Tài khoản; đọc "Tài khoản, tab 5 trên 5" (UX-DR442).
-UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; dưới household-switcher là nút "+ Ghi giao dịch" (UX-DR423); cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns)
+UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: ô thứ năm là Tài khoản; đọc "Tài khoản, tab 5 trên 5" (UX-DR442). **[Sửa 31/12/2026]** Từ Story 24.15: 5 ô Sổ · Báo cáo · [+] · Tài khoản · Cài đặt.
+UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; dưới household-switcher là nút "+ Ghi giao dịch" (UX-DR423); cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns) **[Sửa 31/12/2026]** Từ Story 24.15: các mục là Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt.
 UX-DR184: `fab-record`: mở S11 tab Chi, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất `[ASSUMPTION]`; không hiện với Người xem. (EXPERIENCE §Component Patterns)
 UX-DR185: `role-chip`: chỉ đọc; nói vì sao một nút không có (FR-5); đổi ngay khi Vai trò đổi. (EXPERIENCE §Component Patterns)
 UX-DR186: `offline-banner`: "Offline · sẽ đồng bộ khi có mạng" ở đầu nội dung mọi màn; không chặn thao tác; thông báo một lần khi mất mạng và khi có mạng lại ("Đã có mạng"); có biến thể cảnh báo cho Safari iPhone. (EXPERIENCE §Component Patterns)
@@ -1432,7 +1432,7 @@ UX-DR191: `transaction-row`: dòng 1 Danh mục (hoặc "Nguồn → Đích") + 
 UX-DR192: `pending-pill`: chỉ trên **máy của người ghi**; chữ + biểu tượng tĩnh; biến mất khi đồng bộ xong, không có hoạt ảnh "đã xong". (EXPERIENCE §Component Patterns)
 UX-DR193: `private-fund-badge`: người khác thấy "Quỹ riêng của Lan" (khoá), không chạm được; chủ Quỹ thấy tên Quỹ ở dòng tên + badge khoá "Quỹ riêng" thay dòng loại (Home › Số dư, S24, S29). (EXPERIENCE §Component Patterns)
 UX-DR194: `quick-record-button` (Home, "+ Ghi khoản chi" · "+ Thu" · "⇄ Chuyển khoản"): mở S11 đúng tab (expanded: hộp thoại `record-form-panel`); là nút, không có trạng thái "đang chọn"; ẩn với Người xem, Người ghi tạm khoá. (EXPERIENCE §Component Patterns)
-UX-DR195: Hàng Mẫu (`template-chip`, Home): cuộn ngang (có nút ‹ › trên expanded); chip = tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền nếu Mẫu không có); chạm → S11 điền sẵn, tiêu điểm ở ô số tiền; Mẫu có số tiền → Lưu bật ngay; *Sửa* → S31; ẩn với Người xem; Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ. (EXPERIENCE §Component Patterns)
+UX-DR195: Hàng Mẫu (`template-chip`, Home): cuộn ngang (có nút ‹ › trên expanded); chip = tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền nếu Mẫu không có); chạm → S11 điền sẵn, tiêu điểm ở ô số tiền; Mẫu có số tiền → Lưu bật ngay; *Sửa* → S31; ẩn với Người xem; Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ. (EXPERIENCE §Component Patterns) **[Sửa 31/12/2026]** Từ Story 24.15: hàng Mẫu ở đầu S11 khi ghi mới, chip chỉ có icon và tên, không còn *Sửa*; chạm Mẫu điền form đang mở.
 UX-DR196: `filter-chip` (Sổ, S14): đúng thứ tự Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ") · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian (mặc định "Cả Kỳ"); không có chip Quỹ; chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng; AND giữa các chip. (EXPERIENCE §Component Patterns; FR-25)
 UX-DR197: "Tổng của kết quả" (Sổ: summary-card trên nhóm ngày; S14: dải chân bảng): khi có tìm/lọc hiện "N Giao dịch khớp" + Thu, Chi, Còn lại của kết quả (không gồm Carry-over) + "Chọn tất cả kết quả" + chú thích phạm vi; thông báo "N Giao dịch khớp" sau khi bộ lọc ổn định. (EXPERIENCE §Component Patterns; FR-52)
 UX-DR198: `batch-action-bar`: hiện khi ≥ 1 dòng được chọn: "Đã chọn N" + Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá; compact thay chỗ bottom-nav, hai hàng (✕ + "Đã chọn N" / sáu hành động); thông báo "Đã chọn N" khi số đổi. (EXPERIENCE §Component Patterns; HV-7)
@@ -1712,8 +1712,8 @@ UX-DR438: **S12 hành động trên thanh trên** (Story 4.17; Vuong chốt 08/1
 UX-DR439: **S11 gọn** (Story 4.17; Vuong chốt 08/12/2026) — thứ tự số tiền → Danh mục → Tài khoản tiền → Ghi chú → Ngày giờ → điều kiện (Chuyển khoản: số tiền → Nguồn → ⇄ → Đích → Ghi chú → Ngày giờ → Phí); bảng Danh mục tự mở khi gõ xong số tiền ("Xong" của bàn phím số, hoặc Enter/Tab với bàn phím vật lý) cho mọi người, không có cài đặt, chỉ tab Chi/Thu khi Danh mục trống và số hợp lệ khác 0, một lần mỗi form, không bao giờ khi `MediaQuery.accessibleNavigation` (web không biết: giới hạn đã biết `[ASSUMPTION]`); picker Danh mục cao ≥ 60%, có ô tìm khi > 12 Danh mục. FR-12, FR-14, FR-16. (EXPERIENCE §S11 › Tự mở Danh mục; DESIGN `picker-sheet`)
 UX-DR440: **S24/S26 gọn** (Story 4.18) — S24: hàng tài sản ròng thu gọn có chevron, chạm mở biểu đồ (< 3 Kỳ không biểu đồ), nhóm đầu ≤ y 220; S26/S27: Số dư → Ngày/Tháng/Năm → period-selector → `summary-strip` Tiền vào · Tiền ra · Số dư cuối → khối ngày (khối đầu ≤ y 330). FR-7, FR-8, FR-10. (DESIGN `net-worth-chart`; EXPERIENCE HV-15)
 UX-DR441: **settings-row** (Story 4.18) — S34 và S23 (và hub S20, Story 4.19): hàng "tên / giá trị hiện tại" minHeight 56, `body-lg` + `body-md` `on-surface-variant`, chevron; heading nhóm `label-lg` `primary`; chạm mở sheet/hộp thoại chọn một, áp ngay, tiêu điểm về hàng; công tắc giữ ở cuối, chạm cả hàng; đọc "Ngôn ngữ, Tiếng Việt, nút". (DESIGN `settings-row`)
-UX-DR442: **Tab Tài khoản** (Story 4.19; Vuong chốt 08/12/2026, theo Money Manager) — bottom-nav Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon `account_balance_wallet`); tab mở S24 với `segmented-tabs` Tài khoản tiền · Quỹ (Quỹ = S29); chi tiết mở trong tab; mọi Vai trò thấy. Đóng phần nhãn thanh dưới của UX-Q5. FR-7, FR-13. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA) **[Sửa 08/12/2026, Đám tiệc]** Epic 15 thêm mục Đám tiệc giữa Cài đặt Hộ và Danh mục (UX-DR497). **[Sửa 13/12/2026, Ăn uống]** Epic 21 thêm mục Ăn uống ngay sau Đám tiệc, chỉ hiện khi Hộ bật module (riêng Chủ hộ luôn thấy) (UX-DR510).
+UX-DR442: **Tab Tài khoản** (Story 4.19; Vuong chốt 08/12/2026, theo Money Manager) — bottom-nav Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon `account_balance_wallet`); tab mở S24 với `segmented-tabs` Tài khoản tiền · Quỹ (Quỹ = S29); chi tiết mở trong tab; mọi Vai trò thấy. Đóng phần nhãn thanh dưới của UX-Q5. FR-7, FR-13. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 31/12/2026]** Từ Story 24.15: thanh dưới là Sổ · Báo cáo · [+] · Tài khoản · Cài đặt.
+UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA) **[Sửa 08/12/2026, Đám tiệc]** Epic 15 thêm mục Đám tiệc giữa Cài đặt Hộ và Danh mục (UX-DR497). **[Sửa 13/12/2026, Ăn uống]** Epic 21 thêm mục Ăn uống ngay sau Đám tiệc, chỉ hiện khi Hộ bật module (riêng Chủ hộ luôn thấy) (UX-DR510). **[Sửa 31/12/2026]** Từ Story 24.15: bỏ nút ⚙ ở thanh trên; hub S20 là tab "Cài đặt" của thanh dưới.
 UX-DR444: **Route sau khi đổi điều hướng** (Story 4.19) — `AppDestination.accounts` `/accounts` (đoạn Quỹ `/accounts/funds`, chi tiết `/accounts/<id>`) thay `household`; hub `/household` là route toàn màn ngoài shell, màn con giữ path `/household/<x>`; chuyển tiếp `/household/accounts[/<id>]` → `/accounts[/<id>]`, `/household/funds` → `/accounts/funds`; AD-28 (`/transaction/new/<kind>`), widget, thông báo, lối tắt không đổi; cổng `redirect` áp như cũ. AD-28. (Spine không đổi)
 UX-DR445: **announcement-banner** (Story 12.9, FR-61) — thẻ phẳng `surface-container-low`, viền 1px `outline-variant`, bo `rounded.md`, padding `space-sm-md space-md`, minHeight 72, không bóng: icon `campaign` 24 `primary`; tiêu đề `label-lg` `on-surface`; nội dung `body-md` `on-surface-variant`; CTA tuỳ chọn `button-text` căn trái dưới nội dung; ✕ `close` 24 `on-surface-variant` vùng chạm 48 ở góc trên cuối; chữ thường, xuống dòng ở cỡ chữ lớn; theo chủ đề màu, sáng lẫn tối; không amber, không `error-container`, không màu Thu/Chi, không ảnh; không token mới. (DESIGN frontmatter `announcement-banner`, §Components, Do's and Don'ts)
 UX-DR446: **Cài đặt › Thông báo** (S34, Story 12.9) — nhóm "Thông báo" ngay sau Ghi nhanh (sau Nhắc ghi sổ khi Ghi nhanh ẩn) `[ASSUMPTION]`, một `settings-row` công tắc "Thông báo từ OurMoney" + dòng phụ "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn."; mọi Vai trò; Android và web; theo thiết bị, mặc định bật `[ASSUMPTION]`; chỉ tắt thông báo đẩy. Chưa có quyền: công tắc tắt + "Cần cho phép thông báo để nhận tin từ OurMoney", chạm bật → luồng quyền của HV-23; từ chối / bị tắt sau → như UX-DR279; Safari iPhone chưa thêm vào màn hình chính → lý do + cách thêm (UX-DR397). Không xin quyền lúc mở app. FR-61, FR-56. (EXPERIENCE §Thông báo chung từ OurMoney, Nội dung S34)
@@ -7695,3 +7695,33 @@ So that đọc được từng ngày, đổi tháng nhanh và không phải họ
 **Given** cửa sổ expanded
 **When** xem Sổ hoặc S26/S27
 **Then** cả hai là cùng một bảng (Danh mục · Tài khoản tiền · Ghi chú · Số tiền, dải ngày, ô chọn), khoảng và tổng ở đầu bảng và ghim khi cuộn
+
+### Story 24.15: Bỏ Trang chủ, app mở ở Sổ
+
+As a Thành viên,
+I want mở app là thấy Sổ và có nút Cài đặt ở thanh dưới,
+So that bớt một màn không cần và tới cài đặt nhanh hơn.
+
+*Nguồn: Vuong, 31/12/2026 ("Bỏ Trang chủ luôn… Đưa màn hình mặc định là sổ, đưa thêm một button cài đặt xuống thanh dưới"). Thay S10 và các UX-DR của Home, đổi UX-DR182, UX-DR183, UX-DR195, UX-DR442, UX-DR443 và mục tiêu 3 thao tác của FR-16.*
+
+**Acceptance Criteria:**
+
+**Given** Thành viên đã vào Hộ
+**When** mở app, đăng nhập xong hoặc mở địa chỉ cũ `/home`
+**Then** hiện Sổ
+
+**Given** điện thoại
+**When** xem thanh dưới
+**Then** có Sổ · Báo cáo · [+] · Tài khoản · Cài đặt (Người xem: không có [+]); "Cài đặt" mở hub "Hộ và Cài đặt"; thanh trên không còn nút ⚙; máy tính có cùng các mục ở thanh bên
+
+**Given** có thay đổi chờ đồng bộ, thay đổi cần xem lại, đề xuất từ AI hoặc thông báo chung
+**When** xem Sổ
+**Then** chúng nằm ở đầu Sổ; không có gì thì không chiếm chỗ
+
+**Given** Hộ có Mẫu và người dùng được ghi
+**When** chạm [+]
+**Then** đầu form có hàng Mẫu; chạm một Mẫu thì form được điền, Mẫu có số tiền thì Lưu được ngay; sửa hoặc chép Giao dịch thì không có hàng này
+
+**Given** Hộ bật Ăn uống và có hồ sơ
+**When** mở Cài đặt
+**Then** thẻ "Hôm nay ăn gì" ở đầu hub

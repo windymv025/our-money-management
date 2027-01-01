@@ -302,11 +302,11 @@ void main() {
     });
   });
 
-  group('Home card', () {
+  group('hub card', () {
     testWidgets('names the next meal and each person, and opens the tab', (
       tester,
     ) async {
-      await _pump(tester, '/home');
+      await _pump(tester, AppRoutes.household);
       expect(find.byKey(mealsTodayCardKey), findsOneWidget);
       expect(find.text(vi.mealsHomeTitle), findsOneWidget);
       // 15:30 is before 17:00: the snack, which has no dish today.
@@ -325,7 +325,7 @@ void main() {
       (tester) async {
         await _pump(
           tester,
-          '/home',
+          AppRoutes.household,
           extra: [
             _item('s1', 'p1', MealType.snack, 'f2', 1),
             _item(
@@ -346,17 +346,22 @@ void main() {
     );
 
     testWidgets('more than four people end in "+N người"', (tester) async {
-      await _pump(tester, '/home', people: 6);
+      await _pump(tester, AppRoutes.household, people: 6);
       expect(find.text(vi.mealsHomeMore(2)), findsOneWidget);
     });
 
     testWidgets('no profile, no card', (tester) async {
-      await _pump(tester, '/home', people: 0);
+      await _pump(tester, AppRoutes.household, people: 0);
       expect(find.byKey(mealsTodayCardKey), findsNothing);
     });
 
     testWidgets('no overflow at 320 px with 200% text', (tester) async {
-      await _pump(tester, '/home', size: const Size(320, 800), textScale: 2);
+      await _pump(
+        tester,
+        AppRoutes.household,
+        size: const Size(320, 800),
+        textScale: 2,
+      );
       expect(tester.takeException(), isNull);
     });
   });
@@ -397,9 +402,9 @@ void main() {
       await _expectGolden('meals_today_expanded');
     }, skip: skip);
 
-    testWidgets('home card compact', (tester) async {
-      await _pump(tester, '/home');
-      await _expectGolden('home_meals_card_compact');
+    testWidgets('hub card compact', (tester) async {
+      await _pump(tester, AppRoutes.household);
+      await _expectGolden('hub_meals_card_compact');
     }, skip: skip);
   });
 }

@@ -380,7 +380,7 @@ String timeOfDayText(BuildContext context, DateTime moment) =>
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
 
-/// The day [day] and the time of [moment] as Home writes them: "Hôm nay,
+/// The day [day] and the time of [moment] as the lists write them: "Hôm nay,
 /// 10:15", "Hôm qua, …", or the day and the time ([recordDateTimeText]).
 /// The day is [day] (`occurredOn`), never derived from [moment].
 String dayAndTimeText(

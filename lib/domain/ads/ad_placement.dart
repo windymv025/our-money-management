@@ -1,7 +1,7 @@
 /// The places an ad can show (Epic 17). The [key] is the `placement`
 /// parameter of the Analytics events.
 enum AdPlacement {
-  /// Native card on Home.
+  /// Native card on Home, which is gone (Story 24.15): unused.
   homeNative('home_native'),
 
   /// Native card between day blocks of the Book.

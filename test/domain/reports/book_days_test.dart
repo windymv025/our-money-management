@@ -310,50 +310,6 @@ void main() {
     expect(_days(LedgerSnapshot()), isEmpty);
   });
 
-  group('recentEntries', () {
-    test('the 5 newest rows whatever the day, the fee not a row', () {
-      final snapshot = LedgerSnapshot(
-        accounts: [account('A'), account('B')],
-        transactions: [
-          ..._oneDay(),
-          expense('old-1', amount: vnd(1), occurredOn: CalendarDay(2026, 9, 1)),
-          expense(
-            'y-1',
-            amount: vnd(1),
-            occurredOn: _yesterday,
-            occurredAt: DateTime.utc(2026, 11, 24, 8),
-          ),
-          expense(
-            'y-2',
-            amount: vnd(1),
-            occurredOn: _yesterday,
-            occurredAt: DateTime.utc(2026, 11, 24, 12),
-          ),
-          expense(
-            'deleted',
-            amount: vnd(1),
-            occurredOn: _today,
-            deletedAt: DateTime.utc(2026, 11, 25),
-          ),
-        ],
-      );
-      final recent = recentEntries(snapshot);
-
-      expect(_ids(recent), ['chi', 'ck', 'thu', 'y-2', 'y-1']);
-      expect(recent[1].fee?.id, 'ck-fee');
-      expect(_ids(recentEntries(snapshot, count: 2)), ['chi', 'ck']);
-    });
-
-    test('fewer rows than asked: all of them; none: empty', () {
-      final snapshot = LedgerSnapshot(
-        accounts: [account('A')],
-        transactions: [expense('one', amount: vnd(1))],
-      );
-      expect(_ids(recentEntries(snapshot)), ['one']);
-      expect(recentEntries(LedgerSnapshot()), isEmpty);
-    });
-  });
-
   group('bookEntryOf', () {
     final snapshot = LedgerSnapshot(
       accounts: [account('A'), account('B')],

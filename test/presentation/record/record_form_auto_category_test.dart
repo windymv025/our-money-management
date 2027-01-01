@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -46,7 +47,7 @@ void main() {
   });
 
   Future<void> openForm(WidgetTester tester, {String? location}) async {
-    await pumpRecord(tester, server, location: location ?? '/home');
+    await pumpRecord(tester, server, location: location ?? '/book');
     if (location == null) await openWithFab(tester);
   }
 
@@ -219,7 +220,7 @@ void main() {
 
   testWidgets('expanded panel: Enter opens it', (tester) async {
     await pumpRecord(tester, server, size: expandedSize);
-    await tapShown(tester, find.byKey(quickExpense));
+    await openNewRecord(tester, TransactionKind.expense);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

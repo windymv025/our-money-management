@@ -82,7 +82,7 @@ void main() {
     expect(banner, findsOneWidget);
     await takeScreenshot(binding, tester, 'ads_banner_book_week');
 
-    router.go('/home');
+    router.go('/household');
     await tester.pumpAndSettle();
     expect(banner, findsNothing);
   });

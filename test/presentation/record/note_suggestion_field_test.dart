@@ -11,6 +11,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -122,7 +123,7 @@ void main() {
       ],
     );
     if (size == expandedSize) {
-      await tapShown(tester, find.byKey(quickExpense));
+      await openNewRecord(tester, TransactionKind.expense);
     } else {
       await openWithFab(tester);
     }

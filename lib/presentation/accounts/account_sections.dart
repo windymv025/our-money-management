@@ -141,7 +141,7 @@ class AccountTotalLine extends StatelessWidget {
   }
 }
 
-/// The account sections of an [AccountLayout] (S24, Home's "Số dư"): the
+/// The account sections of an [AccountLayout] (S24): the
 /// "Tổng" line, then each section as an [AccountGroupHeader] over its
 /// [AccountCard] rows in a grouped list. Each section collapses on its own,
 /// for the signed-in user on this device ([collapsedGroupsProvider]).

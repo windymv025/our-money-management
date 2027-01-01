@@ -15,13 +15,13 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// Key of Home's "Hôm nay ăn gì" card.
+/// Key of the "Hôm nay ăn gì" card.
 const ValueKey<String> mealsTodayCardKey = ValueKey('meals-today-card');
 
 /// How many people the card lists; the rest is "+N người".
 const int mealsTodayCardPeople = 4;
 
-/// Home's `meals-today-card` "Hôm nay ăn gì" (UX-DR530): the next meal by
+/// The hub's `meals-today-card` "Hôm nay ăn gì" (UX-DR530): the next meal by
 /// the clock and its dishes, then each person's kcal and status. It shows
 /// nothing while the module is off or there is no profile. A tap opens the
 /// Today tab on today.
@@ -44,7 +44,7 @@ class MealsTodayCard extends ConsumerWidget {
     final shown = data.intakes.take(mealsTodayCardPeople).toList();
     final more = data.intakes.length - shown.length;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.spaceMd),
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
       child: InkWell(
         key: mealsTodayCardKey,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),

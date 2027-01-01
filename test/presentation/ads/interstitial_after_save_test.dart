@@ -64,7 +64,7 @@ class _Setup {
   final MemoryAdsStateStore store = MemoryAdsStateStore();
   final FakeAnalyticsService analytics = FakeAnalyticsService();
   late final ProviderContainer container;
-  String location = '/home';
+  String location = '/accounts';
 
   InterstitialAfterSave get controller =>
       container.read(interstitialAfterSaveProvider);

@@ -58,7 +58,7 @@ String weekdayName(AppLocalizations l10n, int day) => l10n.bookWeekday('$day');
 ///
 /// Every row follows the household as read ([CurrentHousehold]): the
 /// device cache gives the new value at once, offline too, so the screen
-/// never waits for the server, and Home and the book work out the periods
+/// never waits for the server, and the book works out the periods
 /// again from it. A refused write shows its message in a snackbar, and the
 /// row goes back to the value read.
 class HouseholdSettingsBody extends ConsumerWidget {

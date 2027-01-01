@@ -736,7 +736,9 @@ void main() {
     await tester.pumpAndSettle();
     final nav = find.byType(AppBottomNav);
 
-    await tester.tap(find.descendant(of: nav, matching: find.text(vi.navHome)));
+    await tester.tap(
+      find.descendant(of: nav, matching: find.text(vi.navReports)),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: nav, matching: find.text(vi.navBook)));
     await tester.pumpAndSettle();
@@ -1104,14 +1106,13 @@ void main() {
     expect(_results, findsNothing);
   });
 
-  testWidgets('expanded: a sidebar destination that is not a tab root '
+  testWidgets('expanded: the hub in the sidebar '
       'clears the filter; the book opens again unfiltered', (tester) async {
     await pumpBook(tester, size: tallExpandedSize);
     await _type(tester, 'cho');
     _filter(tester).setKinds({TransactionKind.expense});
     await tester.pumpAndSettle();
     final sidebar = find.byType(AppSidebarNav);
-    expect(AppDestination.householdHub.isTabRoot, isFalse);
 
     await tester.tap(
       find.descendant(

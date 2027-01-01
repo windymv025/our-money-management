@@ -13,7 +13,6 @@ import 'package:our_money/presentation/ads/ad_native_card.dart';
 import 'package:our_money/presentation/ads/ads_providers.dart';
 import 'package:our_money/presentation/ads/native_ad_providers.dart';
 import 'package:our_money/presentation/announcements/announcement_controller.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
@@ -98,15 +97,15 @@ class _Setup {
 Future<(GoRouter, ProviderContainer)> _pump(
   WidgetTester tester,
   _Setup setup, {
-  String location = '/home',
+  String location = '/book',
   TestLedger? ledger,
   double textScale = 1,
   Brightness brightness = Brightness.light,
-  Size size = tallCompactSize,
+  Size size = _bookSize,
 }) async {
   final router = await pumpBook(
     tester,
-    ledger: ledger,
+    ledger: ledger ?? _ledgerOfDays(9),
     location: location,
     textScale: textScale,
     brightness: brightness,
@@ -149,40 +148,15 @@ void main() {
     en = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  group('Home', () {
-    testWidgets('the card sits last in the column, above "Số dư"', (
-      tester,
-    ) async {
-      final setup = _Setup();
-      final (router, _) = await _pump(tester, setup);
-      await _visitAgain(tester, router, back: '/home');
-
-      expect(find.byType(AdNativeCard), findsOneWidget);
-      final card = tester.getRect(find.byType(AdNativeCard));
-      final recent = tester.getRect(find.text(vi.homeRecentHeading));
-      final balances = tester.getRect(find.text(vi.homeBalancesHeading));
-      expect(card.top, greaterThan(recent.bottom));
-      expect(card.bottom, lessThan(balances.top));
-      // The Period card and "Ghi nhanh" come first.
-      expect(
-        tester.getRect(find.byType(PeriodCard)).bottom,
-        lessThan(recent.top),
-      );
-      expect(setup.service.nativeLoads, contains(AdPlacement.homeNative));
-      expect(
-        setup.analytics.adEvents.where((e) => e.event == AdEvent.shown),
-        isNotEmpty,
-      );
-    });
-
-    testWidgets('an ad that loads after Home was built is not inserted', (
+  group('the card', () {
+    testWidgets('an ad that loads after the list was built is not inserted', (
       tester,
     ) async {
       final setup = _Setup();
       final (router, _) = await _pump(tester, setup);
 
       expect(find.byType(AdNativeCard), findsNothing);
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
       expect(find.byType(AdNativeCard), findsOneWidget);
     });
 
@@ -199,10 +173,10 @@ void main() {
           ads: FakeAdsService()..nativeResult = (_) => result,
         );
         final (router, _) = await _pump(tester, setup);
-        await _visitAgain(tester, router, back: '/home');
+        await _visitAgain(tester, router, back: '/book');
 
         expect(find.byType(AdNativeCard), findsNothing);
-        expect(tester.getSize(find.byType(NativeAdSlotView)).height, 0);
+        expect(find.byType(NativeAdSlotView), findsNothing);
         expect(
           setup.analytics.adEvents.map((e) => e.event),
           contains(AdEvent.failed),
@@ -213,35 +187,21 @@ void main() {
     testWidgets('a paid plan has no card and no link', (tester) async {
       final setup = _Setup(plan: HouseholdPlanTier.paid, removeAds: true);
       final (router, _) = await _pump(tester, setup);
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard), findsNothing);
       expect(find.byKey(const ValueKey('ad-native-remove-ads')), findsNothing);
       expect(setup.service.nativeLoads, isEmpty);
-      expect(tester.getSize(find.byType(NativeAdSlotView)).height, 0);
+      expect(find.byType(NativeAdSlotView), findsNothing);
     });
 
     testWidgets('ads off: nothing is loaded and nothing shows', (tester) async {
       final setup = _Setup(adsOn: false);
       final (router, _) = await _pump(tester, setup);
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard), findsNothing);
       expect(setup.service.nativeLoads, isEmpty);
-    });
-
-    testWidgets('the Home switch off: no Home card, the Book may have one', (
-      tester,
-    ) async {
-      final setup = _Setup(moreFlags: {'ads_home_native_enabled': 'false'});
-      final (router, _) = await _pump(tester, setup);
-      await _visitAgain(tester, router, back: '/home');
-
-      expect(find.byType(AdNativeCard), findsNothing);
-      expect(
-        setup.service.nativeLoads,
-        isNot(contains(AdPlacement.homeNative)),
-      );
     });
 
     testWidgets('✕ hides the card at once, on every screen, and is kept', (
@@ -253,7 +213,7 @@ void main() {
         setup,
         ledger: _ledgerOfDays(9),
       );
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
       await tester.ensureVisible(
         find.byKey(const ValueKey('ad-native-dismiss')),
       );
@@ -285,7 +245,7 @@ void main() {
     ) async {
       final without = _Setup();
       final (router, _) = await _pump(tester, without);
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
       expect(find.byType(AdNativeCard), findsOneWidget);
       expect(find.byKey(const ValueKey('ad-native-remove-ads')), findsNothing);
     });
@@ -295,7 +255,7 @@ void main() {
     ) async {
       final setup = _Setup(removeAds: true);
       final (router, _) = await _pump(tester, setup);
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
       final link = find.byKey(const ValueKey('ad-native-remove-ads'));
       expect(link, findsOneWidget);
       expect(find.text(vi.adRemoveAdsLink), findsOneWidget);
@@ -311,7 +271,7 @@ void main() {
         setup.analytics.adEvents
             .firstWhere((e) => e.event == AdEvent.removeAdsTapped)
             .parameters,
-        {'placement': 'home_native'},
+        {'placement': 'book_native'},
       );
     });
 
@@ -324,9 +284,9 @@ void main() {
         tester,
         setup,
         textScale: 2,
-        size: compactSize,
+        size: const Size(360, 5000),
       );
-      await _visitAgain(tester, router, back: '/home');
+      await _visitAgain(tester, router, back: '/book');
 
       final card = find.byType(AdNativeCard);
       expect(card, findsOneWidget);
@@ -346,13 +306,7 @@ void main() {
       tester,
     ) async {
       final setup = _Setup();
-      final (router, _) = await _pump(
-        tester,
-        setup,
-        location: '/book',
-        size: _bookSize,
-        ledger: _ledgerOfDays(9),
-      );
+      final (router, _) = await _pump(tester, setup, ledger: _ledgerOfDays(9));
       await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard, skipOffstage: false), findsOneWidget);
@@ -369,13 +323,7 @@ void main() {
 
     testWidgets('8 day blocks have no card between', (tester) async {
       final setup = _Setup();
-      final (router, _) = await _pump(
-        tester,
-        setup,
-        location: '/book',
-        size: _bookSize,
-        ledger: _ledgerOfDays(8),
-      );
+      final (router, _) = await _pump(tester, setup, ledger: _ledgerOfDays(8));
       await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard, skipOffstage: false), findsNothing);
@@ -383,13 +331,7 @@ void main() {
 
     testWidgets('a search has no card', (tester) async {
       final setup = _Setup();
-      final (router, _) = await _pump(
-        tester,
-        setup,
-        location: '/book',
-        size: _bookSize,
-        ledger: _ledgerOfDays(9),
-      );
+      final (router, _) = await _pump(tester, setup, ledger: _ledgerOfDays(9));
       await _visitAgain(tester, router, back: '/book');
       expect(find.byType(AdNativeCard, skipOffstage: false), findsOneWidget);
 
@@ -403,13 +345,7 @@ void main() {
 
     testWidgets('the Book switch off: no card', (tester) async {
       final setup = _Setup(moreFlags: {'ads_book_native_enabled': 'false'});
-      final (router, _) = await _pump(
-        tester,
-        setup,
-        location: '/book',
-        size: _bookSize,
-        ledger: _ledgerOfDays(9),
-      );
+      final (router, _) = await _pump(tester, setup, ledger: _ledgerOfDays(9));
       await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard, skipOffstage: false), findsNothing);
@@ -421,13 +357,7 @@ void main() {
 
     testWidgets('a paid plan has no card', (tester) async {
       final setup = _Setup(plan: HouseholdPlanTier.paid);
-      final (router, _) = await _pump(
-        tester,
-        setup,
-        location: '/book',
-        size: _bookSize,
-        ledger: _ledgerOfDays(9),
-      );
+      final (router, _) = await _pump(tester, setup, ledger: _ledgerOfDays(9));
       await _visitAgain(tester, router, back: '/book');
 
       expect(find.byType(AdNativeCard, skipOffstage: false), findsNothing);
@@ -436,8 +366,8 @@ void main() {
 
   group('goldens', () {
     for (final (name, brightness) in [
-      ('home_with_ad_compact_light', Brightness.light),
-      ('home_with_ad_compact_dark', Brightness.dark),
+      ('book_with_ad_compact_light', Brightness.light),
+      ('book_with_ad_compact_dark', Brightness.dark),
     ]) {
       testWidgets('$name golden', (tester) async {
         final (router, _) = await _pump(
@@ -446,8 +376,12 @@ void main() {
           brightness: brightness,
           size: compactSize,
         );
-        await _visitAgain(tester, router, back: '/home');
-        await tester.ensureVisible(find.byType(AdNativeCard));
+        await _visitAgain(tester, router, back: '/book');
+        await tester.scrollUntilVisible(
+          find.byType(AdNativeCard),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
         await expectLater(
           find.byType(MaterialApp),
@@ -465,9 +399,8 @@ void main() {
           tester,
           _Setup(removeAds: true),
           brightness: brightness,
-          size: compactSize,
         );
-        await _visitAgain(tester, router, back: '/home');
+        await _visitAgain(tester, router, back: '/book');
         await tester.ensureVisible(find.byType(AdNativeCard));
         await tester.pumpAndSettle();
         await expectLater(

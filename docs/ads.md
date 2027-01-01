@@ -57,7 +57,7 @@ parameters `placement` and `reason` only.
 ## AdMob setup
 
 1. Create the AdMob app for Android (package `com.ourmoney.app`) and one ad
-   unit per kind: native (Home), native (Book), banner, interstitial,
+   unit per kind: native (Book), banner, interstitial,
    rewarded.
 2. App ID: Android reads it from `AndroidManifest.xml` through the
    `admobAppId` manifest placeholder of each flavor
@@ -182,7 +182,7 @@ app must have a plan without ads.
 
 ## Native cards (Story 17.2)
 
-- `NativeAdPool` (`lib/presentation/ads/native_ad_providers.dart`) loads one native ad per slot (Home, up to `ads_book_native_max_per_period` in the Book) as soon as the gate allows and the cards are not hidden; the root widget listens to it.
+- `NativeAdPool` (`lib/presentation/ads/native_ad_providers.dart`) loads one native ad per slot (up to `ads_book_native_max_per_period` in the Book) as soon as the gate allows and the cards are not hidden; the root widget listens to it.
 - A screen takes the ad of its slot once, when it is built or shown again after another tab. An ad that loads later waits for the next time: nothing is inserted into a screen being read. A failed load leaves nothing and logs `ad_failed` with the reason.
 - ✕ hides every native card on this device for `ads_native_dismiss_hours` hours (`AdsState.nativeDismissedAt`, not synced) and releases the loaded ads.
 - The "Bỏ quảng cáo" link shows only while `planScreenExists` is true (`lib/app/announcement_location.dart`).

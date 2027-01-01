@@ -71,7 +71,7 @@ const Size expandedSize = Size(1280, 800);
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
   WidgetTester tester, {
-  String location = '/home',
+  String location = '/book',
   Size size = compactSize,
   Locale locale = fallbackLocale,
   double textScale = 1,
@@ -107,10 +107,12 @@ Future<GoRouter> pumpShell(
     brightness: brightness,
     locales: [locale],
   );
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: location,
     routes: [
-      ...appRoutes(),
+      ...appRoutes(rootNavigatorKey),
       GoRoute(
         path: testEditPath,
         builder: (_, _) => const FullScreenPage(

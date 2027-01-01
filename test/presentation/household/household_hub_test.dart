@@ -5,6 +5,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_row.dart';
@@ -14,7 +15,6 @@ import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
-import 'package:our_money/presentation/shell/fab_record.dart';
 
 import '../../support/shell_harness.dart';
 
@@ -67,14 +67,13 @@ void main() {
         vi.navTrash,
         vi.navSettings,
       ]);
-      expect(find.byType(AppBottomNav), findsNothing);
-      expect(find.byType(FabRecord), findsNothing);
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(find.byKey(const ValueKey('hub-button')), findsNothing);
+      // A tab since Story 24.15: the bar shows, and there is no way back.
+      expect(find.byType(AppBottomNav), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
       expect(
         find.descendant(
           of: find.byType(AppTopBar),
-          matching: find.text(vi.navHouseholdAndSettings),
+          matching: find.byType(HouseholdSwitcher),
         ),
         findsOneWidget,
       );
@@ -89,7 +88,7 @@ void main() {
           vi.navTrash,
           vi.navSettings,
         ])
-          tester.getTopLeft(find.text(label)).dy,
+          tester.getTopLeft(find.widgetWithText(SettingsRow, label)).dy,
       ];
       for (var i = 1; i < tops.length; i++) {
         expect(tops[i - 1], lessThan(tops[i]));
@@ -142,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household');
 
-    await tester.tap(find.text(vi.navSettings));
+    await tester.tap(find.widgetWithText(HubLinkRow, vi.navSettings));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household/settings');
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -153,7 +152,7 @@ void main() {
     expect(find.text(en.membersAndInvitesTitle), findsOneWidget);
     expect(find.text(en.navHouseholdSettings), findsOneWidget);
     expect(find.text(en.navCategories), findsOneWidget);
-    expect(find.text(en.navSettings), findsOneWidget);
+    expect(find.widgetWithText(HubLinkRow, en.navSettings), findsOneWidget);
   });
 
   testWidgets(

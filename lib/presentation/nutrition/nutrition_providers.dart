@@ -536,7 +536,7 @@ List<MealGroup> mealGroupsFor(Ref ref, String? profileId, CalendarDay day) {
   );
 }
 
-/// What Home's "Hôm nay ăn gì" card shows (UX-DR530): the next meal, its
+/// What the hub's "Hôm nay ăn gì" card shows (UX-DR530): the next meal, its
 /// dishes of the whole household, and each person's day.
 typedef HomeMeals = ({
   MealType meal,
@@ -544,7 +544,8 @@ typedef HomeMeals = ({
   List<PersonIntake> intakes,
 });
 
-/// The Home card, or `null` while the module is off or there is no profile.
+/// The card of the hub, or `null` while the module is off or there is no
+/// profile.
 @riverpod
 HomeMeals? homeMeals(Ref ref) {
   if (!ref.watch(nutritionEnabledProvider)) return null;

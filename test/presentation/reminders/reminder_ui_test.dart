@@ -392,7 +392,7 @@ void main() {
       ]) {
         scheduler.tap(location);
         await tester.pumpAndSettle();
-        expect(pathOf(tester), '/home', reason: location);
+        expect(pathOf(tester), '/book', reason: location);
         routerOf(tester).go(_settingsPath);
         await tester.pumpAndSettle();
       }
@@ -402,7 +402,7 @@ void main() {
       await pump(tester, role: HouseholdRole.viewer);
       scheduler.tap(reminderRecordLocation);
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
       expect(snackBarText(vi.viewerCannotRecord), findsOneWidget);
     });
 
@@ -412,7 +412,7 @@ void main() {
       await pump(tester, role: HouseholdRole.editor, writeLocked: true);
       scheduler.tap(reminderRecordLocation);
       await tester.pumpAndSettle();
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
       expect(snackBarText(vi.viewerCannotRecord), findsOneWidget);
     });
 
@@ -421,7 +421,7 @@ void main() {
     ) async {
       scheduler.launchLocation = reminderRecordLocation;
       await pump(tester, role: HouseholdRole.viewer);
-      expect(pathOf(tester), '/home');
+      expect(pathOf(tester), '/book');
       expect(snackBarText(vi.viewerCannotRecord), findsOneWidget);
     });
 

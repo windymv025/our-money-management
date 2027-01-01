@@ -24,7 +24,7 @@ enum QuickTileAddOutcome {
 /// The surfaces outside the app that start a quick record (Story 12.4, the
 /// Android widget): the store they read, and the locations they send. Also
 /// the store of the Android Period totals widget (Story 12.5), which opens
-/// Home through the same locations.
+/// The book through the same locations.
 ///
 /// Every method never throws; one that cannot do its work does nothing.
 abstract interface class QuickRecordSurface {

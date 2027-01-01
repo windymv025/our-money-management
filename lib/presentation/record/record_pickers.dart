@@ -1015,7 +1015,7 @@ class AccountPickerSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final offers = this.offers;
-    // The layout and balances come from the providers S24 and Home share.
+    // The layout and balances come from the providers S24 uses.
     final layout = ref.watch(accountLayoutProvider);
     // Each section with the entries it lists; a section with none is left
     // out.

@@ -44,7 +44,7 @@ Future<void> showHouseholdSwitcherSheet(BuildContext context) =>
 ///
 /// Choosing another household closes the sheet, makes it the household of
 /// the session ([PreferredHouseholdId.set], which also saves it as the one
-/// used last) and goes Home; choosing the current one only closes the
+/// used last) and goes to the book; choosing the current one only closes the
 /// sheet. Works offline, from the data on the device.
 ///
 /// Show it with [showHouseholdSwitcherSheet].

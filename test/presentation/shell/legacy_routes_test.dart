@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -42,10 +43,7 @@ void main() {
       location: '/household/accounts/a%20b',
     );
 
-    expect(
-      currentPath(router),
-      AppRoutes.accountDetail(AppDestination.accounts, 'a b'),
-    );
+    expect(currentPath(router), AppRoutes.accountDetail('a b'));
     expect(currentPath(router), '/accounts/a%20b');
   });
 
@@ -63,19 +61,35 @@ void main() {
     },
   );
 
-  testWidgets('/home/account/<id> stays under Home', (tester) async {
-    final router = await pumpShell(tester, location: '/home/account/a-1');
+  testWidgets('the paths of the old Home lead to the book and the accounts '
+      '(Story 24.15)', (tester) async {
+    for (final (from, to, destination) in [
+      ('/home', '/book', AppDestination.book),
+      ('/home?x=1', '/book', AppDestination.book),
+      ('/home/account/a-1', '/accounts/a-1', AppDestination.accounts),
+      ('/home/transaction/t-1', '/book/transaction/t-1', AppDestination.book),
+      (
+        '/home/account/a-1/transaction/t-1',
+        '/accounts/a-1/transaction/t-1',
+        AppDestination.accounts,
+      ),
+    ]) {
+      final router = await pumpShell(tester, location: from);
 
-    expect(currentPath(router), '/home/account/a-1');
-    expect(shown(tester), AppDestination.home);
+      expect(currentPath(router), to, reason: from);
+      expect(shown(tester), destination, reason: from);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
-  testWidgets('the hub stays at /household, outside the shell', (tester) async {
+  testWidgets('the hub stays at /household, a tab since Story 24.15', (
+    tester,
+  ) async {
     final router = await pumpShell(tester, location: '/household');
 
     expect(currentPath(router), '/household');
     expect(shown(tester), AppDestination.householdHub);
-    expect(find.byType(AppShell), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
   });
 
   testWidgets('the screens of the hub keep their paths, outside the shell', (

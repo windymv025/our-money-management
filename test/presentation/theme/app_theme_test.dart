@@ -87,12 +87,15 @@ void main() {
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
-      // The heading of the Period card on Home: its first line.
+      // The range of the book's header.
       final title = tester.renderObject<RenderParagraph>(
-        find.byKey(const ValueKey('period-card-eyebrow')),
+        find.byKey(const ValueKey('book-period-range')),
       );
       expect(title.text.style!.fontFamily, appFontFamily);
-      expect(title.text.style!.fontSize, typographyTokens['body-sm']!.fontSize);
+      expect(
+        title.text.style!.fontSize,
+        typographyTokens['label-lg']!.fontSize,
+      );
     });
   });
 

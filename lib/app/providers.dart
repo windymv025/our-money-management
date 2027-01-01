@@ -794,8 +794,8 @@ void consentCollection(Ref ref) {
 /// Returns the current local time.
 typedef AppClock = DateTime Function();
 
-/// The clock the screens read "today" from, such as the current period on
-/// Home. Tests override it.
+/// The clock the screens read "today" from, such as the current period in
+/// the book. Tests override it.
 @Riverpod(keepAlive: true)
 AppClock appClock(Ref ref) => DateTime.now;
 
@@ -972,7 +972,7 @@ PendingChangesRepository pendingChangesRepository(Ref ref) =>
     MemoryPendingChangesRepository();
 
 /// The changes on this device that are not on the server yet, by household:
-/// loading until the repository answers, then every change. Home shows the
+/// loading until the repository answers, then every change. The book shows the
 /// count of the household open; the long-unsynced warning reads the age of
 /// the oldest.
 @Riverpod(keepAlive: true)
@@ -1677,7 +1677,7 @@ CollapsedGroupsRepository collapsedGroupsRepository(Ref ref) =>
 
 /// The account sections whose collapsed state differs from the default
 /// ([isSectionCollapsed]) for the signed-in user in the open household,
-/// shared by S24 and Home: empty until the device answers, and while nobody
+/// of S24: empty until the device answers, and while nobody
 /// is signed in or no household is open. [toggle] keeps the change on this
 /// device only (FR-7).
 @Riverpod(keepAlive: true)

@@ -38,7 +38,7 @@ const double _itemsTopPadding = AppSpacing.spaceSm;
 /// transparent and lets taps beside the button through.
 const double _fabOverhang = -(_itemsTopPadding + fabRecordOffsetY);
 
-/// DESIGN `bottom-nav`: Trang chủ · Sổ · `[+]` · Báo cáo · Tài khoản on compact
+/// DESIGN `bottom-nav`: Sổ · Báo cáo · `[+]` · Tài khoản · Cài đặt on compact
 /// and medium windows.
 ///
 /// The selected tab ([currentIndex], an index into
@@ -224,7 +224,7 @@ class _BottomNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final l10n = AppLocalizations.of(context);
-    final label = destination.label(l10n);
+    final label = destination.tabLabel(l10n);
     const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     return Semantics(
       container: true,
