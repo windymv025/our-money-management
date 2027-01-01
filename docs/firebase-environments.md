@@ -194,8 +194,8 @@ talks to Firebase Auth; screens see the `AuthService` interface.
 - Google on Android uses `signInWithProvider` (the Firebase browser flow in
   a Custom Tab, no `google_sign_in` package). It needs the SHA-1 and SHA-256
   of the signing key on the Firebase Android app, then a fresh
-  `google-services.json`. Done for the local debug keystore on `dev`; the
-  `prod` signing key comes with Epic 5. A missing SHA shows as "Không đăng
+  `google-services.json`. Done for the local debug keystore on `dev` and for
+  the `prod` signing key (see "Android APK on `prod`"). A missing SHA shows as "Không đăng
   nhập được" in the app.
 - Signing in and resetting a password do not tell whether an email has an
   account: wrong password, unknown email, malformed email and a disabled
@@ -1276,6 +1276,21 @@ Android app), Android keeps Crashlytics.
   (`mappingFileUploadEnabled = false`), so CI never writes to a real project.
   This is turned on with the Play release pipeline (Epic 5).
 
+## Android APK on `prod` (installed by hand)
+
+The signing key and its `key.properties` are in `keys/` next to the repo,
+never in it, and need a backup: without the key a new APK cannot replace the
+installed one. Copy `key.properties` into `android/` for the build and delete
+it afterwards, or local `dev` release builds are signed with this key too and
+Google sign-in on `dev` fails.
+
+```bash
+flutter build apk --flavor prod --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols/prod
+```
+
+If Gradle stops with "Unable to establish loopback connection", set
+`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<short existing folder>`.
+
 ## Android backup (AD-15)
 
 `allowBackup="false"`, `fullBackupContent="false"` and
@@ -1660,7 +1675,7 @@ Console status (2026-11-28):
   preview's domain is added; email sign-in works everywhere.
 - [x] SHA-1 and SHA-256 of the local debug keystore on the `dev` Android
   app (Google sign-in on Android needs them); `android/app/src/dev/google-services.json`
-  downloaded again afterwards. The `prod` signing key comes with Epic 5.
+  downloaded again afterwards. Same for the `prod` signing key (01/01/2027).
 - [ ] After Google and email sign-in are checked by hand on the `dev`
   build (Android and web): switch App Check on `dev` from monitor to
   enforce.
@@ -1682,7 +1697,11 @@ Console status (2026-11-28):
   location (5 GB stored, 1 GB downloaded per day free). It differs from the
   spine's `asia-southeast1` on purpose: images load a little slower from
   Vietnam, and the location cannot change without a new bucket.
-- [ ] App Check, still open: Play Integrity (needs the SHA-256 of the signing key) and a
+- [x] App Check on `prod` for Android (01/01/2027): Play Integrity with the
+  SHA-256 of the signing key, `PLAY_RECOGNIZED` not required and device
+  integrity required, because the APK is installed by hand. Require
+  `PLAY_RECOGNIZED` again when the app ships through Google Play.
+- [ ] App Check, still open: a
   production-domain reCAPTCHA key on `prod`, then enforce Firestore and
   Storage on `prod` (the console offers Enforce only after an app is
   registered).

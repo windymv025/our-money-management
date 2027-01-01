@@ -12,7 +12,20 @@
           "package_name": "com.ourmoney.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1029321711137-0a9rnkq4epjtab0l4lc1lhkeen26eh2u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ourmoney.app",
+            "certificate_hash": "55f9227cb1b5019f230febd00b4c49fcae81e1c2"
+          }
+        },
+        {
+          "client_id": "1029321711137-17bh2u7e6h40bej2dktpepmphor06tfe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBgoC3pHvKRA8eI1iW_z-yNF0pQc3BMBpA"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1029321711137-17bh2u7e6h40bej2dktpepmphor06tfe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
