@@ -35,23 +35,29 @@ const int smallSlicePercent = 3;
 /// Size of the colour marker of a category (`legendMarkerSize`).
 const double categoryMarkerSize = 12;
 
-/// Width of a stripe of the hatch of a colour taken again (`repeatPattern`).
-const double chartHatchStripe = 2;
+/// How far the soft shade of a colour taken again goes towards the card
+/// (DESIGN `repeatShade`).
+const double chartSoftShade = 0.38;
 
-/// Distance from one stripe of the hatch to the next.
-const double chartHatchPeriod = 6;
+/// The slot of the small rows put together: the soft shade of "Khác".
+const ChartSlot smallSlicesSlot = ChartSlot(otherChartIndex, soft: true);
 
-/// The colour of [slot]: `chart-1` to `chart-8`.
-Color chartSlotColor(AppColors colors, ChartSlot slot) => switch (slot.index) {
-  0 => colors.chart1,
-  1 => colors.chart2,
-  2 => colors.chart3,
-  3 => colors.chart4,
-  4 => colors.chart5,
-  5 => colors.chart6,
-  6 => colors.chart7,
-  _ => colors.chart8,
-};
+/// The colour of [slot]: `chart-1` to `chart-8`, or its soft shade.
+Color chartSlotColor(AppColors colors, ChartSlot slot) {
+  final color = switch (slot.index) {
+    0 => colors.chart1,
+    1 => colors.chart2,
+    2 => colors.chart3,
+    3 => colors.chart4,
+    4 => colors.chart5,
+    5 => colors.chart6,
+    6 => colors.chart7,
+    _ => colors.chart8,
+  };
+  return slot.soft
+      ? Color.lerp(color, colors.surfaceContainerLowest, chartSoftShade)!
+      : color;
+}
 
 /// The tone of the amounts of [kind]: income or expense.
 AmountTone categoryAmountTone(CategoryKind kind) =>
@@ -62,40 +68,8 @@ AmountTone categoryAmountTone(CategoryKind kind) =>
 bool reportsTextStacked(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(10) / 10 > periodRowStackedTextScale;
 
-/// Fills [rect] with [color], then, when [hatched], draws 45° stripes of
-/// [hatchColor] over it (DESIGN `repeatPattern`), inside [rect] only.
-void paintChartSlot(
-  Canvas canvas,
-  Rect rect, {
-  required Color color,
-  required bool hatched,
-  required Color hatchColor,
-}) {
-  canvas.drawRect(rect, Paint()..color = color);
-  if (!hatched || rect.isEmpty) return;
-  canvas
-    ..save()
-    ..clipRect(rect);
-  final stripe = Paint()
-    ..color = hatchColor
-    ..strokeWidth = chartHatchStripe;
-  final height = rect.height;
-  for (
-    var x = rect.left - height;
-    x < rect.right + height;
-    x += chartHatchPeriod
-  ) {
-    canvas.drawLine(
-      Offset(x, rect.bottom),
-      Offset(x + height, rect.top),
-      stripe,
-    );
-  }
-  canvas.restore();
-}
-
 /// The colour marker of a category: a [categoryMarkerSize] square of its
-/// [slot], hatched as in the chart. Not read by screen readers.
+/// [slot], the same colour as in the chart. Not read by screen readers.
 class ChartSlotMarker extends StatelessWidget {
   /// Creates the marker of [slot].
   const new({super.key, required this.slot});
@@ -105,50 +79,18 @@ class ChartSlotMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.sm)),
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: const Size.square(categoryMarkerSize),
-            painter: _MarkerPainter(
-              color: chartSlotColor(colors, slot),
-              hatched: slot.hatched,
-              hatchColor: colors.surfaceContainerLowest,
-            ),
+      child: SizedBox.square(
+        dimension: categoryMarkerSize,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: chartSlotColor(context.appColors, slot),
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.sm)),
           ),
         ),
       ),
     );
   }
-}
-
-class _MarkerPainter extends CustomPainter {
-  const new({
-    required this.color,
-    required this.hatched,
-    required this.hatchColor,
-  });
-
-  final Color color;
-  final bool hatched;
-  final Color hatchColor;
-
-  @override
-  void paint(Canvas canvas, Size size) => paintChartSlot(
-    canvas,
-    Offset.zero & size,
-    color: color,
-    hatched: hatched,
-    hatchColor: hatchColor,
-  );
-
-  @override
-  bool shouldRepaint(_MarkerPainter old) =>
-      old.color != color ||
-      old.hatched != hatched ||
-      old.hatchColor != hatchColor;
 }
 
 /// DESIGN `chart-frame` of a breakdown by category, account or creator
@@ -401,16 +343,15 @@ class _CategoryChartState extends State<CategoryChart> {
                               for (final (index, rows) in groups.indexed)
                                 (
                                   amount: amounts[index],
-                                  color: rows.length == 1
-                                      ? chartSlotColor(colors, rows.single.slot)
-                                      : colors.outline,
-                                  hatched:
-                                      rows.length == 1 &&
-                                      rows.single.slot.hatched,
+                                  color: chartSlotColor(
+                                    colors,
+                                    rows.length == 1
+                                        ? rows.single.slot
+                                        : smallSlicesSlot,
+                                  ),
                                 ),
                             ],
                             ring: categoryDonutRing,
-                            hatchColor: colors.surfaceContainerLowest,
                             selected: selected,
                           ),
                         ),

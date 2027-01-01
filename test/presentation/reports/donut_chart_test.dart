@@ -7,6 +7,8 @@ import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/donut_chart.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/contrast.dart';
 
 import '../../support/theme_harness.dart';
 import '../theme/theme_golden_test.dart' show goldenPlatforms;
@@ -51,6 +53,53 @@ void main() {
     expect(at(100, 100), isNull);
     expect(at(2, 2), isNull);
     expect(donutSliceAt(const Offset(10, 100), size, 30, []), isNull);
+  });
+
+  for (final (name, colors) in [
+    ('light', AppColors.light),
+    ('dark', AppColors.dark),
+  ]) {
+    test('chart colours, $name: each 3:1 on the card, none shared, and a '
+        'colour taken again is its soft shade', () {
+      final card = colors.surfaceContainerLowest;
+      final all = <Color>{};
+      for (var index = 0; index < chartPaletteSize; index++) {
+        final full = chartSlotColor(colors, ChartSlot(index));
+        final soft = chartSlotColor(colors, ChartSlot(index, soft: true));
+        expect(contrastRatio(full, card), greaterThanOrEqualTo(3));
+        expect(soft, Color.lerp(full, card, chartSoftShade));
+        all.addAll([full, soft]);
+      }
+      expect(all, hasLength(2 * chartPaletteSize));
+    });
+  }
+
+  testWidgets('a very thin slice, one slice and no slice are painted', (
+    tester,
+  ) async {
+    const color = Color(0xFF17375E);
+    for (final amounts in [
+      [1000000, 1],
+      [5, 5, 5],
+      [7],
+      <int>[],
+    ]) {
+      await tester.pumpWidget(
+        Center(
+          child: CustomPaint(
+            size: const Size.square(200),
+            painter: DonutPainter(
+              slices: [
+                for (final amount in amounts) (amount: amount, color: color),
+              ],
+              ring: 30,
+              selected: 0,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   for (final brightness in Brightness.values) {

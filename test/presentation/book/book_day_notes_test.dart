@@ -140,7 +140,7 @@ void main() {
       }
 
       final colors = tester.element(_card('n-today')).appColors;
-      expect(edge('n-today'), colors.chart3);
+      expect(edge('n-today'), colors.noteBlue);
       expect(edge('n-today-2'), colors.outline);
       expect(dayNoteEdgeWidth, 4);
     });

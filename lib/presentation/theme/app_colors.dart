@@ -227,6 +227,24 @@ class AppColors extends ThemeExtension<AppColors> {
   /// `chart-line`.
   Color get chartLine => this['chart-line'];
 
+  /// `note-violet`.
+  Color get noteViolet => this['note-violet'];
+
+  /// `note-blue`.
+  Color get noteBlue => this['note-blue'];
+
+  /// `note-cyan`.
+  Color get noteCyan => this['note-cyan'];
+
+  /// `note-indigo`.
+  Color get noteIndigo => this['note-indigo'];
+
+  /// `note-magenta`.
+  Color get noteMagenta => this['note-magenta'];
+
+  /// `note-pink`.
+  Color get notePink => this['note-pink'];
+
   @override
   AppColors copyWith({Map<String, Color>? colors}) {
     if (colors == null) return this;

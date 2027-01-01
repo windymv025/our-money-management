@@ -61,6 +61,12 @@ final Map<String, Color Function(AppColors)> _colorGetters = {
   'chart-7': (c) => c.chart7,
   'chart-8': (c) => c.chart8,
   'chart-line': (c) => c.chartLine,
+  'note-violet': (c) => c.noteViolet,
+  'note-blue': (c) => c.noteBlue,
+  'note-cyan': (c) => c.noteCyan,
+  'note-indigo': (c) => c.noteIndigo,
+  'note-magenta': (c) => c.noteMagenta,
+  'note-pink': (c) => c.notePink,
 };
 
 /// Every [AppElevation] getter with the token it must return.
@@ -84,7 +90,7 @@ void main() {
   final elevation = design['elevation'] as YamlMap;
 
   group('tokens match the DESIGN.md frontmatter', () {
-    test('colours: 47 light + 47 dark, same values', () {
+    test('colours: 53 light + 53 dark, same values', () {
       final light = {
         for (final MapEntry(:key, :value) in colors.entries)
           if (!(key as String).endsWith(darkTokenSuffix))
@@ -96,8 +102,8 @@ void main() {
             key: parseHexColor(value as String),
       };
 
-      expect(light, hasLength(47));
-      expect(dark, hasLength(47));
+      expect(light, hasLength(53));
+      expect(dark, hasLength(53));
       expect(lightColorTokens, light);
       expect(darkColorTokens, dark);
     });
