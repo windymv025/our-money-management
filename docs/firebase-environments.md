@@ -1288,6 +1288,11 @@ Google sign-in on `dev` fails.
 flutter build apk --flavor prod --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols/prod
 ```
 
+Raise `--build-number` for every new APK, and open the APK once before handing it
+over: R8 runs only in release builds, so debug runs and CI never see a class it
+removed (`android/app/proguard-rules.pro`). On an x86_64 emulator install it with
+`adb install --abi arm64-v8a <apk>`.
+
 If Gradle stops with "Unable to establish loopback connection", set
 `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<short existing folder>`.
 
