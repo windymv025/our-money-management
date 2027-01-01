@@ -2,16 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 
-/// The theme colour of the note colour [key] (`chart-1`, `chart-3`, ...,
-/// `accentPalette` of DESIGN `day-note-card`), or `outline` for no colour or a
-/// key this version does not know.
+/// The theme colour of the note colour [key] (`accentPalette` of DESIGN
+/// `day-note-card`), or `outline` for no colour or a key this version does
+/// not know. The stored keys `chart-1`, `chart-3`, ... are only names: notes
+/// kept their colours when the chart colours changed (Story 24.17).
 Color dayNoteAccentOf(AppColors colors, String? key) => switch (key) {
-  'chart-1' => colors.chart1,
-  'chart-3' => colors.chart3,
-  'chart-5' => colors.chart5,
-  'chart-6' => colors.chart6,
-  'chart-7' => colors.chart7,
-  'chart-8' => colors.chart8,
+  'chart-1' => colors.noteViolet,
+  'chart-3' => colors.noteBlue,
+  'chart-5' => colors.noteCyan,
+  'chart-6' => colors.noteIndigo,
+  'chart-7' => colors.noteMagenta,
+  'chart-8' => colors.notePink,
   _ => colors.outline,
 };
 

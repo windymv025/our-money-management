@@ -208,7 +208,7 @@ void main() {
       expect(chartCategoryShares(refund), isEmpty);
     });
 
-    test('the 9th slice takes chart-1 again, hatched', () {
+    test('the 9th slice takes chart-1 again, soft', () {
       final categories = [for (var i = 0; i < 9; i++) category('c$i')];
       final snapshot = LedgerSnapshot(
         accounts: [account('A')],
@@ -225,7 +225,7 @@ void main() {
         events: [event('E')],
       );
       final shares = chartCategoryShares(_totals(snapshot));
-      expect(shares[8].slot, const ChartSlot(0, hatched: true));
+      expect(shares[8].slot, const ChartSlot(0, soft: true));
     });
   });
 

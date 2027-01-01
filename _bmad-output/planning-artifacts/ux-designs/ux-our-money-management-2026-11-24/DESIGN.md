@@ -59,17 +59,24 @@ colors:
   inverse-surface: '#2C2D33'      # snackbar
   inverse-on-surface: '#F2F2F5'   # 12.28:1 on inverse-surface
   scrim: '#000000'                # dialogs and sheets, used at 32% opacity
-  # Chart palette V1 'Rực rỡ, không cam' (accepted 2026-11-25, mockups/chart-palettes.html option V1).
-  # chart-1..8 follow the fixed Category order; never amber. Ratios vs card (surface-container-lowest).
-  chart-1: '#6D28D9'              # Ăn uống           7.10:1
-  chart-2: '#38BDF8'              # Nhà cửa           2.14:1 (below 3:1, accepted limit)
-  chart-3: '#2563EB'              # Giáo dục          5.17:1
-  chart-4: '#84CC16'              # Đi lại            1.98:1 (below 3:1, accepted limit)
-  chart-5: '#0891B2'              # Chăm sóc cá nhân  3.68:1
-  chart-6: '#312E81'              # Sức khoẻ          11.42:1
-  chart-7: '#C026D3'              # Giải trí          4.71:1
-  chart-8: '#DB2777'              # Khác (always)     4.60:1
+  # Chart palette V2 'Đá quý' (Vuong 01/01/2027, Story 24.17; replaces V1 'Rực rỡ, không cam').
+  # chart-1..8 follow the fixed Category order. Ratios vs card (surface-container-lowest).
+  chart-1: '#17375E'              # Ăn uống          12.04:1
+  chart-2: '#B5654A'              # Nhà cửa          4.26:1
+  chart-3: '#5E4B8B'              # Giáo dục         7.36:1
+  chart-4: '#B38D45'              # Đi lại           3.08:1
+  chart-5: '#1F6F5C'              # Chăm sóc cá nhân 6.02:1
+  chart-6: '#6A98C1'              # Sức khoẻ         3.05:1
+  chart-7: '#8A2F45'              # Giải trí         8.16:1
+  chart-8: '#7D8794'              # Khác             3.64:1
   chart-line: '#1E1B4B'           # line / trend / reference lines  15.99:1
+  # Edge colours of the day notes: the former chart colours, kept so saved notes look the same.
+  note-violet: '#6D28D9'
+  note-blue: '#2563EB'
+  note-cyan: '#0891B2'
+  note-indigo: '#312E81'
+  note-magenta: '#C026D3'
+  note-pink: '#DB2777'
   # Dark mode (Calm Layers "charcoal", 11/12/2026): layers are separated by tone, no shadows. Surface, text
   # and outline keys are fixed neutral values for every theme; accent keys are deepBlue (reference).
   primary-dark: '#A8C8FF'                     # deepBlue dark (theme accent; reference)
@@ -110,15 +117,21 @@ colors:
   inverse-surface-dark: '#E4E5EA'
   inverse-on-surface-dark: '#1C1D21'          # 13.39:1 on inverse-surface-dark
   scrim-dark: '#000000'
-  chart-1-dark: '#8B5CF6'         # 3.98:1 on surface-container-lowest-dark #1C1D21 (Calm Layers card)
-  chart-2-dark: '#BAE6FD'         # 12.69:1
-  chart-3-dark: '#3B82F6'         # 4.58:1
-  chart-4-dark: '#BEF264'         # 12.89:1
-  chart-5-dark: '#22D3EE'         # 9.32:1
-  chart-6-dark: '#6366F1'         # 3.77:1
-  chart-7-dark: '#F0ABFC'         # 9.57:1
-  chart-8-dark: '#EC4899'         # 4.77:1
+  chart-1-dark: '#5B8FD0'         # 5.04:1
+  chart-2-dark: '#D88A6C'         # 6.23:1
+  chart-3-dark: '#8F7CC9'         # 4.73:1
+  chart-4-dark: '#D9B872'         # 8.86:1
+  chart-5-dark: '#3FA38A'         # 5.47:1
+  chart-6-dark: '#A9CBE8'         # 9.94:1
+  chart-7-dark: '#C75F78'         # 4.28:1
+  chart-8-dark: '#9AA3AF'         # 6.60:1
   chart-line-dark: '#F5F3FF'      # 15.35:1
+  note-violet-dark: '#8B5CF6'
+  note-blue-dark: '#3B82F6'
+  note-cyan-dark: '#22D3EE'
+  note-indigo-dark: '#6366F1'
+  note-magenta-dark: '#F0ABFC'
+  note-pink-dark: '#EC4899'
 category-colors:
   # Category icon palette (sprint-change-proposal-2026-12-10.md, decided by Vuong 10/12/2026; Story 4.21).
   # A group of its own, outside `colors` (47 + 47 colour tokens since Calm Layers).
@@ -1332,7 +1345,7 @@ components:
     iconColor: '{colors.on-surface-variant}'
     accentWidth: 4px
     accentDefault: '{colors.outline}'           # no colour chosen
-    accentPalette: ['{colors.chart-1}', '{colors.chart-3}', '{colors.chart-5}', '{colors.chart-6}', '{colors.chart-7}', '{colors.chart-8}']   # [ASSUMPTION] interim; never amber
+    accentPalette: ['{colors.note-violet}', '{colors.note-blue}', '{colors.note-cyan}', '{colors.note-indigo}', '{colors.note-magenta}', '{colors.note-pink}']   # [ASSUMPTION] interim; never amber
     typography: '{typography.body-md}'
     color: '{colors.on-surface}'
   chart-frame:
@@ -1345,7 +1358,7 @@ components:
     summaryTypography: '{typography.body-md}'
     summaryColor: '{colors.on-surface}'
     track: '{colors.surface-container}'
-    segmentGap: 2px
+    segmentGap: 2px                             # donut: 3px, slice corners 4px
     segmentGapColor: '{colors.surface-container-lowest}'
     gridColor: '{colors.outline-variant}'
     axisLabelTypography: '{typography.label-md}'
@@ -1354,7 +1367,7 @@ components:
     legendMarkerSize: 12px
     categoryPalette: ['{colors.chart-1}', '{colors.chart-2}', '{colors.chart-3}', '{colors.chart-4}', '{colors.chart-5}', '{colors.chart-6}', '{colors.chart-7}', '{colors.chart-8}']
     otherCategoryColor: '{colors.chart-8}'      # "Khác" always
-    repeatPattern: '45deg hatch, 2px stripes of {colors.surface-container-lowest} every 6px'   # [ASSUMPTION] slices from the 9th Category on (incl. 'Phí', FR-50 lines)
+    repeatShade: 38% of {colors.surface-container-lowest} over the palette colour   # [ASSUMPTION] slices from the 9th Category on (incl. 'Phí', FR-50 lines)
     lineColor: '{colors.chart-line}'
     incomeSeries: '{colors.income}'             # Thu/Chi bars keep the semantic tokens
     expenseSeries: '{colors.expense}'
@@ -1830,25 +1843,25 @@ Ngưỡng WCAG: chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px
 *Vì sao `on-danger-tonal` là `#AD2045`:* màu Vuong chọn `#B4234A` cho 5.46:1 trên `#FCE8EC`, dưới sàn 5.5; `#AD2045` cùng sắc, đậm hơn một chút, cho 5.83:1 `[ASSUMPTION]`. *Ranh giới ô nhập (WCAG 1.4.11):* từ 30/12/2026 mọi ô nhập có viền `{colors.outline-field}` 1px (≥ 3:1 trên thẻ và trên nền màn), thay cho ô lõm không viền 1.12:1 mà Vuong không nhận ra là ô nhập.
 
 
-### Bảng màu biểu đồ (V1 "Rực rỡ, không cam")
+### Bảng màu biểu đồ (V2 "Đá quý")
 
-Người dùng chọn ngày 25/11/2026 trong [mockups/chart-palettes.html](mockups/chart-palettes.html) (phương án V1): màu tươi, bão hoà để biểu đồ bắt mắt; **không có cam/amber** (amber chỉ cho Pending sync). Tỷ lệ tính trên nền thẻ biểu đồ `{colors.surface-container-lowest}` (sáng `#FFFFFF` · tối `#1C1D21` từ Calm Layers).
+Vuong chọn ngày 01/01/2027 (Story 24.17), thay V1 "Rực rỡ, không cam" mà Vuong thấy chói: xanh navy, đất nung, tím trầm, đồng, ngọc lục, xanh khói, đỏ rượu, xám đá. Đồng `{colors.chart-4}` trầm hơn hẳn amber của Pending sync và chỉ dùng trong biểu đồ. Tỷ lệ tính trên nền thẻ biểu đồ `{colors.surface-container-lowest}` (sáng `#FFFFFF` · tối `#1C1D21` từ Calm Layers).
 
 | Thứ tự | Danh mục | Token | Sáng | Tỷ lệ | Tối | Tỷ lệ |
 |---|---|---|---|---|---|---|
-| 1 | Ăn uống | `{colors.chart-1}` | `#6D28D9` | 7.10 | `#8B5CF6` | 3.98 |
-| 2 | Nhà cửa | `{colors.chart-2}` | `#38BDF8` | **2.14** | `#BAE6FD` | 12.69 |
-| 3 | Giáo dục | `{colors.chart-3}` | `#2563EB` | 5.17 | `#3B82F6` | 4.58 |
-| 4 | Đi lại | `{colors.chart-4}` | `#84CC16` | **1.98** | `#BEF264` | 12.89 |
-| 5 | Chăm sóc cá nhân | `{colors.chart-5}` | `#0891B2` | 3.68 | `#22D3EE` | 9.32 |
-| 6 | Sức khoẻ | `{colors.chart-6}` | `#312E81` | 11.42 | `#6366F1` | 3.77 |
-| 7 | Giải trí | `{colors.chart-7}` | `#C026D3` | 4.71 | `#F0ABFC` | 9.57 |
-| 8 | Khác | `{colors.chart-8}` | `#DB2777` | 4.60 | `#EC4899` | 4.77 |
+| 1 | Ăn uống | `{colors.chart-1}` | `#17375E` | 12.04 | `#5B8FD0` | 5.04 |
+| 2 | Nhà cửa | `{colors.chart-2}` | `#B5654A` | 4.26 | `#D88A6C` | 6.23 |
+| 3 | Giáo dục | `{colors.chart-3}` | `#5E4B8B` | 7.36 | `#8F7CC9` | 4.73 |
+| 4 | Đi lại | `{colors.chart-4}` | `#B38D45` | 3.08 | `#D9B872` | 8.86 |
+| 5 | Chăm sóc cá nhân | `{colors.chart-5}` | `#1F6F5C` | 6.02 | `#3FA38A` | 5.47 |
+| 6 | Sức khoẻ | `{colors.chart-6}` | `#6A98C1` | 3.05 | `#A9CBE8` | 9.94 |
+| 7 | Giải trí | `{colors.chart-7}` | `#8A2F45` | 8.16 | `#C75F78` | 4.28 |
+| 8 | Khác | `{colors.chart-8}` | `#7D8794` | 3.64 | `#9AA3AF` | 6.60 |
 | — | Đường (xu hướng, tham chiếu, tổng tài sản / tổng nợ) | `{colors.chart-line}` | `#1E1B4B` | 15.99 | `#F5F3FF` | 15.35 |
 
-- **Gán màu cho Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `{colors.chart-1}` … `{colors.chart-8}` theo thứ tự trên. Danh mục thứ chín trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng theo thứ tự bảng màu (`chart-1`, `chart-2`, …, bỏ qua `chart-8`) **và** phủ vân chéo `repeatPattern` của `{components.chart-frame}` (cả trên lát lẫn dấu chú giải), để màu lặp không bao giờ là khác biệt duy nhất; **"Khác" luôn là `{colors.chart-8}`**. Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích, như EXPERIENCE.md HV-3) theo cùng quy tắc thứ chín trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để cùng Danh mục giữ cùng màu giữa các Kỳ.
+- **Gán màu cho Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `{colors.chart-1}` … `{colors.chart-8}` theo thứ tự trên. Danh mục thứ chín trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng theo thứ tự bảng màu (`chart-1`, `chart-2`, …, bỏ qua `chart-8`) ở **sắc nhạt** `repeatShade` của `{components.chart-frame}` (pha 38% màu nền thẻ, cả trên lát lẫn dấu chú giải; từ Story 24.17 thay vân chéo); **"Khác" luôn là `{colors.chart-8}`**. Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích, như EXPERIENCE.md HV-3) theo cùng quy tắc thứ chín trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để cùng Danh mục giữ cùng màu giữa các Kỳ.
 - **Thu / Chi** trong biểu đồ cột giữ `{colors.income}` / `{colors.expense}`; **vượt Ngân sách** = `{colors.expense}` kèm chữ "Vượt <số tiền>" bằng `{colors.expense-text}` (`{components.budget-bar}`).
-- **Giới hạn đã chấp nhận (sáng):** `{colors.chart-2}` sky `#38BDF8` 2.14:1 và `{colors.chart-4}` lime `#84CC16` 1.98:1 dưới 3:1 trên nền thẻ. Bù lại: phân đoạn kề nhau cách khe 2px màu nền thẻ (`segmentGapColor` của `{components.chart-frame}`), và chú giải **luôn** có dấu + tên Danh mục + số tiền (+ %), cộng dòng tóm tắt bằng chữ và "Xem dạng bảng". Chế độ tối: mọi màu ≥ 3:1 trên nền thẻ.
+- **Giới hạn đã chấp nhận:** tám màu đều ≥ 3:1 trên nền thẻ, sáng và tối; sắc nhạt của vài màu thấp hơn 3:1. Bù lại: lát kề nhau cách khe 3px màu nền thẻ, và danh sách **luôn** có dấu + tên Danh mục + số tiền (+ %), cộng dòng tóm tắt bằng chữ và "Xem dạng bảng".
 
 ### Màu icon Danh mục (từ 2026-12-10)
 
@@ -1860,7 +1873,7 @@ Quyết định của chủ sản phẩm ([sprint-change-proposal-2026-12-10.md]
 - **Vòng tròn** là màu họ phủ 12% (sáng) / 16% (tối) trên nền thẻ; glyph là màu họ; lớp phụ duotone cùng màu, độ mờ 0.20. Không bao giờ vòng đặc bão hoà.
 - **Theo loại giao dịch:** Chi glyph `{colors.expense-text}` trên `{colors.expense}` 12/16%; Thu glyph `{colors.income-text}` trên `{colors.income}` 12/16%; Chuyển khoản glyph và vòng `{colors.primary}` (theo chủ đề). Dùng tông chữ (`*-text`) cho glyph vì tông biểu tượng sáng (`income` 2.22:1) không đạt 3:1 trên vòng nhạt. Theo cặp màu Thu/Chi Người dùng chọn (Story 13.1).
 - **Đơn sắc:** vòng đặc `{colors.surface-container-highest}`, glyph và chữ cái `{colors.on-surface}` (deepBlue 13.00:1 sáng, 9.23:1 tối).
-- **Biểu đồ:** giữ bảng màu biểu đồ V1 ở trên (`chart-*`), **không** đổi theo màu icon `[ASSUMPTION — O-11, Vuong chưa quyết]`.
+- **Biểu đồ:** giữ bảng màu biểu đồ V2 ở trên (`chart-*`), **không** đổi theo màu icon `[ASSUMPTION — O-11, Vuong chưa quyết]`.
 
 | Họ | Dùng cho (ví dụ) | Sáng | Glyph / vòng · glyph / thẻ (sáng) | Tối | Glyph / vòng · glyph / thẻ (tối) | Thấp nhất ở 5 chủ đề miễn phí (sáng · tối) |
 |---|---|---|---|---|---|---|
@@ -2062,7 +2075,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **view-switcher** — bộ chuyển cách xem Book (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes); từ Calm Layers là một `segmented-control`, cuộn ngang trên compact.
 - **period-selector** — `‹ khoảng ›` với nút 40 (vùng chạm 48), icon lịch; từ Story 4.13 **không** có dòng chú thích dưới khoảng. Chạm nhãn mở `bottom-sheet` "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại; hàng Tháng (Kỳ) có dòng phụ "Kỳ bắt đầu ngày 5". Home không có thành phần này, chỉ có nhãn Kỳ tĩnh trong Period card.
 - **filter-chip** / **filter-chip-active** — chưa chọn: "Danh mục: Tất cả" + `expand_more`. Đang lọc: nền `{colors.primary-container}` + dấu `check` đầu chip + nút ✕ riêng ở cuối (vùng chạm 48 riêng, không chồng vùng chạm của chip). Hàng chip của Sổ: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian ("Khoảng thời gian: Cả Kỳ"); cuộn ngang trên compact.
-- **chart-frame** — khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): tiêu đề, **một dòng tóm tắt bằng chữ** ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"), biểu đồ, chú giải (dấu hình + tên + giá trị + %), nút "Xem dạng bảng". Phân bổ Danh mục là **biểu đồ vòng (donut)** + danh sách chú giải (`categoryShape`; Vuong đổi 31/12/2026, trước đó là thanh xếp chồng ngang). Giữa vòng là tổng Chi hoặc Thu; chạm một lát thì lát nhô ra 6px và giữa vòng hiện tên, số tiền, %; chạm lại lát đó để về tổng; chạm giữa vòng (có chevron) để mở và cuộn tới hàng trong danh sách. Từ hai mục dưới 3% trở lên gộp thành một lát "Các mục nhỏ (N)" màu `outline`; danh sách vẫn đủ từng mục. Xu hướng: mỗi Kỳ một nhóm cột Thu (`incomeSeries`) / Chi (`expenseSeries`) + đường Còn lại có điểm (`lineColor`); nhãn trục ghi đủ số tiền, không viết tắt "10M". Màu Danh mục (`{colors.chart-1}` … `{colors.chart-8}`, `repeatPattern` từ Danh mục thứ 9), màu đường `{colors.chart-line}` và khe 2px giữa phân đoạn: xem Colors › Bảng màu biểu đồ. Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập.
+- **chart-frame** — khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): tiêu đề, **một dòng tóm tắt bằng chữ** ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"), biểu đồ, chú giải (dấu hình + tên + giá trị + %), nút "Xem dạng bảng". Phân bổ Danh mục là **biểu đồ vòng (donut)** + danh sách chú giải (`categoryShape`; Vuong đổi 31/12/2026, trước đó là thanh xếp chồng ngang). Giữa vòng là tổng Chi hoặc Thu; chạm một lát thì lát nhô ra 6px và giữa vòng hiện tên, số tiền, %; chạm lại lát đó để về tổng; chạm giữa vòng (có chevron) để mở và cuộn tới hàng trong danh sách. Từ hai mục dưới 3% trở lên gộp thành một lát "Các mục nhỏ (N)" màu sắc nhạt của `{colors.chart-8}`; danh sách vẫn đủ từng mục. Xu hướng: mỗi Kỳ một nhóm cột Thu (`incomeSeries`) / Chi (`expenseSeries`) + đường Còn lại có điểm (`lineColor`); nhãn trục ghi đủ số tiền, không viết tắt "10M". Màu Danh mục (`{colors.chart-1}` … `{colors.chart-8}`, `repeatShade` từ Danh mục thứ 9), màu đường `{colors.chart-line}`; lát của vòng bo góc 4px, cách nhau 3px: xem Colors › Bảng màu biểu đồ. Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập.
 - **net-worth-chart** — đầu màn Tài khoản tiền (S24). Từ Story 4.18 mặc định thu thành **một hàng tóm tắt** "Tài sản ròng 25.940.000 ₫ · tăng 2.540.000 ₫ so với Kỳ trước" + `expand_more` (cao tối thiểu 56); chạm mở biểu đồ ngay tại chỗ; dữ liệu ít hơn 3 Kỳ: chỉ hàng tóm tắt, không chevron, không biểu đồ. Khi mở, trong `chart-frame`: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ 05/10 – 04/11/2026"); đường tài sản ròng `{colors.primary}` 2px, một điểm mỗi Kỳ; đường tổng tài sản / tổng nợ dùng `{colors.chart-line}`, phân biệt bằng kiểu nét (liền / gạch) chứ không bằng màu; **không có nhãn trục tung** — giá trị nằm ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Tài khoản riêng của người khác."
 - **budget-bar** — thanh Ngân sách so với thực chi: chiều dài đầy = `max(đã chi, hạn mức)` (`scale`); phần trong hạn mức `{colors.primary}`, phần vượt `{colors.expense}` cách phần trong hạn mức khe 2px (`overGap`) kèm chữ "Vượt 600.000 ₫" `overLabelColor` có biểu tượng; chưa vượt: chữ "Còn 200.000 ₫". Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. Hàng tổng Ngân sách ở đầu danh sách; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh.
 - **summary-strip** (Story 4.13; Sprint Change Proposal 08/12/2026, bố cục gọn) — một hàng ba ô **Thu · Chi · Còn lại**: nhãn `body-sm` `{colors.on-surface-muted}`, số `{typography.currency-body}` có dấu (Thu `+` `{colors.income-text}`, Chi `−` `{colors.expense-text}`, Còn lại `{colors.on-surface}`, âm `−` `{colors.expense-text}`); thẻ trắng `{colors.surface-container-lowest}` viền `{colors.outline-variant}`, bo `{rounded.lg}`, bóng `{elevation.level-1}` (Calm Layers), cao tối thiểu 56; không lặp dải ngày (period-selector ngay trên đã có). Một dòng `scope-note` dưới. Từ 130% cỡ chữ ba ô xếp dọc, mỗi ô một dòng "nhãn: số". Biến thể: *kết quả tìm/lọc* (thêm "N Giao dịch khớp"); *S26* (Tiền vào · Tiền ra · Số dư cuối, Story 4.18); *chọn được* ở Báo cáo › Danh mục (ô Thu/Chi là nút chọn, đang chọn có vạch `selectableIndicator` + nhãn đậm; Còn lại không chọn được). Không dùng trên Home (Home giữ số Còn lại to của `hero-card`). **Từ Story 24.14:** trong đầu ghim của Sổ và S26/S27 dải không có thẻ riêng, ô thứ ba là "Số dư cuối kỳ" (≥ 0 `{colors.income-text}`, âm `{colors.expense-text}`).
@@ -2167,8 +2180,8 @@ Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả đ
 - ~~**O-8 Nền icon Danh mục**~~ — đóng 10/12/2026 (Vuong, Sprint Change Proposal 10/12/2026): bỏ kiểu trung tính `{colors.surface-container-high}` + glyph `{colors.on-surface-variant}` (xám trên xám, nhoè ở chế độ tối); thay bằng `category-icon` ba kiểu (mặc định Theo danh mục, chín họ `category-colors`), Story 4.21.
 - ~~**O-1 Dark mode**~~ — đóng 25/11/2026 (chủ đề A). Các vai trò `[ASSUMPTION]` trong frontmatter xác nhận khi render màn tối đầu tiên.
 - ~~**O-2 Tương phản còn lại**~~ — đóng 25/11/2026: meta dùng `{colors.on-surface-variant}` (8.86 / 9.34:1); rãnh toggle tắt có viền 2px `{colors.outline}` (4.50:1 sáng / 4.96:1 tối) + núm `{colors.outline}`; bật có dấu check. Giới hạn đã chấp nhận của biểu tượng Thu/Chi sáng giữ nguyên.
-- ~~**O-3 Bảng màu biểu đồ**~~ — đóng 25/11/2026: V1 "Rực rỡ, không cam" (`{colors.chart-1}` … `{colors.chart-8}`, `{colors.chart-line}`, mỗi màu có cặp `-dark`), xem Colors › Bảng màu biểu đồ. Không có amber; giới hạn sáng của sky / lime bù bằng khe 2px + chú giải có tên và số tiền. Quy tắc gán màu cho Danh mục thứ 9+ / do Người dùng tạo là `[ASSUMPTION]`. Đóng cùng UX-Q26.
+- ~~**O-3 Bảng màu biểu đồ**~~ — *V2 "Đá quý" thay V1 từ 01/01/2027.* đóng 25/11/2026: V1 "Rực rỡ, không cam" (`{colors.chart-1}` … `{colors.chart-8}`, `{colors.chart-line}`, mỗi màu có cặp `-dark`), xem Colors › Bảng màu biểu đồ. Không có amber; giới hạn sáng của sky / lime bù bằng khe 2px + chú giải có tên và số tiền. Quy tắc gán màu cho Danh mục thứ 9+ / do Người dùng tạo là `[ASSUMPTION]`. Đóng cùng UX-Q26.
 - ~~**O-5 Breakpoint**~~ — đóng: lớp kích thước cửa sổ Material 3 (Layout & Spacing), cùng số với EXPERIENCE.md.
 - ~~**O-6 Chữ 11px**~~ — đóng: 11px chỉ cho pill và tag; nhãn bottom-nav, chip, tiêu đề cột 12px.
-- ~~**O-7 Kiểu hiển thị chưa có**~~ — đóng phần lớn: Điều chỉnh, hoàn tiền, Tính như Chi, phí, ảnh, Sắp tới, lỗi máy chủ (transaction-row); Ghi chú theo ngày (day-note-card); bottom sheet; widget; chú thích Tài khoản riêng (summary-card); tổng âm (account-group-header, quyết định 25/11/2026). Còn `[ASSUMPTION]`: hiển thị Thu âm, thẻ ghi nợ trong danh sách, màu Danh mục thứ 9+ (vân chéo).
+- ~~**O-7 Kiểu hiển thị chưa có**~~ — đóng phần lớn: Điều chỉnh, hoàn tiền, Tính như Chi, phí, ảnh, Sắp tới, lỗi máy chủ (transaction-row); Ghi chú theo ngày (day-note-card); bottom sheet; widget; chú thích Tài khoản riêng (summary-card); tổng âm (account-group-header, quyết định 25/11/2026). Còn `[ASSUMPTION]`: hiển thị Thu âm, thẻ ghi nợ trong danh sách, màu Danh mục thứ 9+ (sắc nhạt).
 - ~~**O-9 Mock lỗi thời**~~ — đóng 25/11/2026: 9 màn chính vẽ lại theo mô hình Quỹ mới, chủ đề A và bảng màu V1, được duyệt và chuyển sang `mockups/`; link tại từng nhóm thành phần. Đóng cùng UX-Q2.

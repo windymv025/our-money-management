@@ -204,7 +204,7 @@ void main() {
     });
 
     test('colours by account, never by rank: the order of the accounts, '
-        'then the deleted ones, then unknown IDs; from the 9th, hatched', () {
+        'then the deleted ones, then unknown IDs; from the 9th, soft', () {
       final extra = [
         for (var i = 0; i < 7; i++) account('extra-$i', sortOrder: i + 10),
       ];
@@ -231,8 +231,8 @@ void main() {
       ]);
       expect(slots['wallet'], const ChartSlot(0));
       expect(slots['extra-4'], const ChartSlot(7));
-      expect(slots['extra-5'], const ChartSlot(0, hatched: true));
-      expect(slots['acc-lost'], const ChartSlot(3, hatched: true));
+      expect(slots['extra-5'], const ChartSlot(0, soft: true));
+      expect(slots['acc-lost'], const ChartSlot(3, soft: true));
       final breakdown = _byAccount(snapshot);
       for (final row in breakdown.rows) {
         expect(row.slot, slots[row.id], reason: row.id);
@@ -319,7 +319,7 @@ void main() {
       expect(_byCreator(snapshot).rows.first.slot, const ChartSlot(2));
     });
 
-    test('9 creators: the 9th hatched chart-1', () {
+    test('9 creators: the 9th soft chart-1', () {
       final snapshot = _ledger([
         for (var i = 1; i <= 9; i++)
           _expenseOn('e$i', 'wallet', 100, createdBy: 'uid-$i'),
@@ -329,7 +329,7 @@ void main() {
       };
 
       expect(slots['uid-8'], const ChartSlot(7));
-      expect(slots['uid-9'], const ChartSlot(0, hatched: true));
+      expect(slots['uid-9'], const ChartSlot(0, soft: true));
     });
   });
 

@@ -894,12 +894,10 @@ class _CategoryChart extends StatelessWidget {
                         (
                           amount: share.amount,
                           color: chartSlotColor(colors, share.slot),
-                          hatched: share.slot.hatched,
                         ),
                     ],
                     ring: _donutRing,
                     grow: 0,
-                    hatchColor: colors.surfaceContainerLowest,
                   ),
                 ),
               ),

@@ -1109,13 +1109,13 @@ UX-DR18: **Trạng thái chọn không chỉ bằng màu.** view-switcher, segme
 
 ##### C. Bảng màu biểu đồ (V1 "Rực rỡ, không cam")
 
-UX-DR19: **Token bảng màu biểu đồ V1 theo thứ tự Danh mục cố định**, mỗi màu có cặp `-dark`, không có cam/amber; tỷ lệ đo trên nền thẻ `surface-container-lowest` (sáng `#FFFFFF`, tối `#0C2A27`): 1 Ăn uống `chart-1` `#6D28D9` / `#8B5CF6`; 2 Nhà cửa `chart-2` `#38BDF8` / `#BAE6FD`; 3 Giáo dục `chart-3` `#2563EB` / `#3B82F6`; 4 Đi lại `chart-4` `#84CC16` / `#BEF264`; 5 Chăm sóc cá nhân `chart-5` `#0891B2` / `#22D3EE`; 6 Sức khoẻ `chart-6` `#312E81` / `#6366F1`; 7 Giải trí `chart-7` `#C026D3` / `#F0ABFC`; 8 Khác `chart-8` `#DB2777` / `#EC4899`; đường xu hướng/tham chiếu/tổng tài sản/tổng nợ `chart-line` `#1E1B4B` / `#F5F3FF`. (DESIGN frontmatter line 48–58, 92–100; §Bảng màu biểu đồ line ~969–983)
+UX-DR19: **Token bảng màu biểu đồ V1 theo thứ tự Danh mục cố định**, mỗi màu có cặp `-dark`, không có cam/amber; tỷ lệ đo trên nền thẻ `surface-container-lowest` (sáng `#FFFFFF`, tối `#0C2A27`): 1 Ăn uống `chart-1` `#6D28D9` / `#8B5CF6`; 2 Nhà cửa `chart-2` `#38BDF8` / `#BAE6FD`; 3 Giáo dục `chart-3` `#2563EB` / `#3B82F6`; 4 Đi lại `chart-4` `#84CC16` / `#BEF264`; 5 Chăm sóc cá nhân `chart-5` `#0891B2` / `#22D3EE`; 6 Sức khoẻ `chart-6` `#312E81` / `#6366F1`; 7 Giải trí `chart-7` `#C026D3` / `#F0ABFC`; 8 Khác `chart-8` `#DB2777` / `#EC4899`; đường xu hướng/tham chiếu/tổng tài sản/tổng nợ `chart-line` `#1E1B4B` / `#F5F3FF`. (DESIGN frontmatter line 48–58, 92–100; §Bảng màu biểu đồ line ~969–983) **[Sửa 01/01/2027]** Từ Story 24.17: bảng màu V2 "Đá quý" và sắc nhạt thay vân chéo (DESIGN › Bảng màu biểu đồ).
 
-UX-DR20: **Quy tắc gán màu Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `chart-1`…`chart-8` theo thứ tự trên; Danh mục thứ 9 trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng `chart-1`, `chart-2`, … **bỏ qua `chart-8`**, đồng thời phủ vân chéo `repeatPattern` (45deg, sọc 2px màu `surface-container-lowest` mỗi 6px) trên cả lát lẫn dấu chú giải; **"Khác" luôn `chart-8`**; Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích) theo quy tắc thứ 9 trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để giữ màu ổn định giữa các Kỳ. (DESIGN §Bảng màu biểu đồ line ~985; frontmatter `chart-frame.repeatPattern` line 796)
+UX-DR20: **Quy tắc gán màu Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `chart-1`…`chart-8` theo thứ tự trên; Danh mục thứ 9 trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng `chart-1`, `chart-2`, … **bỏ qua `chart-8`**, đồng thời phủ vân chéo `repeatPattern` (45deg, sọc 2px màu `surface-container-lowest` mỗi 6px) trên cả lát lẫn dấu chú giải; **"Khác" luôn `chart-8`**; Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích) theo quy tắc thứ 9 trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để giữ màu ổn định giữa các Kỳ. (DESIGN §Bảng màu biểu đồ line ~985; frontmatter `chart-frame.repeatPattern` line 796) **[Sửa 01/01/2027]** Từ Story 24.17: bảng màu V2 "Đá quý" và sắc nhạt thay vân chéo (DESIGN › Bảng màu biểu đồ).
 
 UX-DR21: **Màu chuỗi Thu/Chi và vượt Ngân sách trong biểu đồ.** Cột Thu/Chi giữ `{colors.income}` / `{colors.expense}` (không dùng màu chart-n); vượt Ngân sách = `{colors.expense}` kèm chữ "Vượt <số tiền>" bằng `{colors.expense-text}`. (DESIGN §Bảng màu biểu đồ line ~986)
 
-UX-DR22: **Bù giới hạn tương phản sáng của `chart-2` (2.14:1) và `chart-4` (1.98:1).** Phân đoạn kề nhau cách khe 2px màu nền thẻ (`segmentGapColor`); chú giải **luôn** có dấu + tên Danh mục + số tiền (+ %); có dòng tóm tắt bằng chữ và nút "Xem dạng bảng". Chế độ tối: mọi màu ≥ 3:1 trên nền thẻ. (DESIGN §Bảng màu biểu đồ line ~987)
+UX-DR22: **Bù giới hạn tương phản sáng của `chart-2` (2.14:1) và `chart-4` (1.98:1).** Phân đoạn kề nhau cách khe 2px màu nền thẻ (`segmentGapColor`); chú giải **luôn** có dấu + tên Danh mục + số tiền (+ %); có dòng tóm tắt bằng chữ và nút "Xem dạng bảng". Chế độ tối: mọi màu ≥ 3:1 trên nền thẻ. (DESIGN §Bảng màu biểu đồ line ~987) **[Sửa 01/01/2027]** Từ Story 24.17: bảng màu V2 "Đá quý" và sắc nhạt thay vân chéo (DESIGN › Bảng màu biểu đồ).
 
 ##### D. Hiển thị số tiền
 
@@ -1189,7 +1189,7 @@ UX-DR49: **day-group-header.** (Sửa theo Sprint Change Proposal 08/12/2026, ti
 
 UX-DR50: **carry-over-row.** Dòng đầu Kỳ "Chuyển từ Kỳ trước": nền `surface-container-low` (khác thẻ trắng của Giao dịch), radius `md`, padding `space-sm-md space-md`, icon `east`, nhãn `label-lg` `on-surface-variant`, số `headline-sm` tabular-nums có dấu theo chiều (dương `income-text`, âm `expense-text`). Không có bóng, không chạm được. (DESIGN frontmatter line 732–742; §Components line ~1096)
 
-UX-DR51: **day-note-card.** Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: nền `surface-container-low`, radius `md`, minHeight 48, padding `space-sm-md space-md`, icon `sticky_note_2` `on-surface-variant`, nội dung `body-md` `on-surface`. Gờ trái 4px là màu Người dùng chọn, chỉ trang trí, không mang nghĩa: chọn từ `accentPalette` [`chart-1`, `chart-3`, `chart-5`, `chart-6`, `chart-7`, `chart-8`] `[ASSUMPTION]` (≥ 3:1 trên `surface-container-low`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault` `outline`. (DESIGN frontmatter line 766–777; §Components line ~1097)
+UX-DR51: **day-note-card.** Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: nền `surface-container-low`, radius `md`, minHeight 48, padding `space-sm-md space-md`, icon `sticky_note_2` `on-surface-variant`, nội dung `body-md` `on-surface`. Gờ trái 4px là màu Người dùng chọn, chỉ trang trí, không mang nghĩa: chọn từ `accentPalette` [`chart-1`, `chart-3`, `chart-5`, `chart-6`, `chart-7`, `chart-8`] `[ASSUMPTION]` (≥ 3:1 trên `surface-container-low`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault` `outline`. (DESIGN frontmatter line 766–777; §Components line ~1097) **[Sửa 01/01/2027]** Từ Story 24.17: sáu màu này là token `note-*`, giá trị giữ nguyên.
 
 UX-DR52: **pending-pill.** Nền `pending-container`, chữ `on-pending-container` `label-sm`, icon `sync` 12px `pending` (tĩnh, không quay), radius `full`, padding `space-2xs space-sm`; chữ "Pending sync" / "Chờ đồng bộ". Cùng kiểu cho dòng đếm "N Giao dịch chờ đồng bộ" trên Home (dòng đầu nội dung, ngay dưới `offline-banner`, không tương tác) và chân sidebar. (DESIGN frontmatter line 282–289; §Components line ~1098)
 
@@ -7743,3 +7743,25 @@ So that thấy đủ danh mục, tài khoản, ghi chú và số tiền mà khô
 **Given** chỗ cho các cột trước "Số tiền" dưới 640 (nhân theo cỡ chữ)
 **When** xem bảng
 **Then** không có cột Ghi chú, ghi chú nằm một dòng dưới Danh mục của hàng đó
+
+### Story 24.17: Bộ màu "Đá quý" cho biểu đồ
+
+As a Thành viên xem Báo cáo,
+I want biểu đồ có màu trầm, sang, không chói và không có vân sọc,
+So that nhìn biểu đồ dễ chịu và vẫn phân biệt được các danh mục.
+
+*Nguồn: Vuong, 01/01/2027 ("Tôi cần 1 bộ màu nhìn sang trọng hơn"), chọn mẫu A. Thay bảng màu V1 của UX-DR19, vân chéo của UX-DR20 và giới hạn của UX-DR22.*
+
+**Acceptance Criteria:**
+
+**Given** biểu đồ vòng ở Báo cáo hoặc Đám tiệc, sáng hoặc tối
+**When** xem
+**Then** các lát dùng bảng màu V2 "Đá quý", góc bo 4, cách nhau 3; "Khác" màu xám
+
+**Given** danh mục dùng lại một màu
+**When** xem lát và dấu màu trong danh sách
+**Then** màu là sắc nhạt của màu đó, không có vân chéo
+
+**Given** Ghi chú theo ngày đã có màu
+**When** xem Sổ
+**Then** màu gờ giữ nguyên như trước

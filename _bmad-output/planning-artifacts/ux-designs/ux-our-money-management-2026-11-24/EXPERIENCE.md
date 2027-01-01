@@ -1146,8 +1146,8 @@ Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến 
 | Danh sách thời gian hỏi lại; độ dài PIN | §Đăng nhập, Accessibility Floor | Vương | trước epics | Không |
 | N = 24 giờ cho cảnh báo chưa đồng bộ lâu | §Đồng bộ | Vương | trước epics | Không |
 | Mock S11 ở 200% chữ chưa vẽ | Accessibility Floor › S11 ở 200% | Vương | khi làm màn đó (story S11) | Không |
-| Gán màu biểu đồ cho Danh mục thứ 9+ / do Người dùng tạo, gồm "Phí" và mỗi dòng Chuyển khoản tính như Chi (xoay vòng `chart-1`… + vân chéo `repeatPattern`; "Khác" luôn `chart-8`) | DESIGN Colors › Bảng màu biểu đồ | Vương | khi làm màn đó (story Báo cáo) | Không |
-| Màu gờ Ghi chú theo ngày: sáu màu `accentPalette` (chart-1, 3, 5, 6, 7, 8), mặc định `outline` (= DESIGN O-10) | DESIGN day-note-card, HV-10 | Vương | khi làm màn đó (S15) | Không |
+| Gán màu biểu đồ cho Danh mục thứ 9+ / do Người dùng tạo, gồm "Phí" và mỗi dòng Chuyển khoản tính như Chi (xoay vòng `chart-1`… ở sắc nhạt `repeatShade`; "Khác" luôn `chart-8`) | DESIGN Colors › Bảng màu biểu đồ | Vương | khi làm màn đó (story Báo cáo) | Không |
+| Màu gờ Ghi chú theo ngày: sáu màu `accentPalette` (`note-*`), mặc định `outline` (= DESIGN O-10) | DESIGN day-note-card, HV-10 | Vương | khi làm màn đó (S15) | Không |
 | Tab Xu hướng: cửa sổ 6 Kỳ kết thúc ở Kỳ đang chọn; tab Báo cáo nhớ trong phiên; đổi tab giữ khoảng | §IA › Báo cáo, HV-8 | Vương | khi làm màn đó (story Báo cáo) | Không |
 | Menu ⋮ của Sổ mobile chỉ có "Chọn" và "Xuất" (không có lối tắt Notes) | §Interaction › Chọn nhiều | Vương | khi làm màn đó (story Sổ) | Không |
 | Nhãn "Vừa thêm" trên S14 mất khi rời Book hoặc tải lại | §Interaction › Bàn phím trên desktop | Vương | khi làm màn đó (story S14) | Không |

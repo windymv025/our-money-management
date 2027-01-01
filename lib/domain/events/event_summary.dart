@@ -204,7 +204,7 @@ final class EventCategoryShare implements ChartShare {
 
 /// The slices of the donut: the categories of [totals] with a Chi above 0,
 /// the largest first (ties by ID), each with its whole percent and the
-/// colour `chart-<place + 1>` ([chartSlotAt], hatched from the 9th on).
+/// colour `chart-<place + 1>` ([chartSlotAt], soft from the 9th on).
 List<EventCategoryShare> chartCategoryShares(EventTotals totals) {
   final rows =
       [

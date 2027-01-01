@@ -407,7 +407,7 @@ void main() {
   group('categoryChartSlots', () {
     test('10 top-level expense categories with "Khác" 5th: "Khác" chart-8; '
         'the first 7 others chart-1 to chart-7; the 8th and 9th chart-1 and '
-        'chart-2, hatched', () {
+        'chart-2, soft', () {
       final snapshot = LedgerSnapshot(
         categories: [
           for (var i = 0; i < 10; i++)
@@ -441,8 +441,8 @@ void main() {
         ],
         [const ChartSlot(4), const ChartSlot(5), const ChartSlot(6)],
       );
-      expect(slots['c8'], const ChartSlot(0, hatched: true));
-      expect(slots['c9'], const ChartSlot(1, hatched: true));
+      expect(slots['c8'], const ChartSlot(0, soft: true));
+      expect(slots['c9'], const ChartSlot(1, soft: true));
     });
 
     test('"Other", "khac" and " KHÁC " are "Khác" too; hidden categories '
@@ -465,9 +465,9 @@ void main() {
       expect(slots['other'], const ChartSlot(otherChartIndex));
       expect(slots['khac'], const ChartSlot(otherChartIndex));
       expect(slots['hidden'], const ChartSlot(0));
-      // Place 14 (c13) goes round to chart-1, hatched.
-      expect(slots['c12'], const ChartSlot(6, hatched: true));
-      expect(slots['c13'], const ChartSlot(0, hatched: true));
+      // Place 14 (c13) goes round to chart-1, soft.
+      expect(slots['c12'], const ChartSlot(6, soft: true));
+      expect(slots['c13'], const ChartSlot(0, soft: true));
     });
 
     test('the same category keeps its colour whatever the amounts', () {
@@ -582,14 +582,14 @@ void main() {
     expect(left.rows.map((row) => row.id), ['food', 'fee']);
   });
 
-  test('chartSlotAt: chart-1 to chart-8, then hatched from chart-1', () {
+  test('chartSlotAt: chart-1 to chart-8, then soft from chart-1', () {
     expect(
       [for (var i = 0; i < 8; i++) chartSlotAt(i)],
       [for (var i = 0; i < 8; i++) ChartSlot(i)],
     );
-    expect(chartSlotAt(8), const ChartSlot(0, hatched: true));
-    expect(chartSlotAt(15), const ChartSlot(7, hatched: true));
-    expect(chartSlotAt(16), const ChartSlot(0, hatched: true));
+    expect(chartSlotAt(8), const ChartSlot(0, soft: true));
+    expect(chartSlotAt(15), const ChartSlot(7, soft: true));
+    expect(chartSlotAt(16), const ChartSlot(0, soft: true));
   });
 
   test('a row is a ChartShare by its category', () {

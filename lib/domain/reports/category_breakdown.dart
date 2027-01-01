@@ -30,42 +30,40 @@ const int _sharedChartColors = chartPaletteSize - 1;
 const Set<String> _otherNames = {'khac', 'other'};
 
 /// The colour of a category in a chart (UX-DR19, UX-DR20): `chart-<index +
-/// 1>` of the palette, with a 45° hatch on top when [hatched] (the colours
-/// are taken again from the 8th category on, so the colour alone never
-/// tells two categories apart).
+/// 1>` of the palette, or its soft shade when [soft] (the colours are taken
+/// again from the 8th category on).
 @immutable
 final class ChartSlot {
   /// Creates the slot of `chart-<index + 1>`.
-  const new(this.index, {this.hatched = false})
+  const new(this.index, {this.soft = false})
     : assert(index >= 0 && index < chartPaletteSize, 'chart-1 to chart-8');
 
   /// The colour: 0 for `chart-1` to 7 for `chart-8`.
   final int index;
 
-  /// Whether a 45° hatch covers the colour.
-  final bool hatched;
+  /// Whether the soft shade of the colour is used.
+  final bool soft;
 
   @override
   bool operator ==(Object other) =>
-      other is ChartSlot && other.index == index && other.hatched == hatched;
+      other is ChartSlot && other.index == index && other.soft == soft;
 
   @override
-  int get hashCode => Object.hash(index, hatched);
+  int get hashCode => Object.hash(index, soft);
 
   @override
-  String toString() =>
-      'ChartSlot(chart-${index + 1}${hatched ? ', hatched' : ''})';
+  String toString() => 'ChartSlot(chart-${index + 1}${soft ? ', soft' : ''})';
 }
 
 /// The colour at [place] in a palette that keeps no colour for "Khác" (the
 /// reports by account and by creator): `chart-(place + 1)` for the first
 /// [chartPaletteSize] places, then the same colours again from `chart-1`,
-/// hatched.
+/// soft.
 ChartSlot chartSlotAt(int place) {
   assert(place >= 0, 'a place is 0 or more');
   return place < chartPaletteSize
       ? ChartSlot(place)
-      : ChartSlot((place - chartPaletteSize) % chartPaletteSize, hatched: true);
+      : ChartSlot((place - chartPaletteSize) % chartPaletteSize, soft: true);
 }
 
 /// A row of a report drawn as a chart: what one category, account or
@@ -434,7 +432,7 @@ final class _Top {
 /// "Khác" or "Other" (as [foldForSearch] folds it, so with or without
 /// diacritics) always takes `chart-8`. The others, by their place `i` in
 /// that order without "Khác": `chart-(i + 1)` for the first 7, then the 7
-/// colours again from `chart-1`, hatched.
+/// colours again from `chart-1`, soft.
 Map<String, ChartSlot> categoryChartSlots(
   LedgerSnapshot snapshot,
   CategoryKind kind,
@@ -470,7 +468,7 @@ Map<String, ChartSlot> categoryChartSlots(
         ? ChartSlot(place)
         : ChartSlot(
             (place - _sharedChartColors) % _sharedChartColors,
-            hatched: true,
+            soft: true,
           );
     place++;
   }
