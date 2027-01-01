@@ -20,6 +20,7 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/book_harness.dart';
@@ -196,62 +197,58 @@ void main() {
     expect(find.byType(PendingSyncPill), findsNothing);
   });
 
-  testWidgets('narrower than its columns: dragging a row moves every other '
-      'column of every row and the headings; the amount stays put', (
-    tester,
-  ) async {
+  testWidgets('a narrow window: no "Ghi chú" column, the note is under its '
+      'category, and nothing is wider than the table', (tester) async {
     await pumpBook(tester, size: const Size(1024, 800));
 
-    final date = _inTable(find.text(vi.recordCategoryLabel));
-    final amountHeading = _inTable(find.text(vi.bookColumnAmount));
-    final note = _inTable(find.text('Chợ'));
-    final amount = _inTable(find.text(_money(392000, AmountTone.expense)));
-    final dateX = tester.getTopLeft(date).dx;
-    final noteX = tester.getTopLeft(note).dx;
-    final amountX = tester.getTopLeft(amount).dx;
-    final amountHeadingX = tester.getTopLeft(amountHeading).dx;
-    final incomeRowDate = _inTable(find.text('Lương'));
-    final incomeDateX = tester.getTopLeft(incomeRowDate).dx;
-
-    // Dragged by the category, the first cell in view that scrolls.
-    await tester.drag(
-      _inTable(find.text('Đi chợ · Ăn uống')),
-      const Offset(-200, 0),
-    );
-    await tester.pumpAndSettle();
-
-    expect(tester.getTopLeft(date).dx, lessThan(dateX - 100));
-    expect(tester.getTopLeft(note).dx, lessThan(noteX - 100));
-    expect(tester.getTopLeft(incomeRowDate).dx, lessThan(incomeDateX - 100));
+    expect(_inTable(find.text(vi.recordNoteLabel)), findsNothing);
+    final category = tester.getRect(_inTable(find.text('Đi chợ · Ăn uống')));
+    final note = tester.getRect(_inTable(find.text('Chợ')));
+    expect(note.left, category.left);
+    expect(note.top, greaterThanOrEqualTo(category.bottom));
     expect(
-      tester.getTopLeft(note).dx - noteX,
-      moreOrLessEquals(tester.getTopLeft(date).dx - dateX),
+      tester.getTopLeft(_inTable(find.text(vi.recordCategoryLabel))).dx,
+      category.left,
     );
-    expect(tester.getTopLeft(amount).dx, amountX);
-    expect(tester.getTopLeft(amountHeading).dx, amountHeadingX);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('book-table-heading')),
-        matching: find.byType(Scrollbar),
+    final scroll = Scrollable.of(tester.element(_inTable(find.text('Chợ'))));
+    expect(axisDirectionToAxis(scroll.axisDirection), Axis.vertical);
+    final amount = tester.getRect(
+      _inTable(find.text(_money(392000, AmountTone.expense))),
+    );
+    expect(amount.right, lessThanOrEqualTo(1024 - AppSpacing.marginDesktop));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the narrowest expanded window, and a narrow one with 200% '
+      'text: no overflow', (tester) async {
+    for (final (width, scale) in [(840.0, 1.0), (840.0, 1.3), (1024.0, 2.0)]) {
+      await pumpBook(tester, size: Size(width, 800), textScale: scale);
+      expect(_table, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('wide enough: "Ghi chú" has its own column', (tester) async {
+    for (final width in [1280.0, 1600.0]) {
+      await pumpBook(tester, size: Size(width, 800));
+      final heading = _inTable(find.text(vi.recordNoteLabel));
+      expect(heading, findsOneWidget);
+      expect(
+        tester.getTopLeft(_inTable(find.text('Chợ'))).dx,
+        closeTo(tester.getTopLeft(heading).dx, 0.001),
+      );
+    }
+  });
+
+  testWidgets('S14 narrow light golden', (tester) async {
+    await pumpBook(tester, size: const Size(1024, 800));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_table_narrow.png',
       ),
-      findsOneWidget,
     );
-  });
-
-  testWidgets('wide enough: the columns share the width out, nothing '
-      'scrolls', (tester) async {
-    await pumpBook(tester, size: const Size(1600, 800));
-
-    final note = _inTable(find.text('Chợ'));
-    final noteX = tester.getTopLeft(note).dx;
-    await tester.drag(
-      _inTable(find.text('Đi chợ · Ăn uống')),
-      const Offset(-200, 0),
-    );
-    await tester.pumpAndSettle();
-    // Nothing scrolled (a rounding error of the shared widths aside).
-    expect(tester.getTopLeft(note).dx, closeTo(noteX, 0.001));
-  });
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 
   group('the keyboard', () {
     testWidgets('one Tab stop; ↓ ↓, End, Page Up move the focused row, '
@@ -356,17 +353,6 @@ void main() {
   });
 
   group('sideways and live changes', () {
-    Finder heading(String text) => find.descendant(
-      of: find.byKey(const ValueKey('book-table-heading')),
-      matching: find.text(text),
-    );
-
-    /// The category cell of the row with note [note].
-    Finder categoryOf(String note) => find.descendant(
-      of: find.ancestor(of: find.text(note), matching: find.byType(InkWell)),
-      matching: find.textContaining('Ăn uống'),
-    );
-
     Future<FocusNode> focusTable(WidgetTester tester) async {
       final tableFocus = Focus.of(
         tester.element(find.byKey(const ValueKey('book-table'))),
@@ -376,54 +362,6 @@ void main() {
       }
       return tableFocus;
     }
-
-    testWidgets('a row built later starts at the offset of the others', (
-      tester,
-    ) async {
-      await pumpBook(
-        tester,
-        size: const Size(1024, 800),
-        ledger: TestLedger(bookLedger(_numbered(25))),
-      );
-      final dateX = tester.getTopLeft(heading(vi.recordCategoryLabel)).dx;
-
-      await tester.drag(categoryOf('n0'), const Offset(-200, 0));
-      await tester.pumpAndSettle();
-      final shifted = tester.getTopLeft(heading(vi.recordCategoryLabel)).dx;
-      expect(shifted, lessThan(dateX - 100));
-      expect(_inTable(find.text('n24')), findsNothing);
-
-      await focusTable(tester);
-      await _key(tester, LogicalKeyboardKey.end);
-      expect(_inTable(find.text('n24')), findsOneWidget);
-      expect(tester.getTopLeft(categoryOf('n24')).dx, shifted);
-    });
-
-    testWidgets('← and → scroll the columns sideways, within their range', (
-      tester,
-    ) async {
-      await pumpBook(tester, size: const Size(1024, 800));
-      final date = heading(vi.recordCategoryLabel);
-      final x = tester.getTopLeft(date).dx;
-      final amountX = tester.getTopLeft(heading(vi.bookColumnAmount)).dx;
-      await focusTable(tester);
-
-      await _key(tester, LogicalKeyboardKey.arrowRight);
-      await _key(tester, LogicalKeyboardKey.arrowRight);
-      expect(tester.getTopLeft(date).dx, x - 2 * bookTableHorizontalStep);
-      expect(
-        tester.getTopLeft(categoryOf('Chợ')).dx,
-        tester.getTopLeft(date).dx,
-      );
-      expect(tester.getTopLeft(heading(vi.bookColumnAmount)).dx, amountX);
-
-      await _key(tester, LogicalKeyboardKey.arrowLeft);
-      expect(tester.getTopLeft(date).dx, x - bookTableHorizontalStep);
-      for (var i = 0; i < 5; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowLeft);
-      }
-      expect(tester.getTopLeft(date).dx, x);
-    });
 
     testWidgets('a row coming in above keeps the focus on its transaction', (
       tester,

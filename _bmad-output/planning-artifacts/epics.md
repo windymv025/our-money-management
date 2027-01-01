@@ -7725,3 +7725,21 @@ So that bớt một màn không cần và tới cài đặt nhanh hơn.
 **Given** Hộ bật Ăn uống và có hồ sơ
 **When** mở Cài đặt
 **Then** thẻ "Hôm nay ăn gì" ở đầu hub
+
+### Story 24.16: Bảng Sổ vừa bề ngang, không cuộn ngang
+
+As a Thành viên dùng máy tính,
+I want bảng Sổ luôn vừa cửa sổ,
+So that thấy đủ danh mục, tài khoản, ghi chú và số tiền mà không phải cuộn ngang.
+
+*Nguồn: Vuong, 01/01/2027 ("Chỉnh bảng Sổ để không phải cuộn ngang luôn đi"). Thay phần "cuộn ngang, cột số tiền dính phải" của UX-DR58 và UX-DR300, và phím ←/→ cuộn cột.*
+
+**Acceptance Criteria:**
+
+**Given** cửa sổ expanded từ 840 trở lên, cỡ chữ tới 200%
+**When** xem Sổ hoặc S26/S27
+**Then** các cột chia nhau vừa bề ngang của bảng, không có thanh cuộn ngang
+
+**Given** chỗ cho các cột trước "Số tiền" dưới 640 (nhân theo cỡ chữ)
+**When** xem bảng
+**Then** không có cột Ghi chú, ghi chú nằm một dòng dưới Danh mục của hàng đó

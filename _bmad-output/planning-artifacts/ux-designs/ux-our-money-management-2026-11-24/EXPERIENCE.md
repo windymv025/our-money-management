@@ -430,7 +430,7 @@ Trạng thái lỗi của biểu thức — `{components.field-error}` thay dòn
 | Form ghi (`{components.record-form-panel}`) | Gõ thẳng vào ô số tiền kể cả phép tính. Enter = Lưu khi tiêu điểm không ở ô ghi chú nhiều dòng; Ctrl/Cmd+Enter = Lưu ở mọi trường. Esc đóng lớp trong cùng trước; form có dữ liệu → hỏi "Bỏ Giao dịch này?". Mở từ bảng thì không rời bảng. Sau Lưu, hàng mới nằm đúng thứ tự ngày, nhận tiêu điểm và có nhãn "Vừa thêm" dưới ngày (không tô nền); nhãn mất khi rời Book hoặc tải lại `[ASSUMPTION]`. |
 | Phím tắt | `N` = Giao dịch mới, `/` = tìm, chỉ khi tiêu điểm không ở ô nhập; liệt kê ở menu người dùng › Phím tắt `[ASSUMPTION]`. |
 | Tiêu đề ngày (S26, S27) | Mỗi tiêu đề ngày là một điểm Tab (chỉ với Thành viên được ghi); Enter/Space mở `{components.record-form-panel}` với ngày đó và Tài khoản tiền đó; `{components.focus-ring}` quanh cả tiêu đề; đóng form → tiêu điểm về tiêu đề đó (Story 4.12). Từ Story 24.14 chỉ ở compact/medium; ở expanded dải ngày nằm trong bảng, không là điểm Tab (↑/↓ đi qua các hàng), vẫn chạm được. |
-| Cuộn | Khi tiêu điểm đổi, phần tử được cuộn ra khỏi vùng dính (cột số tiền dính, thanh trên, thanh Lưu) hoàn toàn. |
+| Cuộn | Khi tiêu điểm đổi, phần tử được cuộn ra khỏi vùng dính (đầu bảng, thanh trên, thanh Lưu) hoàn toàn. |
 
 ## Accessibility Floor
 
@@ -442,7 +442,7 @@ Hành vi. Độ tương phản, focus ring, vùng chạm và trạng thái chọ
 - **Lịch ở cỡ chữ lớn:** > 130%: mỗi ô chỉ hiện Chi (có dấu) + biểu tượng ghi chú; ≥ 175%: cách xem Lịch hiện thành danh sách ngày theo tuần (mỗi ngày một hàng Thu / Chi / Còn lại) `[ASSUMPTION ngưỡng]`. Tuần / Tháng: ba cột xếp dọc.
 - Bottom-nav: nhãn co tối đa 1.3×, không thay bằng chỉ biểu tượng. Thanh trên: chip Vai trò xuống dòng. Pill xuống dòng riêng dưới tiêu đề hàng.
 - Chữ dài hơn ~40% (tiếng Anh/Việt) không vỡ bố cục: xuống dòng hoặc cuộn, không cắt.
-- Bản web: reflow tới 320 CSS px không cuộn ngang (trừ bảng S14, có cuộn ngang và cột số tiền dính).
+- Bản web: reflow tới 320 CSS px không cuộn ngang, kể cả bảng S14 (Story 24.16: các cột chia nhau bề ngang; thiếu chỗ thì Ghi chú xuống dưới Danh mục).
 
 **Đọc số tiền** — mọi số tiền có nhãn đọc dựng **từ giá trị**, không từ ký tự hiển thị (TTS đọc `−` và `₫` không ổn định). Nhãn đọc theo Ngôn ngữ giao diện và gắn mã ngôn ngữ đó để chọn đúng giọng.
 
@@ -485,7 +485,7 @@ Hành vi. Độ tương phản, focus ring, vùng chạm và trạng thái chọ
 - `{components.focus-ring}` hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access).
 - **Sau Lưu S11:** form đóng, tiêu điểm về đúng nút đã mở nó ([+], nút ghi nhanh, chip Mẫu, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book, tiêu đề ngày); riêng Book desktop: tiêu điểm vào hàng vừa thêm trong bảng (kể cả khi mở từ sidebar). Đóng không lưu (Esc, ✕, Huỷ): luôn về nút đã mở. Kèm thông báo trạng thái ở trên.
 - **Hộp thoại, sheet, ngăn bên:** giữ tiêu điểm bên trong khi mở; đóng → trả về phần tử đã mở. Xoá từ S12: S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối) + snackbar.
-- Không có phần tử nhận tiêu điểm nào bị thanh dính (thanh trên, bottom-nav, thanh Lưu, cột số tiền dính) che: cuộn đệm bằng chiều cao vùng dính.
+- Không có phần tử nhận tiêu điểm nào bị thanh dính (thanh trên, bottom-nav, thanh Lưu, đầu bảng) che: cuộn đệm bằng chiều cao vùng dính.
 
 **Vùng chạm và thao tác**
 - Vùng chạm ≥ 48dp trên Android và web điện thoại cho mọi phần tử tương tác, kể cả phím số, chip, nút ✕ của chip (vùng riêng), nút ‹ ›, ô chọn; desktop với con trỏ ≥ 24×24 px.

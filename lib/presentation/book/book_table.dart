@@ -33,10 +33,14 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
-/// The smallest widths of the columns that scroll sideways, in order: Ngày,
-/// Loại, Danh mục, Tài khoản tiền, Ghi chú, Người tạo. Wider tables share
-/// the extra width out in the same proportions.
-const List<double> bookTableColumnMinWidths = [280, 180, 180];
+/// The widths the columns are laid out from, in order: Danh mục, Tài khoản
+/// tiền, Ghi chú. They share the room of the table out in these proportions.
+const List<double> bookTableColumnWidths = [280, 180, 180];
+
+/// The narrowest room, at 100% text, that keeps Ghi chú a column of its own.
+/// Under it the note of a row goes under its category, so that the table never
+/// scrolls sideways.
+const double bookTableNoteColumnMinRoom = 640;
 
 /// Width of the checkbox column of a member who may record (Story 11.2).
 const double bookTableCheckboxWidth = 48;
@@ -50,75 +54,6 @@ const double bookTableRowMinHeight = 48;
 
 /// How many rows Page Up and Page Down move.
 const int bookTablePageRows = 10;
-
-/// How far ← and → scroll the columns sideways.
-const double bookTableHorizontalStep = 48;
-
-/// Scroll controllers that keep one horizontal offset: when one of them
-/// scrolls, the others jump to the same offset, and a new one starts at
-/// it. The book table gives one to its heading row and one to each row, so
-/// the columns move together.
-class LinkedScrollGroup {
-  final Set<ScrollController> _controllers = {};
-  double _offset = 0;
-  bool _syncing = false;
-
-  /// The offset every controller of the group is at.
-  double get offset => _offset;
-
-  /// A new controller of the group, at the offset the others are at (a
-  /// position may have clamped [offset] since it was last set). Give it
-  /// back with [detach].
-  ScrollController attach() {
-    var start = _offset;
-    for (final other in _controllers) {
-      if (other.hasClients) {
-        start = other.offset;
-        break;
-      }
-    }
-    final controller = ScrollController(initialScrollOffset: start);
-    controller.addListener(() => _moved(controller));
-    _controllers.add(controller);
-    return controller;
-  }
-
-  /// Takes [controller] out of the group and disposes it.
-  void detach(ScrollController controller) {
-    _controllers.remove(controller);
-    controller.dispose();
-  }
-
-  /// Scrolls every controller by [delta], within the range of the
-  /// positions.
-  void scrollBy(double delta) {
-    for (final controller in _controllers) {
-      if (!controller.hasClients) continue;
-      final position = controller.position;
-      final target = (position.pixels + delta).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      // Its listener moves the others.
-      controller.jumpTo(target);
-      return;
-    }
-  }
-
-  void _moved(ScrollController source) {
-    if (_syncing || !source.hasClients) return;
-    _syncing = true;
-    try {
-      _offset = source.offset;
-      for (final controller in _controllers) {
-        if (identical(controller, source) || !controller.hasClients) continue;
-        if (controller.offset != _offset) controller.jumpTo(_offset);
-      }
-    } finally {
-      _syncing = false;
-    }
-  }
-}
 
 /// S14 `book-table` (expanded windows, FR-25), of the book and of the details
 /// of an account: the [header] (search, filters, what the page adds), then a
@@ -137,16 +72,15 @@ class LinkedScrollGroup {
 /// "Nguồn → Đích · Chuyển khoản" for a transfer; the `pending-pill`, the
 /// `row-tag`s and the name of another member who recorded it under it), Tài
 /// khoản tiền ("Nguồn → Đích" for a transfer), Ghi chú (one line) and Số
-/// tiền (with the fee line). Every column but "Số tiền" scrolls sideways
-/// together when the table is narrower than they are, with a scroll bar under
-/// the heading row; "Số tiền" stays on the right edge.
+/// tiền (with the fee line). They always fit the width of the table: without
+/// room for Ghi chú ([bookTableNoteColumnMinRoom]), the note shows under the
+/// category instead.
 ///
 /// The table is one Tab stop. It focuses a whole row (`focus-ring`), the
 /// first one by default: ↑ and ↓ go to the row before and after, Home and
 /// End to the first and the last, Page Up and Page Down
 /// [bookTablePageRows] rows back and forward, scrolling the row fully into
-/// view; ← and → scroll the columns sideways by [bookTableHorizontalStep];
-/// Enter (or a tap) opens S12 in the side panel, once at a time, and
+/// view; Enter (or a tap) opens S12 in the side panel, once at a time, and
 /// closing it gives the focus back to the table on that row. The focused
 /// row follows its transaction when rows come or go above it. Each row
 /// reads the sentence of a `transaction-row` ([BookLabels.spokenSentence]).
@@ -193,7 +127,6 @@ class BookTable extends ConsumerStatefulWidget {
 
 class _BookTableState extends ConsumerState<BookTable> {
   final ScrollController _vertical = ScrollController();
-  final LinkedScrollGroup _columns = LinkedScrollGroup();
   final FocusNode _tableFocus = FocusNode(debugLabel: 'BookTable');
   final Map<String, GlobalKey> _rowKeys = {};
   final GlobalKey _headingKey = GlobalKey(debugLabel: 'book-table-heading');
@@ -350,15 +283,6 @@ class _BookTableState extends ConsumerState<BookTable> {
       if (event is KeyDownEvent) unawaited(_open(_selected));
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      _columns.scrollBy(
-        key == LogicalKeyboardKey.arrowLeft
-            ? -bookTableHorizontalStep
-            : bookTableHorizontalStep,
-      );
-      return KeyEventResult.handled;
-    }
     final last = _entries.length - 1;
     final target = switch (key) {
       LogicalKeyboardKey.arrowDown => _selected + 1,
@@ -493,10 +417,7 @@ class _BookTableState extends ConsumerState<BookTable> {
             tableWidth -
             bookTableAmountWidth -
             (canSelect ? bookTableCheckboxWidth : 0);
-        final widths = _columnWidths(room);
-        final scrolls =
-            bookTableColumnMinWidths.fold<double>(0, (sum, w) => sum + w) >
-            room;
+        final widths = _columnWidths(room, MediaQuery.textScalerOf(context));
         return Focus(
           focusNode: _tableFocus,
           onKeyEvent: _onKey,
@@ -553,10 +474,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                                   widget.summary,
                                   if (_entries.isNotEmpty)
                                     _HeadingRow(
-                                      group: _columns,
                                       widths: widths,
                                       selectable: canSelect,
-                                      scrolls: scrolls,
                                     ),
                                 ],
                               ),
@@ -592,7 +511,6 @@ class _BookTableState extends ConsumerState<BookTable> {
                             pending: isEntryPending(entry, pendingIds),
                             sync: syncRowStateOf(review, entry),
                             today: today,
-                            group: _columns,
                             widths: widths,
                             selectable: canSelect,
                             chosen: chosen.contains(entry.transaction.id),
@@ -601,7 +519,6 @@ class _BookTableState extends ConsumerState<BookTable> {
                             onToggle: () => _toggle(index),
                             focused: _focused && index == _selected,
                             uid: uid,
-                            scrolls: scrolls,
                             // The band of the next day has its own line.
                             last:
                                 place == _items.length - 1 ||
@@ -706,103 +623,43 @@ int? bookRowIndexOfKey(
   return id == null ? null : indexById[id];
 }
 
-/// The widths of the columns that scroll sideways when [available] is
-/// left for them: their smallest widths, scaled up when there is more.
-List<double> _columnWidths(double available) {
-  final total = bookTableColumnMinWidths.fold<double>(0, (sum, w) => sum + w);
-  final factor = math.max(1, available / total);
-  return [for (final width in bookTableColumnMinWidths) width * factor];
+/// The widths of the columns, which share [room] out: Danh mục and Tài khoản
+/// tiền, then Ghi chú when there is room for it with [textScaler].
+List<double> _columnWidths(double room, TextScaler textScaler) {
+  final size = AppTypography.bodyMd.fontSize!;
+  final scale = textScaler.scale(size) / size;
+  final columns = room >= bookTableNoteColumnMinRoom * scale
+      ? bookTableColumnWidths
+      : bookTableColumnWidths.take(2);
+  final total = columns.fold<double>(0, (sum, width) => sum + width);
+  return [for (final width in columns) room * width / total];
 }
 
-/// One row of the table: the cells that scroll sideways (with [group])
-/// and the amount cell on the right edge.
-class _LinkedRow extends StatefulWidget {
+/// One row of the table: the [leading] checkbox, the [cells] and the
+/// [amount], as tall as the tallest of them.
+class _ColumnsRow extends StatelessWidget {
   const new({
     super.key,
-    required this.group,
     required this.cells,
     required this.amount,
     this.leading,
-    this.scrollbar = false,
-    this.scrolls = false,
   });
 
-  /// Whether the cells are wider than their room: a line then parts them from
-  /// the amount.
-  final bool scrolls;
-
-  final LinkedScrollGroup group;
   final List<Widget> cells;
   final Widget amount;
-
-  /// A cell that stays at the start while the others scroll sideways.
   final Widget? leading;
-  final bool scrollbar;
 
   @override
-  State<_LinkedRow> createState() => _LinkedRowState();
-}
-
-class _LinkedRowState extends State<_LinkedRow> {
-  late final ScrollController _controller = widget.group.attach();
-
-  @override
-  void dispose() {
-    widget.group.detach(_controller);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    Widget cells = SingleChildScrollView(
-      controller: _controller,
-      scrollDirection: Axis.horizontal,
-      // The row's height is the tight one the IntrinsicHeight below gives.
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: widget.cells,
-      ),
-    );
-    if (widget.scrollbar) {
-      cells = Scrollbar(
-        controller: _controller,
-        thumbVisibility: true,
-        child: Padding(
-          // Room for the scroll bar under the headings.
-          padding: const EdgeInsets.only(bottom: AppSpacing.spaceSmMd),
-          child: cells,
-        ),
-      );
-    }
-    // The one IntrinsicHeight of a row: the cells, the leading cell and the
-    // amount cell share the height of the tallest.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ?widget.leading,
-          Expanded(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(scrollbars: false),
-              child: cells,
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: !widget.scrolls
-                  ? null
-                  : BorderDirectional(
-                      start: BorderSide(color: colors.outlineVariant),
-                    ),
-            ),
-            child: SizedBox(width: bookTableAmountWidth, child: widget.amount),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ?leading,
+        for (final cell in cells) cell,
+        SizedBox(width: bookTableAmountWidth, child: amount),
+      ],
+    ),
+  );
 }
 
 /// A cell of [width] with the table's cell padding.
@@ -817,16 +674,8 @@ Widget _cell(double width, Widget child) => SizedBox(
 /// The heading row: `surface-container-low`, `label-md`, each cell a
 /// heading.
 class _HeadingRow extends StatelessWidget {
-  const new({
-    required this.group,
-    required this.widths,
-    required this.selectable,
-    required this.scrolls,
-  });
+  const new({required this.widths, required this.selectable});
 
-  final bool scrolls;
-
-  final LinkedScrollGroup group;
   final List<double> widths;
   final bool selectable;
 
@@ -848,17 +697,14 @@ class _HeadingRow extends StatelessWidget {
     ];
     return ColoredBox(
       color: colors.surfaceContainerLow,
-      child: _LinkedRow(
+      child: _ColumnsRow(
         key: const ValueKey('book-table-heading'),
-        group: group,
         leading: selectable
             ? const SizedBox(width: bookTableCheckboxWidth)
             : null,
-        scrollbar: scrolls,
-        scrolls: scrolls,
         cells: [
-          for (final (index, title) in titles.indexed)
-            _cell(widths[index], heading(title)),
+          for (final (index, width) in widths.indexed)
+            _cell(width, heading(titles[index])),
         ],
         amount: Padding(
           padding: const EdgeInsets.all(AppSpacing.spaceSmMd),
@@ -880,7 +726,6 @@ class _TableRow extends StatelessWidget {
     required this.pending,
     required this.sync,
     required this.today,
-    required this.group,
     required this.widths,
     required this.selectable,
     required this.chosen,
@@ -889,7 +734,6 @@ class _TableRow extends StatelessWidget {
     required this.focused,
     required this.last,
     required this.uid,
-    required this.scrolls,
     required this.onTap,
   });
 
@@ -899,7 +743,6 @@ class _TableRow extends StatelessWidget {
   final bool pending;
   final SyncRowState sync;
   final DateTime today;
-  final LinkedScrollGroup group;
   final List<double> widths;
 
   /// Whether the checkbox column shows.
@@ -916,7 +759,6 @@ class _TableRow extends StatelessWidget {
 
   /// The signed-in user: the name of another member shows on their rows.
   final String? uid;
-  final bool scrolls;
   final VoidCallback onTap;
 
   @override
@@ -947,6 +789,13 @@ class _TableRow extends StatelessWidget {
           style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
         ),
     ];
+    final note = transaction.note.trim();
+    final noteText = Text(
+      note,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: muted,
+    );
     final cells = [
       _cell(
         widths[0],
@@ -968,6 +817,7 @@ class _TableRow extends StatelessWidget {
               ),
               style: style,
             ),
+            if (widths.length < 3 && note.isNotEmpty) noteText,
             if (notes.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.spaceXs),
               Wrap(
@@ -981,15 +831,7 @@ class _TableRow extends StatelessWidget {
         ),
       ),
       _cell(widths[1], Text(account, style: style)),
-      _cell(
-        widths[2],
-        Text(
-          transaction.note.trim(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: muted,
-        ),
-      ),
+      if (widths.length > 2) _cell(widths[2], noteText),
     ];
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
     final spoken = labels.spokenSentence(
@@ -1045,9 +887,7 @@ class _TableRow extends StatelessWidget {
                   constraints: const BoxConstraints(
                     minHeight: bookTableRowMinHeight,
                   ),
-                  child: _LinkedRow(
-                    group: group,
-                    scrolls: scrolls,
+                  child: _ColumnsRow(
                     cells: cells,
                     leading: selectable
                         ? GestureDetector(
