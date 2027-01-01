@@ -1118,7 +1118,7 @@ components:
     rowFocus: '{components.focus-ring}'
     selectionColumnWidth: 48px
     amountAlign: right
-    amountSticky: right
+    noteColumnMinRoom: 640px                    # Story 24.16: no sideways scroll; with less room (× text scale) for the columns before the amount, the note goes under the category
     feeTypography: '{typography.body-sm}'
     feeColor: '{colors.expense-text}'
     justAddedTypography: '{typography.label-md}'
@@ -1918,7 +1918,7 @@ Mốc theo **lớp kích thước cửa sổ của Material 3** (đơn vị dp /
 |---|---|---|---|---|
 | Compact | < 600 | `{components.top-app-bar}` + `{components.bottom-nav}`, một cột | `{spacing.margin}` 16 | Mock dựng ở 390. Hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn để dùng một tay. `{components.account-card}` một cột. |
 | Medium | 600–839 | Khung mobile; nội dung giới hạn 680 ở giữa | `{spacing.margin-tablet}` 24 | Máy gập, máy tính bảng nhỏ, cửa sổ trình duyệt hẹp. `{components.account-card}` hai cột. |
-| Expanded | ≥ 840 | `{components.sidebar-nav}` 288 cố định bên trái | `{spacing.margin-desktop}` 32 | Nội dung tối đa 1200 (`{components.page-layout}`, Story 4.15); màn một cột giữ cột đọc 680 căn đầu. Book là `{components.book-table}` hết chiều rộng còn lại, cột số tiền dính phải khi cuộn ngang; thẻ tóm tắt theo Tài khoản tiền xếp hàng ngang trên bảng; `{components.account-card}` ba cột; form ghi là `{components.record-form-panel}`. |
+| Expanded | ≥ 840 | `{components.sidebar-nav}` 288 cố định bên trái | `{spacing.margin-desktop}` 32 | Nội dung tối đa 1200 (`{components.page-layout}`, Story 4.15); màn một cột giữ cột đọc 680 căn đầu. Book là `{components.book-table}` hết chiều rộng còn lại, các cột chia nhau vừa bề ngang, không cuộn ngang (Story 24.16); thẻ tóm tắt theo Tài khoản tiền xếp hàng ngang trên bảng; `{components.account-card}` ba cột; form ghi là `{components.record-form-panel}`. |
 
 Cả dọc và ngang đều được hỗ trợ; lớp tính theo bề rộng hiện tại.
 

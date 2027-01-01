@@ -285,6 +285,7 @@ development_status:
   24-13-biểu-đồ-tròn-trong-báo-cáo: done
   24-14-sổ-và-chi-tiết-tài-khoản-tiền-dùng-chung-một-giao-diện: done
   24-15-bỏ-trang-chủ-app-mở-ở-sổ: done
+  24-16-bảng-sổ-vừa-bề-ngang-không-cuộn-ngang: done
   epic-24-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
