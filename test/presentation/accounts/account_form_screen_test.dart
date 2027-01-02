@@ -1466,9 +1466,14 @@ void main() {
     /// group "Quỹ".
     MemoryLedgerServer twoFunds({bool withB = true}) {
       final server = MemoryLedgerServer();
-      seedGroup(
+      seedPrivateGroup(
         server,
-        accountGroup('Q', name: 'Quỹ', defaultForType: AccountType.fund),
+        accountGroup(
+          'Q',
+          name: 'Quỹ',
+          defaultForType: AccountType.fund,
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
       );
       for (final id in ['A', if (withB) 'B']) {
         seedPrivateAccount(
@@ -1495,7 +1500,7 @@ void main() {
       expect(find.text(vi.fundFormScopeHelper), findsNothing);
       expect(
         find.text(vi.accountFormNewGroup(vi.accountGroupDefaultCash)),
-        findsNothing,
+        findsOneWidget,
       );
       expect(receivingSwitch(tester).value, isTrue);
       expect(receivingSwitch(tester).onChanged, isNull);
@@ -1513,7 +1518,7 @@ void main() {
     });
 
     testWidgets('a private bank account is saved in the private zone with '
-        'its type, and makes no shared group', (tester) async {
+        'its type, in a private group of its own', (tester) async {
       final server = MemoryLedgerServer();
       final router = await _pumpAccounts(
         tester,
@@ -1528,7 +1533,7 @@ void main() {
       await choosePrivate(tester);
       expect(
         find.text(vi.accountFormNewGroup(vi.accountGroupDefaultBank)),
-        findsNothing,
+        findsOneWidget,
       );
       await tester.enterText(find.byKey(_name), 'Lương');
       await tapSave(tester);
@@ -1536,8 +1541,10 @@ void main() {
       expect(_docs(server, 'accounts'), isEmpty);
       final stored = _docs(server, '$zonePath/accounts').single;
       expect(stored['type'], 'bank');
-      expect(stored['group_id'], isNull);
-      // The other members read the groups: a new one would name the type.
+      final group = _docs(server, '$zonePath/account_groups').single;
+      expect(group['default_for_type'], 'bank');
+      expect(stored['group_id'], group['id']);
+      // The other members read the shared groups: one would name the type.
       expect(_docs(server, 'account_groups'), isEmpty);
     });
 

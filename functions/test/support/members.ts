@@ -123,6 +123,7 @@ export function privateZoneDoc(hid: string, membershipId: string) {
  */
 export const SEEDED_PRIVATE_COLLECTIONS = [
   'accounts',
+  'account_groups',
   'transactions',
   'transfer_sides',
   'attachments',

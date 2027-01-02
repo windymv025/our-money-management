@@ -522,6 +522,30 @@ void main() {
       expect(feed.mark(channel), 200);
     });
 
+    test(
+      'a private group comes from the zone and is private (Story 24.19)',
+      () {
+        const private = LedgerChannel.privateAccountGroups;
+        feed
+          ..apply(channel, _server([groupDoc('G', micros: 100)]))
+          ..apply(private, _server([groupDoc('P', micros: 100)]));
+        expect(private.isPrivate, isTrue);
+        expect(
+          channelPath(_scope, private),
+          endsWith('/private/${_scope.membershipId}/account_groups'),
+        );
+        expect(
+          feed.state.accountGroups['G']!.visibility,
+          const AccountVisibility.shared(),
+        );
+        expect(
+          feed.state.accountGroups['P']!.visibility,
+          AccountVisibility.private(_scope.membershipId),
+        );
+        expect(feed.state.accountGroupStamps['P'], EntryStamp('w1', _edited));
+      },
+    );
+
     test('an unreadable group is left out and reported with the collection '
         'only', () async {
       feed.apply(

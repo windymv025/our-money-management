@@ -277,6 +277,10 @@ String encodeLedgerJson(
         {
           'id': group.id,
           'name': group.name,
+          'zone': switch (group.visibility) {
+            SharedVisibility() => _zoneShared,
+            PrivateVisibility() => _zonePrivate,
+          },
           'sort_order': group.sortOrder,
           'default_for_type': group.defaultForType?.wireName,
           'deleted_at': _momentOrNull(group.deletedAt),
@@ -612,6 +616,12 @@ final class _Reader {
     return AccountGroup(
       id: _string(map, 'id'),
       name: _string(map, 'name'),
+      visibility: switch (map['zone']) {
+        // Files made before Story 24.19 have shared groups only.
+        null || _zoneShared => const AccountVisibility.shared(),
+        _zonePrivate => AccountVisibility.private(membershipId),
+        _ => _invalid(),
+      },
       sortOrder: _int(map, 'sort_order'),
       defaultForType: type == null ? null : _accountType(type),
       deletedAt: _momentOrNullOf(map, 'deleted_at'),

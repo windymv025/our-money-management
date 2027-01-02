@@ -1572,6 +1572,10 @@
       }
     }
   },
+  "accountGroupDeletePrivateBody": "Nhóm không còn Tài khoản riêng nào. Số dư và Giao dịch không đổi.",
+  "@accountGroupDeletePrivateBody": {
+    "description": "Body of the delete dialog of an empty group of private accounts."
+  },
   "accountGroupDeleteBody": "Nhóm không còn Tài khoản chung nào. Tài khoản riêng đang xếp trong nhóm, nếu có, giữ nguyên Số dư và Giao dịch, chỉ chuyển sang xếp theo loại.",
   "@accountGroupDeleteBody": {
     "description": "Body of the dialog that confirms deleting an empty account group."

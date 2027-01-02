@@ -602,8 +602,8 @@ void main() {
     });
   }
 
-  testWidgets('an editor creates a private fund: no scope choice, "Chưa xếp '
-      'nhóm" without a "Quỹ" group, the default receiving switch on and '
+  testWidgets('an editor creates a private fund: no scope choice, a new '
+      'private group of its type, the default receiving switch on and '
       'locked (Story 6.1)', (tester) async {
     final server = MemoryLedgerServer();
     final receiving = FakePrivateReceivingPublisher();
@@ -622,7 +622,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(DropdownButtonFormField<bool>), findsNothing);
-    expect(find.text(vi.accountSectionUngrouped), findsOneWidget);
+    expect(
+      find.text(vi.accountFormNewGroup(vi.accountGroupDefaultCash)),
+      findsOneWidget,
+    );
     final toggle = tester.widget<SwitchListTile>(
       find.byKey(const ValueKey('account-form-receiving-default')),
     );
@@ -638,14 +641,17 @@ void main() {
     expect(find.byType(FundsBody), findsOneWidget);
     expect(find.text('Tiết kiệm'), findsOneWidget);
     expect(find.byType(PrivateFundBadge), findsOneWidget);
-    // In the user's zone, without a group; nothing in the shared book.
+    // In the user's zone, with its group; nothing in the shared book.
     const zone =
         '$householdsPath/$testHouseholdId/$privateCollection/'
         '$testMembershipId';
     final fund = server.paths.singleWhere(
       (path) => path.startsWith('$zone/$accountsCollection/'),
     );
-    expect(server.document(fund)!['group_id'], isNull);
+    final group = server.paths.singleWhere(
+      (path) => path.startsWith('$zone/$accountGroupsCollection/'),
+    );
+    expect(server.document(fund)!['group_id'], group.split('/').last);
     expect(
       server.paths.where(
         (path) => path.startsWith(
@@ -655,6 +661,154 @@ void main() {
       isEmpty,
     );
     expect(receiving.calls, [(accepts: true, currency: 'VND')]);
+  });
+
+  group('groups and order, like S24 (Story 24.19)', () {
+    const zone =
+        '$householdsPath/$testHouseholdId/$privateCollection/$testMembershipId';
+
+    /// Adds the private groups "Chi tiêu" (holding X and Y) and the empty
+    /// "Trống" to an otherwise empty zone.
+    MemoryLedgerServer grouped() {
+      final server = MemoryLedgerServer();
+      for (final (i, (id, name)) in const [
+        ('A', 'Chi tiêu'),
+        ('B', 'Trống'),
+      ].indexed) {
+        seedPrivateGroup(
+          server,
+          accountGroup(id, name: name, sortOrder: i, visibility: _mine),
+        );
+      }
+      for (final (i, id) in const ['X', 'Y'].indexed) {
+        seedPrivateAccount(
+          server,
+          account(
+            id,
+            name: 'Tài khoản $id',
+            type: AccountType.cash,
+            groupId: 'A',
+            sortOrder: i,
+            visibility: _mine,
+          ),
+        );
+      }
+      return server;
+    }
+
+    Future<void> menuItem(WidgetTester tester, String text) async {
+      await tester.tap(find.byKey(const ValueKey('funds-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    Object? of(MemoryLedgerServer server, String path, String field) =>
+        server.document('$zone/$path')![field];
+
+    testWidgets('an editor sorts groups and accounts, in the zone only', (
+      tester,
+    ) async {
+      final server = grouped();
+      await _pump(tester, server, role: HouseholdRole.editor);
+      await menuItem(tester, vi.moneyAccountsReorder);
+      expect(find.byKey(const ValueKey('funds-menu')), findsNothing);
+      Finder move(String key, String text) => find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.widgetWithText(TextButton, text),
+      );
+
+      await tester.tap(move('reorder-account-Y', vi.reorderMoveUp).first);
+      await tester.pumpAndSettle();
+      expect(of(server, 'accounts/Y', 'sort_order'), 0);
+      expect(of(server, 'accounts/X', 'sort_order'), 1);
+
+      await tester.tap(move('reorder-group-A', vi.reorderMoveDown).first);
+      await tester.pumpAndSettle();
+      expect(of(server, 'account_groups/A', 'sort_order'), 1);
+
+      await tester.tap(move('reorder-account-X', vi.accountMoveToGroup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SimpleDialogOption, 'Trống'));
+      await tester.pumpAndSettle();
+      expect(of(server, 'accounts/X', 'group_id'), 'B');
+
+      await tester.tap(find.text(vi.moneyAccountsReorderDone));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('funds-menu')), findsOneWidget);
+      expect(
+        server.paths.where((path) => path.contains('/h1/accounts')),
+        isEmpty,
+      );
+    });
+
+    testWidgets('create, rename and delete a group', (tester) async {
+      final server = grouped();
+      await _pump(tester, server);
+      await menuItem(tester, vi.accountGroupCreate);
+      await tester.enterText(
+        find.byKey(const ValueKey('account-group-name')),
+        'Mới',
+      );
+      await tester.tap(find.text(vi.commonSave));
+      await tester.pumpAndSettle();
+      expect(find.text('Mới'), findsOneWidget);
+
+      // A group in use has no "Xoá nhóm".
+      await tester.tap(find.byKey(const ValueKey('account-group-menu-A')));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountGroupDelete), findsNothing);
+      await tester.tap(find.text(vi.accountGroupRename));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('account-group-name')),
+        'Hằng ngày',
+      );
+      await tester.tap(find.text(vi.commonSave));
+      await tester.pumpAndSettle();
+      expect(of(server, 'account_groups/A', 'name'), 'Hằng ngày');
+
+      await tester.tap(find.byKey(const ValueKey('account-group-menu-B')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.accountGroupDelete));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountGroupDeletePrivateBody), findsOneWidget);
+      await tester.tap(find.text(vi.commonDelete));
+      await tester.pumpAndSettle();
+      expect(of(server, 'account_groups/B', 'deleted_at'), isNotNull);
+      expect(find.text('Trống'), findsNothing);
+    });
+
+    testWidgets('accounts in a group of the household get a private group of '
+        'the same name when sorting starts', (tester) async {
+      final server = _seeded();
+      await _pump(tester, server);
+      await menuItem(tester, vi.moneyAccountsReorder);
+
+      final copy = server.paths
+          .singleWhere(
+            (path) => path.startsWith('$zone/$accountGroupsCollection/'),
+          )
+          .split('/')
+          .last;
+      expect(of(server, 'account_groups/$copy', 'name'), 'Quỹ');
+      for (final id in ['F1', 'F2', 'FA', 'FU']) {
+        expect(of(server, 'accounts/$id', 'group_id'), copy);
+      }
+      expect(find.byKey(ValueKey('reorder-group-$copy')), findsOneWidget);
+      expect(
+        server.document(
+          '$householdsPath/$testHouseholdId/$accountsCollection/FS',
+        )!['group_id'],
+        'funds',
+      );
+    });
+
+    testWidgets('a viewer gets no menu', (tester) async {
+      await _pump(tester, grouped(), role: HouseholdRole.viewer);
+      expect(find.byKey(const ValueKey('funds-menu')), findsNothing);
+      expect(find.byKey(const ValueKey('account-group-menu-A')), findsNothing);
+    });
   });
 
   testWidgets('deleted private funds: "Tài khoản tiền đã xoá (N)" at the end '

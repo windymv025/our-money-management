@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart' as layout;
 import 'package:our_money/domain/money/money.dart';
@@ -23,6 +22,19 @@ part 'accounts_providers.g.dart';
 /// resets when S24 closes.
 @riverpod
 class MoneyAccountsReordering extends _$MoneyAccountsReordering {
+  @override
+  bool build() => false;
+
+  /// Turns the mode on.
+  void enter() => state = true;
+
+  /// Turns the mode off.
+  void leave() => state = false;
+}
+
+/// Whether S29 shows its "Sắp xếp" mode, like [MoneyAccountsReordering].
+@riverpod
+class PrivateAccountsReordering extends _$PrivateAccountsReordering {
   @override
   bool build() => false;
 
@@ -164,13 +176,12 @@ final class GroupIds {
   int get hashCode => Object.hashAllUnordered(ids);
 }
 
-/// The IDs of the account groups that still hold a live shared account,
-/// hidden ones too: S24 does not let the owner delete such a group.
+/// The IDs of the account groups of [scope] that still hold a live account of
+/// it, hidden ones too: S24 and S29 do not let the user delete such a group.
 @riverpod
-GroupIds accountGroupsInUse(Ref ref) => GroupIds({
+GroupIds accountGroupsInUse(Ref ref, layout.AccountScope scope) => GroupIds({
   for (final account in ref.watch(bookSnapshotProvider).accounts)
-    if (account.deletedAt == null && account.visibility is SharedVisibility)
-      ?account.groupId,
+    if (account.deletedAt == null && scope.has(account)) ?account.groupId,
 });
 
 /// How many accounts are deleted ("Tài khoản tiền đã xoá (N)" on S24).

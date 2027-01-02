@@ -61,6 +61,7 @@ export const MEMBERSHIPS_COLLECTION = 'memberships';
 /** The collections of one private zone (spine, "Đường dẫn Firestore"). */
 export const PRIVATE_ZONE_COLLECTIONS = [
   'accounts',
+  'account_groups',
   'transactions',
   'transfer_sides',
   'attachments',

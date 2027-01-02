@@ -67,8 +67,10 @@ AccountGroup accountGroup(
   int sortOrder = 0,
   AccountType? defaultForType,
   DateTime? deletedAt,
+  AccountVisibility visibility = const AccountVisibility.shared(),
 }) => AccountGroup(
   id: id,
+  visibility: visibility,
   name: name ?? 'Group $id',
   sortOrder: sortOrder,
   defaultForType: defaultForType,

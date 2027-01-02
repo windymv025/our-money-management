@@ -48,7 +48,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedTransactions ||
   LedgerChannel.privateTransactions => transactionsCollection,
   LedgerChannel.privateTransferSides => transferSidesCollection,
-  LedgerChannel.sharedAccountGroups => accountGroupsCollection,
+  LedgerChannel.sharedAccountGroups ||
+  LedgerChannel.privateAccountGroups => accountGroupsCollection,
   LedgerChannel.sharedCategories => categoriesCollection,
   LedgerChannel.sharedTemplates ||
   LedgerChannel.privateTemplates => templatesCollection,
@@ -209,6 +210,8 @@ final class LedgerFeed {
   final Set<String> _privateMoved = {};
   final Map<String, TransferSideDto> _sides = {};
   final Map<String, AccountGroup> _groups = {};
+  final Map<String, AccountGroup> _privateGroups = {};
+  final Map<String, EntryStamp> _privateGroupStamps = {};
   final Map<String, EntryStamp> _groupStamps = {};
   final Map<String, Category> _categories = {};
   final Map<String, EntryStamp> _categoryStamps = {};
@@ -500,6 +503,20 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.privateAccountGroups:
+        final dto = sameId ? AccountGroupDto.fromMap(data) : null;
+        if (dto case Ok(value: final group)) {
+          _privateGroups[id] = group.toGroup(
+            visibility: AccountVisibility.private(scope.membershipId),
+          );
+          _privateGroupStamps[id] = EntryStamp(
+            group.stamp.writeId,
+            group.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.sharedCategories:
         final dto = sameId ? CategoryDto.fromMap(data) : null;
         if (dto case Ok(value: final category)) {
@@ -691,6 +708,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedAccountGroups:
         _groups.remove(id);
         _groupStamps.remove(id);
+      case LedgerChannel.privateAccountGroups:
+        _privateGroups.remove(id);
+        _privateGroupStamps.remove(id);
       case LedgerChannel.sharedCategories:
         _categories.remove(id);
         _categoryStamps.remove(id);
@@ -850,8 +870,8 @@ final class LedgerFeed {
       transactions: transactions,
       accountStamps: _accountStamps,
       transactionStamps: stamps,
-      accountGroups: _groups,
-      accountGroupStamps: _groupStamps,
+      accountGroups: {..._groups, ..._privateGroups},
+      accountGroupStamps: {..._groupStamps, ..._privateGroupStamps},
       categories: _categories,
       categoryStamps: _categoryStamps,
       // A template is in one zone at a time: a change of zone gives it a

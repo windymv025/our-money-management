@@ -573,16 +573,26 @@ final class LedgerWritePlanner {
     if ((change.op == WriteOp.update) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
-    if (before != null && before.id != after.id) {
+    if (before != null &&
+        (before.id != after.id || before.visibility != after.visibility)) {
       return const Err(InvalidDataFailure());
     }
-    // Groups live in the shared book only.
+    final String? zone;
+    switch (after.visibility) {
+      case SharedVisibility():
+        zone = null;
+      case PrivateVisibility(:final membershipId):
+        if (membershipId != this.membershipId) {
+          return const Err(PermissionDeniedFailure());
+        }
+        zone = membershipId;
+    }
     return Ok(
       _ResolvedChange(
         change: change,
         key: '$accountGroupsCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
-        placement: _Placement(zone: null, accountId: after.id),
+        placement: _Placement(zone: zone, accountId: after.id),
       ),
     );
   }
@@ -1324,7 +1334,7 @@ final class LedgerWritePlanner {
           case final AccountChange change:
             changes.add(_writeAccount(change, resolved, stamp, writes));
           case final AccountGroupChange change:
-            changes.add(_writeGroup(change, stamp, writes));
+            changes.add(_writeGroup(change, resolved, stamp, writes));
           case final CategoryChange change:
             changes.add(_writeCategory(change, stamp, writes));
           case final TemplateChange change:
@@ -1721,6 +1731,7 @@ final class LedgerWritePlanner {
   /// have no edit history.
   AccountGroupChange _writeGroup(
     AccountGroupChange change,
+    _ResolvedChange resolved,
     WriteStamp stamp,
     List<PlannedWrite> writes,
   ) {
@@ -1728,7 +1739,11 @@ final class LedgerWritePlanner {
     final stamped = change.after.copyWith(
       deletedAt: change.op == WriteOp.delete ? editedAt : null,
     );
-    final path = _path(null, accountGroupsCollection, stamped.id);
+    final path = _path(
+      resolved.placement.zone,
+      accountGroupsCollection,
+      stamped.id,
+    );
     final data = switch (change.op) {
       WriteOp.create => AccountGroupDto.fromGroup(
         stamped,

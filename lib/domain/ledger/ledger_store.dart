@@ -44,6 +44,10 @@ enum LedgerChannel {
   /// `households/{hid}/account_groups` (Story 3.4).
   sharedAccountGroups,
 
+  /// `households/{hid}/private/{membershipId}/account_groups`: the groups of
+  /// the member's private accounts (Story 24.19).
+  privateAccountGroups,
+
   /// `households/{hid}/categories` (Story 3.6).
   sharedCategories,
 
@@ -119,6 +123,7 @@ enum LedgerChannel {
     sharedAttachments ||
     sharedRecurringRules => false,
     privateAccounts ||
+    privateAccountGroups ||
     privateTransactions ||
     privateTransferSides ||
     privateHistory ||

@@ -14,7 +14,6 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
-import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
@@ -191,30 +190,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
   }
 
   Future<void> _deleteGroup(AccountGroup group) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => ConfirmDialog(
-        title: l10n.accountGroupDeleteTitle(group.name),
-        body: l10n.accountGroupDeleteBody,
-        actions: [
-          // "Huỷ" first, as in every delete dialog.
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: context.appColors.error,
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    if (!await confirmDeleteAccountGroup(context, group) || !mounted) return;
     await _run(
       (useCases, snapshot) => useCases.deleteGroup(snapshot, group.id),
     );
@@ -288,9 +264,8 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
     final language = ref.watch(appLanguageProvider);
     final reordering = ref.watch(moneyAccountsReorderingProvider);
     if (reordering && canManage) {
-      return _ReorderView(
+      return AccountReorderView(
         layout: layout,
-        language: language,
         padding: padding,
         onDone: () =>
             ref.read(moneyAccountsReorderingProvider.notifier).leave(),
@@ -298,7 +273,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
       );
     }
     final groupsInUse = canManage
-        ? ref.watch(accountGroupsInUseProvider).ids
+        ? ref.watch(accountGroupsInUseProvider(AccountScope.shared)).ids
         : const <String>{};
     return SingleChildScrollView(
       padding: padding.copyWith(
@@ -326,7 +301,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                 onTapAccount: _openDetail,
                 sectionTrailing: canManage
                     ? (section) => switch (section.group) {
-                        final AccountGroup group => _GroupMenu(
+                        final AccountGroup group => AccountGroupMenu(
                           group: group,
                           // Hidden accounts are not in the section but still
                           // keep the group from being deleted.
@@ -458,19 +433,28 @@ class DeletedAccountsEntry extends StatelessWidget {
   }
 }
 
-/// The owner's menu of a group header: rename, and delete when the group
-/// has no live shared account.
-class _GroupMenu extends StatelessWidget {
+/// The menu of a group header (the owner on S24, the holder on S29): rename,
+/// and delete when the group has no live account.
+class AccountGroupMenu extends StatelessWidget {
+  /// Creates the menu of [group].
   const new({
+    super.key,
     required this.group,
     required this.canDelete,
     required this.onRename,
     required this.onDelete,
   });
 
+  /// The group.
   final AccountGroup group;
+
+  /// Whether "Xoá nhóm" shows.
   final bool canDelete;
+
+  /// Renames the group.
   final VoidCallback onRename;
+
+  /// Deletes the group.
   final VoidCallback onDelete;
 
   @override
@@ -488,6 +472,37 @@ class _GroupMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Asks before deleting [group], which holds no account of its own scope.
+Future<bool> confirmDeleteAccountGroup(
+  BuildContext context,
+  AccountGroup group,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => ConfirmDialog(
+      title: l10n.accountGroupDeleteTitle(group.name),
+      body: group.visibility is PrivateVisibility
+          ? l10n.accountGroupDeletePrivateBody
+          : l10n.accountGroupDeleteBody,
+      actions: [
+        // "Huỷ" first, as in every delete dialog.
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: context.appColors.error),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.commonDelete),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
 }
 
 /// Asks for a group name (1 to [accountGroupNameMaxLength] characters after
@@ -565,32 +580,50 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
   }
 }
 
-/// The reorder mode of S24: every live group with a drag handle and Lên /
+/// The reorder mode of S24 and, with [scope] private, S29: every live group of
+/// [scope] with a drag handle and Lên /
 /// Xuống buttons, each with its accounts (handle, Lên / Xuống, "Chuyển tới
 /// nhóm…"), then the accounts with no group; that section and the hidden
 /// accounts cannot move. "Xong" leaves the mode. Each move writes only the
 /// items whose `sort_order` changes.
-class _ReorderView extends StatelessWidget {
+class AccountReorderView extends StatelessWidget {
+  /// Creates the mode over [layout].
   const new({
+    super.key,
     required this.layout,
-    required this.language,
     required this.padding,
     required this.onDone,
     required this.run,
+    this.scope = AccountScope.shared,
   });
 
+  /// The accounts, grouped.
   final AccountLayout layout;
-  final AppLanguage language;
+
+  /// Whose accounts and groups move.
+  final AccountScope scope;
+
+  /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
+
+  /// Leaves the mode ("Xong").
   final VoidCallback onDone;
+
+  /// Runs a use case on the ledger now and shows its failure.
   final Future<void> Function(
     Future<Result<void, Failure>> Function(AccountUseCases, LedgerSnapshot),
   )
   run;
 
+  /// Whether [section] is a group that moves here.
+  bool _movable(AccountSection section) => switch (section.group) {
+    final AccountGroup group => scope.hasGroup(group),
+    null => false,
+  };
+
   List<AccountSection> get _groups => [
     for (final section in layout.sections)
-      if (section.kind == AccountSectionKind.group) section,
+      if (_movable(section)) section,
   ];
 
   void _moveGroup(int from, int to) {
@@ -598,7 +631,10 @@ class _ReorderView extends StatelessWidget {
     if (to < 0 || to >= ids.length || from == to) return;
     ids.insert(to, ids.removeAt(from));
     unawaited(
-      run((useCases, snapshot) => useCases.reorderGroups(snapshot, ids)),
+      run(
+        (useCases, snapshot) =>
+            useCases.reorderGroups(snapshot, ids, scope: scope),
+      ),
     );
   }
 
@@ -609,7 +645,7 @@ class _ReorderView extends StatelessWidget {
     unawaited(
       run(
         (useCases, snapshot) =>
-            useCases.reorderAccounts(snapshot, section.key, ids),
+            useCases.reorderAccounts(snapshot, section.key, ids, scope: scope),
       ),
     );
   }
@@ -650,11 +686,11 @@ class _ReorderView extends StatelessWidget {
     final groups = _groups;
     final ungrouped = [
       for (final section in layout.sections)
-        if (section.kind == AccountSectionKind.ungrouped) section,
+        if (!_movable(section)) section,
     ];
     Widget accounts(AccountSection section) {
       // An account in a group needs another group to go to.
-      final hasTarget = section.kind == AccountSectionKind.group
+      final hasTarget = _movable(section)
           ? groups.length > 1
           : groups.isNotEmpty;
       return _AccountReorderList(

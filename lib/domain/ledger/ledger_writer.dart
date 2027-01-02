@@ -231,7 +231,8 @@ final class AccountChange extends LedgerChange {
   String toString() => 'AccountChange(${op.wireName}, $id)';
 }
 
-/// A change to an account group (Story 3.4), always in the shared book.
+/// A change to an account group (Story 3.4), in the shared book or the
+/// writer's private zone (Story 24.19).
 final class AccountGroupChange extends LedgerChange {
   /// A change of any [op]. Prefer the named constructors; this one exists
   /// for the operations of later epics, which the writer refuses.

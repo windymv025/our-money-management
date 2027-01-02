@@ -1982,6 +1982,18 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // The groups of the private accounts (Story 24.19): like the groups
+        // of the shared book, but only the holder reads and writes them, so a
+        // group name never tells anyone about a private account.
+        match /account_groups/{groupId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(groupId, ['create']);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false);
+          allow delete: if false;
+        }
+
         // Private gold types (Story 16.1, AD-31): only the holder reads
         // them, and only a holder who may write the zone creates or edits
         // one, like a Household gold type (`isGoldType`); nobody deletes.
