@@ -106,7 +106,7 @@ class AdminShell extends ConsumerWidget {
       vertical: expanded,
       onSelected: (next) => context.go(next.path),
     );
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: colors.surface,
       body: SafeArea(
         child: Column(
@@ -131,7 +131,24 @@ class AdminShell extends ConsumerWidget {
         ),
       ),
     );
+    // The console opens with `go`, so nothing is below it: without this the
+    // back button of Android would close the app.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(_parentOf(location));
+      },
+      child: scaffold,
+    );
   }
+}
+
+/// Where Android's back button goes from [location]: a user's page to the
+/// list, a section to the overview, the overview to the app.
+String _parentOf(String location) {
+  final section = AdminSection.of(location);
+  if (location != section.path) return section.path;
+  return section == AdminSection.overview ? AppRoutes.home : AppRoutes.admin;
 }
 
 class _AdminTopBar extends ConsumerWidget {

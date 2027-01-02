@@ -2042,10 +2042,12 @@ Stream<Set<String>> attachmentFailures(Ref ref) {
 @Riverpod(keepAlive: true)
 AdminApi adminApi(Ref ref) => const NoAdminApi();
 
-/// Whether this build has the admin console: only the web (Story 18.3,
-/// AD-34); Android has no `/admin` and no entry. Tests override it.
+/// Whether this build has the admin console: the web (Story 18.3, AD-34) and
+/// Android (Story 24.18). It says nothing about the user: [adminClaim] does.
+/// Tests override it.
 @Riverpod(keepAlive: true)
-bool adminEnabled(Ref ref) => kIsWeb;
+bool adminEnabled(Ref ref) =>
+    kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
 /// Whether the signed-in user has the `admin` claim, read from a refreshed
 /// ID token (Story 18.3). `false` where the console is off or nobody is

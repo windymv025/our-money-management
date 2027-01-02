@@ -10,8 +10,8 @@ enum AdminGate {
   deny,
 }
 
-/// The gate of `/admin` (Story 18.3, AD-34): the console opens only on the
-/// web ([enabled]) for a caller whose refreshed ID token carries the `admin`
+/// The gate of `/admin` (Story 18.3, AD-34): the console opens only in a
+/// build that has it ([enabled]), for a caller whose refreshed ID token carries the `admin`
 /// claim ([isAdmin], `null` while it is not known).
 AdminGate adminGate({required bool enabled, required bool? isAdmin}) {
   if (!enabled) return AdminGate.deny;

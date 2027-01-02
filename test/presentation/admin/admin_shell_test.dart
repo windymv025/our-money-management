@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -171,7 +172,37 @@ void main() {
     });
   });
 
-  group('the entries (web and claim only)', () {
+  group("Android's back button", () {
+    for (final (from, to) in [
+      (AppRoutes.adminUserPath('uid-1'), AppRoutes.adminUsers),
+      (AppRoutes.adminPromo, AppRoutes.admin),
+      (AppRoutes.admin, AppRoutes.home),
+    ]) {
+      testWidgets('goes from $from to $to', (tester) async {
+        final handle = await pump(tester, location: from);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(currentPath(handle.router), to);
+      });
+    }
+  });
+
+  test('the console is on for Android and off for iOS', () {
+    for (final (platform, on) in [
+      (TargetPlatform.android, true),
+      (TargetPlatform.iOS, false),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(adminEnabledProvider), on);
+    }
+  });
+
+  group('the entries (claim only)', () {
     Future<void> pumpHome(
       WidgetTester tester, {
       required bool admin,
@@ -213,9 +244,7 @@ void main() {
       expect(find.byKey(const ValueKey('settings-admin')), findsNothing);
     });
 
-    testWidgets('S34 has no row where the console is off (Android)', (
-      tester,
-    ) async {
+    testWidgets('S34 has no row where the console is off', (tester) async {
       await pumpHome(tester, admin: true, enabled: false);
       expect(find.byKey(const ValueKey('settings-admin')), findsNothing);
     });

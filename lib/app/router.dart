@@ -177,8 +177,8 @@ abstract final class AppRoutes {
   /// Path segment of [plan] under S34.
   static const String planSegment = 'plan';
 
-  /// The admin console (Story 18.3, AD-34): web only, outside the household
-  /// shell, for a user with the `admin` claim. "Tổng quan".
+  /// The admin console (Story 18.3, AD-34): web and Android, outside the
+  /// household shell, for a user with the `admin` claim. "Tổng quan".
   static const String admin = '/admin';
 
   /// The admin console, "Người dùng" (Story 18.5).
@@ -1357,7 +1357,7 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   ([canRecord] `null`) the splash screen waits, keeping [location] in
 ///   `from` (Story 12.2, AD-28). The default, `true`, applies no role gate.
 /// - Signed in with a household, at `/admin` or below ([isAdminPath], Story
-///   18.3): [adminGate] decides. Without [adminEnabled] (not the web) or
+///   18.3): [adminGate] decides. Without [adminEnabled] (no console) or
 ///   without the claim ([isAdmin] `false`) it goes to the book; while the
 ///   claim is not known ([isAdmin] `null`) the splash screen waits. The
 ///   defaults (`false`) keep the console closed.

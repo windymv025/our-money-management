@@ -1745,7 +1745,7 @@ UX-DR471: **ad-rewarded-offer** (Story 17.5) — trong Trợ lý AI khi còn ≤
 UX-DR472: **Quy tắc chung của quảng cáo** (Epic 17) — app mobile (bản web chỉ banner, Story 17.6), Gói Miễn phí, không Thành viên trẻ em, sau S2; màn nhập liệu, S12, form, hub "Hộ và Cài đặt", S1–S9, S35, S26, S27 không bao giờ có quảng cáo; không quảng cáo khi mở app, chuyển tab, rời app; tải lỗi → không chỗ trống, không thông báo; Gói trả phí → mọi quảng cáo và link "Bỏ quảng cáo" biến mất ở lần dựng kế tiếp; trình đọc màn hình đọc "Quảng cáo. <tiêu đề>…", không live region; vùng chạm ✕ và link ≥ 48; cỡ chữ 200% không cắt. (EXPERIENCE §Quảng cáo, §State Patterns)
 UX-DR473: **Hàng "Gói" ở S23** (Story 18.1) — `settings-row` chỉ đọc cho mọi Thành viên: "Premium · Quà tặng · đến 11/03/2027" / "trọn đời" / "Mua" / "Mã ưu đãi" / "Miễn phí"; người mua hay người nhận hiện tên Thành viên, không tên người tặng.
 UX-DR474: **S55 Gói của bạn** (Story 18.1, 18.6) — Cài đặt › Gói: Gói của Hộ đang mở; "Quà tặng và mã của bạn" (nguồn, hạn, "Đang áp cho Hộ …" / "Chưa áp" / "Đã thu hồi", nút "Áp cho Hộ" mở sheet chọn Hộ); hàng "Nhập mã ưu đãi" (web, Android; không có trên iOS) mở sheet có ô mã chữ in hoa và "Đổi mã"; câu lỗi cố định theo EXPERIENCE; offline nút tắt "Cần mạng".
-UX-DR475: **Khung trang quản trị** (Story 18.3) — chỉ bản web, chỉ tài khoản có claim `admin`; lối vào "Quản trị" cuối sidebar / cuối S34; ngoài shell của Hộ; thanh trên "Quản trị OurMoney" + chip môi trường (`dev` trung tính, `prod` `error-container`) + "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận; `page-layout` một cột 1200.
+UX-DR475: **Khung trang quản trị** (Story 18.3, 24.18) — bản web và app Android, chỉ tài khoản có claim `admin`; lối vào "Quản trị" cuối sidebar / cuối S34; ngoài shell của Hộ; thanh trên "Quản trị OurMoney" + chip môi trường (`dev` trung tính, `prod` `error-container`) + "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận; `page-layout` một cột 1200.
 UX-DR476: **Dấu ngày dùng không có giao diện** (Story 18.4) — ghi một lần mỗi ngày khi vào foreground, không chặn, không thông báo; tắt bằng `usage_markers_enabled`.
 UX-DR477: **S56 Tổng quan và `admin-stat-tile`** (Story 18.4) — ô số liệu nhãn `label-md`, số `headline-sm` chữ số bằng chiều rộng, nền `surface-container-low`, bo `rounded.md`; lưới 2 / 4 cột; biểu đồ trong `chart-frame` có dạng bảng; dòng "Số liệu đến hết ngày …"; thẻ "Thời lượng sử dụng" chỉ là link GA4 kèm giới hạn đồng ý; trống → `empty-state`.
 UX-DR478: **S57, S58 Người dùng** (Story 18.5) — tìm theo email ≥ 3 ký tự; chi tiết không có tên Hộ hay số liệu sổ; mọi hành động qua `confirm-dialog` có ô lý do bắt buộc; nguồn Mua không có Thu hồi mà có link Play Console, RevenueCat; đăng nhập lại khi phiên > 15 phút; nhật ký quản trị ở cuối.
@@ -1849,7 +1849,7 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - **UX-Q36…UX-Q39 (Ăn uống, 13/12/2026)** — lối vào hub + thẻ Home thay vì ô thanh dưới (UX-Q36); `primary-tabs` trong module (UX-Q37); vị trí thẻ Home và giờ đổi bữa (UX-Q38); mục Mua sẵn / ăn ngoài ở Đi chợ (UX-Q39, = PRD Q-NUT-3). Owner: Vương. Xem lại khi làm Epic 21–22; không chặn.
 - Các thẻ khác ở chế độ tối (Period card, `account-card`, `template-chip`, `summary-strip`) chưa đổi nền như khối ngày (DESIGN O-12). Owner: Vương. Xem lại sau Story 4.20.
 - **UX-Q33, UX-Q34, UX-Q40, DESIGN O-15** (Epic 17, quảng cáo P3) — "danh sách Kỳ" = Sổ › Tuần, Tháng; nút "Lưu & tiếp" chưa có; thẻ native ở Home đẩy "Số dư" xuống; nhãn "QC" trung tính và chính sách AdMob. Owner: Vương. Xem lại trước Story 17.2.
-- **UX-Q35, PRD Q-ADM-3** (Epic 18) — trang quản trị chỉ bản web; giữ dấu 13 tháng. Owner: Vương. (Q-ADM-1 và Q-ADM-2 đã quyết Vuong chốt 11/12/2026: dấu ngày dùng là xử lý cốt lõi; quà tặng và mã đi theo người nhận.)
+- **UX-Q35, PRD Q-ADM-3** (Epic 18) — trang quản trị ở bản web và app Android (Story 24.18); giữ dấu 13 tháng. Owner: Vương. (Q-ADM-1 và Q-ADM-2 đã quyết Vuong chốt 11/12/2026: dấu ngày dùng là xử lý cốt lõi; quà tặng và mã đi theo người nhận.)
 - Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
 - Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
 - Các `[ASSUMPTION]` hành vi nhỏ khác áp quy tắc mặc định (ví dụ: fab-record chọn Tài khoản tiền dùng gần nhất; snackbar 4 giây; tiêu điểm đầu ở Huỷ; tối thiểu 8 ký tự mật khẩu; S7 chặn cả xem; Nhập chỉ Chủ hộ thấy; tối đa 4 Mẫu trên widget; Chủ hộ cũ thành Người ghi sau chuyển quyền). Owner: Vương, khi làm màn đó.
@@ -6443,7 +6443,7 @@ So that tôi vận hành OurMoney an toàn mà không ai, kể cả tôi, xem đ
 **Given** bản web, người dùng có claim `admin`
 **When** mở app
 **Then** có mục "Quản trị" cuối sidebar (expanded) và hàng "Quản trị" cuối S34 (compact); `/admin` mở trang ngoài shell của Hộ: thanh trên "Quản trị OurMoney", chip môi trường (`dev` trung tính, `prod` `error-container`), nút "Về app"; điều hướng Tổng quan · Người dùng · Mã ưu đãi · Dấu hiệu gian lận (màn của Story 18.4–18.7; chưa có thì `empty-state`); app làm mới ID token khi mở `/admin` (FR-71, UX-DR475)
-**And** người không có claim, app Android (UX-Q35 [ASSUMPTION]): không có lối vào; gõ `/admin` → `/home` qua `redirect` của router; có unit test cổng
+**And** người không có claim, app Android (UX-Q35 [ASSUMPTION], thay bởi Story 24.18): không có lối vào; gõ `/admin` → `/home` qua `redirect` của router; có unit test cổng
 
 **Given** port `AdminApi` (`lib/services/admin_api.dart`) và adapter gọi callable (`lib/services/impl/admin/`)
 **When** trang quản trị cần dữ liệu
@@ -7765,3 +7765,25 @@ So that nhìn biểu đồ dễ chịu và vẫn phân biệt được các danh
 **Given** Ghi chú theo ngày đã có màu
 **When** xem Sổ
 **Then** màu gờ giữ nguyên như trước
+
+### Story 24.18: Trang quản trị trên app Android
+
+As a người vận hành OurMoney,
+I want mở trang quản trị ngay trong app Android,
+So that không phải mở bản web trên điện thoại.
+
+*Nguồn: Vuong, 02/01/2027 ("Làm thêm cho bản app mobile luôn"). Chốt UX-Q35.*
+
+**Acceptance Criteria:**
+
+**Given** app Android, tài khoản có claim `admin`
+**When** mở Cài đặt
+**Then** có hàng "Quản trị OurMoney", mở trang quản trị như bản web
+
+**Given** tài khoản không có claim `admin`
+**When** mở Cài đặt hoặc vào `/admin`
+**Then** không có lối vào, `/admin` về Sổ; Command quản trị vẫn kiểm claim ở máy chủ
+
+**Given** đang ở trang quản trị trên Android
+**When** bấm nút Back của máy
+**Then** lùi một cấp (chi tiết người dùng → danh sách → Tổng quan → app), không thoát app

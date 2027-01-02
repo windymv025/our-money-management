@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 01-01-2027 14:30
+last_updated: 01-02-2027 10:05
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -287,6 +287,7 @@ development_status:
   24-15-bỏ-trang-chủ-app-mở-ở-sổ: done
   24-16-bảng-sổ-vừa-bề-ngang-không-cuộn-ngang: done
   24-17-bộ-màu-đá-quý-cho-biểu-đồ: done
+  24-18-trang-quản-trị-trên-app-android: done
   epic-24-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
