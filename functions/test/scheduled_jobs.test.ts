@@ -13,6 +13,7 @@ describe('omitsJob', () => {
   it('leaves only the unused jobs out on prod', () => {
     assert.equal(omitsJob('refreshMarketPrices', 'ourmoney-prod'), false);
     assert.equal(omitsJob('aggregateAdminStats', 'ourmoney-prod'), false);
+    assert.equal(omitsJob('cleanupMcpOAuth', 'ourmoney-prod'), true);
     assert.equal(omitsJob('expireProposals', 'ourmoney-prod'), true);
     assert.equal(omitsJob('sendDueReminders', 'ourmoney-prod'), true);
   });

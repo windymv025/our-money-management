@@ -111,7 +111,7 @@ Setup, once per environment:
 - Set `config/app.web_origin` to the web app's origin: `https` (or `http://localhost` / `http://127.0.0.1` on the Emulator), no path. Without it `/authorize` answers a `server_error`. Use the `dev` web origin for `dev` and the production origin for `prod`.
 - The issuer is taken from the request's host (`https`, or `http` for `localhost` / `127.0.0.1`), so no other setting is needed; the function must be called at its own URL, not through a path prefix.
 - Redirect URIs are limited to `https` and `http` to `localhost` / `127.0.0.1`; an exact match is required (only the port may change on loopback).
-- `cleanupMcpOAuth` runs daily and deletes expired requests and codes, grants whose refresh token expired or that were revoked over 30 days ago, and clients unused for 30 days.
+- `cleanupMcpOAuth` (not deployed since 02/01/2027, see `UNUSED_JOBS`) runs daily and deletes expired requests and codes, grants whose refresh token expired or that were revoked over 30 days ago, and clients unused for 30 days.
 - Server only: `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes` and `mcp_oauth_grants` are closed to every client by `firestore.rules`. Tokens and codes are stored as HMAC-SHA256 with `MCP_TOKEN_PEPPER` only. Dynamic registration is open by design, limited to 20 registrations an hour per address by the SDK.
 
 Manual check by Vuong after a `dev` deploy: add the connector with the `dev` server URL, allow it in the app, ask Claude to read the book and to propose a transaction, then revoke it on S41 and see the next call fail. Record the result in the Verification section of the story.
