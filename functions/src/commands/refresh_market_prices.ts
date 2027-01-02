@@ -11,6 +11,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { COMMAND_REGION } from '../command/define_command.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 import { runRefresh } from '../market-prices/refresh.ts';
 
 /** Every hour on the hour from 07:00 to 22:00 (App Engine cron syntax, Vietnam time). */
@@ -28,6 +29,7 @@ export function allowsUnverifiedSources(projectId: string | undefined): boolean 
 export const refreshMarketPrices = onSchedule(
   {
     schedule: MARKET_PRICES_SCHEDULE,
+    omit: omitsJob('refreshMarketPrices', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     retryCount: 0,

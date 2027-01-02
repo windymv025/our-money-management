@@ -35,6 +35,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { AUDIT_LOG_COLLECTION, auditLogDocument } from '../command/audit_log.ts';
 import { COMMAND_REGION } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 
 /** How often the function runs (App Engine cron syntax). */
 export const REMINDER_SCHEDULE = 'every 5 minutes';
@@ -270,6 +271,7 @@ const sendThroughFcm: SendReminder = async (message) => {
 export const sendDueReminders = onSchedule(
   {
     schedule: REMINDER_SCHEDULE,
+    omit: omitsJob('sendDueReminders', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

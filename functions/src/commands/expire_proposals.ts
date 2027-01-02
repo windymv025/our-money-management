@@ -4,16 +4,13 @@
 // past `expires_at` (a composite index in firestore.indexes.json) and
 // writes only `status` and `resolved_at`. A run that expired something
 // writes one structured log entry with the count; no amounts, notes or names.
-//
-// The same hourly run then continues the `moveAccountToPrivate` moves that
-// were cut short.
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { COMMAND_REGION } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
-import { resumeAccountMoves } from './move_account_to_private.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 
 /** How often the job runs (App Engine cron syntax). */
 export const EXPIRE_PROPOSALS_SCHEDULE = 'every 60 minutes';
@@ -61,6 +58,7 @@ export async function expireDueProposals(db: Firestore, now: Date = new Date()):
 export const expireProposals = onSchedule(
   {
     schedule: EXPIRE_PROPOSALS_SCHEDULE,
+    omit: omitsJob('expireProposals', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 540,
@@ -79,6 +77,5 @@ export const expireProposals = onSchedule(
         duration_ms: Date.now() - started,
       });
     }
-    await resumeAccountMoves(getFirestore(app));
   },
 );

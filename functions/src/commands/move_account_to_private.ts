@@ -27,7 +27,7 @@
 //
 // Every step can run again: a page only finds what still names the old
 // account. A move cut short is continued by calling the Command again and
-// by the hourly [resumeAccountMoves].
+// by the nightly [resumeAccountMoves] (`aggregateAdminStats`).
 //
 // A photo whose upload never finished has no file to move and is dropped.
 import {
