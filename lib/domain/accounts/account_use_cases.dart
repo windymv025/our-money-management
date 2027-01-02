@@ -278,6 +278,22 @@ AccountVisibility? _visibilityOf(AccountScope scope, String? membershipId) =>
       _ => const AccountVisibility.shared(),
     };
 
+/// Whether a live account of the scope of [group], hidden ones included, is
+/// in it.
+///
+/// A plain loop on purpose: as a closure inside [DeleteAccountGroup], this
+/// check crashes the Android AOT compiler of Dart 3.14.0 (linearscan.cc).
+bool _groupInUse(LedgerSnapshot snapshot, AccountGroup group) {
+  for (final account in snapshot.accounts) {
+    if (account.deletedAt == null &&
+        account.groupId == group.id &&
+        _scopeOf(account).hasGroup(group)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// The scope of [account].
 AccountScope _scopeOf(Account account) =>
     account.visibility is PrivateVisibility
@@ -838,13 +854,7 @@ final class DeleteAccountGroup {
       case Ok(:final value):
         group = value;
     }
-    final inUse = snapshot.accounts.any(
-      (account) =>
-          account.deletedAt == null &&
-          _scopeOf(account).hasGroup(group) &&
-          account.groupId == groupId,
-    );
-    if (inUse) return const Err(InvalidDataFailure());
+    if (_groupInUse(snapshot, group)) return const Err(InvalidDataFailure());
     return await _write(_writer, [
       LedgerOperation(AccountGroupChange.delete(group)),
     ]);
@@ -1253,8 +1263,19 @@ final class AdoptPrivateGroups {
     LedgerSnapshot snapshot, {
     Map<String, String> names = const {},
   }) async {
+    final operations = _operations(snapshot, names);
+    if (operations == null) return const Err(InvalidDataFailure());
+    return await _write(_writer, operations);
+  }
+
+  /// The new groups, then the moved accounts; `null` without a membership or
+  /// for a name that is not valid.
+  List<LedgerOperation>? _operations(
+    LedgerSnapshot snapshot,
+    Map<String, String> names,
+  ) {
     final visibility = _visibilityOf(AccountScope.private, _membershipId);
-    if (visibility == null) return const Err(InvalidDataFailure());
+    if (visibility == null) return null;
     final own = liveGroupsInOrder(snapshot, scope: AccountScope.private);
     final created = <LedgerOperation>[];
     final moved = <LedgerOperation>[];
@@ -1270,14 +1291,16 @@ final class AdoptPrivateGroups {
       ];
       if (accounts.isEmpty) continue;
       final name = (names[shared.id] ?? shared.name).trim();
-      if (validateName(name, accountGroupNameMaxLength) != null) {
-        return const Err(InvalidDataFailure());
-      }
-      var group = own.where((group) => group.name == name).firstOrNull;
-      var order = group == null ? 0 : _nextAccountOrder(snapshot, group.id);
-      if (group == null) {
+      if (validateName(name, accountGroupNameMaxLength) != null) return null;
+      final existing = own.where((group) => group.name == name).firstOrNull;
+      final String groupId;
+      final int firstOrder;
+      if (existing != null) {
+        groupId = existing.id;
+        firstOrder = _nextAccountOrder(snapshot, groupId);
+      } else {
         final type = shared.defaultForType;
-        group = AccountGroup(
+        final group = AccountGroup(
           id: (_newId ?? newId)(),
           name: name,
           visibility: visibility,
@@ -1288,19 +1311,24 @@ final class AdoptPrivateGroups {
               : type,
         );
         created.add(LedgerOperation(AccountGroupChange.create(group)));
+        groupId = group.id;
+        firstOrder = 0;
       }
-      for (final account in accounts) {
+      for (final (index, account) in accounts.indexed) {
         moved.add(
           LedgerOperation(
             AccountChange.update(
               before: account,
-              after: account.copyWith(groupId: group.id, sortOrder: order++),
+              after: account.copyWith(
+                groupId: groupId,
+                sortOrder: firstOrder + index,
+              ),
             ),
           ),
         );
       }
     }
-    return await _write(_writer, [...created, ...moved]);
+    return [...created, ...moved];
   }
 }
 
