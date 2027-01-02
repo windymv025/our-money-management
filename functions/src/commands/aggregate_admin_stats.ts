@@ -39,6 +39,7 @@ import {
 } from '../admin/stats.ts';
 import { COMMAND_REGION } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 import { ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
 
 /** Cron of the job, in Vietnam time. */
@@ -250,6 +251,7 @@ export async function aggregateAdminStatsFor(
 export const aggregateAdminStats = onSchedule(
   {
     schedule: AGGREGATE_ADMIN_STATS_SCHEDULE,
+    omit: omitsJob(process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 540,

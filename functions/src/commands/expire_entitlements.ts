@@ -22,6 +22,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { COMMAND_REGION, type CommandWrites } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 import {
   ENTITLEMENTS_COLLECTION,
   planDocumentData,
@@ -144,6 +145,7 @@ async function recomputeOne(db: Firestore, hid: string, now: Date): Promise<numb
 export const expireEntitlements = onSchedule(
   {
     schedule: EXPIRE_ENTITLEMENTS_SCHEDULE,
+    omit: omitsJob(process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

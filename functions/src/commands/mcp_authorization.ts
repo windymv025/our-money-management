@@ -33,6 +33,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { v7 as uuidv7 } from 'uuid';
 
 import { commandLog } from '../command/logger.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 import { appCheckEnforced, COMMAND_REGION, defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import {
@@ -258,6 +259,7 @@ export async function cleanupMcpOAuthRecords(
 export const cleanupMcpOAuth = onSchedule(
   {
     schedule: CLEANUP_MCP_OAUTH_SCHEDULE,
+    omit: omitsJob(process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

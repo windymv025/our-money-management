@@ -13,6 +13,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { COMMAND_REGION } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
+import { omitsJob } from '../command/scheduled_jobs.ts';
 import { resumeAccountMoves } from './move_account_to_private.ts';
 
 /** How often the job runs (App Engine cron syntax). */
@@ -61,6 +62,7 @@ export async function expireDueProposals(db: Firestore, now: Date = new Date()):
 export const expireProposals = onSchedule(
   {
     schedule: EXPIRE_PROPOSALS_SCHEDULE,
+    omit: omitsJob(process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 540,

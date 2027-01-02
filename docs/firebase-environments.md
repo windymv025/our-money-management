@@ -16,6 +16,14 @@ AD-16, AD-17, AD-18.
 | App Check | monitor only until sign-in is checked on `dev` (Story 1.5), then enforce | enforced from the start |
 | Used by | flavor `dev` (Android `--flavor dev`, web `FLAVOR=dev`), the web preview on Cloudflare | flavor `prod` |
 
+Cloud Scheduler bills each job per month, paused or not, after 3 free ones per
+billing account. So `dev` deploys only `refreshMarketPrices`; the other five
+scheduled functions are left out by `omitsJob`
+(`functions/src/command/scheduled_jobs.ts`, 02/01/2027). On `dev` no reminder is
+pushed, plans and proposals do not expire, interrupted account moves are not
+resumed and admin statistics stay as they were. To test one of these there,
+take out its `omit` line and deploy, then delete the function again.
+
 The Emulator uses project `demo-ourmoney` (alias `emulator`, also
 `default`, so a `firebase` command without `--project` never touches a real
 project). The `demo-`
