@@ -145,7 +145,7 @@ async function recomputeOne(db: Firestore, hid: string, now: Date): Promise<numb
 export const expireEntitlements = onSchedule(
   {
     schedule: EXPIRE_ENTITLEMENTS_SCHEDULE,
-    omit: omitsJob(process.env['GCLOUD_PROJECT']),
+    omit: omitsJob('expireEntitlements', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

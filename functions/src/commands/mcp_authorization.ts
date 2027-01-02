@@ -259,7 +259,7 @@ export async function cleanupMcpOAuthRecords(
 export const cleanupMcpOAuth = onSchedule(
   {
     schedule: CLEANUP_MCP_OAUTH_SCHEDULE,
-    omit: omitsJob(process.env['GCLOUD_PROJECT']),
+    omit: omitsJob('cleanupMcpOAuth', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

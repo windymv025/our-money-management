@@ -271,7 +271,7 @@ const sendThroughFcm: SendReminder = async (message) => {
 export const sendDueReminders = onSchedule(
   {
     schedule: REMINDER_SCHEDULE,
-    omit: omitsJob(process.env['GCLOUD_PROJECT']),
+    omit: omitsJob('sendDueReminders', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 120,

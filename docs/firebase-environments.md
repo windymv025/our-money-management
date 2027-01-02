@@ -23,6 +23,10 @@ out by `omitsJob`
 as they were, no reminder is pushed, plans and proposals do not expire, interrupted account moves are not
 resumed and admin statistics stay as they were. To test one of these there,
 take out its `omit` line and deploy, then delete the function again.
+`prod` also runs without `sendDueReminders` (no web push key yet, so no web
+reminder) and `expireProposals` (no AI connection yet; the app and the rules
+check `expires_at` themselves). Take the name out of `UNUSED_JOBS` and deploy
+before turning on the web reminder or connecting an AI on `prod`.
 
 The Emulator uses project `demo-ourmoney` (alias `emulator`, also
 `default`, so a `firebase` command without `--project` never touches a real

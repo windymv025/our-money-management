@@ -29,7 +29,7 @@ export function allowsUnverifiedSources(projectId: string | undefined): boolean 
 export const refreshMarketPrices = onSchedule(
   {
     schedule: MARKET_PRICES_SCHEDULE,
-    omit: omitsJob(process.env['GCLOUD_PROJECT']),
+    omit: omitsJob('refreshMarketPrices', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     retryCount: 0,

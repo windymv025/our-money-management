@@ -132,5 +132,5 @@ A tool that gets a bad argument (a range over 366 days, a date that is not `YYYY
 - Logs are structured and carry only `token_id`, the tool, the row count, the result and the duration; never the token, amounts, notes or names.
 - The token HMAC uses the `MCP_TOKEN_PEPPER` secret (see `docs/firebase-environments.md`).
 - The function has no App Check (an outside client has no token for it) and no CORS.
-- `expireProposals` runs every 60 minutes and sets `expired` on pending proposals past `expires_at`. It needs the collection-group index on `proposals` (`status`, `expires_at`) in `firestore.indexes.json`; deploy the indexes before, or together with, the Functions, and check the first run in the logs.
+- `expireProposals` (not deployed since 02/01/2027, see `UNUSED_JOBS`) runs every 60 minutes and sets `expired` on pending proposals past `expires_at`. It needs the collection-group index on `proposals` (`status`, `expires_at`) in `firestore.indexes.json`; deploy the indexes before, or together with, the Functions, and check the first run in the logs.
 - `config/app` may set `web_origin` (OAuth, see above), `mcp_rate_limit_per_minute` (default 60) and `mcp_max_pending_proposals` (default 100).

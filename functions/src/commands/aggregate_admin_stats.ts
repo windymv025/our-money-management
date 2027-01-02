@@ -10,6 +10,9 @@
 // document written with `set`, so running it again for the same day with the
 // same data gives the same numbers (only `server_updated_at` moves).
 //
+// The same run first continues the `moveAccountToPrivate` moves that were
+// cut short: it shares this job because each job is billed.
+//
 // The math is pure, in `src/admin/stats.ts`. Logs hold counts only.
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -41,6 +44,7 @@ import { COMMAND_REGION } from '../command/define_command.ts';
 import { commandLog } from '../command/logger.ts';
 import { omitsJob } from '../command/scheduled_jobs.ts';
 import { ENTITLEMENTS_COLLECTION } from '../plan/recompute_household_plan.ts';
+import { resumeAccountMoves } from './move_account_to_private.ts';
 
 /** Cron of the job, in Vietnam time. */
 export const AGGREGATE_ADMIN_STATS_SCHEDULE = '0 1 * * *';
@@ -251,7 +255,7 @@ export async function aggregateAdminStatsFor(
 export const aggregateAdminStats = onSchedule(
   {
     schedule: AGGREGATE_ADMIN_STATS_SCHEDULE,
-    omit: omitsJob(process.env['GCLOUD_PROJECT']),
+    omit: omitsJob('aggregateAdminStats', process.env['GCLOUD_PROJECT']),
     timeZone: 'Asia/Ho_Chi_Minh',
     region: COMMAND_REGION,
     timeoutSeconds: 540,
@@ -261,6 +265,7 @@ export const aggregateAdminStats = onSchedule(
     const app = getApps().find((candidate) => candidate.name === '[DEFAULT]') ?? initializeApp();
     const started = Date.now();
     try {
+      await resumeAccountMoves(getFirestore(app));
       const result = await aggregateAdminStatsFor(getFirestore(app));
       commandLog.write({
         severity: 'INFO',
