@@ -17,10 +17,10 @@ AD-16, AD-17, AD-18.
 | Used by | flavor `dev` (Android `--flavor dev`, web `FLAVOR=dev`), the web preview on Cloudflare | flavor `prod` |
 
 Cloud Scheduler bills each job per month, paused or not, after 3 free ones per
-billing account. So `dev` deploys only `refreshMarketPrices`; the other five
-scheduled functions are left out by `omitsJob`
-(`functions/src/command/scheduled_jobs.ts`, 02/01/2027). On `dev` no reminder is
-pushed, plans and proposals do not expire, interrupted account moves are not
+billing account. So `dev` deploys no scheduled function; all six are left
+out by `omitsJob`
+(`functions/src/command/scheduled_jobs.ts`, 02/01/2027). On `dev` market prices stay
+as they were, no reminder is pushed, plans and proposals do not expire, interrupted account moves are not
 resumed and admin statistics stay as they were. To test one of these there,
 take out its `omit` line and deploy, then delete the function again.
 

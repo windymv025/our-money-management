@@ -1,5 +1,5 @@
-// Cloud Scheduler bills every job per month, paused or not, so `dev` keeps
-// only the jobs its screens need (docs/firebase-environments.md).
+// Cloud Scheduler bills every job per month, paused or not, so `dev` has none
+// (docs/firebase-environments.md).
 
 const PROJECTS_WITHOUT_JOBS: readonly string[] = ['ourmoney-dev'];
 
