@@ -574,6 +574,7 @@ void main() {
         'transactions',
         'transfer_sides',
         'account_groups',
+        'account_groups',
         'categories',
         'history',
         'history',

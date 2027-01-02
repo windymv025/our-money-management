@@ -710,6 +710,7 @@ void main() {
       expect(keysOf('account_groups'), [
         'id',
         'name',
+        'zone',
         'sort_order',
         'default_for_type',
         'deleted_at',

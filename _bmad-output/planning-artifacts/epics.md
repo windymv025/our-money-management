@@ -7526,7 +7526,7 @@ So that tiền cá nhân chỉ mình tôi thấy.
 
 **Given** tài khoản riêng không có nhóm
 **When** hiện ở đoạn Tài khoản riêng
-**Then** nằm dưới tên loại của nó; tạo tài khoản riêng không bao giờ tạo nhóm chung mới, vì nhóm ai cũng đọc được
+**Then** nằm dưới tên loại của nó; tạo tài khoản riêng không bao giờ tạo nhóm chung mới, vì nhóm ai cũng đọc được (từ Story 24.19 có nhóm riêng)
 
 ### Story 24.7: Bản web nhẹ trên điện thoại, cỡ chữ theo hệ thống
 
@@ -7787,3 +7787,37 @@ So that không phải mở bản web trên điện thoại.
 **Given** đang ở trang quản trị trên Android
 **When** bấm nút Back của máy
 **Then** lùi một cấp (chi tiết người dùng → danh sách → Tổng quan → app), không thoát app
+
+### Story 24.19: Nhóm và sắp xếp cho Tài khoản riêng
+
+As a Thành viên có Tài khoản riêng,
+I want tạo nhóm và sắp xếp Tài khoản riêng y như Tài khoản chung,
+So that danh sách của tôi gọn theo ý tôi mà không ai khác thấy.
+
+*Nguồn: Vuong, 02/01/2027 ("Thêm tính năng sắp xếp và phân chia nhóm cho tài khoản riêng giống hệt behavior hiện tại của tài khoản dùng chung"). Mỗi người có bộ nhóm riêng trong vùng riêng (AD-3), vì nhóm chung ai trong Hộ cũng đọc được tên và chỉ Chủ hộ sửa được. Thay quy định của Story 24.7 là Tài khoản riêng dùng nhóm chung và không tạo nhóm.*
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ hoặc Người ghi ở Tài khoản riêng (S29)
+**When** mở ⋮ trên thanh trên
+**Then** có "Tạo nhóm" và "Sắp xếp"; chế độ Sắp xếp kéo thả, Lên / Xuống cho nhóm và Tài khoản, "Chuyển tới nhóm…", "Xong", như S24
+
+**Given** một nhóm riêng
+**When** mở ⋮ của nhóm
+**Then** có "Đổi tên nhóm", và "Xoá nhóm" khi nhóm không còn Tài khoản nào (tính cả Tài khoản đã ẩn)
+
+**Given** Tài khoản riêng chưa có nhóm
+**When** xem S29
+**Then** nằm dưới tên loại; nút "Xếp tài khoản chưa có nhóm theo loại" tạo nhóm riêng theo loại
+
+**Given** tạo Tài khoản riêng
+**When** chọn nhóm
+**Then** chỉ có nhóm riêng của mình, mặc định nhóm của loại hoặc "Nhóm mới: …"; không nhóm chung nào được tạo
+
+**Given** Tài khoản riêng còn nằm trong nhóm chung từ trước
+**When** mở Sắp xếp hoặc đổi tên nhóm đó ở S29
+**Then** app tạo nhóm riêng cùng tên (hoặc tên mới), chuyển các Tài khoản riêng vào đúng thứ tự cũ; nhóm chung và Tài khoản chung không đổi
+
+**Given** Thành viên khác, kể cả Chủ hộ
+**When** đọc hay ghi nhóm riêng của người khác
+**Then** Rules từ chối; rời Hộ thì nhóm riêng bị xoá cùng vùng riêng; Người xem chỉ xem, không có menu

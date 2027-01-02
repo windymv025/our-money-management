@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart'
-    show defaultGroupFor, liveGroupsInOrder;
+    show AccountScope, defaultGroupFor, liveGroupsInOrder;
 import 'package:our_money/domain/accounts/account_use_cases.dart'
     show changeableAccountTypes, creatableAccountTypes;
 import 'package:our_money/domain/categories/category.dart';
@@ -461,7 +461,10 @@ class _ImportBody extends ConsumerWidget {
                   MoneyManagerChoice(type: setup.suggestedType),
               language: ref.watch(appLanguageProvider),
               groups: [
-                for (final group in liveGroupsInOrder(snapshot))
+                for (final group in liveGroupsInOrder(
+                  snapshot,
+                  scope: AccountScope.shared,
+                ))
                   (group.id, group.name),
               ],
               defaultGroupOf: (type) => defaultGroupFor(type, snapshot)?.id,

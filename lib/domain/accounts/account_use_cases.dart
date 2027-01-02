@@ -263,11 +263,26 @@ int _nextAccountOrder(LedgerSnapshot snapshot, String? groupId) => _nextOrder([
       account.sortOrder,
 ]);
 
-/// The next `sortOrder` of a group: after every live group.
-int _nextGroupOrder(LedgerSnapshot snapshot) => _nextOrder([
-  for (final group in snapshot.accountGroups)
-    if (group.deletedAt == null) group.sortOrder,
+/// The next `sortOrder` of a group of [scope]: after every live one.
+int _nextGroupOrder(LedgerSnapshot snapshot, AccountScope scope) => _nextOrder([
+  for (final group in liveGroupsInOrder(snapshot, scope: scope))
+    group.sortOrder,
 ]);
+
+/// Who sees what a writer of [membershipId] makes in [scope]; `null` for the
+/// private scope without a membership.
+AccountVisibility? _visibilityOf(AccountScope scope, String? membershipId) =>
+    switch ((scope, membershipId)) {
+      (AccountScope.private, final String id) => AccountVisibility.private(id),
+      (AccountScope.private, null) => null,
+      _ => const AccountVisibility.shared(),
+    };
+
+/// The scope of [account].
+AccountScope _scopeOf(Account account) =>
+    account.visibility is PrivateVisibility
+    ? AccountScope.private
+    : AccountScope.shared;
 
 Future<Result<void, Failure>> _write(
   LedgerWriter writer,
@@ -620,21 +635,27 @@ final class SaveAccount {
     }
 
     final operations = <LedgerOperation>[];
+    final scope = draft.private ? AccountScope.private : AccountScope.shared;
     final String? groupId;
     switch (draft.group) {
       case NoGroup():
         groupId = null;
       case ExistingGroup(groupId: final id):
-        if (_liveGroup(snapshot, id) case Err(:final error)) return Err(error);
+        switch (_liveGroup(snapshot, id)) {
+          case Err(:final error):
+            return Err(error);
+          case Ok(value: final group):
+            // A private account may stay in the shared group it was in
+            // before Story 24.19, but never joins one.
+            if (!scope.hasGroup(group) && before?.groupId != id) {
+              return const Err(InvalidDataFailure());
+            }
+        }
         groupId = id;
       case NewDefaultGroup(name: final groupName):
-        final existing = defaultGroupFor(draft.type, snapshot);
+        final existing = defaultGroupFor(draft.type, snapshot, scope: scope);
         if (existing != null) {
           groupId = existing.id;
-        } else if (draft.private) {
-          // Groups are shared: a new one would tell the other members the
-          // type of the private account.
-          groupId = null;
         } else {
           if (validateName(groupName, accountGroupNameMaxLength) != null) {
             return const Err(InvalidDataFailure());
@@ -642,7 +663,8 @@ final class SaveAccount {
           final group = AccountGroup(
             id: makeId(),
             name: groupName.trim(),
-            sortOrder: _nextGroupOrder(snapshot),
+            visibility: _visibilityOf(scope, membershipId)!,
+            sortOrder: _nextGroupOrder(snapshot, scope),
             defaultForType: draft.type,
           );
           operations.add(LedgerOperation(AccountGroupChange.create(group)));
@@ -725,29 +747,35 @@ final class SaveAccount {
   }
 }
 
-/// Creates an empty account group with a name, last in the list (the
-/// owner only). [InvalidDataFailure] when the name is not 1 to
-/// [accountGroupNameMaxLength] characters after trimming.
+/// Creates an empty account group with a name, last in the list: a shared
+/// one (the owner only), or one for the writer's own private accounts (Story
+/// 24.19; the owner and editors). [InvalidDataFailure] when the name is not 1
+/// to [accountGroupNameMaxLength] characters after trimming.
 final class CreateAccountGroup {
   /// Creates the use case writing through [_writer]; [newId] makes the ID
-  /// of the group (UUID v7 by default).
-  const new(this._writer, {this._newId});
+  /// of the group (UUID v7 by default) and `membershipId` is the writer's.
+  const new(this._writer, {this._newId, this._membershipId});
 
   final LedgerWriter _writer;
   final String Function()? _newId;
+  final String? _membershipId;
 
-  /// Creates the group.
+  /// Creates the group for the accounts of [scope].
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
-    String name,
-  ) async {
-    if (validateName(name, accountGroupNameMaxLength) != null) {
+    String name, {
+    AccountScope scope = AccountScope.shared,
+  }) async {
+    final visibility = _visibilityOf(scope, _membershipId);
+    if (visibility == null ||
+        validateName(name, accountGroupNameMaxLength) != null) {
       return const Err(InvalidDataFailure());
     }
     final group = AccountGroup(
       id: (_newId ?? newId)(),
       name: name.trim(),
-      sortOrder: _nextGroupOrder(snapshot),
+      visibility: visibility,
+      sortOrder: _nextGroupOrder(snapshot, scope),
     );
     return await _write(_writer, [
       LedgerOperation(AccountGroupChange.create(group)),
@@ -755,8 +783,8 @@ final class CreateAccountGroup {
   }
 }
 
-/// Renames a live account group (the owner only). Its
-/// `defaultForType` stays, so new accounts of that type still go there.
+/// Renames a live account group (the owner only; a private one: its holder).
+/// Its `defaultForType` stays, so new accounts of that type still go there.
 final class RenameAccountGroup {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -787,9 +815,10 @@ final class RenameAccountGroup {
   }
 }
 
-/// Deletes (softly) a live account group (the owner only), only when no
-/// live shared account, hidden ones included, is in it: [InvalidDataFailure]
-/// otherwise. Private accounts do not keep it: the owner cannot see those of
+/// Deletes (softly) a live account group (the owner only; a private one: its
+/// holder), only when no live account of its own scope, hidden ones included,
+/// is in it: [InvalidDataFailure] otherwise. Private accounts do not keep a
+/// shared group: the owner cannot see those of
 /// the others, and an account whose group is deleted shows under its type.
 final class DeleteAccountGroup {
   /// Creates the use case writing through [_writer].
@@ -812,7 +841,7 @@ final class DeleteAccountGroup {
     final inUse = snapshot.accounts.any(
       (account) =>
           account.deletedAt == null &&
-          account.visibility is SharedVisibility &&
+          _scopeOf(account).hasGroup(group) &&
           account.groupId == groupId,
     );
     if (inUse) return const Err(InvalidDataFailure());
@@ -1020,8 +1049,8 @@ final class RestoreAccount {
   }
 }
 
-/// Moves a live account to the end of a live group
-/// (the owner only).
+/// Moves a live account to the end of a live group of its own scope (the
+/// owner only; a private account: its holder).
 final class MoveAccountToGroup {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -1041,7 +1070,14 @@ final class MoveAccountToGroup {
       case Ok(:final value):
         before = value;
     }
-    if (_liveGroup(snapshot, groupId) case Err(:final error)) return Err(error);
+    switch (_liveGroup(snapshot, groupId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final group):
+        if (!_scopeOf(before).hasGroup(group)) {
+          return const Err(InvalidDataFailure());
+        }
+    }
     if (before.groupId == groupId) return const Ok(null);
     final after = before.copyWith(
       groupId: groupId,
@@ -1053,31 +1089,36 @@ final class MoveAccountToGroup {
   }
 }
 
-/// Puts every live shared account without a group, hidden ones included, in
-/// the default group of its type (the owner only), such as accounts imported
+/// Puts every live account of a scope without a group, hidden ones included,
+/// in the default group of its type (the owner only; private accounts: their
+/// holder), such as accounts imported
 /// before the household had groups. A missing default group is made with
 /// the names given to [call]. Accounts already in a group stay.
 final class GroupAccountsByType {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
-  /// of new groups (UUID v7 by default).
-  const new(this._writer, {this._newId});
+  /// of new groups (UUID v7 by default) and `membershipId` is the writer's.
+  const new(this._writer, {this._newId, this._membershipId});
 
   final LedgerWriter _writer;
   final String Function()? _newId;
+  final String? _membershipId;
 
-  /// Groups the accounts.
+  /// Groups the accounts of [scope].
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
-    String Function(AccountType type) names,
-  ) async {
+    String Function(AccountType type) names, {
+    AccountScope scope = AccountScope.shared,
+  }) async {
+    final visibility = _visibilityOf(scope, _membershipId);
+    if (visibility == null) return const Err(InvalidDataFailure());
     final groups = <AccountType, String>{};
     final nextOrder = <String, int>{};
     final created = <LedgerOperation>[];
     final moved = <LedgerOperation>[];
-    for (final account in ungroupedSharedAccounts(snapshot)) {
+    for (final account in ungroupedAccounts(snapshot, scope)) {
       var groupId = groups[account.type];
       if (groupId == null) {
-        groupId = defaultGroupFor(account.type, snapshot)?.id;
+        groupId = defaultGroupFor(account.type, snapshot, scope: scope)?.id;
         if (groupId == null) {
           final name = names(account.type);
           if (validateName(name, accountGroupNameMaxLength) != null) {
@@ -1086,7 +1127,8 @@ final class GroupAccountsByType {
           final group = AccountGroup(
             id: (_newId ?? newId)(),
             name: name.trim(),
-            sortOrder: _nextGroupOrder(snapshot) + created.length,
+            visibility: visibility,
+            sortOrder: _nextGroupOrder(snapshot, scope) + created.length,
             defaultForType: account.type,
           );
           created.add(LedgerOperation(AccountGroupChange.create(group)));
@@ -1109,12 +1151,12 @@ final class GroupAccountsByType {
   }
 }
 
-/// Puts the shared accounts of one section in a new order (the owner only):
-/// numbers them 0 to n − 1 and writes only the ones whose `sortOrder`
-/// changes.
+/// Puts the accounts of one section in a new order (the owner only; private
+/// accounts: their holder): numbers them 0 to n − 1 and writes only the ones
+/// whose `sortOrder` changes.
 ///
 /// The ordered IDs must be exactly the accounts shown in the section
-/// (a group ID or [ungroupedSectionKey]; hidden accounts are not part of
+/// ([sectionKeyOf]; hidden accounts are not part of
 /// it): [InvalidDataFailure] otherwise.
 final class ReorderAccounts {
   /// Creates the use case writing through [_writer].
@@ -1126,14 +1168,15 @@ final class ReorderAccounts {
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
     String sectionKey,
-    List<String> orderedIds,
-  ) async {
+    List<String> orderedIds, {
+    AccountScope scope = AccountScope.shared,
+  }) async {
     final inSection = {
       for (final account in snapshot.accounts)
         if (account.deletedAt == null &&
             !account.hidden &&
-            account.visibility is SharedVisibility &&
-            groupKeyOf(account, snapshot) == sectionKey)
+            scope.has(account) &&
+            sectionKeyOf(account, snapshot, scope) == sectionKey)
           account.id: account,
     };
     if (!_sameIds(orderedIds, inSection.keys)) {
@@ -1152,7 +1195,8 @@ final class ReorderAccounts {
   }
 }
 
-/// Puts the live groups in a new order (the owner only): numbers them 0 to
+/// Puts the live groups of a scope in a new order (the owner only; private
+/// groups: their holder): numbers them 0 to
 /// n − 1 and writes only the ones whose `sortOrder` changes. The IDs
 /// must be exactly the live groups: [InvalidDataFailure] otherwise.
 final class ReorderAccountGroups {
@@ -1164,11 +1208,12 @@ final class ReorderAccountGroups {
   /// Reorders the groups.
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
-    List<String> orderedIds,
-  ) async {
+    List<String> orderedIds, {
+    AccountScope scope = AccountScope.shared,
+  }) async {
     final live = {
-      for (final group in snapshot.accountGroups)
-        if (group.deletedAt == null) group.id: group,
+      for (final group in liveGroupsInOrder(snapshot, scope: scope))
+        group.id: group,
     };
     if (!_sameIds(orderedIds, live.keys)) {
       return const Err(InvalidDataFailure());
@@ -1183,6 +1228,79 @@ final class ReorderAccountGroups {
             ),
           ),
     ]);
+  }
+}
+
+/// Gives the writer's private accounts groups of their own (Story 24.19): each
+/// shared group that still holds some of them gets a private group of the same
+/// name, and the accounts, hidden ones included, move there in the same order.
+/// A live private group with that name takes them instead. The shared groups
+/// and everybody else's accounts stay as they are; nothing is written when no
+/// private account is in a shared group.
+final class AdoptPrivateGroups {
+  /// Creates the use case writing through [_writer]; [newId] makes the IDs
+  /// of new groups (UUID v7 by default) and `membershipId` is the writer's.
+  const new(this._writer, {this._newId, this._membershipId});
+
+  final LedgerWriter _writer;
+  final String Function()? _newId;
+  final String? _membershipId;
+
+  /// Makes the groups. [names] gives another name to the private copy of a
+  /// shared group, by ID: renaming a shared group on the private screen only
+  /// renames it for the writer.
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot, {
+    Map<String, String> names = const {},
+  }) async {
+    final visibility = _visibilityOf(AccountScope.private, _membershipId);
+    if (visibility == null) return const Err(InvalidDataFailure());
+    final own = liveGroupsInOrder(snapshot, scope: AccountScope.private);
+    final created = <LedgerOperation>[];
+    final moved = <LedgerOperation>[];
+    for (final shared in liveGroupsInOrder(
+      snapshot,
+      scope: AccountScope.shared,
+    )) {
+      final accounts = [
+        for (final account in liveAccountsInOrder(snapshot))
+          if (account.visibility is PrivateVisibility &&
+              account.groupId == shared.id)
+            account,
+      ];
+      if (accounts.isEmpty) continue;
+      final name = (names[shared.id] ?? shared.name).trim();
+      if (validateName(name, accountGroupNameMaxLength) != null) {
+        return const Err(InvalidDataFailure());
+      }
+      var group = own.where((group) => group.name == name).firstOrNull;
+      var order = group == null ? 0 : _nextAccountOrder(snapshot, group.id);
+      if (group == null) {
+        final type = shared.defaultForType;
+        group = AccountGroup(
+          id: (_newId ?? newId)(),
+          name: name,
+          visibility: visibility,
+          sortOrder:
+              _nextGroupOrder(snapshot, AccountScope.private) + created.length,
+          defaultForType: own.any((group) => group.defaultForType == type)
+              ? null
+              : type,
+        );
+        created.add(LedgerOperation(AccountGroupChange.create(group)));
+      }
+      for (final account in accounts) {
+        moved.add(
+          LedgerOperation(
+            AccountChange.update(
+              before: account,
+              after: account.copyWith(groupId: group.id, sortOrder: order++),
+            ),
+          ),
+        );
+      }
+    }
+    return await _write(_writer, [...created, ...moved]);
   }
 }
 
@@ -1212,7 +1330,16 @@ final class AccountUseCases {
          membershipId: membershipId,
          receiving: receiving,
        ),
-       createGroup = CreateAccountGroup(writer, newId: newId),
+       createGroup = CreateAccountGroup(
+         writer,
+         newId: newId,
+         membershipId: membershipId,
+       ),
+       adoptGroups = AdoptPrivateGroups(
+         writer,
+         newId: newId,
+         membershipId: membershipId,
+       ),
        renameGroup = RenameAccountGroup(writer),
        deleteGroup = DeleteAccountGroup(writer),
        setHidden = SetAccountHidden(
@@ -1221,7 +1348,11 @@ final class AccountUseCases {
          receiving: receiving,
        ),
        moveToGroup = MoveAccountToGroup(writer),
-       groupByType = GroupAccountsByType(writer, newId: newId),
+       groupByType = GroupAccountsByType(
+         writer,
+         newId: newId,
+         membershipId: membershipId,
+       ),
        reorderAccounts = ReorderAccounts(writer),
        reorderGroups = ReorderAccountGroups(writer),
        deleteAccount = DeleteAccount(
@@ -1240,6 +1371,9 @@ final class AccountUseCases {
 
   /// See [CreateAccountGroup].
   final CreateAccountGroup createGroup;
+
+  /// See [AdoptPrivateGroups].
+  final AdoptPrivateGroups adoptGroups;
 
   /// See [RenameAccountGroup].
   final RenameAccountGroup renameGroup;

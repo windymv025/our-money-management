@@ -262,11 +262,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// The group the type goes to when the user has not picked one: its
   /// default group, or a new one (no group for a user who may not create
-  /// groups). Groups are shared, so a private account never makes one: the
+  /// groups). A private account goes to the user's private groups (Story
+  /// 24.19); the
   /// other members would learn its type.
   String _defaultGroupValue(LedgerSnapshot snapshot) =>
-      defaultGroupFor(_type, snapshot)?.id ??
-      (_canManageShared && !_isPrivate ? newDefaultGroupValue : noGroupValue);
+      defaultGroupFor(_type, snapshot, scope: _scope)?.id ??
+      (_canManageShared || _isPrivate ? newDefaultGroupValue : noGroupValue);
+
+  AccountScope get _scope =>
+      _isPrivate ? AccountScope.private : AccountScope.shared;
 
   /// The default receiving fund now, and whether the edited fund is it.
   (Account?, bool) _receiving(LedgerSnapshot snapshot) {
@@ -1160,12 +1164,23 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final isFund = _type == AccountType.fund;
     final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
     final isPrivate = _isPrivate;
-    final groups = liveGroupsInOrder(snapshot);
-    final defaultGroup = defaultGroupFor(_type, snapshot);
+    final stored = widget.accountId == null
+        ? null
+        : snapshot.account(widget.accountId!);
+    final groups = [
+      ...liveGroupsInOrder(snapshot, scope: _scope),
+      // A private account may still be in a group of the household.
+      if (isPrivate)
+        for (final group in liveGroupsInOrder(
+          snapshot,
+          scope: AccountScope.shared,
+        ))
+          if (group.id == stored?.groupId) group,
+    ];
+    final defaultGroup = defaultGroupFor(_type, snapshot, scope: _scope);
     final fallbackGroup = _defaultGroupValue(snapshot);
-    // A group deleted meanwhile is no longer a choice. Only a user who
-    // manages shared accounts creates a group; anyone else may leave a
-    // private fund without one.
+    // A group deleted meanwhile is no longer a choice. A private account may
+    // stay without one.
     final groupChoices = {
       if (defaultGroup == null) fallbackGroup,
       if (isPrivate && _groupPicked && _group == noGroupValue) noGroupValue,
@@ -1175,9 +1190,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _group = fallbackGroup;
     }
     final groupValue = _group ?? fallbackGroup;
-    final stored = widget.accountId == null
-        ? null
-        : snapshot.account(widget.accountId!);
     final types = stored != null
         ? [
             for (final type in creatableAccountTypes)
@@ -1247,10 +1259,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                       _groupPicked = false;
                     }
                     // The default group depends on who sees the account.
-                    if (!_groupPicked || _group == newDefaultGroupValue) {
-                      _groupPicked = false;
-                      _group = null;
-                    }
+                    // Each side has its own groups.
+                    _groupPicked = false;
+                    _group = null;
                   });
                 },
         )

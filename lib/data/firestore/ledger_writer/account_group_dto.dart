@@ -31,7 +31,8 @@ abstract final class AccountGroupFields {
 }
 
 /// The one DTO of the `account_groups` collection (AD-20), in the shared
-/// book only.
+/// book and in a private zone (Story 24.19). The path says which, so the
+/// document does not store it.
 ///
 /// [createdBy] and [createdAt] are set only when the writer creates the
 /// document, and left out of the map otherwise. Unknown fields read from a
@@ -143,10 +144,13 @@ final class AccountGroupDto {
     ...stamp.toMap(),
   };
 
-  /// The group this document stores.
-  AccountGroup toGroup() => AccountGroup(
+  /// The group this document stores, in the zone of [visibility].
+  AccountGroup toGroup({
+    AccountVisibility visibility = const AccountVisibility.shared(),
+  }) => AccountGroup(
     id: id,
     name: name,
+    visibility: visibility,
     sortOrder: sortOrder,
     defaultForType: AccountType.fromWire(defaultForType),
     deletedAt: deletedAt,

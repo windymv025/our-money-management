@@ -332,7 +332,6 @@ final class MemoryLedgerServer {
           _allowsGoldType(id, sent, stored, next);
     }
     if (collection == transferSidesCollection && !private) return false;
-    if (collection == accountGroupsCollection && private) return false;
     if (collection == categoriesCollection && private) return false;
     if (collection == installmentPlansCollection && private) return false;
     if (collection == budgetsCollection && private) return false;

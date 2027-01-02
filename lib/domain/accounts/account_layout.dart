@@ -36,6 +36,13 @@ enum AccountScope {
     shared => account.visibility is SharedVisibility,
     private => account.visibility is PrivateVisibility,
   };
+
+  /// Whether the accounts of this scope have [group] as one of their own.
+  bool hasGroup(AccountGroup group) => switch (this) {
+    all => true,
+    shared => group.visibility is SharedVisibility,
+    private => group.visibility is PrivateVisibility,
+  };
 }
 
 /// What kind of section an [AccountSection] is.
@@ -203,13 +210,29 @@ int _compareOrder(
   return idA.compareTo(idB);
 }
 
-/// The live groups of [snapshot], in display order.
-List<AccountGroup> liveGroupsInOrder(LedgerSnapshot snapshot) =>
-    snapshot.accountGroups.where((group) => group.deletedAt == null).toList()
-      ..sort(
-        (a, b) =>
-            _compareOrder(a.sortOrder, a.name, a.id, b.sortOrder, b.name, b.id),
-      );
+/// The live groups of [snapshot] in [scope], in display order: the shared
+/// ones, then the reader's private ones (Story 24.19).
+List<AccountGroup> liveGroupsInOrder(
+  LedgerSnapshot snapshot, {
+  AccountScope scope = AccountScope.all,
+}) =>
+    snapshot.accountGroups
+        .where((group) => group.deletedAt == null && scope.hasGroup(group))
+        .toList()
+      ..sort((a, b) {
+        final private = a.visibility is PrivateVisibility;
+        if (private != (b.visibility is PrivateVisibility)) {
+          return private ? 1 : -1;
+        }
+        return _compareOrder(
+          a.sortOrder,
+          a.name,
+          a.id,
+          b.sortOrder,
+          b.name,
+          b.id,
+        );
+      });
 
 /// Orders two accounts by (`sortOrder`, name, id).
 int compareAccounts(Account a, Account b) =>
@@ -224,6 +247,20 @@ String groupKeyOf(Account account, LedgerSnapshot snapshot) {
   return group == null || group.deletedAt != null
       ? ungroupedSectionKey
       : groupId;
+}
+
+/// The key of the section [account] shows in when a screen lists [scope],
+/// ignoring [Account.hidden]: as [groupKeyOf], but private accounts with no
+/// live group are in one section per type.
+String sectionKeyOf(
+  Account account,
+  LedgerSnapshot snapshot,
+  AccountScope scope,
+) {
+  final key = groupKeyOf(account, snapshot);
+  return scope == AccountScope.private && key == ungroupedSectionKey
+      ? typeSectionKey(account.type)
+      : key;
 }
 
 /// The live accounts of [snapshot] in display order: by group (groups in
@@ -255,10 +292,10 @@ List<Account> liveAccountsInOrder(LedgerSnapshot snapshot) {
 ///   balance is on its linked account). Accounts in another currency are in
 ///   no total (multi-currency comes in Epic 7).
 /// - [AccountLayout.total] adds every section, the hidden one included.
-/// - Only accounts of [scope] are in it. In [AccountScope.private] the
-///   accounts with no live group are in one section per type instead of
-///   "Chưa xếp nhóm": groups belong to the household, and only the owner
-///   makes them, so an editor's private accounts are still grouped.
+/// - Only accounts and groups of [scope] are in it. In [AccountScope.private]
+///   the accounts with no live group are in one section per type instead of
+///   "Chưa xếp nhóm", and the household's groups that still hold private
+///   accounts (from before Story 24.19) come after the private groups.
 ///
 /// Balances are computed here, never stored (AD-11).
 AccountLayout accountLayout(
@@ -281,16 +318,21 @@ AccountLayout accountLayout(
     if (account.hidden) {
       hidden.add(entryOf(account));
     } else {
-      var key = groupKeyOf(account, snapshot);
-      if (scope == AccountScope.private && key == ungroupedSectionKey) {
-        key = typeSectionKey(account.type);
-      }
+      final key = sectionKeyOf(account, snapshot, scope);
       (byKey[key] ??= []).add(entryOf(account));
     }
   }
 
   final sections = <AccountSection>[
-    for (final group in liveGroupsInOrder(snapshot))
+    for (final group in [
+      ...liveGroupsInOrder(snapshot, scope: scope),
+      if (scope == AccountScope.private)
+        for (final group in liveGroupsInOrder(
+          snapshot,
+          scope: AccountScope.shared,
+        ))
+          if (byKey.containsKey(group.id)) group,
+    ])
       _section(
         AccountSectionKind.group,
         group.id,
@@ -433,14 +475,15 @@ const Set<AccountType> payingAccountTypes = {
   AccountType.eWallet,
 };
 
-/// The live shared accounts, hidden ones included, that are in no live
+/// The live accounts of [scope], hidden ones included, that are in no live
 /// group, in display order.
-List<Account> ungroupedSharedAccounts(LedgerSnapshot snapshot) => [
-  for (final account in liveAccountsInOrder(snapshot))
-    if (account.visibility is SharedVisibility &&
-        groupKeyOf(account, snapshot) == ungroupedSectionKey)
-      account,
-];
+List<Account> ungroupedAccounts(LedgerSnapshot snapshot, AccountScope scope) =>
+    [
+      for (final account in liveAccountsInOrder(snapshot))
+        if (scope.has(account) &&
+            groupKeyOf(account, snapshot) == ungroupedSectionKey)
+          account,
+    ];
 
 /// The accounts a credit card may be paid from: live shared bank, cash and
 /// e-wallet accounts in [currency] that are not hidden, in display order.
@@ -458,10 +501,15 @@ List<Account> payingAccountCandidates(
       account,
 ];
 
-/// The default group of [type]: the first live group, in display order,
-/// whose `defaultForType` is [type]; `null` when there is none.
-AccountGroup? defaultGroupFor(AccountType type, LedgerSnapshot snapshot) {
-  for (final group in liveGroupsInOrder(snapshot)) {
+/// The default group of [type] for the accounts of [scope]: the first live
+/// group, in display order, whose `defaultForType` is [type]; `null` when
+/// there is none.
+AccountGroup? defaultGroupFor(
+  AccountType type,
+  LedgerSnapshot snapshot, {
+  AccountScope scope = AccountScope.shared,
+}) {
+  for (final group in liveGroupsInOrder(snapshot, scope: scope)) {
     if (group.defaultForType == type) return group;
   }
   return null;

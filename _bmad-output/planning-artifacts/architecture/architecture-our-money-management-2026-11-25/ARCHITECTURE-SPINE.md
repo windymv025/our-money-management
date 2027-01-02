@@ -76,7 +76,8 @@ flowchart LR
 - **Rule:**
   - Mỗi lần vào Hộ có một `membership_id` mới, lưu ở `members/{uid}` và ở `memberships/{membership_id}` (`uid`, `status`; chỉ Command ghi) để Rules tra được `pf:{m}` ra người. Vùng riêng là `households/{hid}/private/{membership_id}/…`, chỉ người giữ membership đó đọc, ghi, và chỉ khi membership `active` (AD-23). **Chủ hộ không có ngoại lệ.**
   - Vùng riêng chứa:
-    - Tài khoản riêng (`accounts`, mọi `type` trừ thẻ và `gold`, từ 31/12/2026; `group_id` trỏ tới nhóm của Hộ; kể cả Tài khoản riêng bằng vàng, `type: fund`, AD-31) và Loại vàng riêng (`currencies`, AD-31);
+    - Tài khoản riêng (`accounts`, mọi `type` trừ thẻ và `gold`, từ 31/12/2026; `group_id` trỏ tới nhóm riêng, hoặc nhóm của Hộ với dữ liệu trước Story 24.19; kể cả Tài khoản riêng bằng vàng, `type: fund`, AD-31) và Loại vàng riêng (`currencies`, AD-31);
+    - nhóm của Tài khoản riêng (`account_groups`, Story 24.19): chỉ người giữ vùng đọc, ghi, nên tên nhóm không lộ cho ai; nhóm chung và nhóm riêng không chứa Tài khoản của nhau, trừ Tài khoản riêng còn nằm trong nhóm chung từ trước, app chép thành nhóm riêng cùng tên khi chủ của nó sắp xếp hoặc đổi tên nhóm;
     - Thu/Chi trong Tài khoản riêng, kể cả khoản Chi phí khi nguồn là Tài khoản riêng;
     - Chuyển khoản giữa hai Tài khoản riêng của **cùng** một người;
     - `transfer_sides/{txId}`;
@@ -784,7 +785,7 @@ households/{hid}/nutrition_plan_items/{id}  món trong Thực đơn: profile_id,
 households/{hid}/nutrition_weights/{id}     nhật ký cân: profile_id, occurred_on (AD-35)
 households/{hid}/nutrition_shopping_ticks/{id}   dấu "Đã mua", ID UUID v5 (range_key, food_id) (AD-35)
 households/{hid}/private/{membership_id}    default_receiving_fund_id
-households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
+households/{hid}/private/{membership_id}/{accounts|account_groups|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
 households/{hid}/private/{membership_id}/currencies/{code}   Loại vàng riêng (mã vàng; chỉ chủ vùng; AD-31)
 households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26; action meal_plan: AD-36)
 ```

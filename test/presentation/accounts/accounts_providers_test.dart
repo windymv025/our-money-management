@@ -164,11 +164,17 @@ void main() {
       final ledger = TestLedger(bookLedger());
       final container = _container(ledger);
       expect(
-        (await _settled(container, accountGroupsInUseProvider)).ids,
+        (await _settled(
+          container,
+          accountGroupsInUseProvider(layout.AccountScope.shared),
+        )).ids,
         isEmpty,
       );
       expect(await _settled(container, deletedAccountCountProvider), 0);
-      final groups = _count(container, accountGroupsInUseProvider);
+      final groups = _count(
+        container,
+        accountGroupsInUseProvider(layout.AccountScope.shared),
+      );
       final deleted = _count(container, deletedAccountCountProvider);
 
       ledger.emit(_with(_note(bookExpense, 'Chợ Tết')));

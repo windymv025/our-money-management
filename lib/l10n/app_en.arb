@@ -307,6 +307,7 @@
   "accountGroupNameEmpty": "Enter a group name.",
   "accountGroupNameTooLong": "A group name has at most {max} characters.",
   "accountGroupDeleteTitle": "Delete group {group}?",
+  "accountGroupDeletePrivateBody": "The group has no private account left. Balances and transactions do not change.",
   "accountGroupDeleteBody": "The group has no shared account left. Private accounts in it, if any, keep their balance and transactions and are listed by type instead.",
   "moneyAccountsReorder": "Reorder",
   "moneyAccountsReorderDone": "Done",

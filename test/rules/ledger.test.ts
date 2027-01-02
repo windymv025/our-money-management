@@ -489,6 +489,9 @@ describe('ledger role table (Story 3.2)', () => {
       await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
       await admin
+        .doc(`${zone}/account_groups/${GROUP}`)
+        .set({ ...newAccountGroup(GROUP, uid), created_at: ago(DAY), ...stored('create', uid) });
+      await admin
         .doc(`${zone}/templates/${TEMPLATE}`)
         .set({ ...newTemplate(TEMPLATE, uid, 'expense', { account_id: FUND }), created_at: ago(DAY), ...stored('create', uid) });
       await admin
@@ -984,6 +987,36 @@ describe('ledger role table (Story 3.2)', () => {
         db.doc(`${zoneOf(hid, uid)}/accounts/${FUND}`).set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
       seedZones,
     ],
+    // The groups of the private accounts (Story 24.19).
+    ['list-own-private-groups', READERS, ({ db, hid, uid }) => db.collection(`${zoneOf(hid, uid)}/account_groups`).get(), seedZones],
+    [
+      'create-own-private-group',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/account_groups/group-new`).set(newAccountGroup('group-new', uid)),
+      seedZones,
+    ],
+    [
+      'update-own-private-group',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/account_groups/${GROUP}`)
+          .set({ name: 'Thẻ', sort_order: 2, ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'soft-delete-own-private-group',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/account_groups/${GROUP}`).set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'delete-own-private-group-for-real',
+      NOBODY,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/account_groups/${GROUP}`).delete(),
+      seedZones,
+    ],
     [
       'create-own-private-history',
       PRIVATE_FUND_MANAGERS,
@@ -1129,6 +1162,7 @@ describe('private zone of another member (AD-3)', () => {
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, EDITOR, FUND), ...stored('create', EDITOR) });
       await admin.doc(`${zone}/history/h-1`).set({ ...newHistory('h-1', EDITOR), ...stored('update', EDITOR) });
       await admin.doc(`${zone}/transfer_sides/${TX}`).set({ ...transferSide(EDITOR, TX), ...stored('create', EDITOR) });
+      await admin.doc(`${zone}/account_groups/${GROUP}`).set({ ...newAccountGroup(GROUP, EDITOR), ...stored('create', EDITOR) });
     });
     const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
     const owner = dbOf(OWNER);
@@ -1138,6 +1172,7 @@ describe('private zone of another member (AD-3)', () => {
       ['transactions', TX],
       ['history', 'h-1'],
       ['transfer_sides', TX],
+      ['account_groups', GROUP],
     ]) {
       await assertFails(owner.doc(`${zone}/${collection}/${id}`).get());
       await assertFails(owner.collection(`${zone}/${collection}`).get());
@@ -1145,6 +1180,7 @@ describe('private zone of another member (AD-3)', () => {
       await assertSucceeds(editor.collection(`${zone}/${collection}`).get());
     }
     await assertFails(owner.doc(`${zone}/accounts/fund-x`).set(newAccount('fund-x', OWNER)));
+    await assertFails(owner.doc(`${zone}/account_groups/group-x`).set(newAccountGroup('group-x', OWNER)));
     await assertFails(owner.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', OWNER, FUND)));
     await assertFails(owner.doc(`${zone}/history/h-x`).set(newHistory('h-x', OWNER)));
     await assertFails(owner.doc(`${zone}/transfer_sides/tx-x`).set(transferSide(OWNER, 'tx-x')));

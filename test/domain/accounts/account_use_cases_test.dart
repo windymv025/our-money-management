@@ -737,7 +737,184 @@ void main() {
         {for (final group in env.snapshot.accountGroups) group.sortOrder},
         {4, 5, 6},
       );
-      expect(ungroupedSharedAccounts(env.snapshot), isEmpty);
+      expect(ungroupedAccounts(env.snapshot, AccountScope.shared), isEmpty);
+    });
+  });
+
+  group('private groups (Story 24.19)', () {
+    const mine = AccountVisibility.private('m1');
+    const private = AccountScope.private;
+    const ok = Ok<void, Failure>(null);
+    const invalid = Err<void, Failure>(InvalidDataFailure());
+
+    /// The shared group "Ngân hàng" holds the shared S and the private P1, P2
+    /// and the hidden PH; PC (cash) is in no group.
+    Future<_Env> seeded() async {
+      final env = _Env(
+        seed: (server) {
+          seedGroup(
+            server,
+            accountGroup(
+              'G',
+              name: 'Ngân hàng',
+              defaultForType: AccountType.bank,
+            ),
+            householdId: 'h1',
+          );
+          seedAccount(server, account('S', groupId: 'G'), householdId: 'h1');
+          for (final own in [
+            account('P1', groupId: 'G', visibility: mine, sortOrder: 2),
+            account('P2', groupId: 'G', visibility: mine, sortOrder: 1),
+            account(
+              'PH',
+              groupId: 'G',
+              visibility: mine,
+              sortOrder: 3,
+              hidden: true,
+            ),
+            account('PC', type: AccountType.cash, visibility: mine),
+          ]) {
+            seedPrivateAccount(
+              server,
+              own,
+              membershipId: 'm1',
+              householdId: 'h1',
+            );
+          }
+        },
+      );
+      await env.loaded();
+      return env;
+    }
+
+    List<String> ownGroups(_Env env) => [
+      for (final group in liveGroupsInOrder(env.snapshot, scope: private))
+        group.id,
+    ];
+
+    test('adopt: a private copy of the shared group takes the accounts in '
+        'their order; the shared book does not change', () async {
+      final env = await seeded();
+      expect(await env.useCases.adoptGroups(env.snapshot), ok);
+
+      final id = ownGroups(env).single;
+      final copy = env.snapshot.accountGroup(id)!;
+      expect(copy.name, 'Ngân hàng');
+      expect(copy.defaultForType, AccountType.bank);
+      expect(env.doc('account_groups/$id'), isNull);
+      expect(env.doc('private/m1/account_groups/$id'), isNotNull);
+      final layout = accountLayout(env.snapshot, 'VND', scope: private);
+      expect(layout.sections.map((section) => section.key), [
+        id,
+        typeSectionKey(AccountType.cash),
+      ]);
+      expect(
+        [for (final entry in layout.sections.first.entries) entry.account.id],
+        ['P2', 'P1'],
+      );
+      expect(env.snapshot.account('PH')!.groupId, id);
+      expect(env.snapshot.account('S')!.groupId, 'G');
+
+      final writes = env.writer.calls.length;
+      expect(await env.useCases.adoptGroups(env.snapshot), ok);
+      expect(env.writer.calls, hasLength(writes));
+    });
+
+    test('adopt: a live private group with the same name takes them, and '
+        'another name makes a new one', () async {
+      final env = await seeded();
+      await env.useCases.createGroup(env.snapshot, 'Ngân hàng', scope: private);
+      expect(await env.useCases.adoptGroups(env.snapshot), ok);
+      expect(ownGroups(env), hasLength(1));
+
+      final other = await seeded();
+      expect(
+        await other.useCases.adoptGroups(
+          other.snapshot,
+          names: {'G': ' Của tôi '},
+        ),
+        ok,
+      );
+      expect(
+        other.snapshot.accountGroup(ownGroups(other).single)!.name,
+        'Của tôi',
+      );
+      expect(other.snapshot.accountGroup('G')!.name, 'Ngân hàng');
+    });
+
+    test('create, reorder, rename, move and delete stay in the zone', () async {
+      final env = await seeded();
+      for (final name in ['A', 'B']) {
+        await env.useCases.createGroup(env.snapshot, name, scope: private);
+      }
+      final [a, b] = ownGroups(env);
+      expect(
+        await env.useCases.reorderGroups(env.snapshot, [b, a], scope: private),
+        ok,
+      );
+      expect(ownGroups(env), [b, a]);
+      expect(await env.useCases.renameGroup(env.snapshot, a, 'C'), ok);
+      expect(env.doc('private/m1/account_groups/$a')!['name'], 'C');
+
+      for (final id in ['P1', 'P2']) {
+        expect(await env.useCases.moveToGroup(env.snapshot, id, a), ok);
+      }
+      expect(
+        await env.useCases.reorderAccounts(env.snapshot, a, [
+          'P2',
+          'P1',
+        ], scope: private),
+        ok,
+      );
+      expect(env.snapshot.account('P2')!.sortOrder, 0);
+
+      expect(await env.useCases.deleteGroup(env.snapshot, a), invalid);
+      expect(await env.useCases.deleteGroup(env.snapshot, b), ok);
+      expect(ownGroups(env), [a]);
+      // Only G, as seeded.
+      expect(
+        env.server.paths.where(
+          (path) => path.startsWith('households/h1/account_groups/'),
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('accounts and groups of different scopes never mix', () async {
+      final env = await seeded();
+      await env.useCases.createGroup(env.snapshot, 'A', scope: private);
+      final a = ownGroups(env).single;
+      expect(await env.useCases.moveToGroup(env.snapshot, 'S', a), invalid);
+      expect(await env.useCases.moveToGroup(env.snapshot, 'PC', 'G'), invalid);
+      expect(await env.useCases.reorderGroups(env.snapshot, ['G', a]), invalid);
+      expect(
+        [
+          for (final g in accountLayout(
+            env.snapshot,
+            'VND',
+            scope: AccountScope.shared,
+          ).sections)
+            g.key,
+        ],
+        ['G'],
+      );
+    });
+
+    test('by type: the private accounts with no group get private default '
+        'groups', () async {
+      final env = await seeded();
+      expect(
+        await env.useCases.groupByType(
+          env.snapshot,
+          (type) => type.name,
+          scope: private,
+        ),
+        ok,
+      );
+      final group = env.snapshot.accountGroup(ownGroups(env).single)!;
+      expect(group.name, 'cash');
+      expect(env.snapshot.account('PC')!.groupId, group.id);
+      expect(env.snapshot.account('P1')!.groupId, 'G');
     });
   });
 
@@ -919,9 +1096,14 @@ void main() {
           private: true,
         ),
       );
-      expect(fund(id)!['group_id'], isNull);
-      expect(env.snapshot.accountGroups, isEmpty);
-      expect(env.lastChanges.whereType<AccountGroupChange>(), isEmpty);
+      final group = env.snapshot.accountGroups.single;
+      expect(group.visibility, const AccountVisibility.private('m1'));
+      expect(fund(id)!['group_id'], group.id);
+      expect(
+        env.doc('private/m1/account_groups/${group.id}')!['name'],
+        'Đi vay',
+      );
+      expect(env.doc('account_groups/${group.id}'), isNull);
     });
 
     test('the first private fund: the fund and the zone document naming it, '
@@ -1264,7 +1446,8 @@ void main() {
     );
 
     test(
-      'a private fund may go to an existing group of the shared book',
+      'a private fund does not join a group of the shared book, but keeps the '
+      'one it was in before Story 24.19',
       () async {
         await env.create(
           const AccountDraft(
@@ -1274,11 +1457,29 @@ void main() {
           ),
         );
         final groupId = defaultGroupFor(AccountType.fund, env.snapshot)!.id;
-        final id = await createPrivate(
-          private('Tiết kiệm', group: ExistingGroup(groupId)),
+        final draft = private('Tiết kiệm', group: ExistingGroup(groupId));
+        expect(
+          await env.save(draft),
+          const Err<void, Failure>(InvalidDataFailure()),
         );
-        expect(fund(id)!['group_id'], groupId);
-        expect(env.snapshot.accountGroups, hasLength(1));
+        seedPrivateAccount(
+          env.server,
+          account(
+            'old',
+            type: AccountType.fund,
+            visibility: const AccountVisibility.private('m1'),
+            groupId: groupId,
+          ),
+          membershipId: 'm1',
+          householdId: 'h1',
+        );
+        await pumpEventQueue();
+        expect(
+          await env.save(draft, accountId: 'old'),
+          const Ok<void, Failure>(null),
+        );
+        expect(fund('old')!['name'], 'Tiết kiệm');
+        expect(fund('old')!['group_id'], groupId);
       },
     );
 
@@ -1368,17 +1569,19 @@ void main() {
         'keeps its balance and shows under its type', () async {
       await env.useCases.createGroup(env.snapshot, 'Để dành');
       final groupId = env.lastChanges.single.id;
-      final saved = await env.save(
-        AccountDraft(
-          type: AccountType.bank,
-          name: 'Lương',
-          initialBalance: 500,
-          group: ExistingGroup(groupId),
-          private: true,
+      const id = 'old';
+      seedPrivateAccount(
+        env.server,
+        account(
+          id,
+          groupId: groupId,
+          visibility: const AccountVisibility.private('m1'),
+          initialBalance: vnd(500),
         ),
+        membershipId: 'm1',
+        householdId: 'h1',
       );
-      expect(saved, const Ok<void, Failure>(null));
-      final id = env.lastChanges.whereType<AccountChange>().last.after.id;
+      await pumpEventQueue();
       expect(
         await env.useCases.deleteGroup(env.snapshot, groupId),
         const Ok<void, Failure>(null),

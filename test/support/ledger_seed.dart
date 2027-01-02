@@ -117,6 +117,23 @@ void seedGroup(
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );
 
+/// Stores the private [group] of [membershipId] (Story 24.19).
+void seedPrivateGroup(
+  MemoryLedgerServer server,
+  AccountGroup group, {
+  String membershipId = testMembershipId,
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  '${ledgerZonePath(householdId, membershipId)}/$accountGroupsCollection/'
+  '${group.id}',
+  AccountGroupDto.fromGroup(
+    group,
+    stamp: _stamp(group.id),
+    createdBy: 'test-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
 /// Stores [category] in the shared book of [householdId].
 void seedCategory(
   MemoryLedgerServer server,
